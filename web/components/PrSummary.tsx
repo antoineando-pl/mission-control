@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { approvalOf } from '../../shared/approval.ts'
 import { fixPrompt, hasIssues, prIssues } from '../../shared/fixPrompt.ts'
 import { queueBlockers } from '../../shared/merge.ts'
 import type { PrConflicts, PrDetail } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
 import type { ClaudeTarget } from '../lib/selection.ts'
+import { ApprovalPill } from './ApprovalPill.tsx'
 
 /** Conflicting files of the PR head, fetched by the PR tab when GitHub reports conflicts */
 export interface ConflictState {
@@ -48,7 +50,12 @@ export function PrSummary({
   const failing = pr.checks.filter((c) => c.status === 'failure')
   const pending = pr.checks.filter((c) => c.status === 'pending').length
   const conflictData = conflicts.data?.headOid === pr.headRefOid ? conflicts.data : null
-  const issues = prIssues(pr, conflictData)
+  const issues = prIssues(pr)
+  const approval = approvalOf({
+    reviewDecision: pr.reviewDecision,
+    approvers: humans.filter((r) => r.state === 'APPROVED').map((r) => r.author),
+    changesRequestedBy: humans.filter((r) => r.state === 'CHANGES_REQUESTED').map((r) => r.author),
+  })
   const open = pr.state === 'OPEN'
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -74,13 +81,8 @@ export function PrSummary({
     if (confirm(`Remove #${pr.number} from the merge queue?`)) void run(() => window.mc!.pr.dequeue(pr.number))
   }
 
-  const fixAll = () => {
-    const prompt = fixPrompt(pr, issues)
-    const where = claude
-      ? `Send to the Claude running in this worktree${claude.status === 'idle' ? '' : ' (it is working: the message runs once it finishes)'}?\n\nIf it is waiting on a question (a permission prompt), answer it first: the Enter that sends this message would pick the highlighted option.`
-      : 'Start Claude in a new tab of this worktree with:'
-    if (confirm(`${where}\n\n${prompt}`)) onSendToClaude(prompt)
-  }
+  // No confirmation: one click hands it over (queued if Claude is busy)
+  const fixAll = () => onSendToClaude(fixPrompt(issues))
   const fixBlocked = !claude && claudeElsewhere
 
   const ciTone = pr.ci === 'SUCCESS' ? 'good' : failing.length || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? 'bad' : 'warn'
@@ -89,12 +91,12 @@ export function PrSummary({
   return (
     <section className="pr-section pr-summary">
       <div className="summary-status">
+        {/* Approval first and set apart: it is the bottleneck, the badges after it are easy to fix */}
+        {open && <ApprovalPill approval={approval} requested={pr.requestedReviewers} />}
+        {open && <span className="badge-sep" />}
         {!open && <span className="badge closed">{pr.state.toLowerCase()}</span>}
         {pr.isDraft && <span className="badge faint">draft</span>}
         <span className={`badge ${ciTone}`}>CI {ciText}</span>
-        {pr.reviewDecision && (
-          <span className={`badge ${reviewTone(pr.reviewDecision)}`}>{pr.reviewDecision.toLowerCase().replace('_', ' ')}</span>
-        )}
         {issues.conflicts && (
           <span className="badge bad">⚠ {conflictData ? `${conflictData.files.length} conflicting` : 'conflicts'}</span>
         )}

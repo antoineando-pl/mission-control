@@ -60,6 +60,11 @@
   font-size: 13px;
   padding: 1px 8px;
 }
+.summary-status .approval {
+  font-size: 14px;
+  padding: 2px 12px;
+  border-radius: 12px;
+}
 .reviewers {
   margin-top: 8px;
 }

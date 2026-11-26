@@ -47,6 +47,8 @@ terminals and the Claude sessions in them keep running.
 ```
 shared/types.ts          Snapshot shape: the contract between collectors and UI. Start here.
 shared/attention.ts      "Needs me" rules + sorting. Pure, unit-tested.
+shared/approval.ts       Approval state (complete / changes requested / needs approval), shown apart from other badges.
+shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to Claude.
 shared/ptyd-protocol.ts  Daemon wire protocol + PROTOCOL_VERSION.
 shared/bridge.ts         window.mc API (Electron only; undefined in browser mode).
 server/config.ts         Every user/machine-specific value (repo path, GitHub repo, bots, intervals).
@@ -121,7 +123,7 @@ through `shortenHome`; CSS in the `web/styles/` file of its area.
   allowed (v8: the PR tab fetches the base branch and the PR head to list conflicting files); it only moves `origin/*`.
 - **The app types into a terminal only on an explicit user click**: the command picked when starting it (e.g.
   `claude`), and the PR tab's "address all issues" prompt, pasted into the worktree's running Claude (queued if it
-  is busy) after a confirmation. Never on its own.
+  is busy), with no confirmation. Never on its own.
 - **Actions live in `server/actions/` and run only on an explicit user click.** Today: opening a file in the editor
   (`server/actions/editor.ts`, `MC_EDITOR`), creating a worktree (`wt switch --create --no-cd`, or
   `wt switch pr:N --no-cd` for an open PR without a worktree; user and project hooks included). `wt` runs without

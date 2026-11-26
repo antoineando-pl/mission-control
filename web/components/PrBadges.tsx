@@ -1,5 +1,7 @@
 import { hasFailedCi, isReady } from '../../shared/attention.ts'
+import { approvalOf } from '../../shared/approval.ts'
 import type { PullRequest } from '../../shared/types.ts'
+import { ApprovalPill } from './ApprovalPill.tsx'
 
 function Ci({ pr }: { pr: PullRequest }) {
   if (hasFailedCi(pr)) {
@@ -24,34 +26,6 @@ function Ci({ pr }: { pr: PullRequest }) {
   return null
 }
 
-function Review({ pr }: { pr: PullRequest }) {
-  if (pr.changesRequestedBy.length)
-    return (
-      <span className="badge bad" title={`Changes requested by ${pr.changesRequestedBy.join(', ')}`}>
-        changes requested
-      </span>
-    )
-  const requested = pr.requestedReviewers.length ? `\nRequested: ${pr.requestedReviewers.join(', ')}` : ''
-  return (
-    <>
-      {pr.humanApprovals.length > 0 ? (
-        <span className="badge good" title={`Approved by ${pr.humanApprovals.join(', ')}${requested}`}>
-          ✓ {pr.humanApprovals.length === 1 ? pr.humanApprovals[0] : `${pr.humanApprovals.length} humans`}
-        </span>
-      ) : (
-        <span className="badge muted" title={`No human approval yet${requested}`}>
-          no review{pr.requestedReviewers.length ? ` · ${pr.requestedReviewers.length} asked` : ''}
-        </span>
-      )}
-      {pr.botApprovals.length > 0 && (
-        <span className="badge faint" title={`Bot approvals: ${pr.botApprovals.join(', ')}`}>
-          bot ✓
-        </span>
-      )}
-    </>
-  )
-}
-
 function Merge({ pr }: { pr: PullRequest }) {
   if (isReady(pr)) return <span className="badge good strong">ready</span>
   if (pr.mergeStateStatus === 'DIRTY') return <span className="badge bad">conflicts</span>
@@ -65,9 +39,19 @@ export function PrBadges({ pr, newThreads }: { pr: PullRequest; newThreads: bool
       <a className="pr-link" href={pr.url} target="_blank" rel="noreferrer" title={pr.title}>
         #{pr.number}
       </a>
+      {/* Approval first and set apart: it is the bottleneck, the badges after it are easy to fix */}
+      <ApprovalPill
+        approval={approvalOf({ reviewDecision: pr.reviewDecision, approvers: pr.humanApprovals, changesRequestedBy: pr.changesRequestedBy })}
+        requested={pr.requestedReviewers}
+      />
+      <span className="badge-sep" />
       {pr.isDraft && <span className="badge faint">draft</span>}
       <Ci pr={pr} />
-      <Review pr={pr} />
+      {pr.botApprovals.length > 0 && (
+        <span className="badge faint" title={`Bot approvals: ${pr.botApprovals.join(', ')}`}>
+          bot ✓
+        </span>
+      )}
       {pr.unresolvedThreads > 0 && (
         <a
           className={`badge ${newThreads ? 'warn strong' : 'warn'}`}

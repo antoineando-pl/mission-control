@@ -24,3 +24,6 @@ One line per version; details live in the topic files.
   "address all issues" to hand threads, conflicts and failing CI to the worktree's Claude), threads and checks folded;
   collectors may `git fetch`, and the app types a prompt into Claude on that click. → [UI](ui.md),
   [actions](actions.md), [data sources](data-sources.md), [overview](overview.md)
+- **v9** (2026-11-26): approval shown apart (filled "✓ approved" pill only when complete, dashed "needs approval"
+  otherwise) on rows, cards and the PR summary card; "address all issues" sends without confirmation and its prompt is
+  just the steps that apply. → [UI](ui.md), [actions](actions.md)

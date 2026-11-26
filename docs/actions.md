@@ -50,18 +50,20 @@ Right-click a row → Delete worktree…
 
 ## Address all issues (v8)
 
-- PR tab summary card, shown when the open PR has unresolved threads, conflicts or failing checks. Builds one prompt
-  (`shared/fixPrompt.ts`) listing only what applies: the unresolved threads to address, the conflicts to resolve
-  against `origin/<base>` (with the files when known), the failing checks (names and links) to investigate; then
-  "commit and push". One line, so no newline submits half of it.
+- PR tab summary card, shown when the open PR has unresolved threads, conflicts or failing checks. The prompt
+  (`shared/fixPrompt.ts`) is only the steps that apply, in this order: "Address the comments on the PR", "resolve
+  the merge conflicts", "investigate failing CI checks" (e.g. "Resolve the merge conflicts and investigate failing CI
+  checks"). Claude finds the threads, files and logs itself. Superseded (v9): v8's prompt also listed the PR URL,
+  the conflicting files and every failing check with its link, then "commit and push": too long to read at a glance.
 - **Where it goes**: the live Mission Control terminal hosting a Claude session in the worktree (most recently
   updated first). The prompt is sent as a bracketed paste, so no character is read as a shortcut, then Enter in a
   separate write 300 ms later (in the same write Claude Code takes it as part of the paste). If Claude is busy,
   Claude Code shows it as "Queued" and runs it when the turn ends (checked against Claude Code 2.1). Without such a
   terminal, a new `claude "<prompt>"` tab opens. When Claude only runs outside the app (herdr, iTerm), the button is
   disabled: the app can't type there, and a second session would share the worktree.
-- **Confirmation first**, showing the prompt and the target. Session files can't tell "waiting on a permission
-  question" from busy, and the Enter would pick the highlighted option there; the dialog says to answer it first.
+- **No confirmation** (v9): one click sends it. Superseded (v9): v8 confirmed first, showing the prompt and warning
+  about permission questions; it slowed down a quick action. The risk remains: session files can't tell "waiting on
+  a permission question" from busy, and there the Enter would pick the highlighted option.
 - Never clicked from a test: the smoke test only checks the button exists (it would send a real prompt in a real
   worktree).
 

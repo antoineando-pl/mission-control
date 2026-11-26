@@ -266,3 +266,37 @@
 .clickable {
   cursor: pointer;
 }
+
+/* Approval: the migration's bottleneck, so it reads apart from the prerequisite badges after it. Filled once
+   decided (fully approved, or changes requested); outlined while it still needs approval. */
+.approval {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.approval.approved {
+  background: var(--green);
+  color: var(--bg);
+}
+.approval.changes {
+  background: var(--red);
+  color: var(--bg);
+}
+.approval.pending {
+  color: var(--yellow);
+  border: 1px dashed var(--yellow);
+}
+.approval-partial {
+  font-weight: normal;
+  opacity: 0.8;
+}
+/* Between the approval pill and the prerequisites */
+.badge-sep {
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 2px;
+  background: var(--border);
+}

@@ -50,6 +50,12 @@ Sidebar with the worktree rows, and a panel with three tabs: **Claude | Files | 
     base, fetched for it ([data-sources.md](data-sources.md)). Buttons: "address all issues"
     ([actions.md](actions.md)) and the merge queue. The "Not queueable yet: …" line is gone: the badges already say
     it, and the disabled queue button's tooltip lists the reasons.
+  - **Approval apart** (v9): approval is the migration's bottleneck, while CI, conflicts and threads are quick to fix,
+    so it comes first, before a divider, as a pill (`shared/approval.ts`, `ApprovalPill`) on dashboard rows,
+    cards and the summary card: filled green "✓ approved" only once the approval is complete (review decision
+    APPROVED; one human approval when no review is required), filled red "✗ changes requested", else a dashed yellow
+    "needs approval" with the partial approvers or the number asked. Bot approvals stay a faint badge after the
+    divider.
   - **Folded below** (v8): unresolved threads (count and resolved count in the heading) and all checks, since they
     made the tab long when all you want is the status. They stay open across the 30 s refreshes. Comments and
   descriptions use GitHub's own sanitized HTML; links open in the browser. The viewer's pending (unsubmitted) review
