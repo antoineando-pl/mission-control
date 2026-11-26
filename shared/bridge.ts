@@ -1,0 +1,82 @@
+// API the Electron preload exposes to the UI as `window.mc`. Absent in browser mode.
+import type { TerminalInfo } from './ptyd-protocol.ts'
+import type { FileContent, FileEntry, FileVersion, MergeQueueEntry, PrDetail, RemovalPlan, RemovalResult, Snapshot } from './types.ts'
+
+export interface PtyEvent {
+  kind: 'snapshot' | 'data'
+  terminalId: string
+  data: string
+}
+
+export interface NewWorktree {
+  /** New branch name; with `pr`, only the expected name (the branch already exists) */
+  branch: string
+  /** Base branch; the default branch when empty. Not allowed with `pr` */
+  base?: string
+  /**
+   * Check out this PR's existing branch instead of creating one: `wt switch pr:N` (Worktrunk fetches the
+   * branch, or the PR ref for a fork); wt reports the real branch name
+   */
+  pr?: number
+  /** Directory name next to the main checkout, e.g. "jeancaisse.my-feature"; Worktrunk's path template when empty */
+  folder?: string
+}
+
+export type WorktreeMenuAction = 'open' | 'copy-path' | 'copy-branch' | 'delete'
+/** Right-click menu of an open PR without a worktree; copying and opening on GitHub happen in the menu itself */
+export type PrMenuAction = 'create-worktree'
+/** Right-click menu of a file in the Files tab */
+export type FileMenuAction = 'open-in-editor'
+
+export interface MissionControlBridge {
+  snapshot(): Promise<Snapshot>
+  refresh(): Promise<void>
+  pr: {
+    /** Full PR data for the PR tab (checks, reviews, threads, comments, merge queue) */
+    detail(number: number): Promise<PrDetail>
+    /** Adds the PR to the merge queue, only if its head is still `expectedHeadOid` */
+    enqueue(number: number, expectedHeadOid: string): Promise<MergeQueueEntry | null>
+    dequeue(number: number): Promise<void>
+    /** Native context menu for an open PR without a worktree; resolves with the chosen action */
+    contextMenu(number: number): Promise<PrMenuAction | null>
+  }
+  worktree: {
+    /** Runs `wt switch --create`, or `wt switch pr:N` for a PR (user and project hooks included); resolves
+     * with the new worktree path and its branch */
+    create(req: NewWorktree): Promise<{ path: string; branch: string }>
+    /** What deleting the worktree would destroy (for the confirmation) */
+    removalPlan(path: string): Promise<RemovalPlan>
+    /** Kills its terminals and processes, then `wt remove -D -f`; refused if its git state changed since `seen` */
+    remove(path: string, seen: RemovalPlan): Promise<RemovalResult>
+    /** Native context menu for a worktree row; resolves with the chosen action */
+    contextMenu(path: string): Promise<WorktreeMenuAction | null>
+  }
+  files: {
+    /** Entries of `dir` (relative to `root`, '' for the root), directories first. `root` must be an open
+     * worktree or another directory the app shows (terminal or session cwd). */
+    list(root: string, dir: string): Promise<FileEntry[]>
+    /** Contents of the file `path` (relative to `root`) for the viewer; `unchanged` if it still matches `known` */
+    read(root: string, path: string, known?: FileVersion): Promise<FileContent>
+    /** Opens the worktree in the configured editor (`MC_EDITOR`, default cursor) with the file `path` */
+    openInEditor(root: string, path: string): Promise<void>
+    /** Native context menu of a tree entry (reveal and copy happen in the menu); resolves with the chosen action */
+    contextMenu(root: string, path: string, isDir: boolean): Promise<FileMenuAction | null>
+  }
+  pty: {
+    /** Starts a login shell in `cwd`, optionally typing `command` (e.g. "claude") into it */
+    create(cwd: string, cols: number, rows: number, command?: string): Promise<TerminalInfo>
+    attach(terminalId: string): Promise<void>
+    detach(terminalId: string): Promise<void>
+    input(terminalId: string, data: string): void
+    resize(terminalId: string, cols: number, rows: number): void
+    kill(terminalId: string): Promise<void>
+    /** Subscribes to output of attached terminals; returns the unsubscribe function */
+    onEvent(listener: (e: PtyEvent) => void): () => void
+  }
+}
+
+declare global {
+  interface Window {
+    mc?: MissionControlBridge
+  }
+}

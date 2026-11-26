@@ -1,0 +1,140 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { checkStatus, mapPrDetail, sortChecks } from '../server/collectors/prDetail.ts'
+import { queueBlockers } from '../shared/merge.ts'
+import type { PrDetail } from '../shared/types.ts'
+
+// Synthetic GraphQL payload (no real data)
+const raw = (over: object = {}) => ({
+  id: 'PR_1', number: 7, title: 'Feature', url: 'https://github.com/o/r/pull/7', state: 'OPEN', isDraft: false,
+  bodyHTML: '<p>Hi</p>', createdAt: '2026-11-25T10:00:00Z', author: { login: 'me' },
+  baseRefName: 'main', headRefName: 'me/feat', headRefOid: 'abc123', additions: 3, deletions: 1, changedFiles: 2,
+  labels: { nodes: [{ name: 'frontend', color: 'ff0000' }] },
+  mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', reviewDecision: 'APPROVED',
+  isMergeQueueEnabled: true, mergeQueueEntry: null,
+  reviewRequests: { nodes: [{ requestedReviewer: { name: 'Team' } }] },
+  latestOpinionatedReviews: { nodes: [
+    { state: 'APPROVED', author: { __typename: 'User', login: 'alice' } },
+    { state: 'APPROVED', author: { __typename: 'User', login: 'pl-jeanclaude' } },
+  ] },
+  reviews: { nodes: [
+    { state: 'COMMENTED', submittedAt: '2026-11-25T11:00:00Z', url: 'u1', author: { login: 'pl-jeanclaude' }, bodyHTML: '<p>LGTM</p>' },
+    { state: 'APPROVED', submittedAt: '2026-11-25T12:00:00Z', url: 'u2', author: { login: 'alice' }, bodyHTML: '' },
+  ] },
+  reviewThreads: { nodes: [
+    { id: 't1', isResolved: false, isOutdated: false, path: 'a.ts', line: null, originalLine: 4,
+      comments: { nodes: [{ author: { login: 'bob' }, bodyHTML: '<p>nit</p>', createdAt: 'x', url: 'c1', diffHunk: '@@\n+x' }] } },
+  ] },
+  comments: { nodes: [{ author: null, bodyHTML: '<p>bot</p>', createdAt: 'y', url: 'c2' }] },
+  commits: { nodes: [{ commit: { statusCheckRollup: { state: 'FAILURE', contexts: { nodes: [
+    { __typename: 'CheckRun', name: 'lint', status: 'COMPLETED', conclusion: 'SUCCESS', detailsUrl: 'l', isRequired: false, checkSuite: { workflowRun: { workflow: { name: 'CI' } } } },
+    { __typename: 'CheckRun', name: 'tests', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 't', isRequired: true },
+  ] } } } }] },
+  ...over,
+})
+
+describe('checkStatus', () => {
+  it('maps check runs and status contexts', () => {
+    expect(checkStatus({ __typename: 'CheckRun', status: 'IN_PROGRESS' })).toBe('pending')
+    expect(checkStatus({ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'TIMED_OUT' })).toBe('failure')
+    expect(checkStatus({ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SKIPPED' })).toBe('skipped')
+    expect(checkStatus({ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'NEUTRAL' })).toBe('neutral')
+    expect(checkStatus({ __typename: 'StatusContext', state: 'ERROR' })).toBe('failure')
+    expect(checkStatus({ __typename: 'StatusContext', state: 'EXPECTED' })).toBe('pending')
+  })
+})
+
+describe('mapPrDetail', () => {
+  const extra = [{ __typename: 'StatusContext', context: 'deploy', state: 'PENDING', targetUrl: null, isRequired: false }]
+  const d = mapPrDetail(raw(), extra, ['pl-jeanclaude'], 99)
+
+  it('merges paginated checks and sorts failing, then pending, first', () => {
+    expect(d.checks.map((c) => `${c.status}:${c.name}`)).toEqual(['failure:tests', 'pending:deploy', 'success:lint'])
+    expect(d.checks[2]!.workflow).toBe('CI')
+    expect(d.checks[0]!.required).toBe(true)
+  })
+  it('separates bot reviews and keeps only review bodies with text', () => {
+    expect(d.reviews).toEqual([
+      { author: 'alice', state: 'APPROVED', isBot: false },
+      { author: 'pl-jeanclaude', state: 'APPROVED', isBot: true },
+    ])
+    expect(d.reviewBodies.map((r) => r.author)).toEqual(['pl-jeanclaude'])
+  })
+  it("leaves out the viewer's pending review, which has no date", () => {
+    const pending = { state: 'PENDING', submittedAt: null, createdAt: '2026-11-25T13:00:00Z', url: 'u3', author: { login: 'me' }, bodyHTML: '<p>draft</p>' }
+    const withPending = mapPrDetail(raw({ reviews: { nodes: [...raw().reviews.nodes, pending] } }), [], [], 99)
+    expect(withPending.reviewBodies.map((r) => r.author)).toEqual(['pl-jeanclaude'])
+    expect(withPending.reviewBodies.every((r) => typeof r.createdAt === 'string')).toBe(true)
+  })
+  it('maps threads with their code context, and ghost authors', () => {
+    expect(d.threads[0]).toMatchObject({ path: 'a.ts', line: 4, isResolved: false, diffHunk: '@@\n+x' })
+    expect(d.comments[0]!.author).toBe('ghost')
+    expect(d.requestedReviewers).toEqual(['Team'])
+    expect(d.mergeQueue).toEqual({ enabled: true, entry: null })
+  })
+})
+
+describe('sortChecks', () => {
+  it('puts required checks first within a status', () => {
+    const c = (name: string, required: boolean) => ({ name, workflow: null, status: 'failure' as const, required, url: null })
+    expect(sortChecks([c('b', false), c('a', true)]).map((x) => x.name)).toEqual(['a', 'b'])
+  })
+})
+
+describe('queueBlockers', () => {
+  const ok = mapPrDetail(raw({ commits: { nodes: [] } }), [], [], 0)
+  it('is empty for an approved, clean, open PR', () => {
+    expect(queueBlockers(ok)).toEqual([])
+  })
+  it('lists every reason the queue would refuse', () => {
+    const bad: PrDetail = {
+      ...ok,
+      isDraft: true,
+      mergeable: 'CONFLICTING',
+      reviewDecision: 'REVIEW_REQUIRED',
+      checks: [{ name: 'tests', workflow: null, status: 'failure', required: true, url: null }],
+    }
+    expect(queueBlockers(bad)).toEqual([
+      'PR is a draft',
+      'merge conflicts with the base branch',
+      'approval required',
+      'required checks failing: tests',
+    ])
+    expect(queueBlockers({ ...ok, mergeQueue: { enabled: true, entry: { position: 3, state: 'QUEUED', enqueuedAt: null, estimatedTimeToMerge: null } } })).toEqual(['already in the merge queue'])
+    expect(queueBlockers({ ...ok, mergeStateStatus: 'BLOCKED' })).toEqual(['blocked by branch protection'])
+  })
+})
+
+// The merge queue mutation must only ever be sent for the head the user saw, and only when queueable
+const gh = vi.hoisted(() => ({ calls: [] as { query: string; vars: object }[], pr: null as object | null }))
+vi.mock('../server/collectors/prs.ts', () => ({
+  ghGraphql: async (query: string, vars: object) => {
+    gh.calls.push({ query, vars })
+    if (query.includes('enqueuePullRequest')) return { enqueuePullRequest: { mergeQueueEntry: { position: 5, state: 'QUEUED' } } }
+    return { repository: { pullRequest: gh.pr } }
+  },
+}))
+
+describe('enqueuePr', async () => {
+  const { enqueuePr } = await import('../server/actions/pr.ts')
+  const config = { githubRepo: 'o/r', botReviewers: [] } as never
+  const mutations = () => gh.calls.filter((c) => c.query.includes('mutation'))
+  beforeEach(() => {
+    gh.calls = []
+  })
+
+  it('queues the PR at the expected head', async () => {
+    gh.pr = raw({ commits: { nodes: [] } })
+    expect(await enqueuePr(config, 7, 'abc123')).toEqual({ position: 5, state: 'QUEUED' })
+    expect(mutations().map((m) => m.vars)).toEqual([{ id: 'PR_1', head: 'abc123' }])
+  })
+  it('refuses when the branch moved since the user loaded it', async () => {
+    gh.pr = raw({ commits: { nodes: [] }, headRefOid: 'def456' })
+    await expect(enqueuePr(config, 7, 'abc123')).rejects.toThrow('new commits')
+    expect(mutations()).toEqual([])
+  })
+  it('refuses when the PR is not queueable', async () => {
+    gh.pr = raw({ commits: { nodes: [] }, isDraft: true })
+    await expect(enqueuePr(config, 7, 'abc123')).rejects.toThrow('draft')
+    expect(mutations()).toEqual([])
+  })
+})

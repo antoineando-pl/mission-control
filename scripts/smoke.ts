@@ -1,0 +1,246 @@
+// End-to-end check of the Electron app with an isolated terminal daemon (temp MC_HOME):
+//   1. open a worktree, start a shell from the UI, type a command
+//   1b. open its Files tab and expand a folder
+//   2. quit and relaunch the app: the terminal and its output must still be there
+//   3. start `claude` in a scratch folder and check its UI renders (no prompt is sent)
+//   3b. open a worktree that has a PR and check the PR tab loads (read-only: the queue button is never clicked)
+//   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check claude opens in it
+//   5. delete it from the context menu: the dialog lists uncommitted files and processes, then everything is gone
+// Screenshots go to the directory given as argument (default /tmp). Run `npm start` once first (builds).
+//
+// Usage: npm run smoke [-- <screenshot dir>]
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+import { PtydClient } from '../ptyd/client.ts'
+import { processesIn } from '../server/actions/removeWorktree.ts'
+import { socketPath } from '../ptyd/paths.ts'
+
+const shots = process.argv[2] ?? '/tmp'
+const home = mkdtempSync(join(tmpdir(), 'mc-smoke-'))
+const scratch = join(home, 'scratch')
+mkdirSync(scratch)
+const env = { ...process.env, MC_HOME: home } as Record<string, string>
+const WORKTREE = process.env.SMOKE_WORKTREE ?? 'chromatik'
+
+const step = (msg: string) => console.log(`• ${msg}`)
+
+const logs: string[] = []
+let current: Page | null = null
+
+async function launch(launchEnv = env): Promise<{ app: ElectronApplication; page: Page }> {
+  const app = await electron.launch({ args: ['.'], env: launchEnv })
+  app.process().stdout?.on('data', (d) => logs.push(`[main] ${d}`))
+  app.process().stderr?.on('data', (d) => logs.push(`[main] ${d}`))
+  const page = await app.firstWindow()
+  current = page
+  page.on('console', (m) => logs.push(`[ui ${m.type()}] ${m.text()}`))
+  page.on('pageerror', (e) => logs.push(`[ui error] ${e.message}`))
+  // No setViewportSize: its emulation desynchronizes the WebGL canvas from the real window's pixel ratio
+  page.on('dialog', (d) => void d.accept()) // "Kill …?" confirmations
+  await page.waitForSelector('ul.rows li', { timeout: 30_000 })
+  return { app, page }
+}
+
+const terminalText = (page: Page) =>
+  page.locator('.terminal-view').evaluate((el: HTMLElement & { mcText?: () => string }) => el.mcText?.() ?? '')
+
+async function waitForText(page: Page, text: string | RegExp, timeoutMs = 15_000) {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    const t = await terminalText(page).catch(() => '')
+    if (typeof text === 'string' ? t.includes(text) : text.test(t)) return t
+    if (Date.now() > deadline) throw new Error(`terminal never showed ${text}; it shows:\n${t}`)
+    await page.waitForTimeout(250)
+  }
+}
+
+let ok = false
+try {
+  step('launch')
+  let { app, page } = await launch()
+  await page.screenshot({ path: join(shots, 'mc-1-overview.png') })
+
+  step(`open ${WORKTREE} and start a shell`)
+  await page.locator('ul.rows li', { hasText: WORKTREE }).first().locator('.col-name').click()
+  await page.getByRole('button', { name: 'shell', exact: true }).click()
+  await page.waitForSelector('.terminal-view .xterm')
+  await page.waitForTimeout(1_500) // login shell startup
+  await page.locator('.terminal-view').click()
+  await page.keyboard.type('echo mc-smoke-$((6*7))')
+  await page.keyboard.press('Enter')
+  await waitForText(page, 'mc-smoke-42')
+  // Block mosaics (sextants) must be drawn by the renderer, not taken from the font (which lacks them)
+  await page.keyboard.type(`node ${join(import.meta.dirname, 'fixtures/sextants.mjs')}`)
+  await page.keyboard.press('Enter')
+  await waitForText(page, 'mosaic-done')
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: join(shots, 'mc-2-shell.png') })
+
+  step('Files tab: the worktree tree loads and a folder expands')
+  await page.locator('.view-tabs button', { hasText: 'Files' }).click()
+  const firstDir = page.locator('[role=tree] > li[aria-expanded] > button.dir:not(.ignored)').first()
+  await firstDir.waitFor({ timeout: 10_000 })
+  await firstDir.click()
+  await page.waitForSelector('[role=tree] > li[aria-expanded=true] [role=group] > li', { timeout: 10_000 })
+  await page.screenshot({ path: join(shots, 'mc-2b-files.png') })
+  await firstDir.click() // collapse again: the expansion is remembered across runs
+
+  step('Files tab: a file opens in the viewer, highlighted with line numbers')
+  const rootFiles = page.locator('[role=tree] > li > button.file:not(.ignored)')
+  const packageJson = rootFiles.filter({ hasText: /^package\.json$/ })
+  const codeFile = (await packageJson.count()) ? packageJson.first() : rootFiles.filter({ hasText: /\.(json|md|ts|js|ya?ml)$/ }).first()
+  await codeFile.waitFor({ timeout: 10_000 })
+  await codeFile.click()
+  await page.waitForSelector('.file-viewer .code .line', { timeout: 10_000 })
+  await page.waitForSelector('.file-viewer .code pre.shiki', { timeout: 10_000 })
+  await page.screenshot({ path: join(shots, 'mc-2c-file-viewer.png') })
+  await page.locator('.view-tabs button', { hasText: 'Claude' }).click()
+
+  step('quit and relaunch the app')
+  await app.close()
+  ;({ app, page } = await launch())
+  await page.locator('ul.rows li', { hasText: WORKTREE }).first().locator('.col-name').click()
+  await waitForText(page, 'mc-smoke-42')
+  step('terminal survived the restart with its output')
+  await page.locator('.terminal-view').click()
+  await page.keyboard.type('echo still-alive-$$')
+  await page.keyboard.press('Enter')
+  await waitForText(page, /still-alive-\d+/)
+  await page.screenshot({ path: join(shots, 'mc-3-after-restart.png') })
+  await page.getByRole('button', { name: 'kill' }).click()
+
+  step('PR tab of a worktree with an open PR')
+  // Wait for the PR list (first GitHub query takes ~10 s)
+  let withPr: string | null = null
+  for (let i = 0; i < 60 && !withPr; i++) {
+    withPr = await page.evaluate(async () => {
+      const snap = await window.mc!.snapshot()
+      return snap.rows.find((r) => r.pr && r.pr.unresolvedThreads > 0)?.worktree.name ?? snap.rows.find((r) => r.pr)?.worktree.name ?? null
+    })
+    if (!withPr) await page.waitForTimeout(1_000)
+  }
+  if (!withPr) throw new Error('no worktree with a PR')
+  await page.locator('.side-row', { hasText: withPr }).first().click()
+  await page.locator('.view-tabs button', { hasText: 'PR #' }).click()
+  await page.waitForSelector('.merge-box', { timeout: 30_000 })
+  await page.waitForSelector('.checks')
+  const queueButton = page.getByRole('button', { name: /add to merge queue|remove from queue/ })
+  if ((await queueButton.count()) !== 1) throw new Error('merge queue button missing')
+  await page.screenshot({ path: join(shots, 'mc-3b-pr.png') })
+  await page.getByRole('button', { name: '×' }).click()
+
+  step('card layout: cards on the dashboard, the sidebar list once a worktree is open')
+  await page.getByRole('group', { name: 'Layout' }).getByRole('button', { name: 'cards' }).click()
+  await page.waitForSelector('ul.rows.cards li')
+  await page.screenshot({ path: join(shots, 'mc-3c-cards.png') })
+  await page.locator('ul.rows.cards li', { hasText: WORKTREE }).first().locator('.col-name').click()
+  await page.waitForSelector('.side-row.selected')
+  await page.getByRole('button', { name: '×' }).click()
+  await page.waitForSelector('ul.rows.cards li') // the chosen layout comes back after closing
+  await page.getByRole('group', { name: 'Layout' }).getByRole('button', { name: 'list' }).click()
+
+  step('header stays at the top while the dashboard scrolls')
+  await page.mouse.wheel(0, 5_000)
+  await page.waitForTimeout(300)
+  const headerTop = await page.locator('main > header').evaluate((el) => el.getBoundingClientRect().top)
+  if (Math.abs(headerTop) > 1) throw new Error(`header scrolled away (top = ${headerTop})`)
+  await page.screenshot({ path: join(shots, 'mc-3d-scrolled.png') })
+
+  // Only the dialog is checked: creating it would check the PR out in the real repo
+  const orphanPr = page.locator('li.orphan-pr', { has: page.locator('.pr-link:not(.muted)') }).first()
+  if (await orphanPr.count()) {
+    step('"Create worktree…" in the menu of a PR without a worktree opens the dialog with its branch fixed')
+    // Native menus can't be clicked by Playwright: make the menu answer "create-worktree" in the main process
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('pr:contextMenu')
+      ipcMain.handle('pr:contextMenu', () => 'create-worktree')
+    })
+    await orphanPr.click({ button: 'right' })
+    await page.waitForSelector('.modal h2:text-matches("Worktree for PR #\\\\d+")')
+    if (!(await page.locator('.modal input[readonly]').count())) throw new Error('PR branch is editable')
+    await page.screenshot({ path: join(shots, 'mc-3e-pr-worktree.png') })
+    await page.getByRole('button', { name: 'cancel' }).click()
+  } else step('no open PR without a worktree: its context menu is not checked')
+  await page.mouse.wheel(0, -5_000)
+
+  step('start claude in a scratch folder')
+  await page.evaluate((cwd) => window.mc!.pty.create(cwd, 120, 40, 'claude'), scratch)
+  await page.waitForSelector('li.other-terminal', { timeout: 10_000 })
+  await page.locator('li.other-terminal').first().click()
+  // A new folder makes Claude Code ask for trust first; either screen proves it renders
+  await waitForText(page, /trust|Claude Code|Welcome/i, 30_000)
+  await page.waitForTimeout(1_000)
+  await page.screenshot({ path: join(shots, 'mc-4-claude.png') })
+  await page.getByRole('button', { name: 'kill' }).click()
+  await app.close()
+
+  step('create a worktree from the dialog (scratch repo)')
+  const repo = join(home, 'repo')
+  mkdirSync(repo)
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo })
+  execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo })
+  ;({ app, page } = await launch({ ...env, MC_REPO_PATH: repo }))
+  await page.getByRole('button', { name: '+ worktree' }).click()
+  await page.getByLabel('Branch').fill('me/fro-1-smoke')
+  if ((await page.getByLabel('Folder').inputValue()) !== 'repo.fro-1-smoke') throw new Error('folder not suggested from branch')
+  await page.getByLabel(/Run setup/).uncheck() // `wt setup` is a jeancaisse alias
+  await page.getByRole('button', { name: 'create' }).click()
+  await page.waitForSelector('.terminal-view .xterm', { timeout: 30_000 })
+  await waitForText(page, /trust|Claude Code|Welcome/i, 30_000)
+  await page.waitForSelector('.side-row.selected:has-text("fro-1-smoke")', { timeout: 15_000 })
+  const listed = execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' })
+  if (!listed.includes('repo.fro-1-smoke')) throw new Error(`worktree not created:\n${listed}`)
+  await page.screenshot({ path: join(shots, 'mc-5-new-worktree.png') })
+
+  step('delete it from the context menu')
+  const wtPath = join(home, 'repo.fro-1-smoke')
+  writeFileSync(join(wtPath, 'notes.md'), 'unsaved work\n')
+  // Native menus can't be clicked by Playwright: make the menu answer "delete" in the main process
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('wt:contextMenu')
+    ipcMain.handle('wt:contextMenu', () => 'delete')
+  })
+  await page.locator('.side-row', { hasText: 'fro-1-smoke' }).click({ button: 'right' })
+  await page.waitForSelector('.delete-dialog .file-list', { timeout: 15_000 })
+  const dialog = await page.locator('.delete-dialog').innerText()
+  if (!dialog.includes('notes.md')) throw new Error(`uncommitted file not listed:\n${dialog}`)
+  if (!/process(es)? running in it will be killed/.test(dialog)) throw new Error(`processes not listed:\n${dialog}`)
+  await page.screenshot({ path: join(shots, 'mc-6-delete-dialog.png') })
+  await page.locator('.delete-dialog').getByRole('button', { name: 'delete' }).click()
+  await page.waitForSelector('.notice', { timeout: 30_000 })
+  if (existsSync(wtPath)) throw new Error('worktree folder still exists')
+  if (execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' }).includes('fro-1-smoke'))
+    throw new Error('git still lists the worktree')
+  if (execFileSync('git', ['branch', '--list', 'me/fro-1-smoke'], { cwd: repo, encoding: 'utf8' }).trim())
+    throw new Error('branch was not deleted')
+  const strays = await processesIn(wtPath, [])
+  if (strays.length) throw new Error(`stray processes: ${JSON.stringify(strays)}`)
+  step('worktree, branch and its processes are gone')
+  await app.close()
+  ok = true
+  step(`passed; screenshots in ${shots}/mc-*.png`)
+} catch (e) {
+  console.error('smoke failed:', e)
+  // Set inside launch(): TypeScript's narrowing can't see that and types it as null here
+  const page = current as Page | null
+  if (page) {
+    await page.screenshot({ path: join(shots, 'mc-fail.png') }).catch(() => undefined)
+    console.error('page text:', (await page.locator('body').innerText().catch(() => '')).slice(0, 800))
+  }
+  console.error(logs.join('\n').slice(-3000))
+} finally {
+  // Stop the isolated daemon and everything it still hosts
+  try {
+    const client = await PtydClient.connect(socketPath(env))
+    const { pid } = await client.hello()
+    client.close()
+    process.kill(pid, 'SIGTERM')
+  } catch {
+    // daemon never started
+  }
+  rmSync(home, { recursive: true, force: true })
+  process.exit(ok ? 0 : 1)
+}

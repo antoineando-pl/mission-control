@@ -1,0 +1,121 @@
+import { useState, type MouseEvent } from 'react'
+import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
+import type { PullRequest, WorktreeRow as Row } from '../../shared/types.ts'
+import type { NewWorktreeForm, PrForWorktree } from '../components/NewWorktreeDialog.tsx'
+import { errorMessage, shellQuote } from '../lib/format.ts'
+import type { Selection } from '../lib/selection.ts'
+
+/**
+ * What the user does from the dashboard and the sidebar: opening a worktree's panel, starting and killing
+ * terminals, the native context menus and the dialogs they lead to. `reload` re-reads the snapshot after
+ * an action so the UI follows at once.
+ */
+export function useAppActions(reload: () => Promise<void>) {
+  const [selection, setSelection] = useState<Selection | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  // The "new worktree" dialog: closed (null), blank, or for an open PR without a worktree
+  const [creatingWorktree, setCreatingWorktree] = useState<{ pr?: PrForWorktree } | null>(null)
+  const [deleting, setDeleting] = useState<Row | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  /** Opens a worktree: its running claude terminal if any, else its first terminal, else the empty panel. */
+  const open = (row: Row) => {
+    const live = row.terminals.filter((t) => !t.exited)
+    const withClaude = live.find((t) => row.sessions.some((s) => s.terminalId === t.id))
+    setSelection({ path: row.worktree.path, view: 'claude', terminalId: (withClaude ?? live[0] ?? row.terminals[0])?.id ?? null })
+  }
+
+  /** Opens a directory's panel on one of its terminals (other sessions and terminals of the dashboard). */
+  const openTerminal = (path: string, terminalId: string | null) => setSelection({ path, view: 'claude', terminalId })
+
+  /** Right-click on a worktree row: native menu (open, copy, delete). */
+  const rowContextMenu = (row: Row) => async (e: MouseEvent) => {
+    if (!window.mc) return
+    e.preventDefault()
+    const action = await window.mc.worktree.contextMenu(row.worktree.path)
+    if (action === 'open') open(row)
+    if (action === 'delete') setDeleting(row)
+  }
+
+  /** Right-click on an open PR without a worktree: native menu (create a worktree for it, open, copy). */
+  const prContextMenu = (pr: PullRequest) => async (e: MouseEvent) => {
+    if (!window.mc) return
+    e.preventDefault()
+    const action = await window.mc.pr.contextMenu(pr.number)
+    if (action === 'create-worktree')
+      setCreatingWorktree({ pr: { number: pr.number, title: pr.title, headRefName: pr.headRefName } })
+  }
+
+  /** Runs a terminal action, showing its error in a banner instead of failing silently. */
+  const act = async (fn: () => Promise<void>) => {
+    try {
+      setActionError(null)
+      await fn()
+    } catch (e) {
+      setActionError(errorMessage(e))
+    }
+  }
+
+  const start = (path: string, command?: string) =>
+    act(async () => {
+      const info: TerminalInfo = await window.mc!.pty.create(path, 120, 40, command)
+      setSelection({ path, view: 'claude', terminalId: info.id })
+      await reload()
+    })
+
+  /**
+   * Creates the worktree, then opens it with a claude tab (with the prompt, if any) and a setup tab. Rejects
+   * if the worktree can't be created, for the dialog to show; a terminal failure goes to the banner.
+   */
+  const createWorktree = async (form: NewWorktreeForm) => {
+    const mc = window.mc!
+    const { path } = await mc.worktree.create({ branch: form.branch, base: form.base, folder: form.folder, pr: form.pr })
+    setCreatingWorktree(null)
+    await act(async () => {
+      const claude = await mc.pty.create(path, 120, 40, form.prompt.trim() ? `claude ${shellQuote(form.prompt.trim())}` : 'claude')
+      if (form.setup) await mc.pty.create(path, 120, 40, 'wt setup')
+      setSelection({ path, view: 'claude', terminalId: claude.id })
+      await reload()
+    })
+  }
+
+  /** After the delete dialog removed `row`: closes it (and its panel if open) and says what was stopped. */
+  const deleted = (row: Row, killed: number) => {
+    if (selection?.path === row.worktree.path) setSelection(null)
+    setDeleting(null)
+    setNotice(`Deleted ${row.worktree.name}${killed ? `, stopped ${killed} process${killed > 1 ? 'es' : ''}` : ''}`)
+    void reload()
+  }
+
+  const kill = (id: string) =>
+    act(async () => {
+      await window.mc!.pty.kill(id)
+      setSelection((s) => (s ? { ...s, terminalId: null } : s))
+      await reload()
+    })
+
+  return {
+    selection,
+    setSelection,
+    actionError,
+    dismissActionError: () => setActionError(null),
+    creatingWorktree,
+    /** Opens the blank "new worktree" dialog */
+    newWorktree: () => setCreatingWorktree({}),
+    cancelNewWorktree: () => setCreatingWorktree(null),
+    deleting,
+    cancelDelete: () => setDeleting(null),
+    notice,
+    dismissNotice: () => setNotice(null),
+    open,
+    openTerminal,
+    rowContextMenu,
+    prContextMenu,
+    start,
+    createWorktree,
+    deleted,
+    kill,
+  }
+}
+
+export type AppActions = ReturnType<typeof useAppActions>

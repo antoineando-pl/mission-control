@@ -1,0 +1,35 @@
+# Overview and stack
+
+What Mission Control is, why it is built this way, and the principles every change follows.
+
+## What it is
+
+Antoine's local work cockpit for `pennylane-hq/jeancaisse`, meant to replace herdr as the main work tool. An Electron
+app with one row per git worktree (live Claude Code sessions, PR state: CI, human vs bot approvals, unresolved threads,
+conflicts; git state), sorted by "needs me", and embedded terminals per worktree to run `claude` and shells. macOS
+only. Local only: nothing is sent anywhere except the `gh` calls the user already makes.
+
+## Stack
+
+- **Node 24 + TypeScript** run directly (type stripping, no server build), **React + Vite** UI, **Vitest**. Chosen
+  because it's boring, one command, React is familiar, and it's easy for an agent to drive and screenshot.
+- **Electron** (since v2): the built-in terminal tipped the balance. A localhost WebSocket that opens shells could be
+  reached by any web page open in the browser, whereas Electron talks to its window over IPC and opens no port. The
+  browser also keeps Cmd+W/T/L for itself. Electron had been deferred in v1 because it adds packaging and slows agent
+  iteration; the collectors are plain Node modules, so wrapping them was cheap.
+- **Browser mode** (`npm run web`, Hono on 127.0.0.1:4242) remains as a read-only dashboard without terminals.
+- **Not built on herdr**: herdr exposes what's needed (`terminal session observe`, `agent list` with blocked/done
+  states, `events.subscribe`), but the app is meant to replace it, and its protocol (v22) is private. herdr stayed an
+  investigation.
+
+## Principles
+
+- **Collectors are read-only**: local files, read-only git commands, GitHub queries. No `git fetch`, no writes to
+  `~/.claude`.
+- **Actions run only on an explicit click**, with a confirmation for destructive ones ([actions.md](actions.md)).
+  Superseded (v4): v1 was entirely read-only so it could be trusted first.
+- **A failing source never blanks the page**: it keeps its last good value and the UI shows its age.
+- **Claude Code's local files are internal and undocumented**: all parsing is isolated in `sessions.ts` /
+  `transcript.ts`, tolerant of missing fields, with tests.
+- **Test against scratch data**: an isolated daemon (`MC_HOME`) and a scratch repo (`MC_REPO_PATH`), never the user's
+  daemon or jeancaisse.

@@ -1,0 +1,99 @@
+import type {
+  Linear,
+  PullRequest,
+  Session,
+  Snapshot,
+  SourceName,
+  SourceStatus,
+  Worktree,
+  WorktreeGitStatus,
+  WorktreeRow,
+} from '../shared/types.ts'
+import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
+import type { PrData } from './collectors/prs.ts'
+import { isInside } from './lib/paths.ts'
+
+// Pure join of the collector outputs into what the UI renders. No I/O here, so it is easy to test.
+
+export interface SnapshotInput {
+  repo: Snapshot['repo']
+  linear: { workspace: string; pattern: RegExp }
+  worktrees: Worktree[]
+  gitStatus: Map<string, WorktreeGitStatus>
+  sessions: Session[]
+  prs: PrData
+  /** Mission Control terminals; null when unavailable (browser mode) */
+  terminals: TerminalInfo[] | null
+  sources: Record<SourceName, SourceStatus>
+  now: number
+}
+
+/** The worktree containing `cwd`, picking the deepest one (worktrees can be nested in the main checkout). */
+export function worktreeFor(cwd: string, worktrees: Worktree[]): Worktree | null {
+  let best: Worktree | null = null
+  for (const w of worktrees) {
+    if (isInside(cwd, w.path) && (!best || w.path.length > best.path.length)) best = w
+  }
+  return best
+}
+
+export function linearFor(texts: (string | null | undefined)[], workspace: string, pattern: RegExp): Linear | null {
+  for (const t of texts) {
+    const m = t?.match(pattern)
+    if (m) {
+      const id = `${m[1]!.toUpperCase()}-${m[2]}`
+      return { id, url: `https://linear.app/${workspace}/issue/${id}` }
+    }
+  }
+  return null
+}
+
+export function buildSnapshot(input: SnapshotInput): Snapshot {
+  const { worktrees, prs } = input
+  const terminals = input.terminals ?? []
+  // A Claude session belongs to a terminal when the terminal's shell is its parent process
+  const terminalByPid = new Map(terminals.filter((t) => !t.exited).map((t) => [t.pid, t.id]))
+  const sessions = input.sessions.map((s) => ({ ...s, terminalId: (s.ppid && terminalByPid.get(s.ppid)) || null }))
+  const terminalsByPath = new Map<string, TerminalInfo[]>()
+  const otherTerminals: TerminalInfo[] = []
+  for (const t of terminals) {
+    const w = worktreeFor(t.cwd, worktrees)
+    if (w) terminalsByPath.set(w.path, [...(terminalsByPath.get(w.path) ?? []), t])
+    else otherTerminals.push(t)
+  }
+  const openByBranch = new Map<string, PullRequest>(prs.open.map((p) => [p.headRefName, p]))
+  const sessionsByPath = new Map<string, Session[]>()
+  const otherSessions: Session[] = []
+  for (const s of sessions) {
+    const w = worktreeFor(s.cwd, worktrees)
+    if (w) sessionsByPath.set(w.path, [...(sessionsByPath.get(w.path) ?? []), s])
+    else otherSessions.push(s)
+  }
+
+  const branchesWithWorktree = new Set<string>()
+  const rows: WorktreeRow[] = worktrees.map((w) => {
+    if (w.branch) branchesWithWorktree.add(w.branch)
+    const latest = w.branch ? prs.byBranch.get(w.branch) : undefined
+    // Prefer the search result for open PRs; fall back to the branch lookup (covers PRs by others).
+    const pr = (w.branch && openByBranch.get(w.branch)) || (latest?.state === 'OPEN' ? latest : null)
+    const closedPr = !pr && latest && latest.state !== 'OPEN' ? latest : null
+    return {
+      worktree: { ...w, git: input.gitStatus.get(w.path) ?? null },
+      sessions: (sessionsByPath.get(w.path) ?? []).sort((a, b) => b.statusUpdatedAt - a.statusUpdatedAt),
+      pr,
+      closedPr,
+      linear: linearFor([w.branch, pr?.title, closedPr?.title], input.linear.workspace, input.linear.pattern),
+      terminals: (terminalsByPath.get(w.path) ?? []).sort((a, b) => a.createdAt - b.createdAt),
+    }
+  })
+
+  return {
+    generatedAt: input.now,
+    repo: input.repo,
+    rows,
+    orphanPrs: prs.open.filter((p) => !branchesWithWorktree.has(p.headRefName)),
+    otherSessions,
+    otherTerminals: input.terminals ? otherTerminals : null,
+    sources: input.sources,
+  }
+}

@@ -1,0 +1,44 @@
+import type { SourceName, SourceStatus } from '../../shared/types.ts'
+import { ago } from '../lib/format.ts'
+
+export const SOURCE_LABELS: Record<SourceName, string> = {
+  sessions: 'sessions',
+  worktrees: 'worktrees',
+  gitStatus: 'git status',
+  prs: 'GitHub',
+}
+
+/** Footer: when each source last refreshed, red when its last run failed. */
+export function Freshness({ sources, now }: { sources: Record<SourceName, SourceStatus>; now: number }) {
+  return (
+    <footer className="freshness">
+      {(Object.keys(SOURCE_LABELS) as SourceName[]).map((name) => {
+        const s = sources[name]
+        return (
+          <span key={name} className={s.error ? 'bad' : ''} title={s.error ?? undefined}>
+            {SOURCE_LABELS[name]}: {s.updatedAt ? `${ago(s.updatedAt, now)} ago` : s.running ? 'loading…' : 'never'}
+            {s.running && s.updatedAt ? ' ⟳' : ''}
+          </span>
+        )
+      })}
+    </footer>
+  )
+}
+
+/** Banner per failing source, saying how old the data on screen is. */
+export function SourceErrors({ sources, now }: { sources: Record<SourceName, SourceStatus>; now: number }) {
+  const failing = (Object.keys(SOURCE_LABELS) as SourceName[]).filter((n) => sources[n].error)
+  if (failing.length === 0) return null
+  return (
+    <div className="banner">
+      {failing.map((n) => (
+        <div key={n}>
+          ⚠ {SOURCE_LABELS[n]}: {sources[n].error}{' '}
+          <span className="muted">
+            — {sources[n].updatedAt ? `showing data from ${ago(sources[n].updatedAt, now)} ago` : 'no data yet'}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}

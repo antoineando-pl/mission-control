@@ -1,0 +1,22 @@
+# Changelog
+
+One line per version; details live in the topic files.
+
+- **v1** (2026-11-26): read-only browser dashboard: sessions, PRs, git state, "needs me" sorting. →
+  [overview](overview.md), [data sources](data-sources.md), [UI](ui.md)
+- **v2** (2026-11-26): Electron app with embedded terminals hosted by ptyd; herdr coexistence. →
+  [overview](overview.md), [terminals](terminals.md)
+- **v3** (2026-11-26): worktree creation, PR tab, merge queue. → [actions](actions.md), [UI](ui.md)
+- **v4** (2026-11-26): Claude / PR tabs, worktree deletion, WebGL rendering for block glyphs; actions supersede v1's
+  read-only rule. → [actions](actions.md), [terminals](terminals.md), [UI](ui.md)
+- **v5** (2026-11-26): Files tab (lazy explorer, gitignored entries dimmed); decisions moved from Notion to `docs/`,
+  backlog to the Notion issue list. → [UI](ui.md), [data sources](data-sources.md)
+- **v6** (2026-11-26): fixes from a full code review: deletion rechecks git state after stopping processes, lists
+  gitignored files and never reports a failed check as safe; `git status` no longer locks the index; UTF-8 kept whole
+  across socket reads; partial GitHub data and exact failing-check counts; launch variables kept out of terminals and
+  hooks; error boundary per tab; typecheck covers `ptyd/`, `electron/` and `scripts/`. → [actions](actions.md),
+  [data sources](data-sources.md), [terminals](terminals.md), [UI](ui.md)
+- **v7** (2026-11-26): card layout for the dashboard (list / cards toggle), sticky header, "Create worktree…" in the
+  context menu of an open PR without a worktree (`wt switch pr:N`), "open" and
+  "wt switch" row buttons removed. Files tab viewer (highlighted, read-only) and file context menu with "Open in
+  editor". → [UI](ui.md), [actions](actions.md)

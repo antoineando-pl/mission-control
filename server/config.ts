@@ -1,0 +1,37 @@
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+const home = homedir()
+
+// Single place for everything machine- or user-specific. Override with env vars.
+export const config = {
+  port: Number(process.env.PORT ?? 4242),
+  /** Main checkout of the repo whose worktrees are listed */
+  repoPath: process.env.MC_REPO_PATH ?? join(home, 'Documents/jeancaisse'),
+  /** owner/name on GitHub */
+  githubRepo: process.env.MC_GITHUB_REPO ?? 'pennylane-hq/jeancaisse',
+  linearWorkspace: 'pennylanefr',
+  /** Ticket key in branch names / PR titles, e.g. fro-1901 or [FRO-1901] */
+  linearKeyPattern: /\b(fro)-(\d+)\b/i,
+  /** Review authors counted as bots (in addition to GitHub Bot accounts) */
+  botReviewers: ['pl-jeanclaude'],
+  claudeDir: process.env.CLAUDE_CONFIG_DIR ?? join(home, '.claude'),
+  /**
+   * Editor CLI for "Open in editor" in the Files tab. A VS Code-family CLI (cursor, code, windsurf):
+   * `<editor> <worktree> -g <file>` opens the worktree's window with the file.
+   */
+  editor: process.env.MC_EDITOR ?? 'cursor',
+  /** Collector intervals in ms */
+  intervals: {
+    sessions: 3_000,
+    worktrees: 10_000,
+    gitStatus: 60_000,
+    prs: 90_000,
+  },
+  /** Parallel `git status` runs (each takes seconds on a large repo) */
+  gitStatusConcurrency: 3,
+  /** Bytes read from the end of each transcript */
+  transcriptTailBytes: 512 * 1024,
+}
+
+export type Config = typeof config

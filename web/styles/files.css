@@ -1,0 +1,166 @@
+/* Files tab: tree | viewer */
+.files-view {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+}
+.file-tree {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+}
+button.file-row.selected,
+button.file-row.selected:hover {
+  background: var(--bg-hover);
+  box-shadow: inset 2px 0 0 var(--purple);
+}
+.file-viewer-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.file-viewer-pane > .banner {
+  margin: 8px 10px 0;
+}
+.file-viewer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.file-viewer-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.file-viewer-path {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+/* A long path loses the end of its folders, never the file name */
+.file-viewer-path .dir {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-viewer-path .name {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.file-viewer > .banner {
+  margin: 8px 10px 0;
+}
+.file-viewer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.file-viewer-note {
+  padding: 16px;
+}
+.file-viewer-image {
+  padding: 16px;
+  /* Checkerboard behind transparent images */
+  background: repeating-conic-gradient(#1f2228 0 25%, #191b20 0 50%) 0 0 / 16px 16px;
+  min-height: 100%;
+}
+.file-viewer-image img {
+  max-width: 100%;
+  display: block;
+}
+/* Code: Shiki's markup (or the same, plain), line numbers from a CSS counter */
+.code pre {
+  margin: 0;
+  padding: 8px 0 40px;
+  background: transparent !important; /* Shiki sets the theme's background inline */
+  font: inherit;
+  line-height: 1.5;
+  tab-size: 2;
+  width: max-content;
+  min-width: 100%;
+}
+.code code {
+  counter-reset: line;
+}
+.code .line::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 5ch;
+  margin-right: 2ch;
+  padding-right: 1ch;
+  text-align: right;
+  color: var(--faint);
+  user-select: none;
+}
+.code pre.plain {
+  color: var(--text);
+}
+.file-tree-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.file-tree-toolbar > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-tree-toolbar button,
+.file-viewer-header button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.file-tree-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0 40px;
+}
+.file-list-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.file-row {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  padding-top: 1px;
+  padding-bottom: 1px;
+  padding-right: 10px;
+  color: var(--text);
+  white-space: nowrap;
+}
+button.file-row {
+  border: none;
+  border-radius: 0;
+  text-align: left;
+}
+button.file-row:hover {
+  background: var(--bg-hover);
+}
+.file-row.dir .file-name {
+  color: var(--branch);
+}
+.file-row.ignored,
+.file-row.ignored .file-name {
+  color: var(--faint);
+}
+.file-row .chevron {
+  display: inline-block;
+  width: 14px;
+  flex-shrink: 0;
+  color: var(--muted);
+}

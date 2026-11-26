@@ -1,0 +1,44 @@
+{
+  "name": "mission-control",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "vitest run",
+    "start": "node scripts/build-electron.ts && vite build && electron .",
+    "dev": "node scripts/dev.ts",
+    "typecheck": "tsc --noEmit",
+    "probe": "node scripts/probe.ts",
+    "postinstall": "node scripts/postinstall.ts",
+    "web": "vite build && node server/index.ts",
+    "ptyd": "node ptyd/index.ts",
+    "smoke": "node scripts/smoke.ts"
+  },
+  "type": "module",
+  "private": "true",
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@xterm/addon-fit": "0.12.0-beta.335",
+    "@xterm/addon-serialize": "^0.14.0",
+    "@xterm/addon-web-links": "0.13.0-beta.333",
+    "@xterm/addon-webgl": "0.20.0-beta.332",
+    "@xterm/headless": "^6.0.0",
+    "@xterm/xterm": "6.1.0-beta.339",
+    "hono": "^4.13.22",
+    "node-pty": "^1.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "shiki": "^4.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.5.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
+  },
+  "main": "dist-electron/main.cjs"
+}

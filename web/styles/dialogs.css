@@ -1,0 +1,120 @@
+/* Dialogs: new worktree, delete worktree */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.55);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  z-index: 10;
+}
+.modal {
+  width: min(640px, 92vw);
+  background: var(--bg-row);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.modal h2 {
+  margin: 0 0 4px;
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+}
+.modal-subtitle {
+  margin: -10px 0 0;
+  color: var(--muted);
+}
+.modal label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+}
+.modal label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.modal input:not([type='checkbox']),
+.modal textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 6px 8px;
+  resize: vertical;
+}
+.modal input:focus,
+.modal textarea:focus {
+  outline: none;
+  border-color: var(--muted);
+}
+.modal .hint {
+  font-size: 11px;
+  color: var(--faint);
+}
+.modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Delete worktree dialog */
+.delete-dialog {
+  width: min(760px, 94vw);
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.delete-dialog h3 {
+  font-size: 13px;
+  margin: 4px 0 6px;
+}
+.delete-dialog code {
+  color: var(--text);
+}
+.file-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 12px;
+}
+.file-list li {
+  display: flex;
+  gap: 10px;
+}
+.file-status {
+  flex: 0 0 82px;
+  color: var(--muted);
+}
+.status-untracked {
+  color: var(--green);
+}
+.status-modified,
+.status-renamed,
+.status-type-changed {
+  color: var(--orange);
+}
+.status-deleted,
+.status-conflict {
+  color: var(--red);
+}
+.file-path {
+  overflow-wrap: anywhere;
+}
+
+.ignored-files summary {
+  cursor: pointer;
+  margin: 10px 0 6px;
+}

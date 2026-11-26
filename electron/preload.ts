@@ -1,0 +1,41 @@
+// Runs sandboxed: the only bridge between the UI and Node. Keep it to thin IPC forwarding.
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type { MissionControlBridge, PtyEvent } from '../shared/bridge.ts'
+
+const bridge: MissionControlBridge = {
+  snapshot: () => ipcRenderer.invoke('mc:snapshot'),
+  refresh: () => ipcRenderer.invoke('mc:refresh'),
+  pr: {
+    detail: (n) => ipcRenderer.invoke('pr:detail', n),
+    enqueue: (n, head) => ipcRenderer.invoke('pr:enqueue', n, head),
+    dequeue: (n) => ipcRenderer.invoke('pr:dequeue', n),
+    contextMenu: (n) => ipcRenderer.invoke('pr:contextMenu', n),
+  },
+  worktree: {
+    create: (req) => ipcRenderer.invoke('wt:create', req),
+    removalPlan: (path) => ipcRenderer.invoke('wt:removalPlan', path),
+    remove: (path, seen) => ipcRenderer.invoke('wt:remove', path, seen),
+    contextMenu: (path) => ipcRenderer.invoke('wt:contextMenu', path),
+  },
+  files: {
+    list: (root, dir) => ipcRenderer.invoke('files:list', root, dir),
+    read: (root, path, known) => ipcRenderer.invoke('files:read', root, path, known),
+    openInEditor: (root, path) => ipcRenderer.invoke('files:openInEditor', root, path),
+    contextMenu: (root, path, isDir) => ipcRenderer.invoke('files:contextMenu', root, path, isDir),
+  },
+  pty: {
+    create: (cwd, cols, rows, command) => ipcRenderer.invoke('pty:create', cwd, cols, rows, command),
+    attach: (id) => ipcRenderer.invoke('pty:attach', id),
+    detach: (id) => ipcRenderer.invoke('pty:detach', id),
+    input: (id, data) => ipcRenderer.send('pty:input', id, data),
+    resize: (id, cols, rows) => ipcRenderer.send('pty:resize', id, cols, rows),
+    kill: (id) => ipcRenderer.invoke('pty:kill', id),
+    onEvent: (listener) => {
+      const handler = (_: IpcRendererEvent, e: PtyEvent) => listener(e)
+      ipcRenderer.on('pty:event', handler)
+      return () => ipcRenderer.off('pty:event', handler)
+    },
+  },
+}
+
+contextBridge.exposeInMainWorld('mc', bridge)

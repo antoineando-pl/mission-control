@@ -1,0 +1,180 @@
+# Mission Control
+
+Antoine's local work cockpit for `pennylane-hq/jeancaisse`, meant to replace herdr as the main work tool. An Electron app
+with one row per git worktree (live Claude Code sessions, PR state: CI, reviews, unresolved threads, conflicts; git
+state) and an embedded terminal per worktree to run `claude` and shells. macOS only. No hosting, no auth, nothing sent
+anywhere except the `gh` calls the user already makes.
+
+## Run and test
+
+```sh
+npm install        # also fixes node-pty's spawn-helper permissions (scripts/postinstall.ts)
+npm start          # builds and launches the Electron app
+npm run dev        # Electron + vite hot reload for web/ (restart it for electron/ or server/ changes)
+npm run web        # dashboard only, in a browser at http://127.0.0.1:4242 (no terminals)
+npm test           # vitest: unit tests + a ptyd integration test (real daemon in a temp dir)
+npm run typecheck  # tsc --noEmit
+npm run smoke      # end-to-end: drives the real app with Playwright, isolated daemon, screenshots in /tmp/mc-*.png
+npm run probe [sessions|worktrees|prs]   # raw collector output with timings: start here when data looks wrong
+npm run ptyd       # runs the terminal daemon in the foreground (debugging)
+```
+
+Check UI changes in the real app before calling them done: `npm run smoke` (builds are needed first: `npm start` or
+`node scripts/build-electron.ts && npx vite build`), or `npm run web` + `curl -s 127.0.0.1:4242/api/snapshot | jq`.
+
+Node 24 runs `server/`, `ptyd/` and `scripts/` TypeScript directly (type stripping): relative imports end in `.ts` and
+only erasable syntax is allowed (no `enum`, no `namespace`, no constructor parameter properties). `electron/` is bundled
+by esbuild (`scripts/build-electron.ts`) into `dist-electron/`.
+
+## Architecture
+
+```
+            ┌──────────── Electron app (restart freely) ─────────────┐
+            │ electron/main.ts  collectors (server/) + ptyd client   │
+            │ electron/preload.ts  window.mc bridge (shared/bridge)  │
+            │ web/  React UI: dashboard, sidebar, terminal panel     │
+            └───────────────┬────────────────────────────────────────┘
+                            │ Unix socket ~/.mission-control/ptyd.sock (NDJSON, shared/ptyd-protocol.ts)
+            ┌───────────────┴──────── ptyd (long-lived) ─────────────┐
+            │ ptyd/index.ts  one node-pty per terminal + headless    │
+            │ xterm mirror, so reattaching replays screen+scrollback │
+            └────────────────────────────────────────────────────────┘
+```
+
+The app starts ptyd when its socket does not answer (detached: it outlives the app). Quitting the app only detaches;
+terminals and the Claude sessions in them keep running.
+
+```
+shared/types.ts          Snapshot shape: the contract between collectors and UI. Start here.
+shared/attention.ts      "Needs me" rules + sorting. Pure, unit-tested.
+shared/ptyd-protocol.ts  Daemon wire protocol + PROTOCOL_VERSION.
+shared/bridge.ts         window.mc API (Electron only; undefined in browser mode).
+server/config.ts         Every user/machine-specific value (repo path, GitHub repo, bots, intervals).
+server/collectors/       One file per data source; parsing functions are exported and tested.
+  sessions.ts            ~/.claude/sessions/<pid>.json -> live sessions (PID + start-time check, parent PID)
+  transcript.ts          tail of ~/.claude/projects/<cwd>/<sessionId>.jsonl -> title, last prompt, recap, PR links
+  worktrees.ts           git worktree list (fast) + git status/rev-list per worktree (slow, background)
+  prs.ts                 one GraphQL query via `gh api graphql`
+  prDetail.ts            the PR tab's data, one PR on demand (`pr:detail`)
+  github.ts              GraphQL pieces prs.ts and prDetail.ts read the same way (failed states, bot authors)
+  files.ts               Files tab: one directory per call (readdir + `git check-ignore` to dim ignored entries)
+                         and file contents for the viewer (`files:list`, `files:read`), on demand over IPC,
+                         only for directories the UI shows
+server/sources.ts        Starts all collectors (Source<T>: periodic refresh, keeps last good value + error).
+server/snapshot.ts       Pure join of sources + terminals into rows. A Claude session belongs to a terminal when
+                         its parent PID is the terminal's shell.
+server/index.ts          Browser mode HTTP server (GET /api/snapshot).
+server/lib/              exec (`run`), Source, userEnv, paths (`isInside`).
+ptyd/                    Terminal daemon + its client (client.ts, used by Electron, tests and smoke).
+electron/main.ts         Window and startup; ptyd.ts keeps the daemon connection (reconnects, terminal list).
+electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty), registered in ipc/index.ts.
+electron/menu.ts         popupMenu: native context menus that resolve with the item picked (or null).
+web/                     React UI (Vite). App.tsx picks the layout; hooks/useSnapshot.ts polls the snapshot every
+                         3 s; hooks/useAppActions.ts holds what the user does (open, terminals, menus, dialogs).
+  components/            One component per file; Banner (⚠ errors), Modal (dialog backdrop), PrView + Pr*.tsx.
+  hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Files, PR tabs).
+  lib/                   format (ago, shortenHome, errorMessage…), selection (open panel), highlight (Shiki).
+  styles/<area>.css      base, dashboard, sidebar, terminal-panel, pr, files, dialogs: imported in this order by
+                         main.tsx, which matters (equal-specificity rules of different areas override each other).
+test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): never commit real company data.
+```
+
+## ptyd rules
+
+Restarting ptyd kills every terminal it hosts, including the user's running Claude sessions. So:
+
+- **Keep ptyd small and boring.** New features go in the app (electron/, web/, server/), not in the daemon. Only change
+  `ptyd/` or `shared/ptyd-protocol.ts` when the feature cannot work otherwise, and say so in the PR.
+- **Never kill or restart the user's daemon** (`~/.mission-control/ptyd.sock`) from a task. Test against an isolated
+  one: `MC_HOME=$(mktemp -d)` (the test suite and `npm run smoke` do this).
+- **Protocol changes stay backward compatible**, or bump `PROTOCOL_VERSION`: after an app update the running daemon is
+  still the old one until the user restarts it. The app warns on mismatch.
+- A daemon change only takes effect when the user restarts it (`kill $(pgrep -f 'ptyd/index.ts')`, then relaunch the
+  app). Tell them, and that their terminals will close.
+
+## How to add things
+
+**A new field or column**: add it to `shared/types.ts`, fill it in the collector (or in `server/snapshot.ts` if derived
+from several sources), render it in `web/components/WorktreeRow.tsx` (and `SidebarRow.tsx` if it matters next to a
+terminal), add a test next to the parser.
+
+**A new "needs me" rule**: add the reason to `REASONS` (position = priority) and `REASON_LABELS` in
+`shared/attention.ts`, detect it in `reasonsFor`, add a CSS `.attn-<reason>` border colour in
+`web/styles/dashboard.css`, test it in `test/attention.test.ts`.
+
+**A new data source**: `server/collectors/<name>.ts` with a pure parser + `collect<Name>(config)`, a `Source` in
+`server/sources.ts` with an interval in `config.intervals`, its name in `SourceName` (shows in the freshness footer and
+error banner), join it in `buildSnapshot`.
+
+**A new terminal action (or any IPC call)**: add it to `shared/bridge.ts`, forward it in `electron/preload.ts`, handle
+it in `electron/ipc/<area>.ts` (a native menu: `popupMenu` from `electron/menu.ts`). Only touch the daemon protocol if
+ptyd lacks the primitive (see ptyd rules).
+
+**UI pieces**: errors go in `<Banner>`, dialogs in `<Modal>`, periodic refreshes through `usePolling`, paths on screen
+through `shortenHome`; CSS in the `web/styles/` file of its area.
+
+## Rules
+
+- **Collectors are read-only.** They only read local files, run read-only git commands and query GitHub. No
+  `git fetch`, no writes to `~/.claude`, no PR mutations. Terminals are where the user acts; the app never types into a
+  terminal on its own except the command the user picked when starting it (e.g. `claude`).
+- **Actions live in `server/actions/` and run only on an explicit user click.** Today: opening a file in the editor
+  (`server/actions/editor.ts`, `MC_EDITOR`), creating a worktree (`wt switch --create --no-cd`, or
+  `wt switch pr:N --no-cd` for an open PR without a worktree; user and project hooks included). `wt` runs without
+  `HERDR_*` variables so the user's herdr post-start hook stays inactive,
+  and without `--yes`: an unapproved project hook fails with Worktrunk's message instead of being approved silently.
+  The new worktree opens with a `claude` tab (optional prompt) and a `wt setup` tab, like the herdr layout it replaces.
+- **Deleting a worktree** (`server/actions/removeWorktree.ts`, row context menu): the confirmation lists every
+  uncommitted file, commits on no remote, every process whose cwd is inside the worktree, and the gitignored files
+  (`-f` deletes them too). A git failure makes the plan fail; it never reads as "nothing to lose". After the kill,
+  the git state is reread and nothing is removed if it differs from what the user confirmed. On confirm the backend
+  rescans, closes the worktree's ptyd terminals, SIGTERMs then SIGKILLs those processes (never this app or ptyd), and
+  only then runs `wt remove <path> -D -f --foreground` (`-D` deletes the branch even if unmerged, `-f` removes the
+  files even if dirty). If a process survives, nothing is removed. `wt --reap` is not used: it spares processes with a
+  controlling terminal, i.e. exactly the Claude sessions that must not be left running. The main checkout can't be
+  deleted. Test it only in a scratch repo (`npm run smoke` does).
+- **Merge queue** (`server/actions/pr.ts`): adding a PR always passes `expectedHeadOid` = the commit shown in the
+  PR tab, and the backend re-reads the PR and checks `queueBlockers` (`shared/merge.ts`) before sending the
+  mutation, so neither a moved branch nor stale UI state can queue something the user didn't see. Never use `jump`.
+  Never click or call enqueue/dequeue on a real PR from a test: `test/pr-detail.test.ts` mocks `ghGraphql`, and the
+  smoke test only checks the button exists.
+- **Match worktrees by git's paths.** Other tools can report the same directory through a symlink (`wt` says
+  `/private/var/…` where git says `/var/…`); after creating a worktree, look it up by branch in the worktree list.
+- **Test actions against scratch data**: `MC_REPO_PATH=<scratch git repo>` points the whole app at another repo
+  (the smoke test creates worktrees that way), never at jeancaisse.
+- **Never run `claude --continue` in a worktree whose latest conversation still runs elsewhere** (herdr, iTerm): two
+  processes would write the same transcript. The UI hides that button when an outside session runs there.
+- **Claude Code's local files are internal and undocumented.** All knowledge of their format stays in `sessions.ts` /
+  `transcript.ts`; parsing must tolerate missing fields. Statuses seen: `idle`, `busy`, `shell` (non-idle = active).
+- **jeancaisse is huge.** `git status` takes ~3 s per worktree, `wt list` ~25 s, `gh pr list --author @me` returns
+  HTTP 502 (use the search-based GraphQL query in `prs.ts`). Keep slow work in background sources.
+- A failing source must never blank the page: `Source` keeps the last good value and the UI shows its age.
+- **Terminal rendering uses xterm.js 6.1 beta, pinned exactly** (`@xterm/xterm` and its `addon-*` in the UI): only
+  the beta's WebGL renderer draws Symbols for Legacy Computing (sextants, used by Claude Code mods' pixel art) as
+  custom glyphs; the 6.0 DOM renderer falls back to the font, which lacks them. Move to the stable 6.1 release when
+  it ships. ptyd keeps the stable `@xterm/headless` (it stores cells, it doesn't draw). With WebGL there is no DOM
+  text: end-to-end tests read the buffer through `.terminal-view`'s `mcText()`.
+- No `react-hook-form` here, so no `'use no memo'` directive.
+
+## Decisions, docs and backlog
+
+Decisions and their reasons live in [docs/](docs/README.md), one file per topic: open only the one you need.
+
+| File                    | For                                                        |
+| ----------------------- | ---------------------------------------------------------- |
+| `docs/overview.md`      | goal, stack, Electron vs browser, principles               |
+| `docs/data-sources.md`  | `server/collectors/`, joins, limits                         |
+| `docs/terminals.md`     | `ptyd/`, protocol, terminal rendering                       |
+| `docs/actions.md`       | `server/actions/`: worktree create/delete, merge queue      |
+| `docs/ui.md`            | `web/`: dashboard, "needs me", Claude / Files / PR tabs     |
+| `docs/changelog.md`     | one line per version                                       |
+
+**A change is not done until its docs are, in the same commit:**
+
+- A new or changed decision (what and why) is in its topic file, edited in place; a replaced one is marked
+  "Superseded (vN)" with the reason. If a CLAUDE.md rule above changed, update it too.
+- A user-visible change has its line in `docs/changelog.md`.
+- Its row in the Notion "Mission Control issue list" is set to Done with the PR link.
+
+Not-yet-built work and improvement ideas go in that issue list (data source
+`collection://4242276c-03bf-8033-bffb-000b2fd6e08f`, properties Name, Description, Status, PR), not in `docs/`.

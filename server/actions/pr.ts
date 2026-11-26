@@ -1,0 +1,40 @@
+import { queueBlockers } from '../../shared/merge.ts'
+import type { MergeQueueEntry } from '../../shared/types.ts'
+import { fetchPrDetail } from '../collectors/prDetail.ts'
+import { ghGraphql } from '../collectors/prs.ts'
+import type { Config } from '../config.ts'
+
+// Merge queue actions. They only run on an explicit user click (with a confirmation in the UI).
+
+const ENQUEUE = `mutation($id: ID!, $head: GitObjectID!) {
+  enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) {
+    mergeQueueEntry { position state enqueuedAt estimatedTimeToMerge }
+  }
+}`
+
+const DEQUEUE = `mutation($id: ID!) {
+  dequeuePullRequest(input: { id: $id }) { mergeQueueEntry { state } }
+}`
+
+/**
+ * Adds the PR to the merge queue. `expectedHeadOid` is the commit the user was looking at: GitHub
+ * refuses if the branch moved since, so a commit nobody reviewed on screen is never queued. The PR is
+ * re-read first so stale UI state can't queue a PR that became unmergeable.
+ */
+export async function enqueuePr(config: Config, number: number, expectedHeadOid: string): Promise<MergeQueueEntry | null> {
+  const pr = await fetchPrDetail(config, number)
+  if (pr.headRefOid !== expectedHeadOid)
+    throw new Error(`#${number} has new commits since you loaded it (${pr.headRefOid.slice(0, 8)}): reload and check again`)
+  const blockers = queueBlockers(pr)
+  if (blockers.length) throw new Error(`Can't queue #${number}: ${blockers.join('; ')}`)
+  const data = (await ghGraphql(ENQUEUE, { id: pr.id, head: expectedHeadOid })) as {
+    enqueuePullRequest?: { mergeQueueEntry?: MergeQueueEntry | null }
+  }
+  return data.enqueuePullRequest?.mergeQueueEntry ?? null
+}
+
+export async function dequeuePr(config: Config, number: number): Promise<void> {
+  const pr = await fetchPrDetail(config, number)
+  if (!pr.mergeQueue.entry) throw new Error(`#${number} is not in the merge queue`)
+  await ghGraphql(DEQUEUE, { id: pr.id })
+}
