@@ -1,19 +1,36 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { PrDetail } from '../../shared/types.ts'
 import { usePolling } from '../hooks/usePolling.ts'
 import { ago, errorMessage } from '../lib/format.ts'
 import { Banner } from './Banner.tsx'
 import { Checks } from './PrChecks.tsx'
 import { Comment, GhHtml, Thread } from './PrComments.tsx'
-import { MergeBox } from './PrMergeBox.tsx'
+import type { ClaudeTarget } from '../lib/selection.ts'
+import { PrSummary, type ConflictState } from './PrSummary.tsx'
 
 const REFRESH_MS = 30_000
 
-/** The PR tab: everything about one PR, refreshed while visible. Mounted per PR (`key`), so another PR starts fresh. */
-export function PrView({ number }: { number: number }) {
+/**
+ * The PR tab: everything about one PR, refreshed while visible. Mounted per PR (`key`), so another PR starts
+ * fresh. The summary card comes first; threads, checks and the rest are folded below it.
+ */
+export function PrView({
+  number,
+  claude,
+  claudeElsewhere,
+  onSendToClaude,
+}: {
+  number: number
+  claude: ClaudeTarget | null
+  claudeElsewhere: boolean
+  onSendToClaude: (prompt: string) => void
+}) {
   const [pr, setPr] = useState<PrDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [conflicts, setConflicts] = useState<ConflictState>({ data: null, loading: false, error: null })
+  // Bumped by the refresh button, so an explicit refresh also fetches the conflicts again
+  const [fetchCount, setFetchCount] = useState(0)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -28,6 +45,24 @@ export function PrView({ number }: { number: number }) {
   }, [number])
 
   usePolling(load, REFRESH_MS)
+
+  // GitHub only says that the PR conflicts: list the files by fetching and merging locally. Once per head and
+  // base (and per refresh click), not on every poll, since a fetch of a large repo is slow.
+  const conflicting = pr?.state === 'OPEN' && pr.mergeable === 'CONFLICTING'
+  const base = pr?.baseRefName
+  const head = pr?.headRefOid
+  useEffect(() => {
+    if (!conflicting || !base || !head) return
+    let cancelled = false
+    setConflicts((c) => ({ ...c, loading: true, error: null }))
+    window
+      .mc!.pr.conflicts(number, base, head)
+      .then((data) => !cancelled && setConflicts({ data, loading: false, error: null }))
+      .catch((e) => !cancelled && setConflicts((c) => ({ ...c, loading: false, error: errorMessage(e) })))
+    return () => {
+      cancelled = true
+    }
+  }, [number, conflicting, base, head, fetchCount])
 
   if (!pr) return <div className="pr-view muted">{error ? <div className="banner">{error}</div> : `Loading #${number}…`}</div>
 
@@ -59,7 +94,14 @@ export function PrView({ number }: { number: number }) {
         <span className="faint" title={new Date(pr.fetchedAt).toLocaleString()}>
           {loading ? 'refreshing…' : `${ago(pr.fetchedAt)} ago`}
         </span>
-        <button type="button" onClick={() => void load()} disabled={loading}>
+        <button
+          type="button"
+          onClick={() => {
+            void load()
+            setFetchCount((n) => n + 1)
+          }}
+          disabled={loading}
+        >
           refresh
         </button>
       </header>
@@ -69,25 +111,37 @@ export function PrView({ number }: { number: number }) {
         </Banner>
       )}
 
-      <MergeBox pr={pr} onChanged={load} />
+      <PrSummary
+        pr={pr}
+        conflicts={conflicts}
+        claude={claude}
+        claudeElsewhere={claudeElsewhere}
+        onSendToClaude={onSendToClaude}
+        onChanged={load}
+      />
 
-      <section className="pr-section">
-        <h3>
-          Unresolved threads <span className="muted">{open.length}</span>
-        </h3>
-        {open.length === 0 && <p className="faint">None.</p>}
-        {open.map((t) => (
-          <Thread key={t.id} t={t} />
-        ))}
-        {resolved.length > 0 && (
-          <details>
-            <summary className="muted">{resolved.length} resolved</summary>
-            {resolved.map((t) => (
-              <Thread key={t.id} t={t} />
-            ))}
-          </details>
-        )}
-      </section>
+      {/* Folded: the summary already counts them, and they make the tab long when all you want is the status */}
+      {pr.threads.length > 0 && (
+        <details className="pr-section pr-fold">
+          <summary>
+            <h3>
+              Unresolved threads <span className={open.length ? 'warn-text' : 'muted'}>{open.length}</span>
+              {resolved.length > 0 && <span className="faint"> · {resolved.length} resolved</span>}
+            </h3>
+          </summary>
+          {open.map((t) => (
+            <Thread key={t.id} t={t} />
+          ))}
+          {resolved.length > 0 && (
+            <details>
+              <summary className="muted">{resolved.length} resolved</summary>
+              {resolved.map((t) => (
+                <Thread key={t.id} t={t} />
+              ))}
+            </details>
+          )}
+        </details>
+      )}
 
       <Checks checks={pr.checks} />
 

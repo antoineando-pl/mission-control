@@ -56,6 +56,7 @@ server/collectors/       One file per data source; parsing functions are exporte
   worktrees.ts           git worktree list (fast) + git status/rev-list per worktree (slow, background)
   prs.ts                 one GraphQL query via `gh api graphql`
   prDetail.ts            the PR tab's data, one PR on demand (`pr:detail`)
+  conflicts.ts           files a conflicting PR conflicts on: fetch base + PR head, `git merge-tree` (`pr:conflicts`)
   github.ts              GraphQL pieces prs.ts and prDetail.ts read the same way (failed states, bot authors)
   files.ts               Files tab: one directory per call (readdir + `git check-ignore` to dim ignored entries)
                          and file contents for the viewer (`files:list`, `files:read`), on demand over IPC,
@@ -115,9 +116,12 @@ through `shortenHome`; CSS in the `web/styles/` file of its area.
 
 ## Rules
 
-- **Collectors are read-only.** They only read local files, run read-only git commands and query GitHub. No
-  `git fetch`, no writes to `~/.claude`, no PR mutations. Terminals are where the user acts; the app never types into a
-  terminal on its own except the command the user picked when starting it (e.g. `claude`).
+- **Collectors don't change anything the user works on.** They read local files, run git commands that leave
+  branches, index and worktrees alone, and query GitHub. No writes to `~/.claude`, no PR mutations. `git fetch` is
+  allowed (v8: the PR tab fetches the base branch and the PR head to list conflicting files); it only moves `origin/*`.
+- **The app types into a terminal only on an explicit user click**: the command picked when starting it (e.g.
+  `claude`), and the PR tab's "address all issues" prompt, pasted into the worktree's running Claude (queued if it
+  is busy) after a confirmation. Never on its own.
 - **Actions live in `server/actions/` and run only on an explicit user click.** Today: opening a file in the editor
   (`server/actions/editor.ts`, `MC_EDITOR`), creating a worktree (`wt switch --create --no-cd`, or
   `wt switch pr:N --no-cd` for an open PR without a worktree; user and project hooks included). `wt` runs without

@@ -9,6 +9,7 @@ const bridge: MissionControlBridge = {
     detail: (n) => ipcRenderer.invoke('pr:detail', n),
     enqueue: (n, head) => ipcRenderer.invoke('pr:enqueue', n, head),
     dequeue: (n) => ipcRenderer.invoke('pr:dequeue', n),
+    conflicts: (n, base, head) => ipcRenderer.invoke('pr:conflicts', n, base, head),
     contextMenu: (n) => ipcRenderer.invoke('pr:contextMenu', n),
   },
   worktree: {

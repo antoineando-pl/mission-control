@@ -43,7 +43,15 @@ Sidebar with the worktree rows, and a panel with three tabs: **Claude | Files | 
     worktree's window with the file. The viewer header has the same "open in editor" button.
 - **PR** (v3, only when the branch has one): loads on demand and refreshes every 30 s: status, reviews (bots shown
   apart), unresolved threads with their code context, all checks (about 140 per PR, paginated, failing and required
-  first), the conversation and the description, and the merge queue button ([actions.md](actions.md)). Comments and
+  first), the conversation and the description, and the merge queue button ([actions.md](actions.md)).
+  - **Summary card** (v8), for checking the status at a glance: badges (CI with the failing or pending count, review
+    decision, number of conflicting files, unresolved threads, queue entry), reviewers, then only when they apply the
+    failing checks (each opens its run in the browser; 8 shown, then "show more") and the files conflicting with the
+    base, fetched for it ([data-sources.md](data-sources.md)). Buttons: "address all issues"
+    ([actions.md](actions.md)) and the merge queue. The "Not queueable yet: …" line is gone: the badges already say
+    it, and the disabled queue button's tooltip lists the reasons.
+  - **Folded below** (v8): unresolved threads (count and resolved count in the heading) and all checks, since they
+    made the tab long when all you want is the status. They stay open across the 30 s refreshes. Comments and
   descriptions use GitHub's own sanitized HTML; links open in the browser. The viewer's pending (unsubmitted) review
   is left out.
 - Each tab renders inside an error boundary (v6): an unexpected payload shows an error with "retry" in that panel

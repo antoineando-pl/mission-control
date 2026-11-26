@@ -3,7 +3,8 @@
 //   1b. open its Files tab and expand a folder
 //   2. quit and relaunch the app: the terminal and its output must still be there
 //   3. start `claude` in a scratch folder and check its UI renders (no prompt is sent)
-//   3b. open a worktree that has a PR and check the PR tab loads (read-only: the queue button is never clicked)
+//   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
+//       all issues" is clicked; a conflicting PR does fetch origin to list its files)
 //   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check claude opens in it
 //   5. delete it from the context menu: the dialog lists uncommitted files and processes, then everything is gone
 // Screenshots go to the directory given as argument (default /tmp). Run `npm start` once first (builds).
@@ -125,11 +126,21 @@ try {
   if (!withPr) throw new Error('no worktree with a PR')
   await page.locator('.side-row', { hasText: withPr }).first().click()
   await page.locator('.view-tabs button', { hasText: 'PR #' }).click()
-  await page.waitForSelector('.merge-box', { timeout: 30_000 })
-  await page.waitForSelector('.checks')
+  await page.waitForSelector('.pr-summary', { timeout: 30_000 })
+  // Threads and checks are folded below the summary card
+  await page.locator('.pr-fold > summary', { hasText: 'Checks' }).waitFor()
   const queueButton = page.getByRole('button', { name: /add to merge queue|remove from queue/ })
   if ((await queueButton.count()) !== 1) throw new Error('merge queue button missing')
+  // Never clicked: it would send a real prompt to Claude in the user's worktree
+  const fixButton = await page.getByRole('button', { name: 'address all issues' }).count()
+  step(`summary card ${fixButton ? 'offers' : 'has no'} "address all issues"`)
   await page.screenshot({ path: join(shots, 'mc-3b-pr.png') })
+  const threads = page.locator('.pr-fold > summary', { hasText: 'Unresolved threads' })
+  if (await threads.count()) {
+    await threads.click()
+    await page.waitForSelector('.pr-fold[open] .pr-thread')
+    await page.screenshot({ path: join(shots, 'mc-3b-pr-threads.png') })
+  }
   await page.getByRole('button', { name: '×' }).click()
 
   step('card layout: cards on the dashboard, the sidebar list once a worktree is open')

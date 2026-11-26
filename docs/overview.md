@@ -24,8 +24,11 @@ only. Local only: nothing is sent anywhere except the `gh` calls the user alread
 
 ## Principles
 
-- **Collectors are read-only**: local files, read-only git commands, GitHub queries. No `git fetch`, no writes to
-  `~/.claude`.
+- **Collectors don't change what the user works on** (v8): local files, git commands that leave branches, index
+  and worktrees alone, GitHub queries. No writes to `~/.claude`. `git fetch` is allowed since v8 (the PR tab lists
+  conflicting files from freshly fetched refs): it only moves `origin/*`.
+  Superseded (v8): until v7 collectors were strictly read-only, no `git fetch`; that kept `origin/*` (and the
+  ahead/behind counts) under the user's control, but conflict files computed from stale refs would be wrong.
 - **Actions run only on an explicit click**, with a confirmation for destructive ones ([actions.md](actions.md)).
   Superseded (v4): v1 was entirely read-only so it could be trusted first.
 - **A failing source never blanks the page**: it keeps its last good value and the UI shows its age.

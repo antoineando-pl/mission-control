@@ -1,6 +1,7 @@
 import { hasFailedCi } from '../../shared/attention.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import type { PullRequest, Session } from '../../shared/types.ts'
+import type { ClaudeTarget } from '../lib/selection.ts'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { FilesView } from './FilesView.tsx'
 import { PrView } from './PrView.tsx'
@@ -20,11 +21,13 @@ export function TerminalPanel({
   terminals,
   pr,
   externalSessions,
+  claude,
   view,
   selectedId,
   onView,
   onSelect,
   onStart,
+  onSendToClaude,
   onKill,
   onClose,
 }: {
@@ -35,11 +38,15 @@ export function TerminalPanel({
   pr: PullRequest | null
   /** Claude sessions in this worktree that run outside its terminals (herdr, iTerm, a terminal opened elsewhere…) */
   externalSessions: Session[]
+  /** The terminal running Claude here, where the PR tab sends "address all issues" */
+  claude: ClaudeTarget | null
   view: PanelView
   selectedId: string | null
   onView: (view: PanelView) => void
   onSelect: (terminalId: string) => void
   onStart: (command?: string) => void
+  /** Types the prompt into `claude`, or starts a new claude tab with it */
+  onSendToClaude: (prompt: string) => void
   onKill: (terminalId: string) => void
   onClose: () => void
 }) {
@@ -80,7 +87,13 @@ export function TerminalPanel({
 
       <ErrorBoundary key={`${path}:${current}`}>
         {current === 'pr' && pr ? (
-          <PrView key={pr.number} number={pr.number} />
+          <PrView
+            key={pr.number}
+            number={pr.number}
+            claude={claude}
+            claudeElsewhere={externalSessions.length > 0}
+            onSendToClaude={onSendToClaude}
+          />
         ) : current === 'files' ? (
           <FilesView key={path} root={path} />
         ) : (

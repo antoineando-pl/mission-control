@@ -17,6 +17,19 @@ export interface Selection {
 export const sessionsElsewhere = (sessions: Session[], terminals: TerminalInfo[]) =>
   sessions.filter((s) => !s.terminalId || !terminals.some((t) => t.id === s.terminalId))
 
+/** Where "address all issues" sends its prompt: the live terminal running Claude here, most recently active first. */
+export interface ClaudeTarget {
+  terminalId: string
+  status: Session['status']
+}
+
+export function claudeTarget(sessions: Session[], terminals: TerminalInfo[]): ClaudeTarget | null {
+  const live = new Set(terminals.filter((t) => !t.exited).map((t) => t.id))
+  const hosted = sessions.filter((s) => s.terminalId && live.has(s.terminalId))
+  const s = hosted.sort((a, b) => b.statusUpdatedAt - a.statusUpdatedAt)[0]
+  return s ? { terminalId: s.terminalId!, status: s.status } : null
+}
+
 /** Name, terminals and outside sessions of the selected directory. */
 export function selectedTarget(snapshot: Snapshot, path: string) {
   const row = snapshot.rows.find((r) => r.worktree.path === path)
@@ -27,6 +40,7 @@ export function selectedTarget(snapshot: Snapshot, path: string) {
       terminals: row.terminals,
       pr: row.pr ?? row.closedPr,
       externalSessions: sessionsElsewhere(row.sessions, row.terminals),
+      claude: claudeTarget(row.sessions, row.terminals),
     }
   const terminals = (snapshot.otherTerminals ?? []).filter((t) => t.cwd === path)
   const name = path.split('/').pop() ?? path
@@ -35,6 +49,8 @@ export function selectedTarget(snapshot: Snapshot, path: string) {
     name,
     terminals,
     pr: null,
+    // No PR outside the repo's worktrees, so nothing to send
+    claude: null,
     externalSessions: sessionsElsewhere(
       snapshot.otherSessions.filter((s) => s.cwd === path),
       terminals,

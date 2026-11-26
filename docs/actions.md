@@ -5,7 +5,8 @@ Everything the app does to the outside world, and the safety rules around it.
 ## Principle
 
 Actions live in `server/actions/` and run only on an explicit user click, with a confirmation for destructive ones.
-The app never types into a terminal on its own except the command the user picked when starting it.
+The app types into a terminal only on an explicit click: the command the user picked when starting it, and (v8) the
+"address all issues" prompt. Never on its own.
 
 ## New worktree (v3)
 
@@ -46,6 +47,23 @@ Right-click a row → Delete worktree…
   uncommitted changes (in Worktrunk `-D` alone doesn't).
 - **No `--reap`**: Worktrunk's flag spares processes attached to a terminal, which is exactly the Claude sessions.
 - **Limits**: the main checkout can't be deleted. Tested only in a scratch repo.
+
+## Address all issues (v8)
+
+- PR tab summary card, shown when the open PR has unresolved threads, conflicts or failing checks. Builds one prompt
+  (`shared/fixPrompt.ts`) listing only what applies: the unresolved threads to address, the conflicts to resolve
+  against `origin/<base>` (with the files when known), the failing checks (names and links) to investigate; then
+  "commit and push". One line, so no newline submits half of it.
+- **Where it goes**: the live Mission Control terminal hosting a Claude session in the worktree (most recently
+  updated first). The prompt is sent as a bracketed paste, so no character is read as a shortcut, then Enter in a
+  separate write 300 ms later (in the same write Claude Code takes it as part of the paste). If Claude is busy,
+  Claude Code shows it as "Queued" and runs it when the turn ends (checked against Claude Code 2.1). Without such a
+  terminal, a new `claude "<prompt>"` tab opens. When Claude only runs outside the app (herdr, iTerm), the button is
+  disabled: the app can't type there, and a second session would share the worktree.
+- **Confirmation first**, showing the prompt and the target. Session files can't tell "waiting on a permission
+  question" from busy, and the Enter would pick the highlighted option there; the dialog says to answer it first.
+- Never clicked from a test: the smoke test only checks the button exists (it would send a real prompt in a real
+  worktree).
 
 ## Merge queue (v3)
 

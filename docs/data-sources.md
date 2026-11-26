@@ -18,6 +18,13 @@ Where each piece of data comes from, how it is joined, and the known limits.
 - After creating or removing a worktree, the list is re-read with a run that starts after the change (v6): joining
   a run already in flight returned the old list.
 - **PR detail** (PR tab): loaded on demand, see [ui.md](ui.md).
+- **Conflicting files** (PR tab, v8): GitHub only says a PR conflicts. When it does, `pr:conflicts` runs
+  `git fetch --no-tags --no-write-fetch-head origin <base> refs/pull/N/head` in the main checkout (`origin/<base>`
+  moves; the PR ref, which also covers forks, writes no ref), then
+  `git merge-tree --write-tree --name-only -z origin/<base> <head oid>`: an in-memory merge, no worktree or index
+  touched. Once per head and base commit and per refresh click, not on every 30 s poll: the fetch takes ~15 s on
+  jeancaisse (merge-tree ~20 ms). Concurrent asks share one fetch. `GIT_TERMINAL_PROMPT=0` so a credential prompt
+  fails instead of hanging.
 - **Directory listings** (Files tab, v5): one directory per call over IPC (`files:list`), `readdir` +
   `git check-ignore --stdin -z` to flag ignored entries. No recursive walk: jeancaisse is far too big (root ≈ 0.2 s, a
   subfolder ≈ 40 ms). Only for directories the UI shows (worktrees, cwds of terminals and outside sessions); paths

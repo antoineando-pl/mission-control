@@ -206,6 +206,17 @@ export interface PrDetail {
   fetchedAt: number
 }
 
+/** Files that conflict between the PR head and its base, computed locally right after fetching both */
+export interface PrConflicts {
+  /** origin/<base> the head was merged with */
+  base: string
+  /** The PR head commit checked (PrDetail.headRefOid at the time) */
+  headOid: string
+  files: string[]
+  /** ms since epoch of the fetch */
+  fetchedAt: number
+}
+
 // ---- Worktree removal ----
 
 export interface ProcessRef {

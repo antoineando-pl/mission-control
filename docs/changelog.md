@@ -20,3 +20,7 @@ One line per version; details live in the topic files.
   context menu of an open PR without a worktree (`wt switch pr:N`), "open" and
   "wt switch" row buttons removed. Files tab viewer (highlighted, read-only) and file context menu with "Open in
   editor". → [UI](ui.md), [actions](actions.md)
+- **v8** (2026-11-26): PR tab summary card (failing checks with links, conflicting files from a fresh fetch,
+  "address all issues" to hand threads, conflicts and failing CI to the worktree's Claude), threads and checks folded;
+  collectors may `git fetch`, and the app types a prompt into Claude on that click. → [UI](ui.md),
+  [actions](actions.md), [data sources](data-sources.md), [overview](overview.md)

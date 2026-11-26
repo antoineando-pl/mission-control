@@ -64,6 +64,26 @@ export function useAppActions(reload: () => Promise<void>) {
     })
 
   /**
+   * Hands `prompt` to Claude in this worktree, on the user's click: typed into `terminalId` (the terminal
+   * running Claude; while it works, Claude Code queues it for when it finishes) or, without one, a new
+   * `claude` tab started with it. Then shows that terminal.
+   */
+  const sendToClaude = (path: string, terminalId: string | null, prompt: string) =>
+    act(async () => {
+      const mc = window.mc!
+      if (!terminalId) {
+        await start(path, `claude ${shellQuote(prompt)}`)
+        return
+      }
+      // A bracketed paste, so no character is read as a shortcut ("?", "!", "/" at the start…), then Enter on
+      // its own: in the same write, Claude Code would take the Enter as part of the pasted text
+      mc.pty.input(terminalId, `\x1b[200~${prompt}\x1b[201~`)
+      await new Promise((r) => setTimeout(r, 300))
+      mc.pty.input(terminalId, '\r')
+      setSelection({ path, view: 'claude', terminalId })
+    })
+
+  /**
    * Creates the worktree, then opens it with a claude tab (with the prompt, if any) and a setup tab. Rejects
    * if the worktree can't be created, for the dialog to show; a terminal failure goes to the banner.
    */
@@ -112,6 +132,7 @@ export function useAppActions(reload: () => Promise<void>) {
     rowContextMenu,
     prContextMenu,
     start,
+    sendToClaude,
     createWorktree,
     deleted,
     kill,

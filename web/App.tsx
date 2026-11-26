@@ -96,11 +96,13 @@ export function App() {
           terminals={target.terminals}
           pr={target.pr}
           externalSessions={target.externalSessions}
+          claude={target.claude}
           view={selection.view}
           selectedId={selection.terminalId}
           onView={(view) => setSelection({ ...selection, view })}
           onSelect={(id) => setSelection({ ...selection, view: 'claude', terminalId: id })}
           onStart={(command) => void actions.start(selection.path, command)}
+          onSendToClaude={(prompt) => void actions.sendToClaude(selection.path, target.claude?.terminalId ?? null, prompt)}
           onKill={(id) => void actions.kill(id)}
           onClose={() => setSelection(null)}
         />

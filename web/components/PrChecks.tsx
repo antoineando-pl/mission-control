@@ -19,22 +19,27 @@ function CheckRow({ c }: { c: PrCheck }) {
   )
 }
 
-/** Failing and pending checks in full; the others folded. */
+/**
+ * Every check, folded: the summary card already lists the failing ones. Open, failing and pending come first,
+ * then the others folded again.
+ */
 export function Checks({ checks }: { checks: PrCheck[] }) {
   const failing = checks.filter((c) => c.status === 'failure')
   const pending = checks.filter((c) => c.status === 'pending')
   const rest = checks.filter((c) => c.status !== 'failure' && c.status !== 'pending')
   const passed = rest.filter((c) => c.status === 'success').length
   return (
-    <section className="pr-section">
-      <h3>
-        Checks{' '}
-        <span className="muted">
-          {failing.length > 0 && <span className="bad">{failing.length} failing · </span>}
-          {pending.length > 0 && <span className="warn-text">{pending.length} pending · </span>}
-          {passed} passed · {rest.length - passed} skipped/neutral
-        </span>
-      </h3>
+    <details className="pr-section pr-fold">
+      <summary>
+        <h3>
+          Checks{' '}
+          <span className="muted">
+            {failing.length > 0 && <span className="bad">{failing.length} failing · </span>}
+            {pending.length > 0 && <span className="warn-text">{pending.length} pending · </span>}
+            {passed} passed · {rest.length - passed} skipped/neutral
+          </span>
+        </h3>
+      </summary>
       <ul className="checks">
         {[...failing, ...pending].map((c, i) => (
           <CheckRow key={i} c={c} />
@@ -50,6 +55,6 @@ export function Checks({ checks }: { checks: PrCheck[] }) {
           </ul>
         </details>
       )}
-    </section>
+    </details>
   )
 }

@@ -1,6 +1,6 @@
 // API the Electron preload exposes to the UI as `window.mc`. Absent in browser mode.
 import type { TerminalInfo } from './ptyd-protocol.ts'
-import type { FileContent, FileEntry, FileVersion, MergeQueueEntry, PrDetail, RemovalPlan, RemovalResult, Snapshot } from './types.ts'
+import type { FileContent, FileEntry, FileVersion, MergeQueueEntry, PrConflicts, PrDetail, RemovalPlan, RemovalResult, Snapshot } from './types.ts'
 
 export interface PtyEvent {
   kind: 'snapshot' | 'data'
@@ -37,6 +37,8 @@ export interface MissionControlBridge {
     /** Adds the PR to the merge queue, only if its head is still `expectedHeadOid` */
     enqueue(number: number, expectedHeadOid: string): Promise<MergeQueueEntry | null>
     dequeue(number: number): Promise<void>
+    /** Fetches the base branch and the PR head, then lists the files they conflict on (`git merge-tree`) */
+    conflicts(number: number, base: string, headOid: string): Promise<PrConflicts>
     /** Native context menu for an open PR without a worktree; resolves with the chosen action */
     contextMenu(number: number): Promise<PrMenuAction | null>
   }

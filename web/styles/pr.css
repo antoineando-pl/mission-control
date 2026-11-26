@@ -42,27 +42,78 @@
 .pr-section > h3 {
   display: block;
 }
-.merge-box {
+/* Summary card: status, what blocks the PR, actions */
+.pr-summary {
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 10px 12px;
+  background: var(--bg-row);
 }
-.merge-status,
+.summary-status,
 .reviewers {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
+.summary-status .badge {
+  font-size: 13px;
+  padding: 1px 8px;
+}
 .reviewers {
   margin-top: 8px;
 }
-.blockers {
-  margin-top: 6px;
-  font-size: 12px;
+.reviewers:empty {
+  display: none;
 }
-.merge-box .banner {
+.pr-summary .banner {
   margin: 8px 0 0;
+}
+.summary-block {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.summary-block h4 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: normal;
+  color: var(--muted);
+}
+.summary-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.summary-list li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 1px 0;
+}
+.summary-list .path {
+  color: var(--branch);
+}
+.failed-check {
+  color: var(--text);
+  text-decoration: none;
+}
+.failed-check:hover {
+  text-decoration: underline;
+}
+button.link {
+  border: none;
+  padding: 0;
+  margin-top: 2px;
+  color: var(--cyan);
+}
+button.link:hover {
+  background: none;
+  text-decoration: underline;
+}
+/* Folded sections (threads, checks): the heading is the toggle */
+.pr-fold > summary {
+  margin: 0 0 8px;
 }
 .checks {
   list-style: none;
