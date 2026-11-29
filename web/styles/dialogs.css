@@ -2,7 +2,7 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgb(0 0 0 / 0.55);
+  background: rgb(15 20 30 / 0.32);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -13,8 +13,9 @@
   width: min(640px, 92vw);
   background: var(--bg-row);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 18px 20px;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(31 35 40 / 0.18);
+  padding: 20px 22px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -24,7 +25,8 @@
   color: var(--text);
   text-transform: none;
   letter-spacing: 0;
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 600;
 }
 .modal-subtitle {
   margin: -10px 0 0;
@@ -45,16 +47,17 @@
 .modal textarea {
   font: inherit;
   color: var(--text);
-  background: var(--bg);
+  background: var(--bg-row);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 6px 8px;
   resize: vertical;
 }
 .modal input:focus,
 .modal textarea:focus {
   outline: none;
-  border-color: var(--muted);
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgb(9 105 218 / 0.15);
 }
 .modal .hint {
   font-size: 11px;

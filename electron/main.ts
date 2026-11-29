@@ -16,7 +16,7 @@ function createWindow() {
     width: 1600,
     height: 1000,
     title: 'Mission Control',
-    backgroundColor: '#15171c',
+    backgroundColor: '#f6f7f9',
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       contextIsolation: true,

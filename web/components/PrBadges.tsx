@@ -1,3 +1,4 @@
+import { capitalize } from '../lib/format.ts'
 import { hasFailedCi, isReady } from '../../shared/attention.ts'
 import { approvalOf } from '../../shared/approval.ts'
 import type { PullRequest } from '../../shared/types.ts'
@@ -27,9 +28,9 @@ function Ci({ pr }: { pr: PullRequest }) {
 }
 
 function Merge({ pr }: { pr: PullRequest }) {
-  if (isReady(pr)) return <span className="badge good strong">ready</span>
-  if (pr.mergeStateStatus === 'DIRTY') return <span className="badge bad">conflicts</span>
-  if (pr.mergeStateStatus === 'BEHIND') return <span className="badge warn">behind</span>
+  if (isReady(pr)) return <span className="badge good strong">Ready</span>
+  if (pr.mergeStateStatus === 'DIRTY') return <span className="badge bad">Conflicts</span>
+  if (pr.mergeStateStatus === 'BEHIND') return <span className="badge warn">Behind</span>
   return null
 }
 
@@ -45,11 +46,11 @@ export function PrBadges({ pr, newThreads }: { pr: PullRequest; newThreads: bool
         requested={pr.requestedReviewers}
       />
       <span className="badge-sep" />
-      {pr.isDraft && <span className="badge faint">draft</span>}
+      {pr.isDraft && <span className="badge faint">Draft</span>}
       <Ci pr={pr} />
       {pr.botApprovals.length > 0 && (
         <span className="badge faint" title={`Bot approvals: ${pr.botApprovals.join(', ')}`}>
-          bot ✓
+          Bot ✓
         </span>
       )}
       {pr.unresolvedThreads > 0 && (
@@ -75,7 +76,7 @@ export function ClosedPr({ pr }: { pr: PullRequest }) {
         #{pr.number}
       </a>
       <span className="badge closed" title="No open PR for this branch: the worktree can probably be removed">
-        {pr.state.toLowerCase()} → cleanup
+        {capitalize(pr.state.toLowerCase())} → cleanup
       </span>
     </div>
   )

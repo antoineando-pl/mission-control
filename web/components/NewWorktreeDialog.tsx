@@ -161,10 +161,10 @@ export function NewWorktreeDialog({
           </span>
           <div className="spacer" />
           <button type="button" onClick={onCancel} disabled={busy}>
-            cancel
+            Cancel
           </button>
           <button type="submit" className="primary" disabled={!canCreate}>
-            {busy ? 'creating…' : 'create'}
+            {busy ? 'Creating…' : 'Create'}
           </button>
         </div>
       </form>

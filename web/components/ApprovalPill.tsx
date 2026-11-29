@@ -10,13 +10,13 @@ export function ApprovalPill({ approval, requested }: { approval: Approval; requ
   if (state === 'approved')
     return (
       <span className="approval approved" title={`Approved${approvers.length ? ` by ${approvers.join(', ')}` : ''}${asked}`}>
-        ✓ approved
+        ✓ Approved
       </span>
     )
   if (state === 'changes-requested')
     return (
       <span className="approval changes" title={`Changes requested by ${changesRequestedBy.join(', ') || 'a reviewer'}${asked}`}>
-        ✗ changes requested
+        ✗ Changes requested
       </span>
     )
   return (
@@ -24,7 +24,7 @@ export function ApprovalPill({ approval, requested }: { approval: Approval; requ
       className="approval pending"
       title={`${approvers.length ? `Approved by ${approvers.join(', ')}, not enough yet` : 'No human approval yet'}${asked}`}
     >
-      needs approval
+      Needs approval
       {approvers.length > 0 && <span className="approval-partial"> · ✓ {approvers.length === 1 ? approvers[0] : approvers.length}</span>}
       {approvers.length === 0 && requested.length > 0 && <span className="approval-partial"> · {requested.length} asked</span>}
     </span>

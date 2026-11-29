@@ -1,5 +1,5 @@
 import type { Session } from '../../shared/types.ts'
-import { ago } from '../lib/format.ts'
+import { ago, capitalize } from '../lib/format.ts'
 
 /** One live Claude session: state, title, and Claude's recap (or the last prompt). */
 export function SessionInfo({ session, now }: { session: Session; now: number }) {
@@ -9,7 +9,7 @@ export function SessionInfo({ session, now }: { session: Session; now: number })
   return (
     <div className="session">
       <div className="session-head">
-        <span className={`state state-${session.status}`}>{session.status}</span>
+        <span className={`state state-${session.status}`}>{capitalize(session.status)}</span>
         <span className="muted" title={new Date(session.statusUpdatedAt).toLocaleString()}>
           {ago(session.statusUpdatedAt, now)}
         </span>
@@ -18,7 +18,7 @@ export function SessionInfo({ session, now }: { session: Session; now: number })
         </span>
         {external && (
           <span className="faint" title="Runs outside Mission Control (herdr, iTerm…): no embedded terminal">
-            ↗ external
+            ↗ External
           </span>
         )}
       </div>

@@ -2,7 +2,9 @@
 
 Antoine's local work cockpit for `pennylane-hq/jeancaisse`, meant to replace herdr as the main work tool. An Electron app
 with one row per git worktree (live Claude Code sessions, PR state: CI, reviews, unresolved threads, conflicts; git
-state) and an embedded terminal per worktree to run `claude` and shells. macOS only. No hosting, no auth, nothing sent
+state) and an embedded terminal per worktree to run `claude` and shells, plus a Reviews tab of the PRs asking for my
+review, each opened in-app (description, threads, diff, line comments, approve / request changes / comment) and
+optionally reviewed locally by Claude first. macOS only. No hosting, no auth, nothing sent
 anywhere except the `gh` calls the user already makes.
 
 ## Run and test
@@ -15,7 +17,7 @@ npm run web        # dashboard only, in a browser at http://127.0.0.1:4242 (no t
 npm test           # vitest: unit tests + a ptyd integration test (real daemon in a temp dir)
 npm run typecheck  # tsc --noEmit
 npm run smoke      # end-to-end: drives the real app with Playwright, isolated daemon, screenshots in /tmp/mc-*.png
-npm run probe [sessions|worktrees|prs]   # raw collector output with timings: start here when data looks wrong
+npm run probe [sessions|worktrees|prs|reviews]   # raw collector output with timings: start here when data looks wrong
 npm run ptyd       # runs the terminal daemon in the foreground (debugging)
 ```
 
@@ -49,6 +51,8 @@ shared/types.ts          Snapshot shape: the contract between collectors and UI.
 shared/attention.ts      "Needs me" rules + sorting. Pure, unit-tested.
 shared/approval.ts       Approval state (complete / changes requested / needs approval), shown apart from other badges.
 shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to Claude.
+shared/review.ts         Reviews tab's "Claude review": the local review prompt, the `claude` command, its denied
+                         tools, and `parseFindings` (the findings block Claude ends its reply with).
 shared/ptyd-protocol.ts  Daemon wire protocol + PROTOCOL_VERSION.
 shared/bridge.ts         window.mc API (Electron only; undefined in browser mode).
 server/config.ts         Every user/machine-specific value (repo path, GitHub repo, bots, intervals).
@@ -57,8 +61,12 @@ server/collectors/       One file per data source; parsing functions are exporte
   transcript.ts          tail of ~/.claude/projects/<cwd>/<sessionId>.jsonl -> title, last prompt, recap, PR links
   worktrees.ts           git worktree list (fast) + git status/rev-list per worktree (slow, background)
   prs.ts                 one GraphQL query via `gh api graphql`
+  reviews.ts             open PRs asking for my review (`review-requested:@me`: by name or through a team)
   prDetail.ts            the PR tab's data, one PR on demand (`pr:detail`)
+  prFetch.ts             fetch of a PR's base + head into origin (shared by conflicts.ts and prDiff.ts)
   conflicts.ts           files a conflicting PR conflicts on: fetch base + PR head, `git merge-tree` (`pr:conflicts`)
+  prDiff.ts              Reviews tab diff: fetch, then `git diff origin/<base>...<head>` parsed into hunks (`pr:diff`)
+  reviewFindings.ts      Claude's latest findings block for a PR, from its review's transcripts (`pr:findings`)
   github.ts              GraphQL pieces prs.ts and prDetail.ts read the same way (failed states, bot authors)
   files.ts               Files tab: one directory per call (readdir + `git check-ignore` to dim ignored entries)
                          and file contents for the viewer (`files:list`, `files:read`), on demand over IPC,
@@ -76,8 +84,10 @@ web/                     React UI (Vite). App.tsx picks the layout; hooks/useSna
                          3 s; hooks/useAppActions.ts holds what the user does (open, terminals, menus, dialogs).
   components/            One component per file; Banner (⚠ errors), Modal (dialog backdrop), PrView + Pr*.tsx.
   hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Files, PR tabs).
+  hooks/useCachedQuery.ts  A fetch whose result outlives the view (lib/queryCache.ts, in memory): PR detail,
+                         conflicts, diff show at once when coming back, then refetch.
   lib/                   format (ago, shortenHome, errorMessage…), selection (open panel), highlight (Shiki).
-  styles/<area>.css      base, dashboard, sidebar, terminal-panel, pr, files, dialogs: imported in this order by
+  styles/<area>.css      base, dashboard, sidebar, terminal-panel, pr, files, dialogs, reviews: imported in this order by
                          main.tsx, which matters (equal-specificity rules of different areas override each other).
 test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): never commit real company data.
 ```
@@ -113,17 +123,32 @@ error banner), join it in `buildSnapshot`.
 it in `electron/ipc/<area>.ts` (a native menu: `popupMenu` from `electron/menu.ts`). Only touch the daemon protocol if
 ptyd lacks the primitive (see ptyd rules).
 
-**UI pieces**: errors go in `<Banner>`, dialogs in `<Modal>`, periodic refreshes through `usePolling`, paths on screen
-through `shortenHome`; CSS in the `web/styles/` file of its area.
+**UI pieces**: labels in sentence case, an action Claude performs is a `<ClaudeButton>` and refresh a
+`<RefreshButton>` (`components/Buttons.tsx`), errors go in `<Banner>`, dialogs in `<Modal>`, periodic refreshes
+through `usePolling`, paths on screen through `shortenHome`; CSS in the `web/styles/` file of its area.
 
 ## Rules
 
 - **Collectors don't change anything the user works on.** They read local files, run git commands that leave
   branches, index and worktrees alone, and query GitHub. No writes to `~/.claude`, no PR mutations. `git fetch` is
-  allowed (v8: the PR tab fetches the base branch and the PR head to list conflicting files); it only moves `origin/*`.
+  allowed (v8: the PR tab fetches the base branch and the PR head to list conflicting files; v11: the Reviews tab does
+  the same for the diff, `prFetch.ts`); it only moves `origin/*`.
 - **The app types into a terminal only on an explicit user click**: the command picked when starting it (e.g.
   `claude`), and the PR tab's "address all issues" prompt, pasted into the worktree's running Claude (queued if it
-  is busy), with no confirmation. Never on its own.
+  is busy), with no confirmation, and (v10) the Reviews tab's "Claude review", which starts a `claude` terminal with a
+  local review prompt (`shared/review.ts`) in the PR's own empty directory (v12, `~/.mission-control/reviews/pr-N`),
+  shown in the review view's Claude tab. Never on its own.
+- **A Claude review never posts to GitHub, changes the main checkout, nor reads its files**: it runs outside any
+  checkout and reads the PR at its commit through `git -C <repo>` (the main checkout is on the user's own branch). The
+  prompt says so, and the session runs with `--disallowed-tools reviewDeniedTools(repo)` (gh pr
+  comment/review/edit/merge, `gh api`, git checkout/switch/reset… also as `git -C * …`, Edit, Write,
+  `Read(//<repo>/**)`). Add to that list rather than relying on the prompt alone. Only the user posts
+  (next rule): Claude's findings become a local draft the user edits, then submits.
+- **Posting to a PR** (v11, `server/actions/review.ts`), only on the user's click: submitting a review (confirmed in a
+  dialog; pinned to the head shown with `commitOID`; the backend re-reads the PR and refuses if the head moved or if
+  the viewer's pending github.com review isn't the one shown), replying to and resolving threads, and conversation
+  comments. Drafts (body + line comments) stay in localStorage until submitted. Never call these on a real PR from a
+  test: `test/review-actions.test.ts` mocks `ghGraphql`, the smoke test only checks the buttons exist.
 - **Actions live in `server/actions/` and run only on an explicit user click.** Today: opening a file in the editor
   (`server/actions/editor.ts`, `MC_EDITOR`), creating a worktree (`wt switch --create --no-cd`, or
   `wt switch pr:N --no-cd` for an open PR without a worktree; user and project hooks included). `wt` runs without

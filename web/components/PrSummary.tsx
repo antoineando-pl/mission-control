@@ -1,9 +1,10 @@
+import { ClaudeButton } from './Buttons.tsx'
 import { useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import { fixPrompt, hasIssues, prIssues } from '../../shared/fixPrompt.ts'
 import { queueBlockers } from '../../shared/merge.ts'
 import type { PrConflicts, PrDetail } from '../../shared/types.ts'
-import { ago, errorMessage } from '../lib/format.ts'
+import { ago, capitalize, errorMessage } from '../lib/format.ts'
 import type { ClaudeTarget } from '../lib/selection.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
 
@@ -94,24 +95,22 @@ export function PrSummary({
         {/* Approval first and set apart: it is the bottleneck, the badges after it are easy to fix */}
         {open && <ApprovalPill approval={approval} requested={pr.requestedReviewers} />}
         {open && <span className="badge-sep" />}
-        {!open && <span className="badge closed">{pr.state.toLowerCase()}</span>}
-        {pr.isDraft && <span className="badge faint">draft</span>}
+        {!open && <span className="badge closed">{capitalize(pr.state.toLowerCase())}</span>}
+        {pr.isDraft && <span className="badge faint">Draft</span>}
         <span className={`badge ${ciTone}`}>CI {ciText}</span>
         {issues.conflicts && (
-          <span className="badge bad">⚠ {conflictData ? `${conflictData.files.length} conflicting` : 'conflicts'}</span>
+          <span className="badge bad">⚠ {conflictData ? `${conflictData.files.length} conflicting` : 'Conflicts'}</span>
         )}
         {issues.unresolvedThreads > 0 && <span className="badge warn">💬 {issues.unresolvedThreads} unresolved</span>}
         {entry && (
           <span className="badge good strong" title={entry.enqueuedAt ? `queued ${new Date(entry.enqueuedAt).toLocaleString()}` : undefined}>
-            in queue{entry.position ? ` #${entry.position}` : ''} · {entry.state.toLowerCase().replace('_', ' ')}
+            In queue{entry.position ? ` #${entry.position}` : ''} · {entry.state.toLowerCase().replace('_', ' ')}
             {entry.estimatedTimeToMerge ? ` · ~${Math.round(entry.estimatedTimeToMerge / 60)} min` : ''}
           </span>
         )}
         <div className="spacer" />
         {open && hasIssues(issues) && (
-          <button
-            type="button"
-            className="primary"
+          <ClaudeButton
             disabled={fixBlocked}
             onClick={fixAll}
             title={
@@ -120,23 +119,23 @@ export function PrSummary({
                 : 'Ask Claude to address the review threads, resolve the conflicts and investigate the failing checks'
             }
           >
-            address all issues
-          </button>
+            Address all issues
+          </ClaudeButton>
         )}
         {entry ? (
           <button type="button" className="danger" disabled={busy} onClick={dequeue}>
-            {busy ? '…' : 'remove from queue'}
+            {busy ? '…' : 'Remove from queue'}
           </button>
         ) : (
           open && (
             <button
               type="button"
-              className={blockers.length ? undefined : 'primary'}
+              className="merge"
               disabled={busy || blockers.length > 0}
               onClick={enqueue}
               title={blockers.length ? `Can't queue: ${blockers.join('; ')}` : `Squash into ${pr.baseRefName} via the merge queue`}
             >
-              {busy ? 'queuing…' : 'add to merge queue'}
+              {busy ? 'Queuing…' : 'Add to merge queue'}
             </button>
           )
         )}
@@ -150,10 +149,10 @@ export function PrSummary({
         ))}
         {bots.map((r) => (
           <span key={r.author} className="badge faint">
-            bot {r.state === 'APPROVED' ? '✓' : r.state.toLowerCase()} {r.author}
+            Bot {r.state === 'APPROVED' ? '✓' : r.state.toLowerCase()} {r.author}
           </span>
         ))}
-        {pr.requestedReviewers.length > 0 && <span className="muted">asked: {pr.requestedReviewers.join(', ')}</span>}
+        {pr.requestedReviewers.length > 0 && <span className="muted">Asked: {pr.requestedReviewers.join(', ')}</span>}
       </div>
 
       {error && <div className="banner">{error}</div>}
@@ -174,13 +173,13 @@ export function PrSummary({
                     <span className="bad">✗</span> {c.name}
                   </span>
                 )}
-                {c.required && <span className="badge faint">required</span>}
+                {c.required && <span className="badge faint">Required</span>}
               </li>
             ))}
           </ul>
           {failing.length > CHECKS_SHOWN && (
             <button type="button" className="link" onClick={() => setAllChecks(!allChecks)}>
-              {allChecks ? 'show fewer' : `show ${failing.length - CHECKS_SHOWN} more`}
+              {allChecks ? 'Show fewer' : `Show ${failing.length - CHECKS_SHOWN} more`}
             </button>
           )}
         </div>
@@ -192,9 +191,9 @@ export function PrSummary({
             Conflicts with {pr.baseRefName}{' '}
             <span className="faint">
               {conflicts.loading
-                ? 'fetching…'
+                ? 'Fetching…'
                 : conflictData
-                  ? `fetched ${ago(conflictData.fetchedAt)} ago`
+                  ? `Fetched ${ago(conflictData.fetchedAt)} ago`
                   : ''}
             </span>
           </h4>

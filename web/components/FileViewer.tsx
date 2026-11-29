@@ -104,7 +104,7 @@ export function FileViewer({ root, path, onOpenInEditor }: { root: string; path:
         {content?.kind === 'text' && <span className="faint">{lang ?? 'plain text'}</span>}
         <div className="spacer" />
         <button type="button" onClick={onOpenInEditor} title="Open the worktree in your editor with this file (MC_EDITOR)">
-          open in editor
+          Open in editor
         </button>
       </div>
       {error && <Banner>{error}</Banner>}

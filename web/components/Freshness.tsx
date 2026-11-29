@@ -2,10 +2,11 @@ import type { SourceName, SourceStatus } from '../../shared/types.ts'
 import { ago } from '../lib/format.ts'
 
 export const SOURCE_LABELS: Record<SourceName, string> = {
-  sessions: 'sessions',
-  worktrees: 'worktrees',
-  gitStatus: 'git status',
+  sessions: 'Sessions',
+  worktrees: 'Worktrees',
+  gitStatus: 'Git status',
   prs: 'GitHub',
+  reviews: 'Reviews',
 }
 
 /** Footer: when each source last refreshed, red when its last run failed. */

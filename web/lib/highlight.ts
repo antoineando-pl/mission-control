@@ -1,9 +1,9 @@
 // Syntax highlighting for the Files tab viewer: Shiki (VS Code's TextMate grammars) with its JavaScript
-// regex engine (no WASM), One Dark like the rest of the app. The highlighter and each language are
+// regex engine (no WASM), GitHub's light theme like the rest of the app. The highlighter and each language are
 // loaded on first use, so only the languages actually viewed are ever downloaded and compiled.
 import type { HighlighterCore, LanguageInput } from 'shiki/core'
 
-const THEME = 'one-dark-pro'
+const THEME = 'github-light'
 
 /** Highlighting a big file blocks the UI; above these, the viewer shows plain text. */
 export const HIGHLIGHT_MAX_CHARS = 300_000
@@ -92,7 +92,7 @@ function getHighlighter(): Promise<HighlighterCore> {
       import('shiki/engine/javascript'),
     ])
     return createHighlighterCore({
-      themes: [import('shiki/themes/one-dark-pro.mjs')],
+      themes: [import('shiki/themes/github-light.mjs')],
       langs: [],
       engine: createJavaScriptRegexEngine(),
     })
@@ -107,15 +107,44 @@ function getHighlighter(): Promise<HighlighterCore> {
 export async function highlight(text: string, lang: string | null): Promise<string | null> {
   if (!lang || !LANGS[lang]) return null
   if (text.length > HIGHLIGHT_MAX_CHARS || text.split('\n').length > HIGHLIGHT_MAX_LINES) return null
+  const h = await withLang(lang)
+  return h.codeToHtml(text, { lang, theme: THEME })
+}
+
+/** The highlighter, once `lang` is loaded in it */
+async function withLang(lang: string): Promise<HighlighterCore> {
   const h = await getHighlighter()
   if (!loaded.has(lang))
     loaded.set(
       lang,
-      h.loadLanguage(LANGS[lang]()).catch((e: unknown) => {
+      h.loadLanguage(LANGS[lang]!()).catch((e: unknown) => {
         loaded.delete(lang) // retried next time instead of failing forever
         throw e
       }),
     )
   await loaded.get(lang)
-  return h.codeToHtml(text, { lang, theme: THEME })
+  return h
+}
+
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/**
+ * `text` highlighted line by line: one HTML string of coloured spans per line (all text escaped), for the
+ * diff viewer, which interleaves lines of two versions. Null when plain text or too big, like `highlight`.
+ */
+export async function highlightLines(text: string, lang: string | null): Promise<string[] | null> {
+  if (!lang || !LANGS[lang]) return null
+  if (text.length > HIGHLIGHT_MAX_CHARS || text.split('\n').length > HIGHLIGHT_MAX_LINES) return null
+  const h = await withLang(lang)
+  const { tokens } = h.codeToTokens(text, { lang, theme: THEME })
+  return tokens.map((line) =>
+    line
+      .map((t) => {
+        const style = [t.color ? `color:${t.color}` : '', t.fontStyle && t.fontStyle & 1 ? 'font-style:italic' : '']
+          .filter(Boolean)
+          .join(';')
+        return style ? `<span style="${style}">${escapeHtml(t.content)}</span>` : escapeHtml(t.content)
+      })
+      .join(''),
+  )
 }

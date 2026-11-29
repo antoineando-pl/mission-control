@@ -1,13 +1,19 @@
 import { clipboard, ipcMain, shell } from 'electron'
 import type { PrMenuAction } from '../../shared/bridge.ts'
+import type { SubmitReview } from '../../shared/types.ts'
 import { dequeuePr, enqueuePr } from '../../server/actions/pr.ts'
+import { commentOnPr, replyToThread, setThreadResolved, submitReview } from '../../server/actions/review.ts'
 import { fetchConflicts } from '../../server/collectors/conflicts.ts'
 import { fetchPrDetail } from '../../server/collectors/prDetail.ts'
+import { fetchPrDiff } from '../../server/collectors/prDiff.ts'
+import { findReviewFindings } from '../../server/collectors/reviewFindings.ts'
+import { reviewDirOf } from '../../shared/review.ts'
+import { mkdir } from 'node:fs/promises'
 import { config } from '../../server/config.ts'
 import { popupMenu } from '../menu.ts'
 import type { IpcContext } from './context.ts'
 
-/** PR tab data, the merge queue, and the menu of open PRs without a worktree. */
+/** PR tab and Reviews tab data, the merge queue, posting reviews and comments, and the PR menus. */
 export function registerPrHandlers({ sources }: IpcContext): void {
   ipcMain.handle('pr:detail', (_, n: number) => fetchPrDetail(config, n))
   // Fetches origin (base branch + PR head): asked by the PR tab only when GitHub reports conflicts
@@ -21,6 +27,45 @@ export function registerPrHandlers({ sources }: IpcContext): void {
   ipcMain.handle('pr:dequeue', async (_, n: number) => {
     await dequeuePr(config, n)
     void sources.refresh()
+  })
+  // Reviews tab. Reads: the diff (fetches origin like pr:conflicts), Claude's findings (local transcripts)
+  ipcMain.handle('pr:diff', (_, n: number, base: string, head: string, since: string | null) =>
+    fetchPrDiff(config, n, base, head, since),
+  )
+  ipcMain.handle('pr:findings', (_, n: number) => {
+    // The review's own directory; the main checkout too, where reviews ran before v12
+    const main = sources.snapshot().rows.find((r) => r.worktree.isMain)?.worktree.path
+    return findReviewFindings(config, [reviewDirOf(config.reviewsDir, n), config.repoPath, ...(main ? [main] : [])], n)
+  })
+  // The empty directory a Claude review runs in, created on the user's click (in the app's own state directory)
+  ipcMain.handle('pr:reviewDir', async (_, n: number) => {
+    if (!Number.isInteger(n) || n <= 0) throw new Error(`invalid PR number ${n}`)
+    const dir = reviewDirOf(config.reviewsDir, n)
+    await mkdir(dir, { recursive: true })
+    return dir
+  })
+  // Posting, each on the user's click (a review after a confirmation); lists refreshed so cards and badges follow
+  ipcMain.handle('pr:submitReview', async (_, req: SubmitReview) => {
+    const res = await submitReview(config, req)
+    void sources.refresh()
+    return res
+  })
+  ipcMain.handle('pr:replyToThread', (_, id: string, body: string) => replyToThread(id, body))
+  ipcMain.handle('pr:resolveThread', async (_, id: string, resolved: boolean) => {
+    await setThreadResolved(id, resolved)
+    void sources.refresh()
+  })
+  ipcMain.handle('pr:comment', (_, prId: string, body: string) => commentOnPr(prId, body))
+  ipcMain.handle('pr:reviewContextMenu', (event, number: number) => {
+    const pr = sources.snapshot().reviewRequests.find((p) => p.number === number)
+    if (!pr) return null
+    return popupMenu<PrMenuAction>(event, (pick) => [
+      { label: 'Create worktree…', click: pick('create-worktree') },
+      { type: 'separator' },
+      { label: 'Open on GitHub', click: () => void shell.openExternal(pr.url) },
+      { label: 'Copy branch', click: () => clipboard.writeText(pr.headRefName) },
+      { label: 'Copy PR URL', click: () => clipboard.writeText(pr.url) },
+    ])
   })
   ipcMain.handle('pr:contextMenu', (event, number: number) => {
     // Looked up here rather than taken from the UI, so the menu only opens URLs GitHub gave us

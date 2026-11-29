@@ -1,5 +1,5 @@
-/* Split layout: worktree sidebar + terminal panel. Loaded after dashboard.css, so the border-left of .side-row
-   wins over the .attn-* colours (equal specificity) */
+/* Split layout: worktree sidebar + terminal panel. The "needs me" colour shows on .side-row's left border, like
+   the dashboard rows (.attn.attn-* in dashboard.css) */
 .split {
   display: grid;
   grid-template-columns: 340px 1fr;
@@ -12,6 +12,7 @@
   min-height: 0;
   padding: 12px 10px;
   border-right: 1px solid var(--border);
+  background: var(--bg);
   overflow: hidden;
 }
 .sidebar header {
@@ -34,16 +35,16 @@
   display: grid;
   grid-template-columns: 16px 1fr;
   gap: 6px;
-  padding: 5px 6px;
-  border-left: 2px solid transparent;
-  border-radius: 3px;
+  padding: 6px 8px;
+  border-left: 4px solid transparent;
+  border-radius: 4px 6px 6px 4px;
   cursor: pointer;
 }
 .side-row:hover {
   background: var(--bg-hover);
 }
 .side-row.selected {
-  background: #2c313c;
+  background: var(--bg-selected);
 }
 .side-main {
   min-width: 0;

@@ -4,7 +4,6 @@
   min-height: 0;
   overflow-y: auto;
   padding: 14px 18px 40px;
-  max-width: 1100px;
 }
 .pr-header {
   display: flex;
@@ -13,7 +12,8 @@
 }
 .pr-header h2 {
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 600;
   color: var(--text);
   text-transform: none;
   letter-spacing: 0;
@@ -45,8 +45,8 @@
 /* Summary card: status, what blocks the PR, actions */
 .pr-summary {
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 10px 12px;
+  border-radius: 8px;
+  padding: 12px 14px;
   background: var(--bg-row);
 }
 .summary-status,
@@ -77,12 +77,12 @@
 .summary-block {
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-soft);
 }
 .summary-block h4 {
   margin: 0 0 4px;
   font-size: 12px;
-  font-weight: normal;
+  font-weight: 600;
   color: var(--muted);
 }
 .summary-list {
@@ -108,6 +108,8 @@
 }
 button.link {
   border: none;
+  background: none;
+  font-weight: normal;
   padding: 0;
   margin-top: 2px;
   color: var(--cyan);
@@ -149,7 +151,8 @@ button.link:hover {
 }
 .pr-thread {
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
+  background: var(--bg-row);
   margin-bottom: 10px;
   overflow: hidden;
 }
@@ -161,7 +164,7 @@ button.link:hover {
   gap: 8px;
   align-items: baseline;
   padding: 6px 10px;
-  background: var(--bg-row);
+  background: var(--bg);
 }
 .pr-thread-head .path {
   color: var(--branch);
@@ -169,8 +172,7 @@ button.link:hover {
 .hunk {
   margin: 0;
   padding: 6px 10px;
-  font-size: 12px;
-  background: #111317;
+  background: var(--bg-code);
   overflow-x: auto;
 }
 .hunk .add {
@@ -181,11 +183,12 @@ button.link:hover {
 }
 .pr-comment {
   padding: 8px 10px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-soft);
 }
 .pr-section > .pr-comment {
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
+  background: var(--bg-row);
   margin-bottom: 8px;
 }
 .pr-comment-head {
@@ -197,9 +200,8 @@ button.link:hover {
 
 /* GitHub-rendered HTML (descriptions, comments) */
 .gh-html {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 .gh-html a {
@@ -210,10 +212,8 @@ button.link:hover {
 }
 .gh-html pre,
 .gh-html code {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-  font-size: 12px;
-  background: #111317;
-  border-radius: 3px;
+  background: var(--bg-code);
+  border-radius: 4px;
 }
 .gh-html code {
   padding: 1px 4px;

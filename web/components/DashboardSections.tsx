@@ -75,7 +75,7 @@ export function OtherTerminals({ terminals, onOpen }: { terminals: TerminalInfo[
               {shortenHome(t.cwd)}
             </span>
             <span className={t.exited ? 'faint' : ''}>{t.title || t.command || 'shell'}</span>
-            {t.exited && <span className="faint">exited</span>}
+            {t.exited && <span className="faint">Exited</span>}
           </li>
         ))}
       </ul>

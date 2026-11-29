@@ -18,7 +18,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
       <div className="panel-error">
         <Banner>This view crashed: {this.state.error.message}</Banner>
         <button type="button" onClick={() => this.setState({ error: null })}>
-          retry
+          Retry
         </button>
       </div>
     )

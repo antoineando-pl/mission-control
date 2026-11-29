@@ -1,6 +1,7 @@
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
-import type { Session, Snapshot, Worktree, WorktreeGitStatus } from '../shared/types.ts'
+import type { ReviewRequest, Session, Snapshot, Worktree, WorktreeGitStatus } from '../shared/types.ts'
 import { collectPrs, type PrData } from './collectors/prs.ts'
+import { collectReviewRequests } from './collectors/reviews.ts'
 import { collectSessions } from './collectors/sessions.ts'
 import { collectGitStatus, defaultBranch, listWorktrees } from './collectors/worktrees.ts'
 import type { Config } from './config.ts'
@@ -37,7 +38,8 @@ export async function startSources(config: Config) {
     },
     config.intervals.prs,
   )
-  const all = [worktrees, sessions, gitStatus, prs]
+  const reviews = new Source<ReviewRequest[]>('reviews', [], () => collectReviewRequests(config), config.intervals.reviews)
+  const all = [worktrees, sessions, gitStatus, prs, reviews]
   all.forEach((s) => s.start())
 
   return {
@@ -49,12 +51,15 @@ export async function startSources(config: Config) {
         gitStatus: gitStatus.value,
         sessions: sessions.value,
         prs: prs.value,
+        reviewRequests: reviews.value,
+        reviewsDir: config.reviewsDir,
         terminals,
         sources: {
           sessions: sessions.status,
           worktrees: worktrees.status,
           gitStatus: gitStatus.status,
           prs: prs.status,
+          reviews: reviews.status,
         },
         now: Date.now(),
       }),

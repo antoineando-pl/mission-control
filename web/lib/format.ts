@@ -10,8 +10,7 @@ export function ago(ms: number | null | undefined, now = Date.now()): string {
   return `${Math.round(h / 24)}d`
 }
 
-/** Quotes a path for a shell command copied to the clipboard. */
-export const shellQuote = (s: string) => (/^[\w./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`)
+export { shellQuote } from '../../shared/shell.ts'
 
 /** Error message without Electron's "Error invoking remote method '…': Error:" wrapper. */
 export const errorMessage = (e: unknown) =>
@@ -31,4 +30,7 @@ export function formatBytes(n: number): string {
 }
 
 /** "/Users/me/dev/x" -> "~/dev/x", for paths on screen (the full path goes in the title). */
+/** First letter upper case: labels are in sentence case */
+export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
 export const shortenHome = (path: string) => path.replace(/^\/Users\/[^/]+/, '~')

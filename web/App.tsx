@@ -1,9 +1,13 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { emptySeen, markRowsSeen, reasonsFor, recordFirstSight, sortRows, type SeenState, type SortMode } from '../shared/attention.ts'
 import { AppBanners } from './components/AppBanners.tsx'
-import { AppHeader, type Layout } from './components/AppHeader.tsx'
+import { isReviewDir, isReviewOf, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
+import type { ReviewRequest } from '../shared/types.ts'
+import { AppHeader, type Layout, type MainTab } from './components/AppHeader.tsx'
 import { OrphanPrs, OtherSessions, OtherTerminals } from './components/DashboardSections.tsx'
 import { Freshness } from './components/Freshness.tsx'
+import { ReviewDetail, type ReviewView } from './components/ReviewDetail.tsx'
+import { ReviewsView } from './components/ReviewsView.tsx'
 import { SidebarRow } from './components/SidebarRow.tsx'
 import { TerminalPanel } from './components/TerminalPanel.tsx'
 import { WorktreeDialogs } from './components/WorktreeDialogs.tsx'
@@ -15,14 +19,22 @@ import { hasTerminals } from './lib/mode.ts'
 import { selectedTarget } from './lib/selection.ts'
 
 /**
- * Two layouts: the dashboard (worktree rows, then the other sections), or, once a worktree or another
- * directory is open, the sidebar list next to its terminal panel.
+ * Two layouts: the dashboard (its worktrees tab: worktree rows, then the other sections; or its reviews tab: PRs
+ * asking for your review), or, once a worktree or another directory is open, the sidebar list next to its
+ * terminal panel.
  */
 export function App() {
   const { snapshot, error, refresh, reload } = useSnapshot()
   const [seen, setSeen] = useLocalStorage<SeenState>('mc.seen', emptySeen)
   const [sort, setSort] = useLocalStorage<SortMode>('mc.sort', 'attention')
   const [layout, setLayout] = useLocalStorage<Layout>('mc.layout', 'list')
+  const [tab, setTab] = useLocalStorage<MainTab>('mc.tab', 'worktrees')
+  // The PR open in the Reviews tab (its review view), null for the list
+  const [openReview, setOpenReview] = useLocalStorage<number | null>('mc.openReview', null)
+  // The tab the review view opens on: Claude when opened by "Claude review" on a card
+  const [reviewView, setReviewView] = useState<ReviewView>('overview')
+  // PR whose Claude review is being started, until its terminal is in the snapshot (no second start meanwhile)
+  const [startingReview, setStartingReview] = useState<number | null>(null)
   const actions = useAppActions(reload)
   const { selection, setSelection } = actions
 
@@ -43,13 +55,45 @@ export function App() {
   if (!snapshot) return <main className="loading">{error ?? 'Loading…'}</main>
 
   const now = snapshot.generatedAt
+  // Claude reviews read the main checkout's objects from their own empty directory (shared/review.ts)
+  const mainRow = snapshot.rows.find((r) => r.worktree.isMain) ?? null
+  const reviewCtx: ReviewContext = {
+    repoPath: mainRow?.worktree.path ?? snapshot.repo.path,
+    githubRepo: snapshot.repo.github,
+    reviewsDir: snapshot.reviewsDir,
+  }
+  const terminals = [...snapshot.rows.flatMap((r) => r.terminals), ...(snapshot.otherTerminals ?? [])]
+  /** The PR's live Claude review terminal */
+  const runningReview = (pr: Pick<ReviewRequest, 'number'>) =>
+    terminals.find((t) => !t.exited && isReviewOf(t.command, pr.number)) ?? null
+  /** Its live review terminal, else the last one that ended (its screen stays readable) */
+  const reviewTerminal = (n: number) =>
+    runningReview({ number: n }) ?? terminals.filter((t) => isReviewOf(t.command, n)).at(-1) ?? null
+  const reviewStatus = (terminalId: string | undefined) =>
+    snapshot.otherSessions.find((s) => s.terminalId === terminalId)?.status ?? null
+  /** Starts a Claude review on the user's click; `startReview` resolves once the snapshot has its terminal */
+  const startReview = (pr: ReviewTarget) => {
+    if (startingReview !== null) return
+    setStartingReview(pr.number)
+    void actions.startReview(pr, reviewCtx).finally(() => setStartingReview(null))
+  }
+  /** "Claude review" on a card: starts it unless one runs, then opens the PR's view on its Claude tab */
+  const claudeReview = (pr: ReviewRequest) => {
+    if (!runningReview(pr)) startReview(pr)
+    setReviewView('claude')
+    setOpenReview(pr.number)
+  }
+  // Review terminals and sessions belong to the Reviews tab, not to the dashboard's "other" sections
+  const otherSessions = snapshot.otherSessions.filter((s) => !isReviewDir(snapshot.reviewsDir, s.cwd))
+  const otherTerminals = snapshot.otherTerminals?.filter((t) => !isReviewDir(snapshot.reviewsDir, t.cwd)) ?? null
   const header = (
     <AppHeader
       worktrees={snapshot.rows.length}
       busy={snapshot.rows.flatMap((r) => r.sessions).filter((s) => s.status !== 'idle').length}
       needsMe={snapshot.rows.filter((r) => reasonsFor(r, seen).some((x) => x !== 'cleanup')).length}
+      tabs={selection ? null : { tab, onTab: setTab, reviews: snapshot.reviewRequests.length }}
       controls={
-        selection
+        selection || tab !== 'worktrees'
           ? null
           : {
               sort,
@@ -110,10 +154,52 @@ export function App() {
     )
   }
 
+  if (tab === 'reviews') {
+    return (
+      <main>
+        {header}
+        {banners}
+        {(openReview === null || !hasTerminals) && <h1 className="page-title">Reviews</h1>}
+        {openReview !== null && hasTerminals ? (
+          <ReviewDetail
+            key={openReview}
+            number={openReview}
+            now={now}
+            initialView={reviewView}
+            claudeReview={reviewTerminal(openReview)}
+            claudeStatus={reviewStatus(reviewTerminal(openReview)?.id)}
+            claudeStarting={startingReview === openReview}
+            onStartClaudeReview={startReview}
+            onBack={() => {
+              setOpenReview(null)
+              setReviewView('overview')
+            }}
+          />
+        ) : (
+          <ReviewsView
+            reviews={snapshot.reviewRequests}
+            source={snapshot.sources.reviews}
+            now={now}
+            reviewCtx={reviewCtx}
+            runningReview={runningReview}
+            onOpen={(pr) => {
+              setReviewView('overview')
+              setOpenReview(pr.number)
+            }}
+            onReview={claudeReview}
+            onContextMenu={actions.reviewContextMenu}
+          />
+        )}
+        <Freshness sources={snapshot.sources} now={now} />
+      </main>
+    )
+  }
+
   return (
     <main>
       {header}
       {banners}
+      <h1 className="page-title">Worktrees</h1>
 
       <ul className={layout === 'cards' ? 'rows cards' : 'rows'}>
         {rows.map((row) => (
@@ -131,12 +217,12 @@ export function App() {
 
       <OrphanPrs prs={snapshot.orphanPrs} onContextMenu={actions.prContextMenu} />
       <OtherSessions
-        sessions={snapshot.otherSessions}
+        sessions={otherSessions}
         repoName={snapshot.repo.github.split('/')[1]}
         now={now}
         onOpen={(s) => actions.openTerminal(s.cwd, s.terminalId)}
       />
-      <OtherTerminals terminals={snapshot.otherTerminals} onOpen={(t) => actions.openTerminal(t.cwd, t.id)} />
+      <OtherTerminals terminals={otherTerminals} onOpen={(t) => actions.openTerminal(t.cwd, t.id)} />
 
       <Freshness sources={snapshot.sources} now={now} />
     </main>

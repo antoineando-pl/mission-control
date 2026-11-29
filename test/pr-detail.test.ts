@@ -71,6 +71,28 @@ describe('mapPrDetail', () => {
     expect(d.requestedReviewers).toEqual(['Team'])
     expect(d.mergeQueue).toEqual({ enabled: true, entry: null })
   })
+  it("maps what the Reviews tab needs: thread side and permissions, the viewer's reviews", () => {
+    expect(d.threads[0]).toMatchObject({ side: null, startLine: null, canReply: false, canResolve: false, canUnresolve: false })
+    expect([d.viewerDidAuthor, d.viewerLatestReview, d.pendingReview]).toEqual([false, null, null])
+    const t = { ...raw().reviewThreads.nodes[0], diffSide: 'LEFT', startLine: 2, viewerCanReply: true, viewerCanResolve: true }
+    const r = mapPrDetail(
+      raw({
+        reviewThreads: { nodes: [t] },
+        viewerDidAuthor: true,
+        viewerLatestReview: { state: 'APPROVED', submittedAt: 's', commit: { oid: 'c1' } },
+        pendingReviews: { nodes: [{ id: 'PRR_1', comments: { totalCount: 2 } }] },
+      }),
+      [],
+      [],
+      0,
+    )
+    expect(r.threads[0]).toMatchObject({ side: 'LEFT', startLine: 2, canReply: true, canResolve: true, canUnresolve: false })
+    expect(r.viewerDidAuthor).toBe(true)
+    expect(r.viewerLatestReview).toEqual({ state: 'APPROVED', submittedAt: 's', commitOid: 'c1' })
+    expect(r.pendingReview).toEqual({ id: 'PRR_1', comments: 2 })
+    // A pending viewerLatestReview is not a submitted review
+    expect(mapPrDetail(raw({ viewerLatestReview: { state: 'PENDING' } }), [], [], 0).viewerLatestReview).toBeNull()
+  })
 })
 
 describe('sortChecks', () => {

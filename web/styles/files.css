@@ -14,7 +14,7 @@
 }
 button.file-row.selected,
 button.file-row.selected:hover {
-  background: var(--bg-hover);
+  background: var(--bg-selected);
   box-shadow: inset 2px 0 0 var(--purple);
 }
 .file-viewer-pane {
@@ -69,7 +69,7 @@ button.file-row.selected:hover {
 .file-viewer-image {
   padding: 16px;
   /* Checkerboard behind transparent images */
-  background: repeating-conic-gradient(#1f2228 0 25%, #191b20 0 50%) 0 0 / 16px 16px;
+  background: repeating-conic-gradient(#eceef2 0 25%, #ffffff 0 50%) 0 0 / 16px 16px;
   min-height: 100%;
 }
 .file-viewer-image img {
@@ -146,6 +146,8 @@ button.file-row.selected:hover {
 button.file-row {
   border: none;
   border-radius: 0;
+  background: transparent;
+  font-weight: normal;
   text-align: left;
 }
 button.file-row:hover {

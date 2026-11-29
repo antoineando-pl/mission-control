@@ -19,29 +19,30 @@
   grid-template-columns: subgrid;
   row-gap: 4px;
   align-items: start;
-  padding: 8px 10px;
-  border-left: 2px solid transparent;
-  border-bottom: 1px solid var(--border);
+  padding: 10px 12px;
+  border-left: 4px solid transparent;
+  border-bottom: 1px solid var(--border-soft);
   cursor: default;
 }
 .row:hover {
   background: var(--bg-hover);
 }
-.attn-idle-unseen {
+/* "Needs me" colour on the left edge. Two classes, so it also wins over the sidebar's own .side-row border */
+.attn.attn-idle-unseen {
   border-left-color: var(--green);
 }
-.attn-ci-failed,
-.attn-conflicts,
-.attn-changes-requested {
+.attn.attn-ci-failed,
+.attn.attn-conflicts,
+.attn.attn-changes-requested {
   border-left-color: var(--red);
 }
-.attn-new-threads {
+.attn.attn-new-threads {
   border-left-color: var(--orange);
 }
-.attn-ready {
+.attn.attn-ready {
   border-left-color: var(--cyan);
 }
-.attn-cleanup {
+.attn.attn-cleanup {
   border-left-color: var(--faint);
 }
 
@@ -61,14 +62,15 @@
   border-top: 1px solid var(--border);
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
-  border-left-width: 3px;
-  border-radius: 6px;
+  border-left-width: 4px;
+  border-radius: 8px;
 }
 .cards .row:not(.attn) {
   border-left-color: var(--border);
 }
 .cards .row:hover {
-  background: var(--bg-hover);
+  background: var(--bg-row);
+  box-shadow: 0 2px 6px rgb(31 35 40 / 0.08);
 }
 .cards .row > :not(.dot) {
   grid-column: 2;
@@ -87,7 +89,7 @@
   justify-content: flex-start;
   flex-wrap: wrap;
   padding-top: 8px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-soft);
 }
 .cards .col-links:empty {
   display: none;
@@ -105,7 +107,7 @@
 }
 .dot-unseen {
   color: var(--green);
-  text-shadow: 0 0 6px var(--green);
+  text-shadow: 0 0 4px rgb(26 127 55 / 0.45);
 }
 .dot-none {
   color: var(--faint);
@@ -149,8 +151,8 @@
   font-weight: normal;
   font-size: 11px;
   padding: 0 5px;
-  border-radius: 3px;
-  background: var(--bg-hover);
+  border-radius: 4px;
+  background: var(--bg-soft);
   color: var(--muted);
 }
 .reason-idle-unseen {
@@ -174,6 +176,7 @@
   color: var(--green);
 }
 .session-title {
+  font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -195,11 +198,14 @@
 .pr-link {
   color: var(--cyan);
 }
+/* Tinted with their own colour instead of outlined: quieter, still colour-coded */
 .badge {
   font-size: 12px;
+  font-weight: 500;
   padding: 0 6px;
-  border-radius: 3px;
-  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  background: color-mix(in srgb, currentColor 10%, transparent);
   white-space: nowrap;
 }
 .badge.good {
@@ -221,7 +227,7 @@
   color: var(--purple);
 }
 .badge.strong {
-  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
 }
 
 .col-links {
@@ -243,8 +249,8 @@
   display: flex;
   gap: 14px;
   align-items: baseline;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--border);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-soft);
 }
 .orphan-title {
   min-width: 240px;
@@ -279,15 +285,16 @@
 }
 .approval.approved {
   background: var(--green);
-  color: var(--bg);
+  color: #fff;
 }
 .approval.changes {
   background: var(--red);
-  color: var(--bg);
+  color: #fff;
 }
 .approval.pending {
   color: var(--yellow);
-  border: 1px dashed var(--yellow);
+  background: #fff8e1;
+  border: 1px dashed #d4a72c;
 }
 .approval-partial {
   font-weight: normal;

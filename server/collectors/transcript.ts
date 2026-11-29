@@ -102,3 +102,46 @@ export async function readTranscript(path: string, tailBytes: number): Promise<T
     await fh.close()
   }
 }
+
+/** Claude's text replies in a transcript tail, oldest first; subagents' (sidechain) left out. */
+export function assistantTexts(text: string): { text: string; at: number | null }[] {
+  const out: { text: string; at: number | null }[] = []
+  for (const line of text.split('\n')) {
+    if (!line.startsWith('{') || !line.includes('"assistant"')) continue
+    let entry: any
+    try {
+      entry = JSON.parse(line)
+    } catch {
+      continue
+    }
+    if (entry?.type !== 'assistant' || entry.isSidechain) continue
+    const content = entry.message?.content
+    if (!Array.isArray(content)) continue
+    const parts = content.filter((c: any) => c?.type === 'text' && typeof c.text === 'string').map((c: any) => c.text as string)
+    if (!parts.length) continue
+    const t = typeof entry.timestamp === 'string' ? Date.parse(entry.timestamp) : NaN
+    out.push({ text: parts.join('\n'), at: Number.isNaN(t) ? null : t })
+  }
+  return out
+}
+
+/** The last `bytes` of a file as text, or null if it can't be read. */
+export async function readTail(path: string, bytes: number): Promise<string | null> {
+  try {
+    const st = await stat(path)
+    const start = Math.max(0, st.size - bytes)
+    const fh = await open(path, 'r')
+    try {
+      const buf = Buffer.alloc(st.size - start)
+      await fh.read(buf, 0, buf.length, start)
+      return buf.toString('utf8')
+    } finally {
+      await fh.close()
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Directory of the transcripts of sessions started in `cwd` */
+export const projectDir = (claudeDir: string, cwd: string) => join(claudeDir, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'))

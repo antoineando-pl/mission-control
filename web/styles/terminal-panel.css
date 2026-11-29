@@ -4,6 +4,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  background: var(--bg-row);
 }
 
 /* Panel header: worktree name + view tabs */
@@ -34,6 +35,7 @@
   border-radius: 0;
   padding: 10px 14px 8px;
   color: var(--muted);
+  background: transparent;
 }
 .view-tabs button:hover {
   background: transparent;
@@ -60,16 +62,17 @@
 }
 .tab.on {
   color: var(--text);
-  background: var(--bg-hover);
-  border-color: var(--muted);
+  background: var(--bg-selected);
 }
 .tab.exited {
   text-decoration: line-through;
 }
+/* Terminals stay dark inside the light app (Claude Code's dark theme) */
 .terminal-view {
   flex: 1;
   min-height: 0;
   padding: 6px 0 0 8px;
+  background: var(--terminal-bg);
 }
 .terminal-empty {
   padding: 40px;

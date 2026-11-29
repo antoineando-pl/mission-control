@@ -11,6 +11,7 @@ import './styles/terminal-panel.css'
 import './styles/pr.css'
 import './styles/files.css'
 import './styles/dialogs.css'
+import './styles/reviews.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

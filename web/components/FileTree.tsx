@@ -93,7 +93,7 @@ export function FileTree({
     if (entries.length === 0)
       return (
         <div className="file-row faint" style={indent}>
-          empty
+          Empty
         </div>
       )
     return (
@@ -147,7 +147,7 @@ export function FileTree({
         </span>
         <div className="spacer" />
         <button type="button" disabled={expandedList.length === 0} onClick={() => setExpandedList([])}>
-          collapse all
+          Collapse all
         </button>
       </div>
       <div className="file-tree-body">{renderDir('', 0, false)}</div>

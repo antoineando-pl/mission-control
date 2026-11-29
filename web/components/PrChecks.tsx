@@ -14,7 +14,7 @@ function CheckRow({ c }: { c: PrCheck }) {
       ) : (
         <span>{c.name}</span>
       )}
-      {c.required && <span className="badge faint">required</span>}
+      {c.required && <span className="badge faint">Required</span>}
     </li>
   )
 }

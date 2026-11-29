@@ -140,10 +140,10 @@ export function DeleteWorktreeDialog({
           </span>
           <div className="spacer" />
           <button type="button" onClick={onCancel} disabled={busy} autoFocus>
-            cancel
+            Cancel
           </button>
           <button type="button" className="danger-solid" onClick={() => void remove()} disabled={busy || !plan}>
-            {busy ? 'deleting…' : 'delete'}
+            {busy ? 'Deleting…' : 'Delete'}
           </button>
         </div>
       </div>

@@ -1,6 +1,19 @@
 // API the Electron preload exposes to the UI as `window.mc`. Absent in browser mode.
 import type { TerminalInfo } from './ptyd-protocol.ts'
-import type { FileContent, FileEntry, FileVersion, MergeQueueEntry, PrConflicts, PrDetail, RemovalPlan, RemovalResult, Snapshot } from './types.ts'
+import type {
+  FileContent,
+  FileEntry,
+  FileVersion,
+  MergeQueueEntry,
+  PrConflicts,
+  PrDetail,
+  PrDiff,
+  RemovalPlan,
+  RemovalResult,
+  ReviewFindings,
+  Snapshot,
+  SubmitReview,
+} from './types.ts'
 
 export interface PtyEvent {
   kind: 'snapshot' | 'data'
@@ -41,6 +54,24 @@ export interface MissionControlBridge {
     conflicts(number: number, base: string, headOid: string): Promise<PrConflicts>
     /** Native context menu for an open PR without a worktree; resolves with the chosen action */
     contextMenu(number: number): Promise<PrMenuAction | null>
+    /** Native context menu of a Reviews tab card (open on GitHub and copying happen in the menu) */
+    reviewContextMenu(number: number): Promise<PrMenuAction | null>
+    /**
+     * Fetches the base branch and the PR head, then the PR's diff at `headOid`; with `sinceOid`, only what changed
+     * since that commit (your last review), in the PR's files
+     */
+    diff(number: number, base: string, headOid: string, sinceOid?: string | null): Promise<PrDiff>
+    /** Posts a review (approve / request changes / comment, with line comments); refused if the head moved */
+    submitReview(req: SubmitReview): Promise<{ url: string | null }>
+    /** Replies to a review thread (posted at once) */
+    replyToThread(threadId: string, body: string): Promise<void>
+    resolveThread(threadId: string, resolved: boolean): Promise<void>
+    /** Comments on the PR's conversation; `prId` is PrDetail.id */
+    comment(prId: string, body: string): Promise<void>
+    /** Creates (if needed) and returns the empty directory PR `number`'s Claude review runs in */
+    reviewDir(number: number): Promise<string>
+    /** The findings Claude's local review of the PR reported last, read from its transcript; null if none */
+    findings(number: number): Promise<ReviewFindings | null>
   }
   worktree: {
     /** Runs `wt switch --create`, or `wt switch pr:N` for a PR (user and project hooks included); resolves

@@ -1,0 +1,244 @@
+import { ClaudeButton } from './Buttons.tsx'
+import type { MouseEvent } from 'react'
+import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
+import { reviewCommand, reviewDirOf, type ReviewContext } from '../../shared/review.ts'
+import type { ReviewRequest, SourceStatus } from '../../shared/types.ts'
+import { useLocalStorage } from '../hooks/useLocalStorage.ts'
+import { ago, shellQuote } from '../lib/format.ts'
+import { hasTerminals } from '../lib/mode.ts'
+import { draftKey } from '../lib/reviewDraft.ts'
+import { CopyButton } from './CopyButton.tsx'
+
+// The Reviews tab: open PRs asking for your review, as cards, filtered and sorted. A card opens the PR's review
+// view (ReviewDetail); "Claude review" starts a local Claude review in the PR's own empty directory
+// (shared/review.ts) and opens the view on it; nothing is posted to the PR. Right-click: worktree, GitHub, copying.
+
+const since = (iso: string, now: number) => ago(Date.parse(iso), now)
+
+export type ReviewSort = 'updated' | 'oldest' | 'smallest'
+
+export interface ReviewFilters {
+  sort: ReviewSort
+  hideDrafts: boolean
+  /** Only PRs you haven't reviewed yet, or that have commits since your review */
+  onlyToDo: boolean
+}
+
+const defaultFilters: ReviewFilters = { sort: 'updated', hideDrafts: false, onlyToDo: false }
+
+/** Commits were pushed since your last review */
+export const newSinceYourReview = (pr: ReviewRequest) =>
+  !!pr.yourLastReview?.commitOid && pr.yourLastReview.commitOid !== pr.headRefOid
+
+const SORTS: Record<ReviewSort, (a: ReviewRequest, b: ReviewRequest) => number> = {
+  updated: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+  oldest: (a, b) => a.createdAt.localeCompare(b.createdAt),
+  smallest: (a, b) => a.additions + a.deletions - (b.additions + b.deletions),
+}
+
+export function applyFilters(reviews: ReviewRequest[], f: ReviewFilters): ReviewRequest[] {
+  return reviews
+    .filter((r) => !(f.hideDrafts && r.isDraft))
+    .filter((r) => !f.onlyToDo || !r.yourLastReview || newSinceYourReview(r))
+    .sort(SORTS[f.sort])
+}
+
+function Ci({ ci }: { ci: ReviewRequest['ci'] }) {
+  if (ci === 'SUCCESS') return <span className="badge good">CI ✓</span>
+  if (ci === 'FAILURE' || ci === 'ERROR') return <span className="badge bad">CI ✗</span>
+  if (ci === 'PENDING' || ci === 'EXPECTED') return <span className="badge warn">CI …</span>
+  return null
+}
+
+function ReviewCard({
+  pr,
+  now,
+  reviewCtx,
+  running,
+  drafted,
+  onOpen,
+  onReview,
+  onContextMenu,
+}: {
+  pr: ReviewRequest
+  now: number
+  reviewCtx: ReviewContext
+  /** This PR's review terminal, when one is still open */
+  running: TerminalInfo | null
+  /** A draft review of yours is waiting in the PR's view */
+  drafted: boolean
+  onOpen: () => void
+  onReview: () => void
+  onContextMenu: (e: MouseEvent) => void
+}) {
+  const last = pr.yourLastReview
+  // The whole card opens the PR, except its links and buttons
+  const open = (e: MouseEvent) => !(e.target as HTMLElement).closest('a, button') && onOpen()
+  return (
+    <li className="review-card" onClick={open} onContextMenu={onContextMenu}>
+      <div className="review-title">
+        <a className="pr-link" href={pr.url} target="_blank" rel="noreferrer">
+          #{pr.number}
+        </a>{' '}
+        {pr.title}
+      </div>
+      <div className="muted">
+        {pr.author ?? 'ghost'} · opened {since(pr.createdAt, now)} ago · updated {since(pr.updatedAt, now)} ago
+      </div>
+      <div className="review-branch">
+        <span className="branch" title={pr.headRefName}>
+          {pr.headRefName}
+        </span>
+        <span className="faint">→ {pr.baseRefName}</span>
+      </div>
+      <div className="badges">
+        {pr.isDraft && <span className="badge faint">Draft</span>}
+        <Ci ci={pr.ci} />
+        <span className="badge muted" title={`${pr.changedFiles} files changed`}>
+          <span className="good-text">+{pr.additions}</span> <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} file
+          {pr.changedFiles === 1 ? '' : 's'}
+        </span>
+        {pr.reviewDecision === 'APPROVED' && <span className="badge good">Approved</span>}
+        {pr.reviewDecision === 'CHANGES_REQUESTED' && <span className="badge bad">Changes requested</span>}
+        {last && (
+          <span
+            className={`badge ${newSinceYourReview(pr) ? 'warn' : 'faint'}`}
+            title={`Your last review: ${last.state.toLowerCase().replace('_', ' ')}`}
+          >
+            {newSinceYourReview(pr) ? 'New commits since your review' : 'Re-review'}
+            {last.submittedAt ? ` · you reviewed ${since(last.submittedAt, now)} ago` : ''}
+          </span>
+        )}
+        {drafted && <span className="badge warn">Draft review</span>}
+        {!pr.direct && (
+          <span className="badge faint" title={`Asked of: ${pr.requestedTeams.join(', ')}`}>
+            Via {pr.requestedTeams.length === 1 ? pr.requestedTeams[0] : `${pr.requestedTeams.length} teams`}
+          </span>
+        )}
+      </div>
+      <div className="review-actions">
+        {hasTerminals ? (
+          <>
+            <button type="button" className="primary" onClick={onOpen} title="Read the PR, its diff and threads, and submit your review">
+              Open
+            </button>
+            <ClaudeButton
+              onClick={onReview}
+              title={
+                running
+                  ? 'Open the Claude review already running for this PR'
+                  : 'Start Claude reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub.'
+              }
+            >
+              {running ? 'Open Claude review' : 'Claude review'}
+            </ClaudeButton>
+          </>
+        ) : (
+          <CopyButton
+            label="Copy review command"
+            text={`mkdir -p ${shellQuote(reviewDirOf(reviewCtx.reviewsDir, pr.number))} && cd ${shellQuote(reviewDirOf(reviewCtx.reviewsDir, pr.number))} && ${reviewCommand(pr, reviewCtx)}`}
+            title="Copy a command that starts Claude reviewing this PR locally (nothing is posted)"
+          />
+        )}
+      </div>
+    </li>
+  )
+}
+
+function Filters({ value, onChange, shown, total }: { value: ReviewFilters; onChange: (f: ReviewFilters) => void; shown: number; total: number }) {
+  return (
+    <div className="review-filters">
+      <div className="toggle" role="group" aria-label="Sort reviews">
+        {(
+          [
+            ['updated', 'Recently updated'],
+            ['oldest', 'Waiting longest'],
+            ['smallest', 'Smallest'],
+          ] as const
+        ).map(([v, label]) => (
+          <button key={v} type="button" className={value.sort === v ? 'on' : ''} onClick={() => onChange({ ...value, sort: v })}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={value.onlyToDo} onChange={(e) => onChange({ ...value, onlyToDo: e.target.checked })} />
+        To do only
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={value.hideDrafts} onChange={(e) => onChange({ ...value, hideDrafts: e.target.checked })} />
+        Hide drafts
+      </label>
+      {shown < total && <span className="faint">{total - shown} hidden</span>}
+    </div>
+  )
+}
+
+export function ReviewsView({
+  reviews,
+  source,
+  now,
+  reviewCtx,
+  runningReview,
+  onOpen,
+  onReview,
+  onContextMenu,
+}: {
+  reviews: ReviewRequest[]
+  source: SourceStatus
+  now: number
+  /** Where Claude reviews run and what they read */
+  reviewCtx: ReviewContext
+  runningReview: (pr: ReviewRequest) => TerminalInfo | null
+  onOpen: (pr: ReviewRequest) => void
+  onReview: (pr: ReviewRequest) => void
+  onContextMenu: (pr: ReviewRequest) => (e: MouseEvent) => void
+}) {
+  const [filters, setFilters] = useLocalStorage<ReviewFilters>('mc.reviewFilters', defaultFilters)
+  if (reviews.length === 0)
+    return (
+      <p className="muted review-empty">
+        {source.updatedAt ? 'No open PR asks for your review.' : source.error ? 'Could not load review requests.' : 'Loading review requests…'}
+      </p>
+    )
+  const shown = applyFilters(reviews, { ...defaultFilters, ...filters })
+  const hasDraft = (n: number) => {
+    try {
+      const d = JSON.parse(localStorage.getItem(draftKey(n)) ?? 'null')
+      return !!(d?.body?.trim() || d?.comments?.length)
+    } catch {
+      return false
+    }
+  }
+  const section = (title: string, prs: ReviewRequest[]) =>
+    prs.length > 0 && (
+      <section>
+        <h2>
+          {title} <span className="faint">{prs.length}</span>
+        </h2>
+        <ul className="review-cards">
+          {prs.map((pr) => (
+            <ReviewCard
+              key={pr.number}
+              pr={pr}
+              now={now}
+              reviewCtx={reviewCtx}
+              running={runningReview(pr)}
+              drafted={hasDraft(pr.number)}
+              onOpen={() => onOpen(pr)}
+              onReview={() => onReview(pr)}
+              onContextMenu={onContextMenu(pr)}
+            />
+          ))}
+        </ul>
+      </section>
+    )
+  return (
+    <>
+      <Filters value={{ ...defaultFilters, ...filters }} onChange={setFilters} shown={shown.length} total={reviews.length} />
+      {section('Asked of you', shown.filter((r) => r.direct))}
+      {section('Asked of your teams', shown.filter((r) => !r.direct))}
+      {shown.length === 0 && <p className="muted review-empty">Every review request is hidden by the filters.</p>}
+    </>
+  )
+}

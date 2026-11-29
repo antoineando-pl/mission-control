@@ -59,7 +59,7 @@ export function WorktreeRow({
         <div className="wt-name">
           {worktree.name}
           {/* Other reasons already show as PR badges; the left border colour gives the top one */}
-          {reasons.includes('idle-unseen') && <span className="reason reason-idle-unseen">new</span>}
+          {reasons.includes('idle-unseen') && <span className="reason reason-idle-unseen">New</span>}
         </div>
         <div className="wt-branch">
           <span className="branch" title={worktree.branch ?? 'detached HEAD'}>
@@ -70,13 +70,13 @@ export function WorktreeRow({
       </div>
       <div className="col-sessions">
         {sessions.length === 0 ? (
-          <span className="faint">no session</span>
+          <span className="faint">No session</span>
         ) : (
           sessions.map((s) => <SessionInfo key={s.sessionId} session={s} now={now} />)
         )}
       </div>
       <div className="col-pr">
-        {pr ? <PrBadges pr={pr} newThreads={reasons.includes('new-threads')} /> : closedPr ? <ClosedPr pr={closedPr} /> : <span className="faint">no PR</span>}
+        {pr ? <PrBadges pr={pr} newThreads={reasons.includes('new-threads')} /> : closedPr ? <ClosedPr pr={closedPr} /> : <span className="faint">No PR</span>}
       </div>
       <div className="col-links">
         {linear && (
@@ -92,7 +92,7 @@ export function WorktreeRow({
         )}
         {!onOpen && sessions.length === 0 && (
           <CopyButton
-            label="continue"
+            label="Continue"
             text={`cd ${shellQuote(worktree.path)} && claude --continue`}
             title="Copy a command that resumes the latest Claude conversation in this worktree"
           />

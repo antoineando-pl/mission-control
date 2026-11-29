@@ -1,3 +1,4 @@
+import { ClaudeButton } from './Buttons.tsx'
 import { hasFailedCi } from '../../shared/attention.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import type { PullRequest, Session } from '../../shared/types.ts'
@@ -144,11 +145,11 @@ function ClaudeTab({
             {label(t)}
           </button>
         ))}
-        <button type="button" onClick={() => onStart('claude')} title="New terminal running claude">
-          + claude
-        </button>
+        <ClaudeButton onClick={() => onStart('claude')} title="New terminal running claude">
+          New Claude
+        </ClaudeButton>
         <button type="button" onClick={() => onStart()} title="New shell">
-          + shell
+          New shell
         </button>
         <div className="spacer" />
         {selected && (
@@ -160,7 +161,7 @@ function ClaudeTab({
             }}
             title="Stop this terminal and its processes"
           >
-            kill
+            Kill
           </button>
         )}
       </div>
@@ -174,21 +175,19 @@ function ClaudeTab({
               {externalSessions.length === 1 ? 'A Claude session runs' : `${externalSessions.length} Claude sessions run`}{' '}
               here from somewhere else (herdr, iTerm, or a terminal opened in another directory), so it can't be shown
               here. To move it: quit it there, then
-              use “claude --continue” here to pick up the same conversation.
+              use “Continue last conversation” here to pick up the same conversation.
             </p>
           )}
           <div className="terminal-empty-actions">
-            <button type="button" onClick={() => onStart('claude')}>
-              start claude
-            </button>
+            <ClaudeButton onClick={() => onStart('claude')}>Start Claude</ClaudeButton>
             {/* --continue resumes the latest conversation here: never while another process still runs it */}
             {externalSessions.length === 0 && (
-              <button type="button" onClick={() => onStart('claude --continue')}>
-                claude --continue
-              </button>
+              <ClaudeButton onClick={() => onStart('claude --continue')} title="Runs claude --continue">
+                Continue last conversation
+              </ClaudeButton>
             )}
             <button type="button" onClick={() => onStart()}>
-              shell
+              Shell
             </button>
           </div>
         </div>

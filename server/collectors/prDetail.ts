@@ -1,4 +1,4 @@
-import type { CheckStatus, PrCheck, PrComment, PrDetail } from '../../shared/types.ts'
+import type { CheckStatus, PrCheck, PrComment, PrDetail, YourReview } from '../../shared/types.ts'
 import type { Config } from '../config.ts'
 import { FAILED, isBotAuthor, requestedReviewerNames } from './github.ts'
 import { ghGraphql } from './prs.ts'
@@ -29,8 +29,12 @@ export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: 
       reviewRequests(first: 30) { nodes { requestedReviewer { ... on User { login } ... on Team { name } ... on Bot { login } } } }
       latestOpinionatedReviews(first: 30) { nodes { state author { __typename login } } }
       reviews(last: 30) { nodes { state submittedAt createdAt url author { login } bodyHTML } }
+      viewerDidAuthor
+      viewerLatestReview { state submittedAt commit { oid } }
+      pendingReviews: reviews(states: PENDING, first: 1) { nodes { id comments { totalCount } } }
       reviewThreads(first: 100) { nodes {
-        id isResolved isOutdated path line originalLine
+        id isResolved isOutdated path line originalLine startLine originalStartLine diffSide
+        viewerCanReply viewerCanResolve viewerCanUnresolve
         comments(first: 50) { nodes { ${COMMENT} diffHunk } }
       } }
       comments(last: 40) { nodes { ${COMMENT} } }
@@ -86,10 +90,17 @@ const comment = (c: Raw): PrComment => ({
   url: c.url,
 })
 
+/** A `viewerLatestReview` node: your last submitted review (a pending one has no submittedAt and isn't one) */
+export const yourReview = (r: Raw): YourReview | null =>
+  r?.state && r.state !== 'PENDING'
+    ? { state: r.state, submittedAt: r.submittedAt ?? null, commitOid: r.commit?.oid ?? null }
+    : null
+
 export function mapPrDetail(pr: Raw, extraChecks: Raw[], botReviewers: string[], now: number): PrDetail {
   const rollup = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup
   const rawChecks = [...(rollup?.contexts?.nodes ?? []), ...extraChecks]
   const entry = pr.mergeQueueEntry
+  const pending = pr.pendingReviews?.nodes?.[0]
   return {
     id: pr.id,
     number: pr.number,
@@ -126,7 +137,12 @@ export function mapPrDetail(pr: Raw, extraChecks: Raw[], botReviewers: string[],
       id: t.id,
       path: t.path,
       line: t.line ?? t.originalLine ?? null,
+      startLine: t.startLine ?? t.originalStartLine ?? null,
+      side: t.diffSide === 'LEFT' || t.diffSide === 'RIGHT' ? t.diffSide : null,
       isResolved: t.isResolved,
+      canReply: Boolean(t.viewerCanReply),
+      canResolve: Boolean(t.viewerCanResolve),
+      canUnresolve: Boolean(t.viewerCanUnresolve),
       isOutdated: t.isOutdated,
       diffHunk: t.comments?.nodes?.[0]?.diffHunk ?? null,
       comments: (t.comments?.nodes ?? []).map(comment),
@@ -143,6 +159,9 @@ export function mapPrDetail(pr: Raw, extraChecks: Raw[], botReviewers: string[],
           }
         : null,
     },
+    viewerDidAuthor: Boolean(pr.viewerDidAuthor),
+    viewerLatestReview: yourReview(pr.viewerLatestReview),
+    pendingReview: pending?.id ? { id: pending.id, comments: pending.comments?.totalCount ?? 0 } : null,
     fetchedAt: now,
   }
 }

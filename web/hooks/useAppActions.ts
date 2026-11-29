@@ -1,6 +1,7 @@
 import { useState, type MouseEvent } from 'react'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
-import type { PullRequest, WorktreeRow as Row } from '../../shared/types.ts'
+import { reviewCommand, type ReviewContext, type ReviewTarget } from '../../shared/review.ts'
+import type { PullRequest, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
 import type { NewWorktreeForm, PrForWorktree } from '../components/NewWorktreeDialog.tsx'
 import { errorMessage, shellQuote } from '../lib/format.ts'
 import type { Selection } from '../lib/selection.ts'
@@ -46,6 +47,15 @@ export function useAppActions(reload: () => Promise<void>) {
       setCreatingWorktree({ pr: { number: pr.number, title: pr.title, headRefName: pr.headRefName } })
   }
 
+  /** Right-click on a Reviews tab card: native menu (create a worktree for the PR, open, copy). */
+  const reviewContextMenu = (pr: ReviewRequest) => async (e: MouseEvent) => {
+    if (!window.mc) return
+    e.preventDefault()
+    const action = await window.mc.pr.reviewContextMenu(pr.number)
+    if (action === 'create-worktree')
+      setCreatingWorktree({ pr: { number: pr.number, title: pr.title, headRefName: pr.headRefName } })
+  }
+
   /** Runs a terminal action, showing its error in a banner instead of failing silently. */
   const act = async (fn: () => Promise<void>) => {
     try {
@@ -81,6 +91,18 @@ export function useAppActions(reload: () => Promise<void>) {
       await new Promise((r) => setTimeout(r, 300))
       mc.pty.input(terminalId, '\r')
       setSelection({ path, view: 'claude', terminalId })
+    })
+
+  /**
+   * Reviews tab, on the user's click: starts Claude reviewing the PR locally (`reviewCommand`: nothing posted), in
+   * the PR's own empty review directory. No panel opens: the review view shows the terminal in its Claude tab.
+   */
+  const startReview = (pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo'>) =>
+    act(async () => {
+      const mc = window.mc!
+      const dir = await mc.pr.reviewDir(pr.number)
+      await mc.pty.create(dir, 120, 40, reviewCommand(pr, ctx))
+      await reload()
     })
 
   /**
@@ -131,8 +153,10 @@ export function useAppActions(reload: () => Promise<void>) {
     openTerminal,
     rowContextMenu,
     prContextMenu,
+    reviewContextMenu,
     start,
     sendToClaude,
+    startReview,
     createWorktree,
     deleted,
     kill,

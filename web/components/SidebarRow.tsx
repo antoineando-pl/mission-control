@@ -1,3 +1,4 @@
+import { capitalize } from '../lib/format.ts'
 import { hasFailedCi, isReady, type Reason } from '../../shared/attention.ts'
 import type { WorktreeRow } from '../../shared/types.ts'
 import type { MouseEvent } from 'react'
@@ -38,10 +39,10 @@ export function SidebarRow({
               {hasFailedCi(pr) && <span className="bad">✗</span>}
               {pr.mergeStateStatus === 'DIRTY' && <span className="bad">⚠</span>}
               {pr.unresolvedThreads > 0 && <span className="warn-text">💬{pr.unresolvedThreads}</span>}
-              {isReady(pr) && <span className="good-text">ready</span>}
+              {isReady(pr) && <span className="good-text">Ready</span>}
             </span>
           )}
-          {!pr && closedPr && <span className="faint">{closedPr.state.toLowerCase()}</span>}
+          {!pr && closedPr && <span className="faint">{capitalize(closedPr.state.toLowerCase())}</span>}
         </div>
       </div>
     </li>

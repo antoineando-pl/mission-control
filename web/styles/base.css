@@ -1,20 +1,29 @@
 /* Tokens, element defaults, buttons, banners and colour utilities shared by every area */
 :root {
-  --bg: #15171c;
-  --bg-row: #1b1e24;
-  --bg-hover: #23272f;
-  --border: #2a2e37;
-  --text: #d7dae0;
-  --muted: #8b93a3;
-  --faint: #5c6370;
-  --branch: #7f8fc4;
-  --green: #98c379;
-  --yellow: #e5c07b;
-  --red: #e06c75;
-  --orange: #d19a66;
-  --cyan: #56b6c2;
-  --purple: #c678dd;
-  color-scheme: dark;
+  /* Light theme: a grey canvas, white surfaces (cards, panels, diffs), soft fills instead of borders */
+  --bg: #f6f7f9;
+  --bg-row: #ffffff;
+  --bg-hover: #eceef2;
+  --bg-soft: #eceef1;
+  --bg-selected: #e2e8f4;
+  --bg-code: #f2f4f7;
+  --border: #dde1e7;
+  --border-soft: #e9ecf0;
+  --text: #1f2328;
+  --muted: #5b636e;
+  --faint: #8a929c;
+  --branch: #4a5ba6;
+  --green: #1a7f37;
+  --yellow: #9a6700;
+  --red: #cf222e;
+  --orange: #bc4c00;
+  --cyan: #0969da;
+  --purple: #8250df;
+  /* Terminals stay dark (Claude Code's dark theme); same colour as TerminalView's */
+  --terminal-bg: #15171c;
+  --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  color-scheme: light;
 }
 
 * {
@@ -25,7 +34,27 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 13px/1.45 ui-monospace, 'SF Mono', Menlo, monospace;
+  font: 13px/1.5 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Code-like text keeps the monospace font: branches, paths, diffs, file contents */
+code,
+pre,
+kbd,
+.mono,
+.branch,
+.path,
+.code,
+.hunk,
+.diff-table,
+.diff-file-name,
+.file-row,
+.file-list,
+.file-viewer-path {
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
 a {
@@ -64,83 +93,158 @@ main > header {
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
-h1 {
+/* App name, in the header */
+.brand {
   font-size: 15px;
-  margin: 0;
+  font-weight: 650;
   color: var(--purple);
 }
+/* Page title under the header: Worktrees, Reviews */
+h1 {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+.page-title {
+  margin: 18px 0 12px;
+}
 h2 {
-  font-size: 12px;
-  font-weight: normal;
-  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--faint);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   margin: 28px 0 8px;
 }
 .spacer {
   flex: 1;
 }
 
+/* Soft buttons: a fill, no border, so rows of actions don't read as a wall of boxes */
 button {
   font: inherit;
-  color: var(--muted);
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 2px 8px;
+  font-weight: 500;
+  color: #3d444d;
+  background: var(--bg-soft);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 3px 10px;
   cursor: pointer;
 }
 button:hover {
   color: var(--text);
-  background: var(--bg-hover);
+  background: #e1e4e9;
 }
 button.primary {
-  color: var(--text);
-  border-color: var(--muted);
+  color: #fff;
+  background: var(--cyan);
+}
+button.primary:hover {
+  color: #fff;
+  background: #0757b8;
+}
+/* Adds to the merge queue: the final, positive step */
+button.merge {
+  color: #fff;
+  background: #1f883d;
+}
+button.merge:hover {
+  color: #fff;
+  background: #1a7f37;
+}
+/* An action Claude performs (address all issues, Claude review, start Claude…): secondary, with Claude's icon */
+button.ai {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+button.ai:hover {
+  background: #f6e7e0;
+}
+.claude-icon {
+  flex-shrink: 0;
+  stroke: #d97757;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+/* Icon-only buttons (refresh) */
+button.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 7px;
+  /* No text to sit on the baseline of the header it is in */
+  align-self: center;
+}
+.icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.spinning .icon {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 button.danger:hover {
   color: var(--red);
-  border-color: var(--red);
+  background: #fbe9ea;
 }
 button.danger-solid {
   color: #fff;
-  background: #a33a43;
-  border-color: #a33a43;
+  background: var(--red);
 }
 button.danger-solid:hover {
-  background: #c0444e;
+  background: #a40e26;
   color: #fff;
 }
 button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+/* Segmented control: a track, the chosen option raised on it */
 .toggle {
   display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  background: var(--bg-soft);
+  border-radius: 7px;
 }
-.toggle button:first-child {
-  border-radius: 4px 0 0 4px;
+.toggle button {
+  background: transparent;
+  color: var(--muted);
+  padding: 2px 9px;
+  border-radius: 5px;
 }
-.toggle button:last-child {
-  border-radius: 0 4px 4px 0;
-  border-left: none;
+.toggle button:hover {
+  background: transparent;
+  color: var(--text);
 }
 .toggle button.on {
   color: var(--text);
-  background: var(--bg-hover);
+  background: var(--bg-row);
+  box-shadow: 0 1px 2px rgb(31 35 40 / 0.12);
 }
 
 .banner {
-  border: 1px solid var(--red);
+  border: 1px solid #f5c2c6;
+  background: #fdf0f1;
   color: var(--red);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 6px 10px;
   margin-bottom: 10px;
 }
 .notice {
-  border: 1px solid var(--green);
+  border: 1px solid #b4e0c0;
+  background: #effaf2;
   color: var(--green);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 6px 10px;
   margin-bottom: 10px;
   cursor: pointer;
@@ -159,7 +263,7 @@ button:disabled {
   color: var(--orange);
 }
 .good-text {
-  color: var(--cyan);
+  color: var(--green);
 }
 
 details summary {

@@ -1,0 +1,303 @@
+import { ClaudeButton, RefreshButton } from './Buttons.tsx'
+import { useCallback, useState } from 'react'
+import { approvalOf } from '../../shared/approval.ts'
+import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
+import type { PrDetail, SessionStatus } from '../../shared/types.ts'
+import { useLocalStorage } from '../hooks/useLocalStorage.ts'
+import { useCachedQuery } from '../hooks/useCachedQuery.ts'
+import { ago } from '../lib/format.ts'
+import { hasTerminals } from '../lib/mode.ts'
+import { draftKey, emptyDraft, type ReviewDraft } from '../lib/reviewDraft.ts'
+import { ApprovalPill } from './ApprovalPill.tsx'
+import { Banner } from './Banner.tsx'
+import { DiffView } from './DiffView.tsx'
+import { Checks } from './PrChecks.tsx'
+import { ConversationSection, DescriptionSection, ThreadsSection } from './PrSections.tsx'
+import { ReviewSubmit } from './ReviewSubmit.tsx'
+import { TerminalView } from './TerminalView.tsx'
+
+// A PR asking for your review, opened from its card: everything needed to review it without github.com.
+// Overview (description, status, threads, conversation), Files (the diff, with line comments) and Submit
+// (the review: body, line comments, Claude's findings, approve / request changes / comment), and Claude, the
+// terminal of Claude's local review of it (shared/review.ts), which runs in a directory of its own.
+
+const REFRESH_MS = 30_000
+
+export type ReviewView = 'overview' | 'files' | 'submit' | 'claude'
+
+const STATUS_TEXT: Partial<Record<SessionStatus, string>> = { busy: 'working', idle: 'waiting for you' }
+
+/** The Claude tab: the review's terminal (live, or the screen of the last one), or how to start one. */
+function ClaudeTab({
+  terminal,
+  status,
+  starting,
+  onStart,
+}: {
+  terminal: TerminalInfo | null
+  status: SessionStatus | null
+  starting: boolean
+  onStart: () => void
+}) {
+  const live = terminal && !terminal.exited ? terminal : null
+  if (!terminal)
+    return (
+      <div className="review-claude-empty">
+        {starting ? (
+          <p className="muted">Starting Claude…</p>
+        ) : (
+          <>
+            <p>
+              Claude reviews this PR locally, from an empty directory of its own: it reads the PR's code at its commit through
+              git, never your checkout's files, and can't post to GitHub. When it's done, its findings can go into your
+              review from Submit review.
+            </p>
+            <ClaudeButton onClick={onStart}>Start Claude review</ClaudeButton>
+          </>
+        )}
+      </div>
+    )
+  return (
+    <div className="review-claude">
+      <div className="review-claude-bar">
+        <span className={live ? '' : 'faint'}>
+          {live ? `Claude ${(status && STATUS_TEXT[status]) ?? 'running'}` : 'This review ended; its last screen:'}
+        </span>
+        <div className="spacer" />
+        {live ? (
+          <button
+            type="button"
+            className="danger"
+            onClick={() => confirm('Stop this Claude review?') && void window.mc!.pty.kill(live.id)}
+            title="Stop this review's terminal"
+          >
+            Kill
+          </button>
+        ) : (
+          <ClaudeButton disabled={starting} onClick={onStart}>
+            {starting ? 'Starting…' : 'Start a new review'}
+          </ClaudeButton>
+        )}
+      </div>
+      <div className="review-terminal">
+        <TerminalView key={terminal.id} terminalId={terminal.id} />
+      </div>
+    </div>
+  )
+}
+
+const STATE_TEXT: Record<string, string> = {
+  APPROVED: 'approved',
+  CHANGES_REQUESTED: 'requested changes',
+  COMMENTED: 'commented',
+  DISMISSED: 'dismissed',
+}
+
+export function ReviewDetail({
+  number,
+  now,
+  initialView,
+  claudeReview,
+  claudeStatus,
+  claudeStarting,
+  onStartClaudeReview,
+  onBack,
+}: {
+  number: number
+  now: number
+  initialView: ReviewView
+  /** This PR's Claude review terminal: the live one, else the last one that ended; null if none */
+  claudeReview: TerminalInfo | null
+  claudeStatus: SessionStatus | null
+  /** A review of this PR is being started (until its terminal shows) */
+  claudeStarting: boolean
+  /** Starts a new Claude review of the PR */
+  onStartClaudeReview: (pr: PrDetail) => void
+  onBack: () => void
+}) {
+  const [view, setView] = useState<ReviewView>(initialView)
+  const [file, setFile] = useState<string | null>(null)
+  const [posted, setPosted] = useState<{ url: string | null } | null>(null)
+  const [draft, setDraft] = useLocalStorage<ReviewDraft>(draftKey(number), emptyDraft)
+
+  // Same cache entry as the worktree's PR tab: a PR opened in either shows at once in the other
+  const {
+    data: pr,
+    error,
+    loading,
+    refresh: load,
+  } = useCachedQuery(
+    `detail:${number}`,
+    useCallback(() => window.mc!.pr.detail(number), [number]),
+    REFRESH_MS,
+  )
+
+  const back = (
+    <button type="button" onClick={onBack} title="Back to the review requests">
+      ← Reviews
+    </button>
+  )
+  if (!pr)
+    return (
+      <div className="review-detail">
+        {back}
+        <p className="muted">{error ? <span className="bad">{error}</span> : `Loading #${number}…`}</p>
+      </div>
+    )
+
+  const onDraft = (update: (d: ReviewDraft) => ReviewDraft) =>
+    setDraft((d) => {
+      const next = update(d)
+      // Comments are tied to the head they were written on
+      return next.comments.length && !next.headOid ? { ...next, headOid: pr.headRefOid } : next
+    })
+  const humans = pr.reviews.filter((r) => !r.isBot)
+  const approval = approvalOf({
+    reviewDecision: pr.reviewDecision,
+    approvers: humans.filter((r) => r.state === 'APPROVED').map((r) => r.author),
+    changesRequestedBy: humans.filter((r) => r.state === 'CHANGES_REQUESTED').map((r) => r.author),
+  })
+  const failing = pr.checks.filter((c) => c.status === 'failure').length
+  const pending = pr.checks.filter((c) => c.status === 'pending').length
+  const unresolved = pr.threads.filter((t) => !t.isResolved).length
+  const last = pr.viewerLatestReview
+  const drafted = draft.comments.length + (draft.body.trim() ? 1 : 0)
+  const liveReview = claudeReview && !claudeReview.exited ? claudeReview : null
+  /** Shows the running review, or starts one (on the user's click) and shows it */
+  const claude = () => {
+    setView('claude')
+    if (!liveReview && !claudeStarting) onStartClaudeReview(pr)
+  }
+  const tab = (v: ReviewView, label: string) => (
+    <button type="button" role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
+      {label}
+    </button>
+  )
+
+  return (
+    <div className="review-detail">
+      <header className="pr-header review-detail-header">
+        {back}
+        <div className="review-detail-title">
+          <h2>
+            <a href={pr.url} target="_blank" rel="noreferrer" title="Open on GitHub">
+              #{pr.number}
+            </a>{' '}
+            {pr.title}
+          </h2>
+          <div className="muted">
+            {pr.author} · <span className="branch">{pr.headRefName}</span> → {pr.baseRefName} ·{' '}
+            <span className="good-text">+{pr.additions}</span> <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} files ·
+            opened {ago(Date.parse(pr.createdAt), now)} ago
+            {pr.labels.map((l) => (
+              <span key={l.name} className="label" style={{ borderColor: `#${l.color}` }}>
+                {l.name}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="spacer" />
+        <span className="faint" title={new Date(pr.fetchedAt).toLocaleString()}>
+          {loading ? 'Refreshing…' : `${ago(pr.fetchedAt)} ago`}
+        </span>
+        <RefreshButton onClick={() => void load()} disabled={loading} loading={loading} />
+        {hasTerminals && (
+          <ClaudeButton
+            onClick={claude}
+            title={
+              liveReview
+                ? 'Show the Claude review running for this PR'
+                : 'Start Claude reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub.'
+            }
+          >
+            {liveReview ? 'Open Claude review' : 'Claude review'}
+          </ClaudeButton>
+        )}
+        <button type="button" onClick={() => window.open(pr.url)} title="Open the PR in the browser">
+          GitHub ↗
+        </button>
+      </header>
+      {error && (
+        <Banner>
+          {error} — showing data from {ago(pr.fetchedAt)} ago
+        </Banner>
+      )}
+      {posted && (
+        <div className="notice">
+          Review posted.{' '}
+          {posted.url && (
+            <a href={posted.url} target="_blank" rel="noreferrer">
+              See it on GitHub ↗
+            </a>
+          )}
+        </div>
+      )}
+
+      <div className="summary-status review-status">
+        {pr.state === 'OPEN' ? (
+          <ApprovalPill approval={approval} requested={pr.requestedReviewers} />
+        ) : (
+          <span className="badge closed">{pr.state.toLowerCase()}</span>
+        )}
+        <span className="badge-sep" />
+        {pr.isDraft && <span className="badge faint">Draft</span>}
+        <span className={`badge ${failing || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? 'bad' : pr.ci === 'SUCCESS' ? 'good' : 'warn'}`}>
+          CI {failing ? `✗ ${failing} failing` : pr.ci === 'SUCCESS' ? '✓' : pending ? `… ${pending} pending` : '…'}
+        </span>
+        {pr.mergeable === 'CONFLICTING' && <span className="badge bad">⚠ conflicts</span>}
+        {unresolved > 0 && <span className="badge warn">💬 {unresolved} unresolved</span>}
+        {last && (
+          <span className={`badge ${last.commitOid && last.commitOid !== pr.headRefOid ? 'warn' : 'muted'}`}>
+            you {STATE_TEXT[last.state] ?? last.state.toLowerCase()}
+            {last.submittedAt ? ` ${ago(Date.parse(last.submittedAt), now)} ago` : ''}
+            {last.commitOid && last.commitOid !== pr.headRefOid ? ' · new commits since' : ''}
+          </span>
+        )}
+        {pr.pendingReview && <span className="badge warn">Pending review on github.com</span>}
+        {humans
+          .filter((r) => r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED')
+          .map((r) => (
+            <span key={r.author} className={`badge ${r.state === 'APPROVED' ? 'good' : 'bad'}`}>
+              {r.state === 'APPROVED' ? '✓' : '✗'} {r.author}
+            </span>
+          ))}
+      </div>
+
+      <nav className="review-tabs" role="tablist">
+        {tab('overview', 'Overview')}
+        {tab('files', `Files ${pr.changedFiles}`)}
+        {tab('submit', drafted ? `Submit review · ${draft.comments.length} comment${draft.comments.length === 1 ? '' : 's'}` : 'Submit review')}
+        {tab('claude', liveReview ? `Claude · ${(claudeStatus && STATUS_TEXT[claudeStatus]) ?? 'running'}` : 'Claude')}
+      </nav>
+
+      {view === 'overview' && (
+        <>
+          <DescriptionSection pr={pr} open />
+          <ThreadsSection pr={pr} onChanged={load} open />
+          <Checks checks={pr.checks} />
+          <ConversationSection pr={pr} onChanged={load} />
+        </>
+      )}
+      {view === 'claude' && (
+        <ClaudeTab terminal={claudeReview} status={claudeStatus} starting={claudeStarting} onStart={claude} />
+      )}
+      {view === 'files' && <DiffView pr={pr} draft={draft} onDraft={onDraft} onChanged={load} file={file} onFile={setFile} />}
+      {view === 'submit' && (
+        <ReviewSubmit
+          pr={pr}
+          draft={draft}
+          onDraft={onDraft}
+          onShowComment={(path) => {
+            setFile(path)
+            setView('files')
+          }}
+          onSubmitted={async (url) => {
+            setPosted({ url })
+            setView('overview')
+            await load()
+          }}
+        />
+      )}
+    </div>
+  )
+}

@@ -6,7 +6,8 @@ Everything the app does to the outside world, and the safety rules around it.
 
 Actions live in `server/actions/` and run only on an explicit user click, with a confirmation for destructive ones.
 The app types into a terminal only on an explicit click: the command the user picked when starting it, and (v8) the
-"address all issues" prompt. Never on its own.
+"address all issues" prompt, and (v10) the Reviews tab's Claude review command. Never on its own. Posting to GitHub
+(v11: reviews, replies, resolving, comments) is an action too, on a click, and the Claude review session never does it.
 
 ## New worktree (v3)
 
@@ -66,6 +67,68 @@ Right-click a row → Delete worktree…
   a permission question" from busy, and there the Enter would pick the highlighted option.
 - Never clicked from a test: the smoke test only checks the button exists (it would send a real prompt in a real
   worktree).
+
+## Claude review of a PR (v10)
+
+Reviews tab → "Claude review" (was "Review" until v11) on a card, or in the review view's header or Claude tab: a
+`claude` session with a local review prompt (`shared/review.ts`). No confirmation: it only starts a session, and posts
+nothing.
+
+- **Where** (v12): an empty directory of its own, `~/.mission-control/reviews/pr-N` (`reviewDirOf`, created on the
+  click by `pr:reviewDir`; `MC_HOME` moves it). Its terminal shows in the review view's **Claude** tab; no panel
+  opens, and it is left out of the dashboard's "other terminals / sessions".
+  Superseded (v12): v10 ran it in the main checkout, "so Claude has the whole codebase around the change". But the main
+  checkout is where the user works, on a feature branch: the review opened that checkout's panel among the user's own
+  sessions (read as "it opened another worktree's Claude"), and Claude's files on disk were that branch, not the PR's.
+  A worktree per review (or one shared, switched per PR) was rejected as too heavy for a review: the code is all in
+  git's objects anyway.
+- **Reads without checking out**: the prompt has Claude run, against the main checkout's repo (`git -C <repo>`),
+  `fetch --no-tags --no-write-fetch-head origin <base> refs/pull/N/head` (moves `origin/<base>` only, writes no other
+  ref), then `diff origin/<base>...<head oid>`, `show <head oid>:<path>`, `grep -n <pattern> <head oid>` and
+  `ls-tree`, all at the PR's commit; the repo's conventions from `show <head oid>:CLAUDE.md` (the project's
+  CLAUDE.md and settings don't load in the empty directory; the user's own do), and `gh pr view N --repo <owner/name>`
+  (gh can't infer the repo there). The head oid is the one the card (or the view) listed, so the review covers what
+  was shown.
+- **Posts nothing, changes nothing**, enforced twice: the prompt says so, and the session is started with
+  `--disallowed-tools` for `gh pr comment/review/edit/merge/close/ready/reopen/checkout`, `gh issue`, `gh api` (it can
+  send any mutation; reading goes through `gh pr view/diff`), the GitHub MCP, the git commands that change a checkout
+  (checkout, switch, restore, reset, stash, commit, merge, rebase, pull, push, apply, clean, worktree), Edit, Write and
+  NotebookEdit. Deny rules apply in every permission mode, so the user's allow rules or auto mode can't override
+  them (checked with `claude -p`: a denied `git stash` is refused next to an allowed `git *`). The prompt goes before
+  `--disallowed-tools`, which takes every argument after it.
+  - v12: each git command is also denied in its `git -C * <cmd> *` form, and `Read(//<repo>/**)` denies reading the
+    main checkout's files (Grep and Glob follow Read rules), which are another branch than the PR's
+    (`reviewDeniedTools(repoPath)`). Checked with `claude -p` from an empty directory, with `Bash(git *)` and
+    `Read` allowed: `git -C <repo> log` ran, `git -C <repo> stash list` was denied, Read of a repo file was refused.
+- **One review per PR**: the session is named `review-pr-N` (`--name`); while a terminal started that way is open,
+  the button reads "Open Claude review" and shows it instead of starting another. Once it has ended, the Claude tab
+  still shows its last screen, with "start a new review".
+- Browser mode has no terminals: the card offers "copy review command" (`mkdir -p <dir> && cd <dir> && claude …`).
+- **Findings for the user to post** (v11): the prompt's last step has Claude end its reply with a `mc-findings` JSON
+  block (summary + line comments). The review view reads it from the transcript and, on the user's click, turns it into
+  a local draft ([data-sources.md](data-sources.md), [ui.md](ui.md)). The session itself still can't post: the user
+  edits the draft and submits it.
+
+## Posting to a PR (v11)
+
+`server/actions/review.ts`, from the Reviews tab's review view (threads and comments also from the PR tab). GraphQL
+mutations through `gh api graphql`; their inputs go as JSON on stdin (`ghGraphql` switches to `--input -` when a
+variable is an object), so bodies are never parsed as flags.
+
+- **Submit a review** (Approve / Request changes / Comment, with a body and line comments): confirmed in a dialog
+  that shows the commit, the comment count and the body. `checkSubmission` validates first (event, 40-hex head, line
+  numbers, a body where GitHub needs one). Then, like the merge queue, the PR is re-read: refused if it isn't open, if
+  its head isn't `expectedHeadOid` (the commit on screen, also sent as `commitOID`), if I opened it and the event
+  isn't a comment, or if my pending review isn't `expectedPendingReviewId`. GitHub allows one pending review per user
+  and PR (one started on github.com): when there is one, which the view shows with its comment count, the comments are
+  added to it (`addPullRequestReviewThread`) and it is submitted (`submitPullRequestReview`) with its own comments;
+  otherwise one `addPullRequestReview` with `threads`. Lists are refreshed after, so the card leaves the tab.
+- **Reply to a thread** (`addPullRequestReviewThreadReply`, posted at once), **resolve / unresolve**
+  (`resolveReviewThread` / `unresolveReviewThread`), **comment on the conversation** (`addComment` on the PR's
+  node id): one click each, no confirmation, like on github.com. Ids are checked as GraphQL node ids, bodies non-empty.
+- Never sent from a test: `test/review-actions.test.ts` mocks `ghGraphql` (head moved, unexpected pending review,
+  own PR and closed PR are all refused without a mutation); the smoke test opens the review view and only checks the
+  three buttons exist.
 
 ## Merge queue (v3)
 

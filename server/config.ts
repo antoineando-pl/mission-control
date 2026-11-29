@@ -1,5 +1,6 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { mcHome } from '../ptyd/paths.ts'
 
 const home = homedir()
 
@@ -16,6 +17,8 @@ export const config = {
   /** Review authors counted as bots (in addition to GitHub Bot accounts) */
   botReviewers: ['pl-jeanclaude'],
   claudeDir: process.env.CLAUDE_CONFIG_DIR ?? join(home, '.claude'),
+  /** Claude reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`) */
+  reviewsDir: join(mcHome(), 'reviews'),
   /**
    * Editor CLI for "Open in editor" in the Files tab. A VS Code-family CLI (cursor, code, windsurf):
    * `<editor> <worktree> -g <file>` opens the worktree's window with the file.
@@ -27,6 +30,7 @@ export const config = {
     worktrees: 10_000,
     gitStatus: 60_000,
     prs: 90_000,
+    reviews: 120_000,
   },
   /** Parallel `git status` runs (each takes seconds on a large repo) */
   gitStatusConcurrency: 3,

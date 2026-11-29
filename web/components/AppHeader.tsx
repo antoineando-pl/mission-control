@@ -1,10 +1,21 @@
 import type { SortMode } from '../../shared/attention.ts'
 import { hasTerminals } from '../lib/mode.ts'
+import { RefreshButton } from './Buttons.tsx'
 
 /** Dashboard layout. An open worktree always shows the compact sidebar list, whatever this is. */
 export type Layout = 'list' | 'cards'
 
-/** Sort and layout toggles and "mark all seen": only on the dashboard, not in the sidebar. */
+/** What the dashboard shows: the worktree rows, or the PRs asking for your review. */
+export type MainTab = 'worktrees' | 'reviews'
+
+/** Dashboard tabs; not in the sidebar, which always lists worktrees. */
+export interface DashboardTabs {
+  tab: MainTab
+  onTab: (tab: MainTab) => void
+  reviews: number
+}
+
+/** Sort and layout toggles and "mark all seen": only on the dashboard's worktrees tab, not in the sidebar. */
 export interface DashboardControls {
   sort: SortMode
   onSort: (sort: SortMode) => void
@@ -30,6 +41,7 @@ export function AppHeader({
   worktrees,
   busy,
   needsMe,
+  tabs,
   controls,
   onNewWorktree,
   onRefresh,
@@ -37,20 +49,32 @@ export function AppHeader({
   worktrees: number
   busy: number
   needsMe: number
+  tabs: DashboardTabs | null
   controls: DashboardControls | null
   onNewWorktree: () => void
   onRefresh: () => void
 }) {
   return (
     <header>
-      <h1>Mission Control</h1>
+      <span className="brand">Mission Control</span>
+      {tabs && (
+        <Toggle
+          label="View"
+          value={tabs.tab}
+          options={[
+            ['worktrees', 'Worktrees'],
+            ['reviews', `Reviews ${tabs.reviews}`],
+          ]}
+          onChange={tabs.onTab}
+        />
+      )}
       <span className="muted">
         {worktrees} worktrees · {busy} busy · {needsMe} need you
       </span>
       <div className="spacer" />
       {hasTerminals && (
         <button type="button" onClick={onNewWorktree} title="Create a worktree with Worktrunk">
-          + worktree
+          + Worktree
         </button>
       )}
       {controls && (
@@ -59,8 +83,8 @@ export function AppHeader({
             label="Sort"
             value={controls.sort}
             options={[
-              ['attention', 'needs me'],
-              ['name', 'a–z'],
+              ['attention', 'Needs me'],
+              ['name', 'A–Z'],
             ]}
             onChange={controls.onSort}
           />
@@ -68,19 +92,17 @@ export function AppHeader({
             label="Layout"
             value={controls.layout}
             options={[
-              ['list', 'list'],
-              ['cards', 'cards'],
+              ['list', 'List'],
+              ['cards', 'Cards'],
             ]}
             onChange={controls.onLayout}
           />
           <button type="button" onClick={controls.onMarkAllSeen}>
-            mark all seen
+            Mark all seen
           </button>
         </>
       )}
-      <button type="button" onClick={onRefresh}>
-        refresh
-      </button>
+      <RefreshButton onClick={onRefresh} title="Refresh everything now" />
     </header>
   )
 }

@@ -6,7 +6,7 @@ import { sessionsElsewhere } from '../web/lib/selection.ts'
 import { pr, session, worktree } from './fixtures.ts'
 
 const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
-const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok }
+const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok }
 const main = worktree({ path: '/r/repo', name: 'repo', branch: 'main', isMain: true })
 const feat = worktree()
 const nested = worktree({ path: '/r/repo/.claude/worktrees/x', name: 'x', branch: 'me/x' })
@@ -24,6 +24,8 @@ const build = (over: {
     gitStatus: new Map([['/r/repo.feat', { dirty: true, aheadOfBase: 1, behindBase: 2, unpushed: 0, checkedAt: 1 }]]),
     sessions: over.sessions ?? [],
     prs: { open: over.open ?? [], byBranch: over.byBranch ?? new Map() },
+    reviewRequests: [],
+    reviewsDir: '/tmp/mc/reviews',
     terminals: over.terminals === undefined ? null : over.terminals,
     sources,
     now: 5,

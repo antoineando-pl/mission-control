@@ -6,7 +6,8 @@ import { claudeTarget } from '../web/lib/selection.ts'
 import { session } from './fixtures.ts'
 
 const thread = (isResolved: boolean): PrThread => ({
-  id: String(Math.random()), path: 'a.ts', line: 1, isResolved, isOutdated: false, diffHunk: null, comments: [],
+  id: String(Math.random()), path: 'a.ts', line: 1, startLine: null, side: 'RIGHT', isResolved, isOutdated: false, diffHunk: null, comments: [],
+  canReply: true, canResolve: true, canUnresolve: false,
 })
 const check = (name: string, status: PrCheck['status'], workflow: string | null = null): PrCheck => ({
   name, workflow, status, required: false, url: `https://ci.example/${name}`,

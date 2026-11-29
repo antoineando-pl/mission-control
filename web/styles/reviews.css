@@ -1,0 +1,427 @@
+/* Reviews tab: cards of the PRs asking for your review, with their "Review" button */
+.review-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: 12px;
+}
+.review-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--bg-row);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.review-title {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.review-branch {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.review-branch .faint {
+  white-space: nowrap;
+}
+/* Pinned to the bottom so buttons line up across a row of cards */
+.review-actions {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+  display: flex;
+  gap: 8px;
+}
+.review-empty {
+  margin-top: 28px;
+}
+.review-card {
+  cursor: pointer;
+}
+.review-card:hover {
+  box-shadow: 0 2px 6px rgb(31 35 40 / 0.08);
+}
+.review-filters {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+.review-filters label.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* A PR's review view: header, status, Overview | Files | Submit */
+.review-detail {
+  padding-top: 12px;
+}
+.review-detail-header {
+  align-items: flex-start;
+}
+.review-detail-header > button {
+  white-space: nowrap;
+}
+.review-detail-title {
+  min-width: 0;
+}
+.review-status {
+  margin: 12px 0;
+}
+.review-status .badge {
+  font-size: 13px;
+}
+.review-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.review-tabs button {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--muted);
+}
+.review-tabs button:hover {
+  background: transparent;
+  color: var(--text);
+}
+.review-tabs button.on {
+  color: var(--text);
+  border-bottom-color: var(--purple);
+}
+.review-notice {
+  border: 1px solid #eed9a1;
+  background: #fff8e1;
+  color: var(--yellow);
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+}
+
+/* Text boxes to comment, reply, write the review */
+.comment-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+}
+.pr-section > .comment-box {
+  padding: 0;
+}
+.comment-box textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-row);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  resize: vertical;
+  width: 100%;
+}
+.comment-box textarea:focus {
+  outline: none;
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgb(9 105 218 / 0.15);
+}
+.comment-box-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.thread-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
+}
+.thread-actions button.link {
+  margin-top: 0;
+}
+
+/* Files: file list next to one file's diff */
+.diff-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.diff-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.diff-files {
+  position: sticky;
+  top: 60px;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-row);
+}
+.diff-filter {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-row);
+  border: none;
+  border-bottom: 1px solid var(--border);
+  padding: 6px 8px;
+  width: 100%;
+  outline: none;
+}
+.diff-files ul {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+}
+.diff-files li button {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  padding: 2px 8px;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  font-weight: normal;
+}
+.diff-files li button:hover {
+  background: var(--bg-hover);
+}
+.diff-files li button.on {
+  background: var(--bg-selected);
+}
+.diff-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-status-added {
+  color: var(--green);
+}
+.file-status-deleted {
+  color: var(--red);
+}
+.file-status-modified {
+  color: var(--yellow);
+}
+.file-status-renamed {
+  color: var(--cyan);
+}
+.diff-main {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.diff-file-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.diff-file-head .path {
+  color: var(--branch);
+  overflow-wrap: anywhere;
+}
+.file-diff {
+  overflow-x: auto;
+  background: var(--bg-row);
+}
+.file-diff > p {
+  padding: 10px;
+  margin: 0;
+}
+.diff-elsewhere {
+  padding: 8px 10px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.diff-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+  line-height: 1.5;
+  tab-size: 2;
+}
+.diff-table td {
+  padding: 0 6px;
+  vertical-align: top;
+}
+.diff-hunk td {
+  color: var(--muted);
+  background: #eef4fd;
+  padding: 2px 10px;
+}
+.diff-line .ln {
+  width: 1%;
+  min-width: 5ch;
+  text-align: right;
+  color: var(--faint);
+  user-select: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.diff-line .ln:hover {
+  color: var(--cyan);
+  background: var(--bg-hover);
+}
+.diff-line .sign {
+  width: 1%;
+  user-select: none;
+  color: var(--faint);
+}
+.diff-code {
+  white-space: pre;
+  color: var(--text);
+}
+.diff-line.add {
+  background: #e9f8ee;
+}
+.diff-line.add .sign {
+  color: var(--green);
+}
+.diff-line.del {
+  background: #fdeeee;
+}
+.diff-line.del .sign {
+  color: var(--red);
+}
+.diff-line.selected {
+  box-shadow: inset 3px 0 0 var(--cyan);
+}
+.diff-notes > td {
+  padding: 6px 10px 6px 12ch;
+  background: var(--bg);
+  white-space: normal;
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.pr-thread.compact {
+  margin-bottom: 6px;
+}
+.draft-comment {
+  border: 1px dashed #d4a72c;
+  border-radius: 8px;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  background: var(--bg-row);
+}
+.draft-comment.comment-box {
+  padding: 8px 10px;
+}
+.draft-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Submit: Claude's findings, the draft comments, the review body and buttons */
+.findings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.findings > button {
+  align-self: flex-start;
+}
+.draft-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.draft-list li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 2px 0;
+}
+.draft-list li .muted {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draft-list .path {
+  color: var(--branch);
+  white-space: nowrap;
+}
+.review-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+button.approve {
+  color: #fff;
+  background: #1f883d;
+}
+button.approve:hover {
+  color: #fff;
+  background: #1a7f37;
+}
+button.request-changes {
+  color: var(--red);
+  background: #fdf0f1;
+}
+button.request-changes:hover {
+  color: var(--red);
+  background: #fbe0e2;
+}
+.confirm-body {
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+/* Claude tab: the review's terminal, as tall as the window allows */
+.review-claude {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.review-claude-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.review-terminal {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 290px);
+  min-height: 320px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--terminal-bg);
+}
+.review-claude-empty {
+  max-width: 720px;
+}

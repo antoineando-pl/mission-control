@@ -5,6 +5,9 @@
 //   3. start `claude` in a scratch folder and check its UI renders (no prompt is sent)
 //   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
 //       all issues" is clicked; a conflicting PR does fetch origin to list its files)
+//   3c. open the Reviews tab and check every card has "Open" and "Claude review" (the latter not clicked: it would
+//       review a real PR); open the first PR's review view: Overview, Files (its diff, computed after a fetch of
+//       origin) and Submit, whose buttons are only checked, never clicked (they would post a real review)
 //   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check claude opens in it
 //   5. delete it from the context menu: the dialog lists uncommitted files and processes, then everything is gone
 // Screenshots go to the directory given as argument (default /tmp). Run `npm start` once first (builds).
@@ -41,6 +44,12 @@ async function launch(launchEnv = env): Promise<{ app: ElectronApplication; page
   page.on('pageerror', (e) => logs.push(`[ui error] ${e.message}`))
   // No setViewportSize: its emulation desynchronizes the WebGL canvas from the real window's pixel ratio
   page.on('dialog', (d) => void d.accept()) // "Kill …?" confirmations
+  // The tab and the open review are remembered (localStorage): a run that stopped on the Reviews tab, or inside a
+  // review, would leave it there
+  await page.evaluate(() => localStorage.removeItem('mc.openReview'))
+  const worktreesTab = page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'worktrees' })
+  await worktreesTab.waitFor({ timeout: 30_000 })
+  await worktreesTab.click()
   await page.waitForSelector('ul.rows li', { timeout: 30_000 })
   return { app, page }
 }
@@ -66,7 +75,7 @@ try {
 
   step(`open ${WORKTREE} and start a shell`)
   await page.locator('ul.rows li', { hasText: WORKTREE }).first().locator('.col-name').click()
-  await page.getByRole('button', { name: 'shell', exact: true }).click()
+  await page.getByRole('button', { name: 'Shell', exact: true }).click()
   await page.waitForSelector('.terminal-view .xterm')
   await page.waitForTimeout(1_500) // login shell startup
   await page.locator('.terminal-view').click()
@@ -129,7 +138,7 @@ try {
   await page.waitForSelector('.pr-summary', { timeout: 30_000 })
   // Threads and checks are folded below the summary card
   await page.locator('.pr-fold > summary', { hasText: 'Checks' }).waitFor()
-  const queueButton = page.getByRole('button', { name: /add to merge queue|remove from queue/ })
+  const queueButton = page.getByRole('button', { name: /add to merge queue|remove from queue/i })
   if ((await queueButton.count()) !== 1) throw new Error('merge queue button missing')
   // Never clicked: it would send a real prompt to Claude in the user's worktree
   const fixButton = await page.getByRole('button', { name: 'address all issues' }).count()
@@ -141,6 +150,11 @@ try {
     await page.waitForSelector('.pr-fold[open] .pr-thread')
     await page.screenshot({ path: join(shots, 'mc-3b-pr-threads.png') })
   }
+  step('back to the PR tab after another tab: shown from the cache at once, refetched in the background')
+  await page.locator('.view-tabs button', { hasText: /^Files/ }).click()
+  await page.locator('.view-tabs button', { hasText: 'PR #' }).click()
+  await page.waitForSelector('.pr-summary', { timeout: 500 })
+  if (await page.locator('.pr-view', { hasText: /^Loading #/ }).count()) throw new Error('PR tab loading again')
   await page.getByRole('button', { name: '×' }).click()
 
   step('card layout: cards on the dashboard, the sidebar list once a worktree is open')
@@ -176,6 +190,55 @@ try {
     await page.getByRole('button', { name: 'cancel' }).click()
   } else step('no open PR without a worktree: its context menu is not checked')
   await page.mouse.wheel(0, -5_000)
+
+  // Read-only: "Claude review" is not clicked (it would start a real Claude review of a real PR)
+  step('reviews tab: PRs asking for my review, each card with "Open" and "Claude review"')
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: /^reviews/i }).click()
+  await page.waitForFunction(
+    () => document.querySelector('.review-card') || document.querySelector('.review-empty:not(:empty)')?.textContent?.includes('No open PR'),
+    undefined,
+    { timeout: 60_000 },
+  )
+  // The worktrees' sort toggle; the reviews have their own ("Sort reviews")
+  if (await page.getByRole('group', { name: 'Sort', exact: true }).count()) throw new Error('sort toggle shown on the reviews tab')
+  const cards = await page.locator('.review-card').count()
+  const buttons = await page.locator('.review-card .review-actions button', { hasText: /^(Open Claude review|Claude review)$/ }).count()
+  const opens = await page.locator('.review-card .review-actions button', { hasText: /^Open$/ }).count()
+  if (buttons !== cards || opens !== cards) throw new Error(`${cards} review cards but ${buttons} Claude review and ${opens} Open buttons`)
+  step(`${cards} review card(s)`)
+  await page.screenshot({ path: join(shots, 'mc-3f-reviews.png') })
+  if (cards > 0) {
+    step('review view of the first PR: overview, files (diff), submit (buttons not clicked)')
+    await page.locator('.review-card .review-actions button', { hasText: /^Open$/ }).first().click()
+    await page.waitForSelector('.review-detail .review-tabs', { timeout: 60_000 })
+    await page.screenshot({ path: join(shots, 'mc-3g-review-overview.png') })
+    await page.locator('.review-tabs button', { hasText: /^Files/ }).click()
+    // Fetching a large repo takes a while the first time
+    await page.waitForSelector('.diff-main, .diff-view .banner, .diff-view > p.faint', { timeout: 240_000 })
+    const err = await page.locator('.diff-view .banner').count()
+    if (err) throw new Error(`diff failed: ${await page.locator('.diff-view .banner').textContent()}`)
+    step(`${await page.locator('.diff-files li').count()} changed file(s), ${await page.locator('.diff-line').count()} diff line(s) shown`)
+    await page.screenshot({ path: join(shots, 'mc-3h-review-files.png') })
+    // The diff and the PR come back from the cache: no fetch to wait for
+    await page.locator('.review-tabs button', { hasText: /^Overview/ }).click()
+    await page.locator('.review-tabs button', { hasText: /^Files/ }).click()
+    await page.waitForSelector('.diff-main, .diff-view > p.faint', { timeout: 500 })
+    await page.getByRole('button', { name: '← reviews' }).click()
+    await page.locator('.review-card .review-actions button', { hasText: /^Open$/ }).first().click()
+    await page.waitForSelector('.review-detail .review-tabs', { timeout: 500 })
+    step('diff and PR shown from the cache when coming back')
+    await page.locator('.review-tabs button', { hasText: /^Submit review/ }).click()
+    for (const name of ['Comment', 'Approve', 'Request changes'])
+      if (!(await page.locator('.review-buttons button', { hasText: new RegExp(`^${name}$`) }).count())) throw new Error(`no ${name} button`)
+    await page.screenshot({ path: join(shots, 'mc-3i-review-submit.png') })
+    // The isolated daemon runs no review: the tab offers to start one (not clicked: it would review a real PR)
+    await page.locator('.review-tabs button', { hasText: /^Claude/ }).click()
+    await page.getByRole('button', { name: 'start Claude review' }).waitFor({ timeout: 10_000 })
+    await page.getByRole('button', { name: '← reviews' }).click()
+    await page.waitForSelector('.review-card')
+  }
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'worktrees' }).click()
+  await page.waitForSelector('ul.rows li')
 
   step('start claude in a scratch folder')
   await page.evaluate((cwd) => window.mc!.pty.create(cwd, 120, 40, 'claude'), scratch)

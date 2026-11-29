@@ -83,6 +83,41 @@ export interface PullRequest {
   updatedAt: string
 }
 
+/** An open PR that asks for your review, by name or through one of your teams (Reviews tab). */
+export interface ReviewRequest {
+  number: number
+  title: string
+  url: string
+  /** null when the account is gone */
+  author: string | null
+  isDraft: boolean
+  createdAt: string
+  updatedAt: string
+  baseRefName: string
+  headRefName: string
+  /** The head commit when listed: the review prompt names it, so Claude reviews what the card showed */
+  headRefOid: string
+  additions: number
+  deletions: number
+  changedFiles: number
+  reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null
+  ci: CiState
+  /** Asked of you by name; false when only through a team you are in */
+  direct: boolean
+  /** Teams asked for a review (yours among them when `direct` is false) */
+  requestedTeams: string[]
+  /** Your latest review, when you already reviewed it and were asked again */
+  yourLastReview: YourReview | null
+}
+
+/** Your latest submitted review of a PR */
+export interface YourReview {
+  state: string
+  submittedAt: string | null
+  /** Commit it was submitted on; differs from the head when commits were pushed since */
+  commitOid: string | null
+}
+
 export interface SourceStatus {
   /** ms since epoch of the last successful run, null if it never succeeded */
   updatedAt: number | null
@@ -91,7 +126,7 @@ export interface SourceStatus {
   running: boolean
 }
 
-export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs'
+export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews'
 
 export interface Linear {
   id: string
@@ -116,6 +151,10 @@ export interface Snapshot {
   rows: WorktreeRow[]
   /** Open PRs whose branch is not checked out in any worktree */
   orphanPrs: PullRequest[]
+  /** Open PRs asking for your review (Reviews tab) */
+  reviewRequests: ReviewRequest[]
+  /** Parent of the empty per-PR directories Claude reviews run in */
+  reviewsDir: string
   /** Live sessions running outside the repo's worktrees */
   otherSessions: Session[]
   /** Terminals outside the repo's worktrees; null when terminals are unavailable (browser mode) */
@@ -149,7 +188,15 @@ export interface PrThread {
   id: string
   path: string
   line: number | null
+  /** First line of a multi-line comment */
+  startLine: number | null
+  /** Side of the diff the comment is on: LEFT (the base version) or RIGHT (the PR's version) */
+  side: DiffSide | null
   isResolved: boolean
+  /** What GitHub lets you do on this thread */
+  canReply: boolean
+  canResolve: boolean
+  canUnresolve: boolean
   isOutdated: boolean
   /** Code around the comment, from the first comment */
   diffHunk: string | null
@@ -203,7 +250,89 @@ export interface PrDetail {
   /** Conversation (issue) comments, oldest first */
   comments: PrComment[]
   mergeQueue: { enabled: boolean; entry: MergeQueueEntry | null }
+  /** You opened this PR (GitHub refuses your approval or change request on it) */
+  viewerDidAuthor: boolean
+  viewerLatestReview: YourReview | null
+  /**
+   * Your review started on github.com and not submitted yet: GitHub allows one per PR, so submitting from here
+   * adds to it and submits it, with its comments
+   */
+  pendingReview: { id: string; comments: number } | null
   fetchedAt: number
+}
+
+// ---- Reviewing a PR (Reviews tab) ----
+
+export type DiffSide = 'LEFT' | 'RIGHT'
+export type ReviewEvent = 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT'
+
+export interface DiffLine {
+  kind: 'add' | 'del' | 'ctx'
+  /** Line number in the base version (del, ctx) */
+  oldNo: number | null
+  /** Line number in the PR's version (add, ctx) */
+  newNo: number | null
+  text: string
+}
+
+export interface DiffHunk {
+  /** The "@@ -a,b +c,d @@ context" line */
+  header: string
+  lines: DiffLine[]
+}
+
+export interface DiffFile {
+  path: string
+  /** Path before a rename (or the same path) */
+  oldPath: string
+  status: 'added' | 'deleted' | 'modified' | 'renamed'
+  binary: boolean
+  additions: number
+  deletions: number
+  hunks: DiffHunk[]
+  /** Hunks dropped because the file's diff is too big to show */
+  truncated: boolean
+}
+
+/** A PR's changes, computed locally (`git diff`) after fetching the base and the PR head */
+export interface PrDiff {
+  base: string
+  headOid: string
+  /** Diff from this commit (your last review) instead of from the base, when asked */
+  sinceOid: string | null
+  files: DiffFile[]
+  fetchedAt: number
+}
+
+/** A line comment of the review being written, sent with it */
+export interface DraftComment {
+  path: string
+  line: number
+  side: DiffSide
+  /** First line of a range on the same side */
+  startLine?: number
+  body: string
+}
+
+export interface SubmitReview {
+  number: number
+  /** The head the user reviewed: refused if the branch moved since */
+  expectedHeadOid: string
+  /** The pending review the user was shown (null: none), so one started on github.com since is not submitted blindly */
+  expectedPendingReviewId: string | null
+  event: ReviewEvent
+  body: string
+  comments: DraftComment[]
+}
+
+/** What Claude's local review reported, read from its transcript (shared/review.ts `parseFindings`) */
+export interface ReviewFindings {
+  /** Commit Claude reviewed, when it said */
+  commit: string | null
+  summary: string
+  comments: { path: string; line: number; body: string }[]
+  /** ms since epoch of the transcript entry */
+  at: number | null
 }
 
 /** Files that conflict between the PR head and its base, computed locally right after fetching both */

@@ -14,7 +14,7 @@ export function CopyButton({ text, label, title }: { text: string; label: string
         })
       }}
     >
-      {copied ? 'copied' : label}
+      {copied ? 'Copied' : label}
     </button>
   )
 }

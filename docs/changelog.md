@@ -27,3 +27,26 @@ One line per version; details live in the topic files.
 - **v9** (2026-11-26): approval shown apart (filled "✓ approved" pill only when complete, dashed "needs approval"
   otherwise) on rows, cards and the PR summary card; "address all issues" sends without confirmation and its prompt is
   just the steps that apply. → [UI](ui.md), [actions](actions.md)
+- **v10** (2026-11-28): Reviews tab, a second main feature next to worktrees: the open PRs asking for my review (by
+  name or through a team) as cards, each with a "Review" button that starts Claude in the main checkout on a local,
+  read-only review (posting and checkout-changing tools denied). → [UI](ui.md), [actions](actions.md),
+  [data sources](data-sources.md)
+- **v11** (2026-11-28): review PRs without github.com. A review card opens the PR in-app: Overview (description,
+  threads, checks, conversation), Files (the diff computed locally, highlighted, "since your review", click a line to
+  comment) and Submit (body, line comments, Approve / Request changes / Comment, confirmed and pinned to the head
+  shown). Claude's local review ends with findings the view turns into a draft to edit and post. Threads can be
+  replied to and resolved, and the conversation commented, here and in the PR tab. Cards: filters and sort, "new
+  commits since your review", right-click menu. → [UI](ui.md), [actions](actions.md), [data sources](data-sources.md)
+- **v12** (2026-11-29): Claude reviews no longer run in the main checkout (where I work on my own branch, so a review
+  opened that checkout's panel among my sessions, and its files weren't the PR's). Each runs in an empty
+  `~/.mission-control/reviews/pr-N`, reads the PR at its commit through `git -C <repo>` (reading the checkout's files
+  is denied), and shows in a new Claude tab of the PR's review view. → [actions](actions.md), [UI](ui.md)
+- **v13** (2026-11-29): coming back to a PR (PR tab or review view, its conflicting files and diff) no longer waits
+  for GitHub: it shows what was loaded before in this session at once, refetches in the background and updates in
+  place. → [UI](ui.md)
+- **v14** (2026-11-29): light theme. System font for UI text (monospace kept for branches, paths and code), soft
+  buttons and tinted badges instead of outlined boxes, white cards on a grey canvas, light code highlighting. Same
+  information everywhere; terminals stay dark. → [UI](ui.md)
+- **v15** (2026-11-29): sentence-case labels; Claude actions (address all issues, Claude review…) get their own
+  button with Claude's icon; refresh is an icon; "Add to merge queue" is green; "Worktrees" / "Reviews" page
+  titles; a thicker "needs me" edge, now also in the sidebar; the PR tab uses the full width. → [UI](ui.md)

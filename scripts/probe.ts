@@ -1,5 +1,6 @@
-// Prints what each collector returns, with timings. Debugging aid: `npm run probe [sessions|worktrees|prs]`.
+// Prints what each collector returns, with timings. Debugging aid: `npm run probe [sessions|worktrees|prs|reviews]`.
 import { collectPrs } from '../server/collectors/prs.ts'
+import { collectReviewRequests } from '../server/collectors/reviews.ts'
 import { collectSessions } from '../server/collectors/sessions.ts'
 import { collectGitStatus, defaultBranch, listWorktrees } from '../server/collectors/worktrees.ts'
 import { config } from '../server/config.ts'
@@ -25,4 +26,7 @@ if (!only || only === 'prs') {
   const branches = worktrees.map((w) => w.branch).filter((b): b is string => b !== null)
   const prs = await timed('prs', () => collectPrs(config, branches))
   console.log(JSON.stringify({ open: prs.open, byBranch: Object.fromEntries(prs.byBranch) }, null, 2))
+}
+if (!only || only === 'reviews') {
+  console.log(JSON.stringify(await timed('reviews', () => collectReviewRequests(config)), null, 2))
 }

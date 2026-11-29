@@ -103,13 +103,19 @@ export function hasData(out: string): boolean {
   }
 }
 
-/** `gh api graphql` with variables (numbers and booleans typed with -F, strings raw with -f). */
-export async function ghGraphql(query: string, vars: Record<string, string | number | boolean> = {}): Promise<unknown> {
-  const args = ['api', 'graphql', '-f', `query=${query}`]
-  for (const [k, v] of Object.entries(vars)) args.push(typeof v === 'string' ? '-f' : '-F', `${k}=${v}`)
+/**
+ * `gh api graphql` with variables: numbers and booleans typed with -F, strings raw with -f; when one is an
+ * object, an array or null (a mutation's input), the whole request goes as JSON on stdin instead.
+ */
+export async function ghGraphql(query: string, vars: Record<string, unknown> = {}): Promise<unknown> {
+  const scalar = (v: unknown) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
+  const json = !Object.values(vars).every(scalar)
+  const args = json ? ['api', 'graphql', '--input', '-'] : ['api', 'graphql', '-f', `query=${query}`]
+  if (!json) for (const [k, v] of Object.entries(vars)) args.push(typeof v === 'string' ? '-f' : '-F', `${k}=${v}`)
+  const input = json ? JSON.stringify({ query, variables: vars }) : undefined
   // gh exits 1 whenever the response has `errors`, even with usable partial data on stdout
   const call = () =>
-    run('gh', args, { timeoutMs: 60_000 }).catch((e: Error & { stdout?: string }) => {
+    run('gh', args, { timeoutMs: 60_000, input }).catch((e: Error & { stdout?: string }) => {
       if (e.stdout && hasData(e.stdout)) return e.stdout
       throw e
     })

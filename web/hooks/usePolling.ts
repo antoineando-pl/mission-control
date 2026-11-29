@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
 
 /**
- * Runs `task` now, then every `ms` while mounted; starts over when `task` changes (wrap it in useCallback).
- * A tick is skipped while the previous run is still going, so slow runs never pile up. `task` gets
- * `isStale()`, true once unmounted or replaced, to drop a result that arrives too late.
+ * Runs `task` now, then every `ms` while mounted (null: only now); starts over when `task` changes (wrap it in
+ * useCallback). A tick is skipped while the previous run is still going, so slow runs never pile up. `task`
+ * gets `isStale()`, true once unmounted or replaced, to drop a result that arrives too late.
  */
-export function usePolling(task: (isStale: () => boolean) => Promise<unknown>, ms: number): void {
+export function usePolling(task: (isStale: () => boolean) => Promise<unknown>, ms: number | null): void {
   useEffect(() => {
     let stale = false
     let running = false
@@ -19,7 +19,7 @@ export function usePolling(task: (isStale: () => boolean) => Promise<unknown>, m
       }
     }
     void tick()
-    const timer = setInterval(() => void tick(), ms)
+    const timer = ms === null ? undefined : setInterval(() => void tick(), ms)
     return () => {
       stale = true
       clearInterval(timer)

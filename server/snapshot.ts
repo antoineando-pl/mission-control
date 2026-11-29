@@ -1,6 +1,7 @@
 import type {
   Linear,
   PullRequest,
+  ReviewRequest,
   Session,
   Snapshot,
   SourceName,
@@ -22,6 +23,8 @@ export interface SnapshotInput {
   gitStatus: Map<string, WorktreeGitStatus>
   sessions: Session[]
   prs: PrData
+  reviewRequests: ReviewRequest[]
+  reviewsDir: string
   /** Mission Control terminals; null when unavailable (browser mode) */
   terminals: TerminalInfo[] | null
   sources: Record<SourceName, SourceStatus>
@@ -92,6 +95,8 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     repo: input.repo,
     rows,
     orphanPrs: prs.open.filter((p) => !branchesWithWorktree.has(p.headRefName)),
+    reviewRequests: input.reviewRequests,
+    reviewsDir: input.reviewsDir,
     otherSessions,
     otherTerminals: input.terminals ? otherTerminals : null,
     sources: input.sources,
