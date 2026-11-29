@@ -50,3 +50,7 @@ One line per version; details live in the topic files.
 - **v15** (2026-11-29): sentence-case labels; Claude actions (address all issues, Claude review…) get their own
   button with Claude's icon; refresh is an icon; "Add to merge queue" is green; "Worktrees" / "Reviews" page
   titles; a thicker "needs me" edge, now also in the sidebar; the PR tab uses the full width. → [UI](ui.md)
+- **v16** (2026-11-29): the Files tab shows what Claude saved for me in `tmp/artifacts/<intent>/` instead of the
+  worktree's explorer: a grid of Quick Look thumbnails by intent ("QA 1st round"), a lightbox with ←/→ in the
+  existing viewer, and "Send to Claude", which types the file's path into Claude's prompt without sending it. →
+  [UI](ui.md), [data sources](data-sources.md)

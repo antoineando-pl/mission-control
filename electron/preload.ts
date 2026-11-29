@@ -27,10 +27,12 @@ const bridge: MissionControlBridge = {
     contextMenu: (path) => ipcRenderer.invoke('wt:contextMenu', path),
   },
   files: {
-    list: (root, dir) => ipcRenderer.invoke('files:list', root, dir),
+    artifacts: (root) => ipcRenderer.invoke('files:artifacts', root),
     read: (root, path, known) => ipcRenderer.invoke('files:read', root, path, known),
+    thumbnail: (root, path, px) => ipcRenderer.invoke('files:thumbnail', root, path, px),
+    quickLook: (root, path) => ipcRenderer.invoke('files:quickLook', root, path),
     openInEditor: (root, path) => ipcRenderer.invoke('files:openInEditor', root, path),
-    contextMenu: (root, path, isDir) => ipcRenderer.invoke('files:contextMenu', root, path, isDir),
+    contextMenu: (root, path, canSend) => ipcRenderer.invoke('files:contextMenu', root, path, canSend),
   },
   pty: {
     create: (cwd, cols, rows, command) => ipcRenderer.invoke('pty:create', cwd, cols, rows, command),

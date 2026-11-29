@@ -51,11 +51,25 @@ Where each piece of data comes from, how it is joined, and the known limits.
   (where v10–v11 reviews ran), Claude's own text
   replies only (`assistantTexts` in transcript.ts: no subagent, no tool call), and keeps the latest block naming
   the PR. It does not depend on the review terminal still being open. Read-only, like every transcript read.
-- **Directory listings** (Files tab, v5): one directory per call over IPC (`files:list`), `readdir` +
-  `git check-ignore --stdin -z` to flag ignored entries. No recursive walk: jeancaisse is far too big (root ≈ 0.2 s, a
-  subfolder ≈ 40 ms). Only for directories the UI shows (worktrees, cwds of terminals and outside sessions); paths
-  leaving the root are rejected. Names are sent without a trailing slash: `link/` for a symlinked directory makes git
-  abort the whole batch, and git checks the type itself so `build/` patterns still match.
+- **Artifacts** (Files tab, v16): `artifacts.ts` walks `<worktree>/tmp/artifacts` (`config.artifactsDir`,
+  `MC_ARTIFACTS_DIR`) over IPC (`files:artifacts`) every 3 s while the tab is open: files grouped by first
+  subfolder, dotfiles skipped, symlinked folders not followed, 4 levels deep, 500 files at most (the tab says when
+  there are more). A missing directory is an empty tab, not an error. Reads, thumbnails, Quick Look and the editor
+  only accept paths below that directory, compared once resolved (`tmp/artifacts/../../.env` is refused), in
+  directories the UI shows (worktrees, cwds of terminals and outside sessions).
+  - **Why `tmp/artifacts`**: inside the worktree, so each worktree's files are its own and go with it when it's
+    deleted (`wt remove -f` deletes ignored files too), and Claude writes there without a permission prompt;
+    gitignored in jeancaisse (`tmp/*`), so `git status` stays clean. Not `.claude/artifacts`: Claude Code
+    protects `.claude/` and asks for every write there (default and accept-edits modes), so a QA run of 8
+    screenshots would be 8 prompts. Not `/tmp`: macOS empties it on reboot and after 3 days, nothing there says which
+    worktree a file belongs to, and writing outside the project prompts too.
+  - **How Claude knows**: a rule in my `~/.claude/CLAUDE.md` (loaded in every session, herdr's and iTerm's too),
+    optionally backed by a `PreToolUse` hook that refuses Writes of images and reports to `/tmp` with the right place
+    as the reason (a rule is only advice; a hook is enforced). Both are my own Claude Code config, not the app's: it
+    never writes to `~/.claude`. Not `--append-system-prompt` or an env var set by the app: they would only reach the
+    terminals it starts, and an env var would need a ptyd protocol change.
+  - Superseded (v16): v5's directory listings (`files:list`, `readdir` + `git check-ignore` per directory) went
+    with the explorer ([ui.md](ui.md)).
 
 ## Joins
 

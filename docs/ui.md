@@ -101,18 +101,39 @@ Sidebar with the worktree rows, and a panel with three tabs: **Claude | Files | 
 - **Claude**: the worktree's terminals, with "+ claude / + shell" and kill; when empty, start buttons (and
   `claude --continue` unless a session runs there from elsewhere: herdr, iTerm, or (v6) a Mission Control terminal
   opened in another directory that `cd`'d here).
-- **Files** (v5): explorer of the worktree. Folders load lazily when expanded; folders first, then natural order;
-  dotfiles shown, `.git` and `.DS_Store` hidden; gitignored entries (and everything inside them) dimmed; symlinks
-  marked →. Expanded folders are remembered per worktree (localStorage), with "collapse all". While the tab is open,
-  visible folders are re-listed every 5 s so the tree follows Claude's edits.
-  - **Viewer** (v7): click a file to open it next to the tree (remembered per worktree). Read-only: text with line
-    numbers and Shiki highlighting (github-light since v14, JavaScript regex engine so no WASM; each language is a separate chunk
-    loaded on first use), images shown as pictures, binary files and text over 2 MB only described. Files over
-    300 000 characters or 10 000 lines are shown plain, since highlighting them would freeze the UI. The open file is
-    re-read every 3 s, but only sent again when its size or mtime changed.
-  - **Right-click** a file or folder (v7): Open in editor (files), Reveal in Finder, Copy path, Copy relative path.
-    The editor is a VS Code-family CLI, `MC_EDITOR` (default `cursor`): `<editor> <worktree> -g <file>` opens the
-    worktree's window with the file. The viewer header has the same "open in editor" button.
+- **Files** (v16): what Claude saved for me in the worktree, to look at right after it says it's done (a visual QA's
+  screenshots, a report, an HTML page). Claude saves them in `tmp/artifacts/<intent>/` (`config.artifactsDir`,
+  [data-sources.md](data-sources.md)); the tab shows them as a grid of thumbnails, one section per subfolder titled
+  with its name as Claude wrote it ("QA 1st round", "Video comparison"), newest section and newest file first; files
+  saved directly in the directory form an "Other files" section. Re-listed every 3 s while the tab is open. Empty: the
+  tab says where Claude should save files.
+  - **Thumbnails**: macOS Quick Look (`nativeImage.createThumbnailFromPath`), so every type macOS previews (images,
+    PDF, HTML, markdown, video…) gets a real one with no code per format; the extension when there is none. Cached in
+    the main process by path, size and mtime (a rewritten file gets a new one), at most 4 Quick Look runs at once.
+    Cropped to the top: a screenshot's first screen says the most.
+  - **Lightbox** (`yet-another-react-lightbox`, MIT, no dependencies): a click opens the file over the app in the
+    existing viewer (below), ←/→ through every file in grid order, Esc or a click beside it closes. Swipe navigation
+    is off so text can be selected; only the shown file is read. Its header: position (3 / 8), **Send to Claude**,
+    Quick Look, Open in editor, ×. Like WhatsApp's media view: chosen over a viewer pane next to a list because a
+    screenshot is only useful big.
+  - **Send to Claude**: closes the lightbox, switches to the Claude tab and types the file's path (relative to the
+    worktree, quoted if it has spaces, then a space) into the prompt of the worktree's running Claude (the same
+    terminal "address all issues" uses), **without Enter**: I finish the sentence ("the button overlaps its label
+    here") and send it. Disabled, with the reason, when no Claude runs in the worktree's terminals.
+  - **Right-click** a thumbnail: Open, Quick Look (macOS's own preview, for PDF, video…: the viewer only shows text
+    and images), Open in editor, Send path to Claude, Reveal in Finder, Copy path, Copy relative path. The editor is a
+    VS Code-family CLI, `MC_EDITOR` (default `cursor`): `<editor> <worktree> -g <file>` opens the worktree's
+    window with the file.
+  - **Viewer** (v7, now inside the lightbox): read-only, text with line numbers and Shiki highlighting (github-light
+    since v14, JavaScript regex engine so no WASM; each language is a separate chunk loaded on first use), images
+    fitted to the view (click for actual size, to check spacing and text), binary files and text over 2 MB only
+    described. Files over 300 000 characters or 10 000 lines are shown plain, since highlighting them would freeze
+    the UI. The shown file is re-read every 3 s, but only sent again when its size or mtime changed. Markdown and
+    HTML show as highlighted source for now (rendering them is in the issue list).
+  - Superseded (v16): v5's explorer of the whole worktree (lazy folders, gitignored entries dimmed, expanded folders
+    remembered) with v7's viewer pane next to it. I read code in my editor; what I need in the app is what Claude
+    made for me, which the explorer buried among thousands of files (and in `/tmp`, outside the worktree, it
+    couldn't show at all).
 - **PR** (v3, only when the branch has one): loads on demand and refreshes every 30 s: status, reviews (bots shown
   apart), unresolved threads with their code context, all checks (about 140 per PR, paginated, failing and required
   first), the conversation and the description, and the merge queue button ([actions.md](actions.md)).

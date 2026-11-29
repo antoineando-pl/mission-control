@@ -1,0 +1,100 @@
+import Lightbox from 'yet-another-react-lightbox'
+import 'yet-another-react-lightbox/styles.css'
+import type { ArtifactFile } from '../../shared/types.ts'
+import { FileViewer } from './FileViewer.tsx'
+
+declare module 'yet-another-react-lightbox' {
+  interface SlideTypes {
+    /** A file of the Files tab, drawn by FileViewer */
+    artifact: { type: 'artifact'; path: string }
+  }
+}
+
+/**
+ * The Files tab's lightbox: one artifact at a time over the app, in the existing FileViewer, with ←/→ through
+ * every file in grid order and Esc (or a click beside it) to close. "Send to Claude" types its path into the
+ * prompt of the worktree's Claude, without sending it.
+ */
+export function ArtifactLightbox({
+  root,
+  files,
+  index,
+  canSendToClaude,
+  onIndex,
+  onClose,
+  onSendToClaude,
+  onQuickLook,
+  onOpenInEditor,
+}: {
+  root: string
+  files: ArtifactFile[]
+  index: number
+  canSendToClaude: boolean
+  onIndex: (index: number) => void
+  onClose: () => void
+  onSendToClaude: (file: ArtifactFile) => void
+  onQuickLook: (file: ArtifactFile) => void
+  onOpenInEditor: (file: ArtifactFile) => void
+}) {
+  return (
+    <Lightbox
+      open
+      className="artifact-lightbox"
+      index={index}
+      close={onClose}
+      slides={files.map((f) => ({ type: 'artifact' as const, path: f.path }))}
+      on={{ view: ({ index: i }) => onIndex(i) }}
+      // Our own header has the buttons (and ×); text in the viewer must be selectable, not dragged to the next file
+      toolbar={{ buttons: [] }}
+      carousel={{ finite: true, preload: 1 }}
+      controller={{ closeOnBackdropClick: true, disableSwipeNavigation: true }}
+      animation={{ fade: 150, swipe: 0 }}
+      render={{
+        slide: ({ slide, offset }) => {
+          if (slide.type !== 'artifact') return undefined
+          const i = files.findIndex((f) => f.path === slide.path)
+          const file = files[i]
+          // Only the shown file is read (and re-read every 3 s): neighbours stay empty until reached
+          if (!file || offset !== 0) return <div className="artifact-slide" />
+          return (
+            <div className="artifact-slide">
+              <FileViewer
+                key={file.path}
+                root={root}
+                path={file.path}
+                actions={
+                  <>
+                    <span className="faint">
+                      {i + 1} / {files.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onSendToClaude(file)}
+                      disabled={!canSendToClaude}
+                      title={
+                        canSendToClaude
+                          ? "Types this file's path into Claude's prompt, for you to finish the message"
+                          : 'No Claude runs in this worktree’s terminals'
+                      }
+                    >
+                      Send to Claude
+                    </button>
+                    <button type="button" onClick={() => onQuickLook(file)} title="Opens it in macOS Quick Look (PDF, video…)">
+                      Quick Look
+                    </button>
+                    <button type="button" onClick={() => onOpenInEditor(file)} title="Open the worktree in your editor with this file (MC_EDITOR)">
+                      Open in editor
+                    </button>
+                    <button type="button" onClick={onClose} title="Close (Esc)" aria-label="Close">
+                      ×
+                    </button>
+                  </>
+                }
+              />
+            </div>
+          )
+        },
+      }}
+    />
+  )
+}

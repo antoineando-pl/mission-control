@@ -1,30 +1,104 @@
-/* Files tab: tree | viewer */
+/* Files tab: the artifacts Claude saved, a grid of thumbnails by intent, each opening in a lightbox */
 .files-view {
   flex: 1;
   min-height: 0;
+  overflow: auto;
+  padding: 4px 16px 40px;
+}
+.files-view > .banner {
+  margin: 8px 0 0;
+}
+.files-empty {
+  max-width: 560px;
+  margin: 48px auto;
+  text-align: center;
+}
+.files-truncated {
+  margin: 16px 0 0;
+}
+/* The folder's name as Claude wrote it, not the uppercase small heading of other h2 */
+.artifact-group h2 {
+  margin: 18px 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.artifact-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
-  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
 }
-.file-tree {
-  min-height: 0;
-  min-width: 0;
+.artifact-tile {
+  width: 100%;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--border);
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--bg-row);
+  font-weight: normal;
+  text-align: left;
+  color: var(--text);
 }
-button.file-row.selected,
-button.file-row.selected:hover {
-  background: var(--bg-selected);
-  box-shadow: inset 2px 0 0 var(--purple);
+.artifact-tile:hover {
+  border-color: var(--border);
+  background: var(--bg-row);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
 }
-.file-viewer-pane {
-  min-width: 0;
-  min-height: 0;
+.artifact-thumb {
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--bg-soft);
+}
+/* Screenshots are tall: their top (headers, the page's first screen) says the most */
+.artifact-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.artifact-ext {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.artifact-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.artifact-meta {
+  font-size: 11px;
+}
+/* The lightbox: one file in its viewer, on a white card over the dimmed app */
+.artifact-lightbox {
+  --yarl__color_backdrop: rgb(20 22 28 / 0.82);
+}
+.artifact-slide {
+  width: min(1600px, calc(100% - 120px));
+  height: calc(100% - 40px);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--bg-row);
+  color: var(--text);
+  text-align: left;
 }
-.file-viewer-pane > .banner {
-  margin: 8px 10px 0;
+.artifact-slide:empty {
+  background: transparent;
 }
 .file-viewer {
   flex: 1;
@@ -66,15 +140,34 @@ button.file-row.selected:hover {
 .file-viewer-note {
   padding: 16px;
 }
+/* Fitted to the view; a click shows it at actual size (screenshots: check spacing and text) */
 .file-viewer-image {
   padding: 16px;
   /* Checkerboard behind transparent images */
   background: repeating-conic-gradient(#eceef2 0 25%, #ffffff 0 50%) 0 0 / 16px 16px;
-  min-height: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .file-viewer-image img {
   max-width: 100%;
+  max-height: 100%;
+  cursor: zoom-in;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+}
+.file-viewer-image.actual-size {
   display: block;
+  width: max-content;
+  min-width: 100%;
+  height: auto;
+  min-height: 100%;
+}
+.file-viewer-image.actual-size img {
+  display: block;
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
 }
 /* Code: Shiki's markup (or the same, plain), line numbers from a CSS counter */
 .code pre {
@@ -104,65 +197,7 @@ button.file-row.selected:hover {
 .code pre.plain {
   color: var(--text);
 }
-.file-tree-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--border);
-}
-.file-tree-toolbar > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.file-tree-toolbar button,
 .file-viewer-header button {
   flex-shrink: 0;
   white-space: nowrap;
-}
-.file-tree-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 4px 0 40px;
-}
-.file-list-tree {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.file-row {
-  display: flex;
-  align-items: baseline;
-  width: 100%;
-  padding-top: 1px;
-  padding-bottom: 1px;
-  padding-right: 10px;
-  color: var(--text);
-  white-space: nowrap;
-}
-button.file-row {
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  font-weight: normal;
-  text-align: left;
-}
-button.file-row:hover {
-  background: var(--bg-hover);
-}
-.file-row.dir .file-name {
-  color: var(--branch);
-}
-.file-row.ignored,
-.file-row.ignored .file-name {
-  color: var(--faint);
-}
-.file-row .chevron {
-  display: inline-block;
-  width: 14px;
-  flex-shrink: 0;
-  color: var(--muted);
 }

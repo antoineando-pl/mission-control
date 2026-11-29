@@ -50,7 +50,6 @@ kbd,
 .hunk,
 .diff-table,
 .diff-file-name,
-.file-row,
 .file-list,
 .file-viewer-path {
   font-family: var(--font-mono);

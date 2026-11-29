@@ -20,6 +20,12 @@ export const config = {
   /** Claude reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`) */
   reviewsDir: join(mcHome(), 'reviews'),
   /**
+   * Where Claude saves files for the user to look at (screenshots, reports, HTML), relative to the worktree, one
+   * subfolder per intent. The Files tab lists it. Gitignored in jeancaisse (`tmp/*`), and not under `.claude/`,
+   * where Claude Code asks permission for every write.
+   */
+  artifactsDir: process.env.MC_ARTIFACTS_DIR ?? 'tmp/artifacts',
+  /**
    * Editor CLI for "Open in editor" in the Files tab. A VS Code-family CLI (cursor, code, windsurf):
    * `<editor> <worktree> -g <file>` opens the worktree's window with the file.
    */

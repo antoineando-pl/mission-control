@@ -1,45 +1,116 @@
-import { useState, type MouseEvent } from 'react'
-import { useLocalStorage } from '../hooks/useLocalStorage.ts'
-import { errorMessage } from '../lib/format.ts'
+import { useCallback, useState, type MouseEvent } from 'react'
+import type { ArtifactFile, Artifacts } from '../../shared/types.ts'
+import { usePolling } from '../hooks/usePolling.ts'
+import { errorMessage, promptPath } from '../lib/format.ts'
+import type { ClaudeTarget } from '../lib/selection.ts'
+import { ArtifactLightbox } from './ArtifactLightbox.tsx'
+import { ArtifactTile } from './ArtifactTile.tsx'
 import { Banner } from './Banner.tsx'
-import { FileTree } from './FileTree.tsx'
-import { FileViewer } from './FileViewer.tsx'
+
+/** The artifacts directory is re-listed this often while the tab is open, so Claude's new files show up. */
+const REFRESH_MS = 3_000
 
 /**
- * Files tab: the tree on the left, the open file on the right. The open file is remembered per
- * directory, like the expanded folders. Right-click an entry for "Open in editor", reveal and copy.
+ * Files tab: what Claude saved for the user in the worktree's artifacts directory (tmp/artifacts), as a grid of
+ * thumbnails with one section per subfolder (its intent: "QA 1st round"), newest first. A click opens the file
+ * in a lightbox; right-click for Quick Look, the editor, Finder, copy, and sending its path to Claude.
  */
-export function FilesView({ root }: { root: string }) {
-  const [open, setOpen] = useLocalStorage<string | null>(`mc.files.open.${root}`, null)
+export function FilesView({
+  root,
+  claude,
+  onPrefillClaude,
+}: {
+  root: string
+  /** The worktree's running Claude, where "send to Claude" types the path; null: none */
+  claude: ClaudeTarget | null
+  onPrefillClaude: (terminalId: string, text: string) => void
+}) {
+  const [artifacts, setArtifacts] = useState<Artifacts | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // By path, not index: a new file arriving while it's open shifts the indexes
+  const [open, setOpen] = useState<string | null>(null)
+  const [now, setNow] = useState(() => Date.now())
 
-  const openInEditor = (path: string) =>
-    window.mc!.files.openInEditor(root, path).then(
-      () => setError(null),
-      (e: unknown) => setError(errorMessage(e)),
-    )
+  const load = useCallback(
+    async (isStale: () => boolean) => {
+      try {
+        const a = await window.mc!.files.artifacts(root)
+        if (isStale()) return
+        setArtifacts(a)
+        setNow(Date.now())
+        setError(null)
+      } catch (e) {
+        if (!isStale()) setError(errorMessage(e))
+      }
+    },
+    [root],
+  )
+  usePolling(load, REFRESH_MS)
 
-  const contextMenu = (path: string, isDir: boolean) => async (e: MouseEvent) => {
-    e.preventDefault()
-    try {
-      const action = await window.mc!.files.contextMenu(root, path, isDir)
-      if (action === 'open-in-editor') await openInEditor(path)
-    } catch (err) {
-      setError(errorMessage(err))
-    }
+  const report = (p: Promise<unknown>) => p.catch((e: unknown) => setError(errorMessage(e)))
+  const sendToClaude = (file: ArtifactFile) => {
+    if (!claude) return
+    setOpen(null)
+    onPrefillClaude(claude.terminalId, promptPath(file.path))
   }
+  const openInEditor = (file: ArtifactFile) => void report(window.mc!.files.openInEditor(root, file.path))
+  const quickLook = (file: ArtifactFile) => void report(window.mc!.files.quickLook(root, file.path))
+  const contextMenu = (file: ArtifactFile) => (e: MouseEvent) => {
+    e.preventDefault()
+    void report(
+      window.mc!.files.contextMenu(root, file.path, claude !== null).then((action) => {
+        if (action === 'open') setOpen(file.path)
+        if (action === 'open-in-editor') openInEditor(file)
+        if (action === 'send-to-claude') sendToClaude(file)
+      }),
+    )
+  }
+
+  const groups = artifacts?.groups ?? []
+  const files = groups.flatMap((g) => g.files)
+  const openIndex = open === null ? -1 : files.findIndex((f) => f.path === open)
+  const titled = groups.length > 1 || groups.some((g) => g.name !== null)
 
   return (
     <div className="files-view">
-      <FileTree root={root} selected={open} onOpenFile={setOpen} onContextMenu={contextMenu} />
-      <div className="file-viewer-pane">
-        {error && <Banner onDismiss={() => setError(null)}>{error}</Banner>}
-        {open ? (
-          <FileViewer key={open} root={root} path={open} onOpenInEditor={() => void openInEditor(open)} />
-        ) : (
-          <div className="file-viewer-note faint">Select a file to view it. Right-click for more.</div>
-        )}
-      </div>
+      {error && <Banner onDismiss={() => setError(null)}>{error}</Banner>}
+      {artifacts && files.length === 0 && (
+        <div className="files-empty">
+          <p>Nothing saved here yet.</p>
+          <p className="muted">
+            Files Claude saves in <code>{artifacts.dir}/</code> show here: screenshots, reports, HTML pages… One
+            section per subfolder, named for what it is (<code>{artifacts.dir}/QA 1st round/</code>).
+          </p>
+        </div>
+      )}
+      {groups.map((g) => (
+        <section key={g.name ?? ''} className="artifact-group">
+          {titled && (
+            <h2>
+              {g.name ?? 'Other files'} <span className="faint">{g.files.length}</span>
+            </h2>
+          )}
+          <ul className="artifact-grid">
+            {g.files.map((f) => (
+              <ArtifactTile key={f.path} root={root} file={f} now={now} onOpen={() => setOpen(f.path)} onContextMenu={contextMenu(f)} />
+            ))}
+          </ul>
+        </section>
+      ))}
+      {artifacts?.truncated && <p className="files-truncated muted">More than {files.length} files: not all of them are listed.</p>}
+      {openIndex !== -1 && (
+        <ArtifactLightbox
+          root={root}
+          files={files}
+          index={openIndex}
+          canSendToClaude={claude !== null}
+          onIndex={(i) => setOpen(files[i]?.path ?? null)}
+          onClose={() => setOpen(null)}
+          onSendToClaude={sendToClaude}
+          onQuickLook={quickLook}
+          onOpenInEditor={openInEditor}
+        />
+      )}
     </div>
   )
 }

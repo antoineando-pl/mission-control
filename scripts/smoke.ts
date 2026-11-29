@@ -1,6 +1,6 @@
 // End-to-end check of the Electron app with an isolated terminal daemon (temp MC_HOME):
 //   1. open a worktree, start a shell from the UI, type a command
-//   1b. open its Files tab and expand a folder
+//   1b. open its Files tab: the artifacts grid or its empty state (nothing is written in that worktree)
 //   2. quit and relaunch the app: the terminal and its output must still be there
 //   3. start `claude` in a scratch folder and check its UI renders (no prompt is sent)
 //   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
@@ -9,6 +9,7 @@
 //       review a real PR); open the first PR's review view: Overview, Files (its diff, computed after a fetch of
 //       origin) and Submit, whose buttons are only checked, never clicked (they would post a real review)
 //   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check claude opens in it
+//   4b. save artifacts in it: the Files tab groups them by folder, a click opens the lightbox, ←/→ and Esc work
 //   5. delete it from the context menu: the dialog lists uncommitted files and processes, then everything is gone
 // Screenshots go to the directory given as argument (default /tmp). Run `npm start` once first (builds).
 //
@@ -89,24 +90,10 @@ try {
   await page.waitForTimeout(300)
   await page.screenshot({ path: join(shots, 'mc-2-shell.png') })
 
-  step('Files tab: the worktree tree loads and a folder expands')
+  step('Files tab: the artifacts grid or its empty state')
   await page.locator('.view-tabs button', { hasText: 'Files' }).click()
-  const firstDir = page.locator('[role=tree] > li[aria-expanded] > button.dir:not(.ignored)').first()
-  await firstDir.waitFor({ timeout: 10_000 })
-  await firstDir.click()
-  await page.waitForSelector('[role=tree] > li[aria-expanded=true] [role=group] > li', { timeout: 10_000 })
+  await page.waitForSelector('.files-view :is(.files-empty, .artifact-grid)', { timeout: 10_000 })
   await page.screenshot({ path: join(shots, 'mc-2b-files.png') })
-  await firstDir.click() // collapse again: the expansion is remembered across runs
-
-  step('Files tab: a file opens in the viewer, highlighted with line numbers')
-  const rootFiles = page.locator('[role=tree] > li > button.file:not(.ignored)')
-  const packageJson = rootFiles.filter({ hasText: /^package\.json$/ })
-  const codeFile = (await packageJson.count()) ? packageJson.first() : rootFiles.filter({ hasText: /\.(json|md|ts|js|ya?ml)$/ }).first()
-  await codeFile.waitFor({ timeout: 10_000 })
-  await codeFile.click()
-  await page.waitForSelector('.file-viewer .code .line', { timeout: 10_000 })
-  await page.waitForSelector('.file-viewer .code pre.shiki', { timeout: 10_000 })
-  await page.screenshot({ path: join(shots, 'mc-2c-file-viewer.png') })
   await page.locator('.view-tabs button', { hasText: 'Claude' }).click()
 
   step('quit and relaunch the app')
@@ -268,9 +255,40 @@ try {
   const listed = execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' })
   if (!listed.includes('repo.fro-1-smoke')) throw new Error(`worktree not created:\n${listed}`)
   await page.screenshot({ path: join(shots, 'mc-5-new-worktree.png') })
+  const wtPath = join(home, 'repo.fro-1-smoke')
+
+  step('Files tab: artifacts grouped by folder, with Quick Look thumbnails')
+  const artifacts = join(wtPath, 'tmp/artifacts')
+  mkdirSync(join(artifacts, 'QA 1st round'), { recursive: true })
+  await page.screenshot({ path: join(artifacts, 'QA 1st round/new-worktree.png') })
+  writeFileSync(join(artifacts, 'QA 1st round/findings.md'), '# Findings\n\n- the button overlaps its label\n')
+  mkdirSync(join(artifacts, 'Presentation'))
+  writeFileSync(join(artifacts, 'Presentation/slides.html'), '<!doctype html>\n<h1>Slides</h1>\n')
+  await page.locator('.view-tabs button', { hasText: 'Files' }).click()
+  await page.waitForSelector('.artifact-group h2:has-text("QA 1st round")', { timeout: 10_000 })
+  const groups = await page.locator('.artifact-group h2').allInnerTexts()
+  if (groups.length !== 2 || !/^Presentation/.test(groups[0]!)) throw new Error(`groups: ${JSON.stringify(groups)}`)
+  if ((await page.locator('.artifact-tile').count()) !== 3) throw new Error('not every artifact is shown')
+  await page.waitForSelector('.artifact-tile:has-text("new-worktree.png") .artifact-thumb img', { timeout: 15_000 })
+  await page.screenshot({ path: join(shots, 'mc-5b-files.png') })
+
+  step('Files tab: the lightbox shows a file, ← goes to the previous one, Esc closes')
+  await page.locator('.artifact-tile', { hasText: 'new-worktree.png' }).click()
+  await page.waitForSelector('.artifact-slide .file-viewer-image img', { timeout: 10_000 })
+  await page.waitForTimeout(400) // fade-in
+  const send = page.locator('.artifact-slide').getByRole('button', { name: 'Send to Claude' })
+  step(`"Send to Claude" is ${(await send.isEnabled()) ? 'enabled' : 'disabled (no Claude session detected yet)'}; not clicked`)
+  await page.screenshot({ path: join(shots, 'mc-5c-lightbox.png') })
+  await page.keyboard.press('ArrowLeft')
+  await page.waitForSelector('.artifact-slide .file-viewer .code .line', { timeout: 10_000 })
+  if (!(await page.locator('.artifact-slide .file-viewer-path').innerText()).includes('findings.md'))
+    throw new Error('← did not show the previous file')
+  await page.screenshot({ path: join(shots, 'mc-5d-lightbox-text.png') })
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.artifact-slide', { state: 'detached', timeout: 5_000 })
+  await page.locator('.view-tabs button', { hasText: 'Claude' }).click()
 
   step('delete it from the context menu')
-  const wtPath = join(home, 'repo.fro-1-smoke')
   writeFileSync(join(wtPath, 'notes.md'), 'unsaved work\n')
   // Native menus can't be clicked by Playwright: make the menu answer "delete" in the main process
   await app.evaluate(({ ipcMain }) => {

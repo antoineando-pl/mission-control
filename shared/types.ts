@@ -385,16 +385,34 @@ export interface RemovalResult {
 }
 
 /** One entry of a directory listing, for the Files tab. */
-export interface FileEntry {
+/** A file Claude saved in a worktree's artifacts directory (Files tab). */
+export interface ArtifactFile {
+  /** Relative to the worktree: tmp/artifacts/QA 1st round/settings.png */
+  path: string
+  /** Relative to its group's folder: settings.png */
   name: string
-  /** Directory, or symlink to one: can be expanded */
-  dir: boolean
-  symlink: boolean
-  /** Matched by .gitignore (node_modules, build output…): shown dimmed */
-  ignored: boolean
+  size: number
+  mtimeMs: number
 }
 
-/** Size and modification time the viewer already has, so an unchanged file isn't sent again. */
+/** One section of the Files tab: a subfolder of the artifacts directory, named for its intent by Claude. */
+export interface ArtifactGroup {
+  /** The folder's name ("QA 1st round"); null for files saved directly in the artifacts directory */
+  name: string | null
+  /** Newest first */
+  files: ArtifactFile[]
+  newestMs: number
+}
+
+export interface Artifacts {
+  /** The artifacts directory, relative to the worktree (`config.artifactsDir`) */
+  dir: string
+  /** Newest group first */
+  groups: ArtifactGroup[]
+  /** More files than the tab lists */
+  truncated: boolean
+}
+
 export interface FileVersion {
   size: number
   mtimeMs: number

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { FileContent, FileVersion } from '../../shared/types.ts'
 import { usePolling } from '../hooks/usePolling.ts'
 import { errorMessage, formatBytes } from '../lib/format.ts'
@@ -29,14 +29,16 @@ function PlainCode({ text }: { text: string }) {
 }
 
 /**
- * Read-only view of one file of the Files tab: highlighted text with line numbers, images as pictures,
- * a notice for binary or huge files. Mounted per file (`key`), so switching files starts fresh.
+ * Read-only view of one file of the Files tab (in its lightbox): highlighted text with line numbers, images as
+ * pictures fitted to the view (click for actual size), a notice for binary or huge files. Mounted per file
+ * (`key`), so switching files starts fresh. `actions` are the header's buttons.
  */
-export function FileViewer({ root, path, onOpenInEditor }: { root: string; path: string; onOpenInEditor: () => void }) {
+export function FileViewer({ root, path, actions }: { root: string; path: string; actions: ReactNode }) {
   const [content, setContent] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [html, setHtml] = useState<string | null>(null)
   const version = useRef<FileVersion | undefined>(undefined)
+  const [actualSize, setActualSize] = useState(false)
 
   const load = useCallback(
     async (isStale: () => boolean) => {
@@ -78,8 +80,13 @@ export function FileViewer({ root, path, onOpenInEditor }: { root: string; path:
     switch (content.kind) {
       case 'image':
         return (
-          <div className="file-viewer-image">
-            <img src={content.dataUrl} alt={path} />
+          <div className={`file-viewer-image ${actualSize ? 'actual-size' : ''}`}>
+            <img
+              src={content.dataUrl}
+              alt={path}
+              onClick={() => setActualSize(!actualSize)}
+              title={actualSize ? 'Fit to the view' : 'Actual size'}
+            />
           </div>
         )
       case 'binary':
@@ -103,9 +110,7 @@ export function FileViewer({ root, path, onOpenInEditor }: { root: string; path:
         {content && <span className="faint">{formatBytes(content.size)}</span>}
         {content?.kind === 'text' && <span className="faint">{lang ?? 'plain text'}</span>}
         <div className="spacer" />
-        <button type="button" onClick={onOpenInEditor} title="Open the worktree in your editor with this file (MC_EDITOR)">
-          Open in editor
-        </button>
+        {actions}
       </div>
       {error && <Banner>{error}</Banner>}
       <div className="file-viewer-body">{body()}</div>

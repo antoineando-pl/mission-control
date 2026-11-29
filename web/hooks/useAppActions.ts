@@ -94,6 +94,17 @@ export function useAppActions(reload: () => Promise<void>) {
     })
 
   /**
+   * Files tab, on the user's click: types `text` (an artifact's path) into Claude's prompt in `terminalId`
+   * without Enter, and shows that terminal, for the user to finish the message and send it.
+   */
+  const prefillClaude = (path: string, terminalId: string, text: string) =>
+    act(async () => {
+      // A bracketed paste, so no character is read as a shortcut (see sendToClaude)
+      window.mc!.pty.input(terminalId, `\x1b[200~${text}\x1b[201~`)
+      setSelection({ path, view: 'claude', terminalId })
+    })
+
+  /**
    * Reviews tab, on the user's click: starts Claude reviewing the PR locally (`reviewCommand`: nothing posted), in
    * the PR's own empty review directory. No panel opens: the review view shows the terminal in its Claude tab.
    */
@@ -156,6 +167,7 @@ export function useAppActions(reload: () => Promise<void>) {
     reviewContextMenu,
     start,
     sendToClaude,
+    prefillClaude,
     startReview,
     createWorktree,
     deleted,

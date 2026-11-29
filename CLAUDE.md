@@ -2,7 +2,8 @@
 
 Antoine's local work cockpit for `pennylane-hq/jeancaisse`, meant to replace herdr as the main work tool. An Electron app
 with one row per git worktree (live Claude Code sessions, PR state: CI, reviews, unresolved threads, conflicts; git
-state) and an embedded terminal per worktree to run `claude` and shells, plus a Reviews tab of the PRs asking for my
+state), an embedded terminal per worktree to run `claude` and shells, the files Claude saved there for me
+(screenshots, reports, HTML in `tmp/artifacts/<intent>/`, Files tab), plus a Reviews tab of the PRs asking for my
 review, each opened in-app (description, threads, diff, line comments, approve / request changes / comment) and
 optionally reviewed locally by Claude first. macOS only. No hosting, no auth, nothing sent
 anywhere except the `gh` calls the user already makes.
@@ -68,9 +69,10 @@ server/collectors/       One file per data source; parsing functions are exporte
   prDiff.ts              Reviews tab diff: fetch, then `git diff origin/<base>...<head>` parsed into hunks (`pr:diff`)
   reviewFindings.ts      Claude's latest findings block for a PR, from its review's transcripts (`pr:findings`)
   github.ts              GraphQL pieces prs.ts and prDetail.ts read the same way (failed states, bot authors)
-  files.ts               Files tab: one directory per call (readdir + `git check-ignore` to dim ignored entries)
-                         and file contents for the viewer (`files:list`, `files:read`), on demand over IPC,
-                         only for directories the UI shows
+  artifacts.ts           Files tab: what Claude saved in `<worktree>/tmp/artifacts/<intent>/` (`config.artifactsDir`),
+                         grouped by subfolder (`files:artifacts`); only paths below it can be read
+  files.ts               file contents for the Files tab's viewer (`files:read`); thumbnails (Quick Look) and
+                         Quick Look itself are in electron/ipc/files.ts
 server/sources.ts        Starts all collectors (Source<T>: periodic refresh, keeps last good value + error).
 server/snapshot.ts       Pure join of sources + terminals into rows. A Claude session belongs to a terminal when
                          its parent PID is the terminal's shell.
@@ -137,7 +139,8 @@ through `usePolling`, paths on screen through `shortenHome`; CSS in the `web/sty
   `claude`), and the PR tab's "address all issues" prompt, pasted into the worktree's running Claude (queued if it
   is busy), with no confirmation, and (v10) the Reviews tab's "Claude review", which starts a `claude` terminal with a
   local review prompt (`shared/review.ts`) in the PR's own empty directory (v12, `~/.mission-control/reviews/pr-N`),
-  shown in the review view's Claude tab. Never on its own.
+  shown in the review view's Claude tab, and (v16) the Files tab's "Send to Claude", which types an artifact's path
+  into the worktree's running Claude **without Enter**, for the user to finish the message. Never on its own.
 - **A Claude review never posts to GitHub, changes the main checkout, nor reads its files**: it runs outside any
   checkout and reads the PR at its commit through `git -C <repo>` (the main checkout is on the user's own branch). The
   prompt says so, and the session runs with `--disallowed-tools reviewDeniedTools(repo)` (gh pr

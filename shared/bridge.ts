@@ -1,8 +1,8 @@
 // API the Electron preload exposes to the UI as `window.mc`. Absent in browser mode.
 import type { TerminalInfo } from './ptyd-protocol.ts'
 import type {
+  Artifacts,
   FileContent,
-  FileEntry,
   FileVersion,
   MergeQueueEntry,
   PrConflicts,
@@ -39,7 +39,7 @@ export type WorktreeMenuAction = 'open' | 'copy-path' | 'copy-branch' | 'delete'
 /** Right-click menu of an open PR without a worktree; copying and opening on GitHub happen in the menu itself */
 export type PrMenuAction = 'create-worktree'
 /** Right-click menu of a file in the Files tab */
-export type FileMenuAction = 'open-in-editor'
+export type FileMenuAction = 'open' | 'open-in-editor' | 'send-to-claude'
 
 export interface MissionControlBridge {
   snapshot(): Promise<Snapshot>
@@ -85,15 +85,20 @@ export interface MissionControlBridge {
     contextMenu(path: string): Promise<WorktreeMenuAction | null>
   }
   files: {
-    /** Entries of `dir` (relative to `root`, '' for the root), directories first. `root` must be an open
+    /** The artifacts Claude saved in `root` (`config.artifactsDir`), grouped by subfolder. `root` must be an open
      * worktree or another directory the app shows (terminal or session cwd). */
-    list(root: string, dir: string): Promise<FileEntry[]>
-    /** Contents of the file `path` (relative to `root`) for the viewer; `unchanged` if it still matches `known` */
+    artifacts(root: string): Promise<Artifacts>
+    /** Contents of the artifact `path` (relative to `root`) for the viewer; `unchanged` if it still matches `known` */
     read(root: string, path: string, known?: FileVersion): Promise<FileContent>
+    /** Quick Look thumbnail of the artifact `path` (any type macOS can preview), as a PNG data URL; null if none */
+    thumbnail(root: string, path: string, px: number): Promise<string | null>
+    /** Opens macOS Quick Look on the artifact `path`, for types the viewer doesn't show (PDF, video…) */
+    quickLook(root: string, path: string): Promise<void>
     /** Opens the worktree in the configured editor (`MC_EDITOR`, default cursor) with the file `path` */
     openInEditor(root: string, path: string): Promise<void>
-    /** Native context menu of a tree entry (reveal and copy happen in the menu); resolves with the chosen action */
-    contextMenu(root: string, path: string, isDir: boolean): Promise<FileMenuAction | null>
+    /** Native context menu of an artifact (reveal, copy and Quick Look happen in the menu); resolves with the chosen
+     * action. "Send path to Claude" is only offered with `canSendToClaude` (a Claude runs in the worktree's terminals). */
+    contextMenu(root: string, path: string, canSendToClaude: boolean): Promise<FileMenuAction | null>
   }
   pty: {
     /** Starts a login shell in `cwd`, optionally typing `command` (e.g. "claude") into it */

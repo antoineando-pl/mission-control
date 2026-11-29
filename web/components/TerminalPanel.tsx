@@ -13,8 +13,8 @@ export type PanelView = 'claude' | 'files' | 'pr'
 const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.command || 'shell'
 
 /**
- * Right side of the split layout for one worktree. Tabs: Claude (its terminals), Files (explorer of the
- * worktree) and, when the branch has one, PR (status, threads, checks, merge queue).
+ * Right side of the split layout for one worktree. Tabs: Claude (its terminals), Files (what Claude saved for
+ * the user in the worktree's artifacts directory) and, when the branch has one, PR (status, threads, checks, merge queue).
  */
 export function TerminalPanel({
   name,
@@ -29,6 +29,7 @@ export function TerminalPanel({
   onSelect,
   onStart,
   onSendToClaude,
+  onPrefillClaude,
   onKill,
   onClose,
 }: {
@@ -39,7 +40,7 @@ export function TerminalPanel({
   pr: PullRequest | null
   /** Claude sessions in this worktree that run outside its terminals (herdr, iTerm, a terminal opened elsewhere…) */
   externalSessions: Session[]
-  /** The terminal running Claude here, where the PR tab sends "address all issues" */
+  /** The terminal running Claude here, where the PR tab sends "address all issues" and Files an artifact's path */
   claude: ClaudeTarget | null
   view: PanelView
   selectedId: string | null
@@ -48,6 +49,8 @@ export function TerminalPanel({
   onStart: (command?: string) => void
   /** Types the prompt into `claude`, or starts a new claude tab with it */
   onSendToClaude: (prompt: string) => void
+  /** Types `text` into Claude's prompt in `terminalId` without sending it, then shows that terminal */
+  onPrefillClaude: (terminalId: string, text: string) => void
   onKill: (terminalId: string) => void
   onClose: () => void
 }) {
@@ -96,7 +99,7 @@ export function TerminalPanel({
             onSendToClaude={onSendToClaude}
           />
         ) : current === 'files' ? (
-          <FilesView key={path} root={path} />
+          <FilesView key={path} root={path} claude={claude} onPrefillClaude={onPrefillClaude} />
         ) : (
           <ClaudeTab
             name={name}

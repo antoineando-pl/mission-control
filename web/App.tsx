@@ -147,6 +147,7 @@ export function App() {
           onSelect={(id) => setSelection({ ...selection, view: 'claude', terminalId: id })}
           onStart={(command) => void actions.start(selection.path, command)}
           onSendToClaude={(prompt) => void actions.sendToClaude(selection.path, target.claude?.terminalId ?? null, prompt)}
+          onPrefillClaude={(terminalId, text) => void actions.prefillClaude(selection.path, terminalId, text)}
           onKill={(id) => void actions.kill(id)}
           onClose={() => setSelection(null)}
         />
