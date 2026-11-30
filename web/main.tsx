@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 // One stylesheet per area, imported here rather than by each component: rules of different areas override
 // each other at equal specificity, so their order must stay fixed (e.g. the colour utilities in base.css
-// lose to later single-class rules, and .side-row comes after the dashboard's .attn-* borders)
+// lose to later single-class rules, and the sidebar's compact group headers come after the dashboard's)
 import './styles/base.css'
 import './styles/dashboard.css'
 import './styles/sidebar.css'

@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest'
+import { changesSince, emptySeen, recordFirstSight, stageOf, type Change, type Stage } from '../shared/attention.ts'
+import type { WorktreeRow } from '../shared/types.ts'
+import {
+  activityOf,
+  changeLine,
+  groupByStage,
+  latestSession,
+  nameBreaks,
+  parseCollapsed,
+  parseSortMode,
+  pinnedStage,
+  shortChange,
+  sortByName,
+  steadyLine,
+} from '../web/lib/stages.ts'
+import { pr, row, session, worktree } from './fixtures.ts'
+
+const NOW = Date.parse('2026-11-26T12:00:00Z')
+const H = 3_600_000
+const named = (name: string, over: Partial<WorktreeRow> = {}) => row({ worktree: worktree({ path: `/r/${name}`, name }), ...over })
+const names = (rows: WorktreeRow[]) => rows.map((r) => r.worktree.name)
+
+describe('stored settings', () => {
+  it('reads the old "needs me" sort as the stage grouping', () => {
+    expect(parseSortMode('attention')).toBe('stage')
+    expect(parseSortMode('name')).toBe('name')
+    expect(parseSortMode(undefined)).toBe('stage')
+  })
+  it('folds Waiting and Clean up by default, and only those', () => {
+    expect(parseCollapsed(null)).toEqual({ waiting: true, cleanup: true })
+    expect(parseCollapsed({ waiting: false, cleanup: true, working: true })).toEqual({ waiting: false, cleanup: true })
+  })
+})
+
+describe('groups', () => {
+  const stageBy = (stages: Record<string, Stage>) => (r: WorktreeRow) => stages[r.worktree.name]!
+
+  it('lists non-empty groups in STAGES order, the most recent activity first inside one', () => {
+    const rows = [
+      named('a', { sessions: [session({ statusUpdatedAt: 1, lastActivityAt: 1 })] }),
+      named('b', { sessions: [session({ statusUpdatedAt: 5, lastActivityAt: 5 })] }),
+      named('c'),
+      named('d', { pr: pr({ updatedAt: '2026-11-25T10:00:00Z' }) }),
+    ]
+    const groups = groupByStage(rows, stageBy({ a: 'waiting', b: 'waiting', c: 'your-turn', d: 'waiting' }))
+    expect(groups.map((g) => [g.stage, names(g.rows)])).toEqual([
+      ['your-turn', ['c']],
+      ['waiting', ['d', 'b', 'a']],
+    ])
+  })
+
+  it('orders by activity that opening a row does not change (not by the seen state)', () => {
+    expect(activityOf(named('x', { sessions: [session({ statusUpdatedAt: 10, lastActivityAt: 30 })] }))).toBe(30)
+    expect(activityOf(named('x', { closedPr: pr({ state: 'MERGED', closedAt: '2026-11-25T10:00:00Z' }) }))).toBe(
+      Date.parse('2026-11-25T10:00:00Z'),
+    )
+  })
+
+  it('A–Z puts the main checkout first', () => {
+    const rows = [named('b'), named('z', { worktree: worktree({ path: '/z', name: 'z', isMain: true }) }), named('a')]
+    expect(names(sortByName(rows))).toEqual(['z', 'a', 'b'])
+  })
+
+  it('a pinned row stays in the group it was in, whatever its stage is now', () => {
+    const finished = named('f', { sessions: [session({ statusUpdatedAt: 200 })] })
+    const before = { ...recordFirstSight(emptySeen, [finished], 0), sessions: { s1: 100 } }
+    expect(stageOf(finished, before)).toBe('your-turn')
+    const after = { ...before, sessions: { s1: 300 } } // opened: seen
+    const now = (r: WorktreeRow) => stageOf(r, after)
+    expect(pinnedStage(finished, now, {})).toBe('waiting')
+    expect(pinnedStage(finished, now, { '/r/f': 'your-turn' })).toBe('your-turn')
+    expect(names(groupByStage([finished], (r) => pinnedStage(r, now, { '/r/f': 'your-turn' }))[0]!.rows)).toEqual(['f'])
+  })
+})
+
+describe('state line', () => {
+  const ci: Change = { kind: 'ci-failed', at: NOW - 2 * H, count: 3 }
+  const thread: Change = { kind: 'new-threads', count: 2 }
+
+  it('leads with the first change, the others in the tooltip with their ages', () => {
+    const line = changeLine([ci, thread], NOW)!
+    expect(line.lead).toBe(ci)
+    expect(line.more).toEqual([thread])
+    expect(line.title).toBe('Since you last looked:\nCI failed · 3 checks · 2h\n2 new threads')
+    expect(changeLine([], NOW)).toBeNull()
+  })
+
+  it('short form: the PR number before a PR change, "+N" for the rest', () => {
+    const r = row({ pr: pr({ number: 185931 }) })
+    expect(shortChange(changeLine([ci, thread], NOW)!, r)).toEqual({ text: '#185931 · CI failed · 3 checks +1', tone: 'bad', at: NOW - 2 * H })
+    expect(shortChange(changeLine([{ kind: 'session-finished', at: 5 }], NOW)!, r).text).toBe('Claude finished')
+  })
+
+  it('reads the changes of a real row', () => {
+    const before = row({ pr: pr() })
+    const seen = recordFirstSight(emptySeen, [before], NOW - H)
+    const after = row({ pr: pr({ ci: 'FAILURE', ciAt: '2026-11-26T11:00:00Z', failingCheckCount: 1 }) })
+    expect(changeLine(changesSince(after, seen, NOW), NOW)!.lead.kind).toBe('ci-failed')
+  })
+})
+
+describe('steady line', () => {
+  it('working: what Claude is on, after the PR', () => {
+    const r = row({ pr: pr({ number: 7, isDraft: true }), sessions: [session({ status: 'busy', title: 'Reproducing the flaky spec', statusUpdatedAt: 9 })] })
+    expect(steadyLine(r, 'working')).toEqual({ text: '#7 draft · Reproducing the flaky spec', tone: 'neutral', at: 9 })
+  })
+  it('with an open PR: what holds it, else where its approval stands', () => {
+    expect(steadyLine(row({ pr: pr({ number: 7, ci: 'FAILURE' }) }), 'changed')).toMatchObject({ text: '#7 · CI failed', tone: 'bad' })
+    expect(steadyLine(row({ pr: pr({ number: 7, unresolvedThreads: 2 }) }), 'changed')).toMatchObject({ text: '#7 · 2 threads', tone: 'warn' })
+    expect(steadyLine(row({ pr: pr({ number: 7, reviewDecision: 'APPROVED', mergeStateStatus: 'CLEAN' }) }), 'ready')).toMatchObject({
+      text: '#7 · Ready to merge',
+      tone: 'good',
+    })
+    expect(steadyLine(row({ pr: pr({ number: 7 }) }), 'waiting')).toMatchObject({ text: '#7 · Needs approval', tone: 'neutral' })
+  })
+  it('clean up: merged or closed, aged from then', () => {
+    expect(steadyLine(row({ closedPr: pr({ state: 'MERGED', closedAt: '2026-11-25T10:00:00Z' }) }), 'cleanup')).toEqual({
+      text: 'Merged',
+      tone: 'neutral',
+      at: Date.parse('2026-11-25T10:00:00Z'),
+    })
+  })
+  it('without a PR: the latest session, and the main checkout says so', () => {
+    const main = row({ worktree: worktree({ isMain: true }) })
+    expect(steadyLine(main, 'waiting').text).toBe('Main checkout · No session · No PR')
+    expect(steadyLine(row({ sessions: [session({ title: null })] }), 'waiting').text).toBe('Idle · No PR')
+    expect(steadyLine(row({ sessions: [session()] }), 'waiting', false).text).toBe('Feature work')
+  })
+})
+
+describe('sessions and names', () => {
+  it('the latest session is the one whose state changed last', () => {
+    const a = session({ sessionId: 'a', statusUpdatedAt: 10, lastActivityAt: 10 })
+    const b = session({ sessionId: 'b', statusUpdatedAt: 5, lastActivityAt: 20 })
+    expect(latestSession([a, b])?.sessionId).toBe('b')
+    expect(latestSession([])).toBeNull()
+  })
+  it('names break after - and _', () => {
+    expect(nameBreaks('Synchronizations-History-migration')).toEqual(['Synchronizations-', 'History-', 'migration'])
+    expect(nameBreaks('codemap_github_action')).toEqual(['codemap_', 'github_', 'action'])
+    expect(nameBreaks('jeancaisse')).toEqual(['jeancaisse'])
+  })
+})

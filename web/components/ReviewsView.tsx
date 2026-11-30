@@ -5,13 +5,17 @@ import { ClaudeButton } from './Buttons.tsx'
 import type { MouseEvent } from 'react'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewCommand, reviewDirOf, type ReviewContext } from '../../shared/review.ts'
+import { reviewChangesSince, type SeenState } from '../../shared/attention.ts'
 import type { ReviewRequest, SourceStatus } from '../../shared/types.ts'
 import { useLocalStorage } from '../hooks/useLocalStorage.ts'
 import { ago, shellQuote } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { draftKey } from '../lib/reviewDraft.ts'
+import { changeLine, type ChangeLine as Line } from '../lib/stages.ts'
+import { ChangeLine } from './ChangeLine.tsx'
 import { CopyButton } from './CopyButton.tsx'
 import { Icon } from './Icon.tsx'
+import { UnseenDot } from './StageGlyph.tsx'
 
 // The Reviews tab: open PRs asking for your review, as cards, filtered and sorted. A card opens the PR's review
 // view (ReviewDetail); "Claude review" starts a local Claude review in the PR's own empty directory
@@ -78,6 +82,7 @@ function ReviewCard({
   reviewCtx,
   running,
   drafted,
+  changes,
   onOpen,
   onReview,
   onContextMenu,
@@ -89,21 +94,46 @@ function ReviewCard({
   running: TerminalInfo | null
   /** A draft review of yours is waiting in the PR's view */
   drafted: boolean
+  /** What changed since you last opened it (new request, new commits), null when nothing did */
+  changes: Line | null
   onOpen: () => void
   onReview: () => void
   onContextMenu: (e: MouseEvent) => void
 }) {
   const last = pr.yourLastReview
-  // The whole card opens the PR, except its links and buttons
-  const open = (e: MouseEvent) => !(e.target as HTMLElement).closest('a, button') && onOpen()
+  // The whole card opens the PR, except its links and buttons (the title acts as a button too: Tab, then Enter / Space)
+  const open = (e: MouseEvent) => {
+    const control = (e.target as HTMLElement).closest('a, button')
+    if (!control) onOpen()
+  }
   return (
-    <li className="review-card" onClick={open} onContextMenu={onContextMenu}>
+    <li className={`review-card ${changes ? 'unseen' : ''}`} onClick={open} onContextMenu={onContextMenu}>
       <div className="review-title">
-        <a className="pr-link" href={pr.url} target="_blank" rel="noreferrer">
-          #{pr.number}
-        </a>{' '}
-        {pr.title}
+        <span>
+          <a className="pr-link" href={pr.url} target="_blank" rel="noreferrer">
+            #{pr.number}
+          </a>{' '}
+          {hasTerminals ? (
+            // Inline (a button would be a box, pushing the title under the number): a span acting as one
+            <span
+              className="review-open"
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return
+                e.preventDefault()
+                onOpen()
+              }}
+            >
+              {pr.title}
+            </span>
+          ) : (
+            pr.title
+          )}
+        </span>
+        {changes && <UnseenDot />}
       </div>
+      {changes && <ChangeLine line={changes} now={now} />}
       <div className="muted">
         {pr.author ?? 'ghost'} · opened {since(pr.createdAt, now)} ago · updated {since(pr.updatedAt, now)} ago
       </div>
@@ -201,6 +231,7 @@ export function ReviewsView({
   source,
   now,
   reviewCtx,
+  seen,
   runningReview,
   onOpen,
   onReview,
@@ -211,6 +242,8 @@ export function ReviewsView({
   now: number
   /** Where Claude reviews run and what they read */
   reviewCtx: ReviewContext
+  /** What you already looked at: a card's unseen dot and change line */
+  seen: SeenState
   runningReview: (pr: ReviewRequest) => TerminalInfo | null
   onOpen: (pr: ReviewRequest) => void
   onReview: (pr: ReviewRequest) => void
@@ -247,6 +280,7 @@ export function ReviewsView({
               reviewCtx={reviewCtx}
               running={runningReview(pr)}
               drafted={hasDraft(pr.number)}
+              changes={changeLine(reviewChangesSince(pr, seen, now), now)}
               onOpen={() => onOpen(pr)}
               onReview={() => onReview(pr)}
               onContextMenu={onContextMenu(pr)}

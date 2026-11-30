@@ -63,3 +63,10 @@ One line per version; details live in the topic files.
   worktree's stage, for the next part to show. Nothing changes on screen yet, except a new unresolved thread now always
   flagged, even when another was resolved in the same minute. The smoke test runs with its own Electron profile
   (`MC_USER_DATA`), so it no longer reads or rewrites the app's localStorage. → [UI](ui.md), [data sources](data-sources.md)
+- **v19** (2026-11-30): retheme, part 2b: worktrees are grouped by stage (your turn, working, changed, ready to merge,
+  waiting, clean up), each with its glyph, and say what changed since you last looked ("CI failed · 2h", "+2 more"),
+  with a blue dot until you look; the latest session's recap only ("+N sessions" for the rest). Same groups in the
+  sidebar, names on two lines; the open worktree stays in its group until you leave it. Review cards get the dot and
+  "Review requested" / "New commits since you looked". By stage | A–Z replaces the "needs me" sort, the Cards layout
+  is gone, the left edge follows the stage (rows were almost all red). Rows, sidebar entries and review cards work
+  from the keyboard; PR descriptions keep their own headings. → [UI](ui.md)

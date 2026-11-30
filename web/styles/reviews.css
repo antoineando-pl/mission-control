@@ -18,10 +18,34 @@
   border-radius: var(--r-lg);
 }
 .review-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
   font-weight: var(--fw-semibold);
   font-size: 14px;
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+/* The unseen dot sits on the title's first line; violet: it is someone else's PR */
+.review-title .unseen-dot {
+  align-self: center;
+  background: var(--review);
+}
+.review-card.unseen .review-title .unseen-dot {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+/* The title acts as the card's button (Tab, then Enter / Space open the PR); the ring goes around the card */
+.review-open {
+  cursor: pointer;
+}
+.review-open:focus-visible {
+  outline: none;
+}
+.review-card:has(.review-open:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 .review-branch {
   display: flex;

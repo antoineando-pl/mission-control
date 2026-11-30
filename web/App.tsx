@@ -1,25 +1,26 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  changesSince,
   emptySeen,
   loadedSources,
   markReviewSeen,
   markRowsSeen,
   migrateSeen,
-  reasonsFor,
   recordSight,
-  sortRows,
+  stageOf,
   type SeenState,
-  type SortMode,
+  type Stage,
 } from '../shared/attention.ts'
 import { AppBanners } from './components/AppBanners.tsx'
 import { isReviewDir, isReviewOf, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
-import type { ReviewRequest } from '../shared/types.ts'
-import { AppHeader, type Layout, type MainTab } from './components/AppHeader.tsx'
+import type { ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
+import { AppHeader, type MainTab } from './components/AppHeader.tsx'
 import { OrphanPrs, OtherSessions, OtherTerminals } from './components/DashboardSections.tsx'
 import { Freshness } from './components/Freshness.tsx'
 import { ReviewDetail, type ReviewView } from './components/ReviewDetail.tsx'
 import { ReviewsView } from './components/ReviewsView.tsx'
 import { SidebarRow } from './components/SidebarRow.tsx'
+import { StageGroupHeader } from './components/StageGroupHeader.tsx'
 import { TerminalPanel } from './components/TerminalPanel.tsx'
 import { WorktreeDialogs } from './components/WorktreeDialogs.tsx'
 import { WorktreeRow } from './components/WorktreeRow.tsx'
@@ -28,17 +29,32 @@ import { useLocalStorage } from './hooks/useLocalStorage.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
 import { hasTerminals } from './lib/mode.ts'
 import { selectedTarget } from './lib/selection.ts'
+import {
+  changeLine,
+  COLLAPSIBLE,
+  defaultCollapsed,
+  groupByStage,
+  parseCollapsed,
+  parseSortMode,
+  pinnedStage,
+  sortByName,
+  type ChangeLine,
+  type Collapsed,
+  type Pins,
+  type SortMode,
+} from './lib/stages.ts'
 
 /**
- * Two layouts: the dashboard (its worktrees tab: worktree rows, then the other sections; or its reviews tab: PRs
- * asking for your review), or, once a worktree or another directory is open, the sidebar list next to its
- * terminal panel.
+ * Two layouts: the dashboard (its worktrees tab: worktree rows grouped by stage or A–Z, then the other sections; or
+ * its reviews tab: PRs asking for your review), or, once a worktree or another directory is open, the sidebar's
+ * stage groups next to its terminal panel.
  */
 export function App() {
   const { snapshot, error, refresh, reload } = useSnapshot()
   const [seen, setSeen] = useLocalStorage<SeenState>('mc.seen', emptySeen, migrateSeen)
-  const [sort, setSort] = useLocalStorage<SortMode>('mc.sort', 'attention')
-  const [layout, setLayout] = useLocalStorage<Layout>('mc.layout', 'list')
+  const [sort, setSort] = useLocalStorage<SortMode>('mc.sort', 'stage', parseSortMode)
+  // Folded groups (Waiting, Clean up), shared by the dashboard and the sidebar
+  const [collapsed, setCollapsed] = useLocalStorage<Collapsed>('mc.collapsed', defaultCollapsed, parseCollapsed)
   const [tab, setTab] = useLocalStorage<MainTab>('mc.tab', 'worktrees')
   // The PR open in the Reviews tab (its review view), null for the list
   const [openReview, setOpenReview] = useLocalStorage<number | null>('mc.openReview', null)
@@ -48,6 +64,18 @@ export function App() {
   const [startingReview, setStartingReview] = useState<number | null>(null)
   const actions = useAppActions(reload)
   const { selection, setSelection } = actions
+  // A dashboard row just clicked (marked seen) keeps its group until the pointer or the focus leaves it
+  const [rowPin, setRowPin] = useState<{ path: string; stage: Stage } | null>(null)
+  // The open worktree keeps the group it was in when opened, until another opens or the panel closes. Set while
+  // rendering when the selection changes, so it reads the stage before the effect below marks the row seen
+  const [openPin, setOpenPin] = useState<{ path: string | null; stage: Stage | null }>({ path: null, stage: null })
+  const selectedPath = selection?.path ?? null
+  const selectedRow = snapshot?.rows.find((r) => r.worktree.path === selectedPath) ?? null
+  if (openPin.path !== selectedPath || (openPin.stage === null && selectedRow)) {
+    // Opened by a click on its dashboard row: that click already marked it seen and pinned the stage it showed
+    const stage = !selectedRow ? null : rowPin?.path === selectedPath ? rowPin.stage : stageOf(selectedRow, seen)
+    setOpenPin({ path: selectedPath, stage })
+  }
 
   useEffect(() => {
     if (snapshot) setSeen((prev) => recordSight(prev, snapshot))
@@ -74,7 +102,23 @@ export function App() {
       setSeen((prev) => markReviewSeen(prev, { number: viewedNumber, headRefOid: viewedHead }, Date.now()))
   }, [viewedNumber, viewedHead, setSeen])
 
-  const rows = useMemo(() => (snapshot ? sortRows(snapshot.rows, seen, sort) : []), [snapshot, seen, sort])
+  // Each row's stage (pins applied) and what changed since it was seen
+  const view = useMemo(() => {
+    const out = new Map<string, { stage: Stage; changes: ChangeLine | null; newThreads: boolean }>()
+    if (!snapshot) return out
+    const pins: Pins = {}
+    if (rowPin) pins[rowPin.path] = rowPin.stage
+    if (openPin.path && openPin.stage) pins[openPin.path] = openPin.stage
+    for (const row of snapshot.rows) {
+      const changes = changesSince(row, seen, snapshot.generatedAt)
+      out.set(row.worktree.path, {
+        stage: pinnedStage(row, (r) => stageOf(r, seen), pins),
+        changes: changeLine(changes, snapshot.generatedAt),
+        newThreads: changes.some((c) => c.kind === 'new-threads'),
+      })
+    }
+    return out
+  }, [snapshot, seen, rowPin, openPin])
 
   if (!snapshot) return <main className="loading">{error ?? 'Loading…'}</main>
 
@@ -110,11 +154,17 @@ export function App() {
   // Review terminals and sessions belong to the Reviews tab, not to the dashboard's "other" sections
   const otherSessions = snapshot.otherSessions.filter((s) => !isReviewDir(snapshot.reviewsDir, s.cwd))
   const otherTerminals = snapshot.otherTerminals?.filter((t) => !isReviewDir(snapshot.reviewsDir, t.cwd)) ?? null
+  const infoOf = (row: Row) => view.get(row.worktree.path)!
+  const loaded = loadedSources(snapshot.sources)
+  const markSeen = (rows: Row[]) => setSeen((prev) => markRowsSeen(prev, rows, Date.now(), loaded))
+  const groups = groupByStage(snapshot.rows, (r) => infoOf(r).stage)
+  const isCollapsed = (stage: Stage) => COLLAPSIBLE.includes(stage) && !!collapsed[stage]
+  const toggle = (stage: Stage) => (COLLAPSIBLE.includes(stage) ? () => setCollapsed({ ...collapsed, [stage]: !collapsed[stage] }) : undefined)
   const header = (
     <AppHeader
       worktrees={snapshot.rows.length}
       busy={snapshot.rows.flatMap((r) => r.sessions).filter((s) => s.status !== 'idle').length}
-      needsMe={snapshot.rows.filter((r) => reasonsFor(r, seen).some((x) => x !== 'cleanup')).length}
+      unseen={snapshot.rows.filter((r) => infoOf(r).changes).length}
       tabs={selection ? null : { tab, onTab: setTab, reviews: snapshot.reviewRequests.length }}
       controls={
         selection || tab !== 'worktrees'
@@ -122,9 +172,7 @@ export function App() {
           : {
               sort,
               onSort: setSort,
-              layout,
-              onLayout: setLayout,
-              onMarkAllSeen: () => setSeen(markRowsSeen(seen, snapshot.rows, Date.now(), loadedSources(snapshot.sources))),
+              onMarkAllSeen: () => markSeen(snapshot.rows),
             }
       }
       onNewWorktree={actions.newWorktree}
@@ -144,18 +192,40 @@ export function App() {
         <aside className="sidebar">
           {header}
           {banners}
-          <ul className="side-rows">
-            {rows.map((row) => (
-              <SidebarRow
-                key={row.worktree.path}
-                row={row}
-                reasons={reasonsFor(row, seen)}
-                selected={row.worktree.path === selection.path}
-                onClick={() => actions.open(row)}
-                onContextMenu={actions.rowContextMenu(row)}
-              />
-            ))}
-          </ul>
+          <nav className="side-rows" aria-label="Worktrees">
+            {groups.map(({ stage, rows }) => {
+              // A folded group still shows the open worktree
+              const shown = isCollapsed(stage) ? rows.filter((r) => r.worktree.path === selection.path) : rows
+              return (
+                <section key={stage} className="side-group">
+                  <StageGroupHeader
+                    compact
+                    stage={stage}
+                    count={rows.length}
+                    listId={`side-${stage}`}
+                    collapsed={isCollapsed(stage)}
+                    onToggle={toggle(stage)}
+                  />
+                  <ul id={`side-${stage}`} className="side-list">
+                    {shown.map((row) => (
+                      <SidebarRow
+                        key={row.worktree.path}
+                        row={row}
+                        stage={stage}
+                        unseen={!!infoOf(row).changes}
+                        changes={infoOf(row).changes}
+                        now={now}
+                        prsLoaded={loaded.prs}
+                        selected={row.worktree.path === selection.path}
+                        onClick={() => actions.open(row)}
+                        onContextMenu={actions.rowContextMenu(row)}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              )
+            })}
+          </nav>
           <Freshness sources={snapshot.sources} now={now} />
         </aside>
         <TerminalPanel
@@ -206,6 +276,7 @@ export function App() {
             source={snapshot.sources.reviews}
             now={now}
             reviewCtx={reviewCtx}
+            seen={seen}
             runningReview={runningReview}
             onOpen={(pr) => {
               setReviewView('overview')
@@ -220,25 +291,56 @@ export function App() {
     )
   }
 
+  const dashboardRow = (row: Row) => {
+    const { stage, changes, newThreads } = infoOf(row)
+    const path = row.worktree.path
+    return (
+      <WorktreeRow
+        key={path}
+        row={row}
+        stage={stage}
+        unseen={!!changes}
+        changes={changes}
+        newThreads={newThreads}
+        now={now}
+        onSeen={() => {
+          setRowPin({ path, stage })
+          markSeen([row])
+        }}
+        onLeave={() => setRowPin((p) => (p?.path === path ? null : p))}
+        onOpen={hasTerminals ? () => actions.open(row) : undefined}
+        onContextMenu={actions.rowContextMenu(row)}
+      />
+    )
+  }
+
   return (
     <main>
       {header}
       {banners}
       <h1 className="page-title">Worktrees</h1>
 
-      <ul className={layout === 'cards' ? 'rows cards' : 'rows'}>
-        {rows.map((row) => (
-          <WorktreeRow
-            key={row.worktree.path}
-            row={row}
-            reasons={reasonsFor(row, seen)}
-            now={now}
-            onSeen={() => setSeen((prev) => markRowsSeen(prev, [row], Date.now(), loadedSources(snapshot.sources)))}
-            onOpen={hasTerminals ? () => actions.open(row) : undefined}
-            onContextMenu={actions.rowContextMenu(row)}
-          />
-        ))}
-      </ul>
+      {sort === 'name' ? (
+        <ul className="rows">{sortByName(snapshot.rows).map(dashboardRow)}</ul>
+      ) : (
+        <div className="rows grouped">
+          {groups.map(({ stage, rows }) => (
+            <section key={stage} className={`stage-group sg-${stage}`}>
+              <StageGroupHeader
+                stage={stage}
+                count={rows.length}
+                listId={`group-${stage}`}
+                collapsed={isCollapsed(stage)}
+                onToggle={toggle(stage)}
+                onMarkSeen={rows.some((r) => infoOf(r).changes) ? () => markSeen(rows) : undefined}
+              />
+              <ul id={`group-${stage}`} className="group-rows" hidden={isCollapsed(stage)}>
+                {rows.map(dashboardRow)}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
 
       <OrphanPrs prs={snapshot.orphanPrs} onContextMenu={actions.prContextMenu} />
       <OtherSessions

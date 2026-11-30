@@ -6,7 +6,8 @@ What Mission Control is, why it is built this way, and the principles every chan
 
 Antoine's local work cockpit for `pennylane-hq/jeancaisse`, meant to replace herdr as the main work tool. An Electron
 app with one row per git worktree (live Claude Code sessions, PR state: CI, human vs bot approvals, unresolved threads,
-conflicts; git state), sorted by "needs me", and embedded terminals per worktree to run `claude` and shells. Since
+conflicts; git state), grouped by stage (your turn, working, changed, ready to merge, waiting, clean up; v19) with
+what changed since I last looked, and embedded terminals per worktree to run `claude` and shells. Since
 v10, a second main feature: a Reviews tab of the PRs asking for my review, which Claude reviews locally; since v11 the whole review
 happens in the app (diff, threads, line comments, approve / request changes), so github.com is only a fallback. macOS
 only. Local only: nothing is sent anywhere except the `gh` calls the user already makes.

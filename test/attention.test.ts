@@ -9,12 +9,10 @@ import {
   markReviewSeen,
   markRowsSeen,
   migrateSeen,
-  reasonsFor,
   recordFirstSight,
   recordReviewsFirstSight,
   recordSight,
   reviewChangesSince,
-  sortRows,
   stageOf,
   type Change,
   type SeenState,
@@ -51,7 +49,7 @@ describe('first sight', () => {
     expect(seen.since.worktrees).toBe(NOW)
     expect(seen.worktrees['/r/repo.feat']).toMatchObject({ firstSeenAt: NOW, seenAt: NOW, artifactsAt: 20 })
     expect(changesSince(busyPr, seen, NOW)).toEqual([])
-    expect(reasonsFor(busyPr, seen)).toEqual(['ci-failed', 'conflicts']) // no 'new-threads'
+    expect(stageOf(busyPr, seen)).toBe('changed') // still a red PR, but nothing new
   })
 
   it('keeps a v1 finished, unseen session flagged through the upgrade', () => {
@@ -320,7 +318,7 @@ describe('changeLabel', () => {
       'pr-closed': 'PR closed',
       'pr-opened': 'PR #12 opened',
       'new-commits': 'New commits',
-      'review-new-commits': 'New commits',
+      'review-new-commits': 'New commits since you looked',
       'new-files': '3 new files in QA 2nd round',
       'new-file': '1 new file',
     })
@@ -402,71 +400,5 @@ describe('review requests', () => {
   it('forgets requests gone for 30 days', () => {
     expect(recordReviewsFirstSight(tracked, [], NOW).reviews[200]).toBeDefined()
     expect(recordReviewsFirstSight(tracked, [], NOW + 31 * 86_400_000).reviews[200]).toBeUndefined()
-  })
-})
-
-describe('reasonsFor', () => {
-  it('flags a session that went idle after the user last looked', () => {
-    const r = row({ sessions: [session({ statusUpdatedAt: 200 })] })
-    expect(reasonsFor(r, { ...emptySeen, sessions: { s1: 100 } })).toEqual(['idle-unseen'])
-    expect(reasonsFor(r, { ...emptySeen, sessions: { s1: 300 } })).toEqual([])
-    expect(reasonsFor(r, emptySeen)).toEqual([]) // never seen: not flagged until first sight is recorded
-  })
-
-  it('does not flag busy sessions', () => {
-    const r = row({ sessions: [session({ status: 'busy', statusUpdatedAt: 200 })] })
-    expect(reasonsFor(r, { ...emptySeen, sessions: { s1: 100 } })).toEqual([])
-  })
-
-  it('flags PR problems in priority order', () => {
-    const seen = seenAsIs([row({ pr: withThreads(['t1']) })])
-    const r = row({
-      pr: withThreads(['t1', 't2', 't3'], { ci: 'FAILURE', mergeStateStatus: 'DIRTY', reviewDecision: 'CHANGES_REQUESTED' }),
-    })
-    expect(reasonsFor(r, seen)).toEqual(['ci-failed', 'conflicts', 'changes-requested', 'new-threads'])
-  })
-
-  it('flags approved, clean, non-draft PRs as ready', () => {
-    expect(reasonsFor(row({ pr: pr({ reviewDecision: 'APPROVED', mergeStateStatus: 'CLEAN' }) }), emptySeen)).toEqual(['ready'])
-    expect(reasonsFor(row({ pr: pr({ reviewDecision: 'APPROVED', mergeStateStatus: 'CLEAN', isDraft: true }) }), emptySeen)).toEqual([])
-  })
-
-  it('flags worktrees whose PR was merged as cleanup', () => {
-    expect(reasonsFor(row({ closedPr: pr({ state: 'MERGED' }) }), emptySeen)).toEqual(['cleanup'])
-  })
-
-  it('does not flag the threads of a new worktree (no PR seen there yet), as before v18', () => {
-    const seen = recordFirstSight(seenAsIs([]), [row({ pr: withThreads(['t1']) })], NOW)
-    expect(reasonsFor(row({ pr: withThreads(['t1']) }), seen)).toEqual([])
-  })
-
-  it('flags a new thread even when resolutions brought the count back to what was seen', () => {
-    const seen = seenAsIs([row({ pr: withThreads(['t1', 't2', 't3']) })])
-    expect(reasonsFor(row({ pr: withThreads(['t2', 't3', 't4']) }), seen)).toEqual(['new-threads'])
-  })
-
-  it('marking rows seen clears their flags', () => {
-    const r = row({ sessions: [session({ statusUpdatedAt: 200 })], pr: withThreads(['t1', 't2']) })
-    const before = { ...seenAsIs([row({ pr: withThreads(['t1']) })]), sessions: { s1: 100 } }
-    expect(reasonsFor(r, before)).toEqual(['idle-unseen', 'new-threads'])
-    expect(reasonsFor(r, markRowsSeen(before, [r], 300))).toEqual([])
-  })
-})
-
-describe('sortRows', () => {
-  const quiet = row({ worktree: worktree({ path: '/a', name: 'a' }) })
-  const failing = row({ worktree: worktree({ path: '/b', name: 'b' }), pr: pr({ ci: 'FAILURE' }) })
-  const finished = row({
-    worktree: worktree({ path: '/c', name: 'c' }),
-    sessions: [session({ statusUpdatedAt: 200 })],
-  })
-  const seen = { ...emptySeen, sessions: { s1: 100 } }
-
-  it('puts rows needing attention first', () => {
-    expect(sortRows([quiet, failing, finished], seen, 'attention').map((r) => r.worktree.name)).toEqual(['c', 'b', 'a'])
-  })
-  it('sorts by name with the main checkout first', () => {
-    const main = row({ worktree: worktree({ path: '/z', name: 'z', isMain: true }) })
-    expect(sortRows([failing, main, quiet], seen, 'name').map((r) => r.worktree.name)).toEqual(['z', 'a', 'b'])
   })
 })

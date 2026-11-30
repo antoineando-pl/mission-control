@@ -1,60 +1,92 @@
-import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
-import { WarningIcon } from '@phosphor-icons/react/Warning'
-import { XCircleIcon } from '@phosphor-icons/react/XCircle'
-import { capitalize } from '../lib/format.ts'
-import { hasFailedCi, isReady, type Reason } from '../../shared/attention.ts'
+import { Fragment, type MouseEvent } from 'react'
+import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import type { WorktreeRow } from '../../shared/types.ts'
-import type { MouseEvent } from 'react'
+import { ago } from '../lib/format.ts'
+import { nameBreaks, shortChange, steadyLine, type ChangeLine } from '../lib/stages.ts'
 import { Icon } from './Icon.tsx'
-import { StatusDot } from './StatusDot.tsx'
+import { ChangeIcon, StageGlyph, UnseenDot } from './StageGlyph.tsx'
 
-/** Compact row shown next to an open terminal: status, name, branch and the PR signals that matter. */
+/** The name, wrapping only after `-` and `_` (CSS clamps it to 2 lines; the full name is in the tooltip) */
+export function WrappedName({ name }: { name: string }) {
+  return nameBreaks(name).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ))
+}
+
+/**
+ * An entry of the sidebar next to an open terminal: stage glyph, name (2 lines at most, semibold with the unseen
+ * dot while something is new), then the state line in short form (what changed, else where it stands) and its
+ * age. A button: Tab reaches it, Enter / Space open it. Branch, path and every change are in the tooltip. A clean-up
+ * entry with nothing new is one faint line ("Merged 2d").
+ */
 export function SidebarRow({
   row,
-  reasons,
+  stage,
+  unseen,
+  changes,
+  now,
+  prsLoaded,
   selected,
   onClick,
   onContextMenu,
 }: {
   row: WorktreeRow
-  reasons: Reason[]
+  stage: Stage
+  unseen: boolean
+  changes: ChangeLine | null
+  now: number
+  /** PRs were loaded: before, a row without one isn't "No PR" */
+  prsLoaded: boolean
   selected: boolean
   onClick: () => void
   onContextMenu?: (e: MouseEvent) => void
 }) {
-  const { worktree, sessions, pr, closedPr, terminals } = row
-  const top = reasons[0]
+  const { worktree, terminals } = row
+  const line = changes ? shortChange(changes, row) : steadyLine(row, stage, prsLoaded)
+  const oneLine = stage === 'cleanup' && !changes
+  const title = [
+    worktree.name,
+    worktree.branch ?? '(detached)',
+    worktree.path,
+    `${STAGE_LABELS[stage]}: ${line.text}`,
+    ...(changes ? [changes.title] : []),
+  ].join('\n')
+  const age = line.at !== undefined ? ago(line.at, now) : null
   return (
-    <li className={`side-row ${selected ? 'selected' : ''} ${top ? `attn attn-${top}` : ''}`} onClick={onClick} onContextMenu={onContextMenu} title={worktree.path}>
-      <StatusDot sessions={sessions} unseen={reasons.includes('idle-unseen')} />
-      <div className="side-main">
-        <div className="side-name">
-          {worktree.name}
+    <li>
+      <button
+        type="button"
+        className={`side-row stage-${stage} ${selected ? 'selected' : ''} ${unseen ? 'unseen' : ''} ${oneLine ? 'one-line' : ''}`}
+        aria-current={selected ? 'true' : undefined}
+        onClick={onClick}
+        onContextMenu={onContextMenu}
+        title={title}
+      >
+        <StageGlyph stage={stage} />
+        <span className="side-name">
+          <WrappedName name={worktree.name} />
+        </span>
+        <span className="side-meta">
           {terminals.some((t) => !t.exited) && (
             <span className="side-term" title="Has Mission Control terminals">
               <Icon of={TerminalWindowIcon} size="xs" label="Has Mission Control terminals" />
             </span>
           )}
-        </div>
-        <div className="side-sub">
-          <span className="branch">{worktree.branch ?? '(detached)'}</span>
-          {pr && (
-            <span className="side-pr">
-              {hasFailedCi(pr) && <Icon of={XCircleIcon} className="bad" label="CI failed" />}
-              {pr.mergeStateStatus === 'DIRTY' && <Icon of={WarningIcon} className="bad" label="Conflicts" />}
-              {pr.unresolvedThreads > 0 && (
-                <span className="warn-text with-icon" title={`${pr.unresolvedThreads} unresolved thread(s)`}>
-                  <Icon of={ChatCircleIcon} label="Unresolved threads:" />
-                  {pr.unresolvedThreads}
-                </span>
-              )}
-              {isReady(pr) && <span className="good-text">Ready</span>}
-            </span>
-          )}
-          {!pr && closedPr && <span className="faint">{capitalize(closedPr.state.toLowerCase())}</span>}
-        </div>
-      </div>
+          {unseen && <UnseenDot />}
+          {oneLine && <span className="side-age">{age ? `${line.text} ${age}` : line.text}</span>}
+        </span>
+        {!oneLine && (
+          <span className={`side-sub tone-${line.tone}`}>
+            {changes && <ChangeIcon kind={changes.lead.kind} />}
+            <span className="side-sub-text">{line.text}</span>
+            {age && <span className="side-age">{age}</span>}
+          </span>
+        )}
+      </button>
     </li>
   )
 }

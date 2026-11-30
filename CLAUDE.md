@@ -50,7 +50,7 @@ terminals and the Claude sessions in them keep running.
 ```
 shared/types.ts          Snapshot shape: the contract between collectors and UI. Start here.
 shared/attention.ts      Seen state (v2, `mc.seen`), what changed since you looked (`changesSince`), stages
-                         (`stageOf`), "needs me" rules + sorting. Pure, unit-tested.
+                         (`stageOf`). Pure, unit-tested.
 shared/approval.ts       Approval state (complete / changes requested / needs approval), shown apart from other badges.
 shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to Claude.
 shared/review.ts         Reviews tab's "Claude review": the local review prompt, the `claude` command, its denied
@@ -90,7 +90,8 @@ web/                     React UI (Vite). App.tsx picks the layout; hooks/useSna
   hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Files, PR tabs).
   hooks/useCachedQuery.ts  A fetch whose result outlives the view (lib/queryCache.ts, in memory): PR detail,
                          conflicts, diff show at once when coming back, then refetch.
-  lib/                   format (ago, shortenHome, errorMessage…), selection (open panel), highlight (Shiki).
+  lib/                   format (ago, shortenHome, errorMessage…), selection (open panel), highlight (Shiki),
+                         stages (stage groups, the state line, the latest session: pure, test/stages.test.ts).
   styles/<area>.css      base, dashboard, sidebar, terminal-panel, pr, files, dialogs, reviews: imported in this order by
                          main.tsx, which matters (equal-specificity rules of different areas override each other).
 test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): never commit real company data.
@@ -126,9 +127,13 @@ remembering anything.
 `STAGE_LABELS` the words), its rule in `docs/ui.md` ("What changed since you last looked, and stages"), a test per
 rule in `test/attention.test.ts`. A stage says where the worktree is, not whether it is new: newness is `isUnseen`.
 
-**A new "needs me" rule**: add the reason to `REASONS` (position = priority) and `REASON_LABELS` in
-`shared/attention.ts`, detect it in `reasonsFor`, add a CSS `.attn-<reason>` border colour in
-`web/styles/dashboard.css`, test it in `test/attention.test.ts`.
+**Showing them** (v19: the old "needs me" reasons and their `.attn-*` edges are gone, stages and changes replace
+them): a new change kind also needs its icon in `CHANGE_ICONS` (`web/components/StageGlyph.tsx`; its tone's
+`.tone-<tone>` class is in `web/styles/dashboard.css`); a new stage its glyph in `StageGlyph`, a `.g-<stage>`
+colour and a `.row.stage-<stage>` edge (dashboard.css), and `COLLAPSIBLE` in `web/lib/stages.ts` if it folds.
+Grouping, the state line and the sidebar's short form live in `web/lib/stages.ts`, tested in
+`test/stages.test.ts`. Which group a row shows in can be pinned by the UI (`pinnedStage`: the open row, a row
+just clicked); never by changing `stageOf`.
 
 **A new data source**: `server/collectors/<name>.ts` with a pure parser + `collect<Name>(config)`, a `Source` in
 `server/sources.ts` with an interval in `config.intervals`, its name in `SourceName` (shows in the freshness footer and
@@ -218,7 +223,7 @@ Decisions and their reasons live in [docs/](docs/README.md), one file per topic:
 | `docs/data-sources.md`  | `server/collectors/`, joins, limits                         |
 | `docs/terminals.md`     | `ptyd/`, protocol, terminal rendering                       |
 | `docs/actions.md`       | `server/actions/`: worktree create/delete, merge queue      |
-| `docs/ui.md`            | `web/`: dashboard, "needs me", Claude / Files / PR tabs     |
+| `docs/ui.md`            | `web/`: dashboard, stages, Claude / Files / PR tabs        |
 | `docs/changelog.md`     | one line per version                                       |
 
 **A change is not done until its docs are, in the same commit:**

@@ -17,8 +17,8 @@ layouts with no layout or behaviour change; the persistent sidebar, stage groups
   colours, not UI colours), Shiki's syntax colours, and GitHub label colours (data, set inline as the label's
   border). Every text pair is at 4.5:1 or more (lowest: `--text-3` on `--selected` 4.66).
 - **One blue accent** (`--accent`, `--accent-text` for text): primary buttons, links, PR numbers, the selected
-  row and tab, the focus ring, "your turn" (a finished, unseen Claude session: its dot and the row's "needs me"
-  edge). The purple app name, the indigo branches and the purple Linear links are neutral now (branches stay
+  row and tab, the focus ring, "your turn" (since v19: its stage glyph, the row's edge, and the unseen dot of
+  every worktree). The purple app name, the indigo branches and the purple Linear links are neutral now (branches stay
   monospace, in `--text-3`); "ready" is green, like its badge.
 - **Review violet** (`--review*`), only as accents where reviews are: the review view's PR number and active tab
   underline, and the "Reviews" option of the header toggle when chosen. Never a large surface.
@@ -27,9 +27,10 @@ layouts with no layout or behaviour change; the persistent sidebar, stage groups
 - **Buttons** are the mockup's: white, 1 px `--border-strong`, a hairline shadow; primary blue, merge and approve
   green, danger red text (red tint on hover), Claude buttons with the spark. Disabled ones are greyed (solid ones
   fade). Badges are tinted with their tone's `-subtle` token and always carry an icon or a word.
-- **Claude's state** (`StatusDot`) is told by shape: a turning arc while working (accent), a filled dot when it
-  finished since you looked (accent), a ring when idle, a small dot without a session. "Busy" reads in the accent,
-  "Idle" in grey.
+- ~~**Claude's state** (`StatusDot`) is told by shape: a turning arc while working (accent), a filled dot when it
+  finished since you looked (accent), a ring when idle, a small dot without a session.~~ Superseded (v19): the
+  leading glyph is the worktree's **stage** (`StageGlyph`, see Dashboard), and newness is the separate unseen dot;
+  Claude's state stays in words on the session line ("Busy" in the accent, "Idle" in grey).
 - **Framed terminal**: on a worktree's Claude tab and in the review view's Claude tab, the terminal toolbar (terminal
   tabs, New Claude, New shell, Kill; in a review: its state and Kill) is dark too, and toolbar + terminal sit in one
   rounded frame (`.term-frame`, 1 px near-black border) inset 12 px in the white panel, so the page goes from light
@@ -48,8 +49,8 @@ layouts with no layout or behaviour change; the persistent sidebar, stage groups
   SVG, no fonts or network), and per-icon imports keep the bundle to the ~25 icons used (+45 kB minified). The root
   import isn't used: its type declarations don't resolve under `NodeNext`.
 - **Focus rings**: one `:focus-visible` ring (2 px `--focus-ring`, offset 2 px) on buttons, links, toggles, tabs,
-  inputs (inputs and text areas show it on any focus), and inset on rows if they get focus. The rows (dashboard,
-  sidebar, review cards) are still `li` with `onClick`, not focusable: a keyboard gap left for later.
+  inputs (inputs and text areas show it on any focus), and inset on rows. ~~The rows (dashboard, sidebar, review cards) are still `li` with `onClick`, not focusable: a
+  keyboard gap left for later.~~ Closed in v19 (see Dashboard, "Keyboard").
 - **Motion**: short hover / press transitions (`--dur-instant` 80 ms), tab underline and colour (`--dur-fast`), the
   working arc (`--spin-live` 1.6 s). `prefers-reduced-motion: reduce` turns every animation and transition off (the
   smoke test runs that way, so screenshots never catch a half-finished transition).
@@ -79,27 +80,56 @@ v15 on top of it:
 - **"Add to merge queue" is green**: the final, positive step (faded while blocked).
 - **Page title**: an h1 "Worktrees" or "Reviews" under the header (not in a review's view, whose title is the PR's);
   the app name in the header is no longer the h1.
-- **"Needs me" edge** 4 px wide (colours: see v17, "your turn" is the accent and "ready" green), and shown in the sidebar too (`.attn.attn-*`, two classes so it wins over
-  `.side-row`'s own border); before, the sidebar's border hid it.
+- ~~**"Needs me" edge** 4 px wide (colours: see v17, "your turn" is the accent and "ready" green), and shown in the
+  sidebar too (`.attn.attn-*`).~~ Superseded (v19): the 4 px edge follows the stage, on dashboard rows only (most
+  rows were red, since nearly every PR has a failing check or a thread); the sidebar has the stage glyph instead.
 - **The worktree's PR tab takes the panel's full width** (no 1100 px cap).
 
 ## Dashboard
 
-- One row per worktree, sorted by **"needs me"** (or a–z): session finished since last looked, CI failed, conflicts,
-  changes requested, new unresolved threads, ready to merge, cleanup (merged PR). Rules and priority live in
-  `shared/attention.ts`.
+- ~~One row per worktree, sorted by **"needs me"** (or a–z): session finished since last looked, CI failed, conflicts,
+  changes requested, new unresolved threads, ready to merge, cleanup (merged PR).~~ Superseded (v19): the
+  "needs me" reasons (`REASONS`, `reasonsFor`, `sortRows`) mixed where a worktree is with what is new, so a red
+  PR seen ten times sorted like a new failure. Rows are now grouped by **stage** and say **what changed** (below).
+- **Stage groups (v19)**: one group per stage in `STAGES` order (Your turn, Working, Changed, Ready to merge,
+  Waiting, Clean up), empty ones left out, each with a header: its name in sentence case, its count ("Your turn"'s in
+  the accent), and **Mark seen** when something in it is new. Inside a group, the most recent activity first (session
+  times, the PR's last update: nothing the seen state changes, so opening a row doesn't reorder its group).
+  **Waiting** and **Clean up** fold (a button with `aria-expanded`), folded by default, remembered in localStorage
+  (`mc.collapsed`, shared with the sidebar). The header's sort toggle is **By stage | A–Z** (`mc.sort`; a stored
+  "attention" reads as By stage): A–Z is one flat list, the main checkout first, glyphs still shown. "Mark all
+  seen" stays. The header counts "N new" (rows with something unseen) instead of "N need you".
+- **A row**: the **stage glyph** in its own column (the mockup's shapes, so the shape carries the stage: your turn =
+  ring with a dot, working = an arc turning slowly, static under reduced motion, changed = amber "!", ready = green
+  check, waiting = dashed ring, clean up = grey merge icon; each an image named for its stage), the name (semibold,
+  with the blue **unseen dot**, while `isUnseen`), the branch (monospace, truncated, full in its tooltip) and git
+  state, the **state line**, the latest session, the PR badges as before (approval pill first, CI, threads, an
+  outlined thread badge when a thread is new) and the links. The **left edge follows the stage**: accent for your
+  turn, amber for changed, green for ready, grey for clean up, none for working and waiting.
+- **The state line** (`changeLine`, `web/lib/stages.ts`): the first change of `changesSince` in words
+  (`changeLabel`) in its tone (`CHANGE_TONES`), with an icon and its age ("CI failed · 3 checks · 2h"), then
+  "+2 more" when there are others, every change with its age in the tooltip. With nothing new, the row shows its
+  steady state: before a PR, Claude's state and session title (the session line); after it, the PR badges.
+- **Recaps**: only the latest session (state, age, title, its 2-line recap); "+N sessions" unfolds the others as
+  before ("Show less" folds them). It only toggles: it doesn't open the worktree.
+- **The row you act on doesn't move**: clicking a row (or its links, or "+N sessions") marks it seen, which can change
+  its stage; it stays in the group it was in until the pointer or the focus leaves it. The open worktree does the same
+  in the sidebar (next section). A UI concern (`pinnedStage` with a pin map in `App.tsx`), not a rule of `stageOf`.
+- **Keyboard**: the row's name is its button (Tab reaches it, Enter or Space opens the worktree, the focus ring goes
+  around the whole row, the context-menu key opens the right-click menu); links, badges and "+N sessions" follow in
+  Tab order. Sidebar entries are buttons, review cards' titles act as buttons.
 - "Seen" state lives in localStorage (`mc.seen`); the backend stays stateless. ~~The seen thread count follows
   resolutions down (v6), so a new thread is flagged even when the total comes back to what was seen.~~ Superseded
   (v18): unresolved thread **ids** are remembered instead, so a resolve and a new thread within one PR poll no
   longer cancel out (see below). The "new threads" flag otherwise behaves as before.
 
-### What changed since you last looked, and stages (v18, decided model; shown from PR B2)
+### What changed since you last looked, and stages (v18; shown since v19)
 
 Antoine's main pain with 8+ long-lived worktrees (most wait weeks on approval, CI or the merge queue, some created by
 agents) is not seeing what changed since he last looked. So every worktree and review request remembers what he last
-saw, and the app derives two things from it, as pure functions in `shared/attention.ts` (unit-tested). v18 adds the
-data and the functions only; the dashboard still sorts and flags by "needs me" (`reasonsFor`, unchanged for the
-user). PR B2 renders them; PR C's sidebar groups by stage.
+saw, and the app derives two things from it, as pure functions in `shared/attention.ts` (unit-tested). v18 added the
+data and the functions; v19 renders them in the dashboard, the sidebar and the review cards (above); PR C's
+persistent sidebar and overview come next.
 
 - **Seen state v2** (`SeenState`, version 2):
   - per **session** (unchanged): when it was last looked at;
@@ -129,7 +159,7 @@ user). PR B2 renders them; PR C's sidebar groups by stage.
   badges), CI fixed, conflicts resolved (not while GitHub says UNKNOWN), PR merged / closed (since seen open, or
   closed after the last look), PR #N opened, new commits (head commit time), new commits on a review, N new files
   (their folder when they share one). Words for each in `changeLabel` (sentence case), a colour family in
-  `CHANGE_TONES`: B2 only renders them. Times ahead of this machine's clock read as now.
+  `CHANGE_TONES`, rendered since v19. Times ahead of this machine's clock read as now.
 - **Unseen** (`isUnseen`, `isReviewUnseen`): something changed. It is the row's dot, separate from its stage.
 - **Stage** (`stageOf(row, seen)`, `STAGES` in display order, `STAGE_LABELS`), first match wins:
   1. **Your turn**: a session finished since seen, or a new worktree never opened.
@@ -146,13 +176,13 @@ user). PR B2 renders them; PR C's sidebar groups by stage.
   5 000 budget: so new threads have a count, no time or author); when a commit was pushed (GitHub's `pushedDate` is
   always null: the committer date stands in, which a rebase or amend sets to that moment); when conflicts appeared
   (GitHub gives no time); who created a worktree (git doesn't record it).
-- **List or cards** (v7): header toggle, remembered in localStorage. Cards show the same content as rows (status,
-  name, branch, git state, sessions with up to four lines of recap, PR badges, links) in a responsive grid, the top
-  reason colouring the left border, for reading many worktrees at a glance. Opening a worktree always shows the
-  compact sidebar list next to the panel; closing it returns to the chosen layout.
-- Clicking a row or card opens the worktree; there is no "open" or "wt switch" button (v7). A live-terminal count (a terminal icon
+- ~~**List or cards** (v7): header toggle, remembered in localStorage. Cards show the same content as rows in a
+  responsive grid, the top reason colouring the left border.~~ Superseded (v19): stage groups and the state line do
+  what cards were for (reading many worktrees at a glance), and PR C's overview replaces the dashboard layouts; stage
+  cards would have been built to be deleted. The toggle and its CSS are gone; a stored `mc.layout` is ignored.
+- Clicking a row opens the worktree; there is no "open" or "wt switch" button (v7). A live-terminal count (a terminal icon
   and N, v17) stays as a marker; the branch is copied from the right-click menu.
-- The header (counts, sort, layout, "New worktree", refresh) stays at the top while the dashboard scrolls (v7).
+- The header (counts, sort, "New worktree", refresh) stays at the top while the dashboard scrolls (v7).
 - Below: open PRs without a worktree, sessions outside the repo, other terminals.
 - Right-click an open PR without a worktree (v7): "Create worktree…" checks its branch out in a new worktree
   ([actions.md](actions.md)), plus open on GitHub, copy branch, copy URL. A native menu like the worktree rows', so
@@ -162,13 +192,18 @@ user). PR B2 renders them; PR C's sidebar groups by stage.
 
 The header's **worktrees | reviews N** toggle (remembered in localStorage) switches the dashboard to the open PRs
 asking for my review ([data-sources.md](data-sources.md)): "Asked of you", then "Asked of your teams", most recently
-updated first, as cards. The worktrees' sort, layout and "mark all seen" are hidden there; the sidebar of an open
+updated first, as cards. The worktrees' sort and "mark all seen" are hidden there; the sidebar of an open
 panel always lists worktrees.
 
 - A card: number (opens GitHub) and title, author, opened / updated ages, head → base branch, then badges: draft, CI,
   +additions −deletions and file count, approved / changes requested, "re-review" when I already reviewed it and was
   asked again ("new commits since your review" (v11) when its head moved since), "draft review" (v11) when a draft of
   mine waits, "via <team>" for team requests.
+- **What changed (v19)**: a violet unseen dot on the title while `isReviewUnseen`, and a change line under it from
+  `reviewChangesSince` ("Review requested · 5h", "New commits since you looked · 3h", "New commits since your
+  review"; "+1 more" and the tooltip as on worktree rows). Opening the card's review view marks it seen (v18).
+  Keyboard: the title acts as a button (Tab, then Enter or Space opens the review view), the ring goes around the
+  card; Open and Claude review follow.
 - ~~Cards are not clickable yet; their one button is Review~~. Superseded (v11): reviewing needed github.com for
   everything but Claude's opinion. A card now opens the PR's **review view** (click anywhere but a link, or **Open**);
   **Claude review** (was "Review"; "Open Claude review" while its terminal is open) starts Claude reviewing locally
@@ -208,6 +243,18 @@ last review (and "new commits since"), a pending github.com review, the approver
 ## Open worktree (split view)
 
 Sidebar with the worktree rows, and a panel with three tabs: **Claude | Files | PR**.
+
+- **The sidebar (v19)**: the same stage groups as the dashboard, always by stage, with compact 22 px headers (Waiting
+  and Clean up fold, the same remembered state; a folded group still shows the open worktree). An entry: stage
+  glyph, the name on up to 2 lines, breaking only after `-` and `_` (`<wbr>`) instead of being cut, semibold
+  with the unseen dot while something is new; line 2 the state line in short form, its age right-aligned: what
+  changed ("#185931 · CI failed · 3 checks +1", the PR number first for PR changes), else where it stands
+  (`steadyLine`: Claude's session title while working, "#N · CI failed · 2 threads" or "#N · Needs approval" with
+  an open PR, "Main checkout · Idle · No PR" without one). A clean-up entry with nothing new is one faint line
+  ("Merged 2d"). Branch, path and every change are in the tooltip. Entries are buttons (Tab, Enter / Space).
+- **The open worktree doesn't move**: opening it marks it seen, which can change its stage (a finished session is no
+  longer "your turn"); it stays in the group it was in when opened, and moves when another one is opened or the
+  panel closes. The pin is taken while rendering the new selection, before the effect that marks the row seen.
 
 - **Claude**: the worktree's terminals, with "+ claude / + shell" and kill; when empty, start buttons (and
   `claude --continue` unless a session runs there from elsewhere: herdr, iTerm, or (v6) a Mission Control terminal
@@ -255,8 +302,8 @@ Sidebar with the worktree rows, and a panel with three tabs: **Claude | Files | 
     ([actions.md](actions.md)) and the merge queue. The "Not queueable yet: …" line is gone: the badges already say
     it, and the disabled queue button's tooltip lists the reasons.
   - **Approval apart** (v9): approval is the migration's bottleneck, while CI, conflicts and threads are quick to fix,
-    so it comes first, before a divider, as a pill (`shared/approval.ts`, `ApprovalPill`) on dashboard rows,
-    cards and the summary card: filled green "✓ approved" only once the approval is complete (review decision
+    so it comes first, before a divider, as a pill (`shared/approval.ts`, `ApprovalPill`) on dashboard rows
+    and the summary card: filled green "✓ approved" only once the approval is complete (review decision
     APPROVED; one human approval when no review is required), filled red "✗ changes requested", else a dashed yellow
     "needs approval" with the partial approvers or the number asked. Bot approvals stay a faint badge after the
     divider.

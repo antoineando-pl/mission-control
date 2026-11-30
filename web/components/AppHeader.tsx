@@ -1,11 +1,8 @@
 import { PlusIcon } from '@phosphor-icons/react/Plus'
-import type { SortMode } from '../../shared/attention.ts'
+import type { SortMode } from '../lib/stages.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { RefreshButton } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
-
-/** Dashboard layout. An open worktree always shows the compact sidebar list, whatever this is. */
-export type Layout = 'list' | 'cards'
 
 /** What the dashboard shows: the worktree rows, or the PRs asking for your review. */
 export type MainTab = 'worktrees' | 'reviews'
@@ -17,12 +14,10 @@ export interface DashboardTabs {
   reviews: number
 }
 
-/** Sort and layout toggles and "mark all seen": only on the dashboard's worktrees tab, not in the sidebar. */
+/** The sort toggle (by stage | A–Z) and "mark all seen": only on the dashboard's worktrees tab, not in the sidebar. */
 export interface DashboardControls {
   sort: SortMode
   onSort: (sort: SortMode) => void
-  layout: Layout
-  onLayout: (layout: Layout) => void
   onMarkAllSeen: () => void
 }
 
@@ -42,7 +37,7 @@ function Toggle<T extends string>({ label, value, options, onChange }: { label: 
 export function AppHeader({
   worktrees,
   busy,
-  needsMe,
+  unseen,
   tabs,
   controls,
   onNewWorktree,
@@ -50,7 +45,8 @@ export function AppHeader({
 }: {
   worktrees: number
   busy: number
-  needsMe: number
+  /** Worktrees with something new since you last looked */
+  unseen: number
   tabs: DashboardTabs | null
   controls: DashboardControls | null
   onNewWorktree: () => void
@@ -71,7 +67,7 @@ export function AppHeader({
         />
       )}
       <span className="muted">
-        {worktrees} worktrees · {busy} busy · {needsMe} need you
+        {worktrees} worktrees · {busy} busy · {unseen} new
       </span>
       <div className="spacer" />
       {hasTerminals && (
@@ -86,19 +82,10 @@ export function AppHeader({
             label="Sort"
             value={controls.sort}
             options={[
-              ['attention', 'Needs me'],
+              ['stage', 'By stage'],
               ['name', 'A–Z'],
             ]}
             onChange={controls.onSort}
-          />
-          <Toggle
-            label="Layout"
-            value={controls.layout}
-            options={[
-              ['list', 'List'],
-              ['cards', 'Cards'],
-            ]}
-            onChange={controls.onLayout}
           />
           <button type="button" onClick={controls.onMarkAllSeen}>
             Mark all seen

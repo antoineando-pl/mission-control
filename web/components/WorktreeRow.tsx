@@ -2,15 +2,17 @@ import { ArrowDownIcon } from '@phosphor-icons/react/ArrowDown'
 import { ArrowUpIcon } from '@phosphor-icons/react/ArrowUp'
 import { PlusMinusIcon } from '@phosphor-icons/react/PlusMinus'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
-import type { MouseEvent } from 'react'
-import { REASON_LABELS, type Reason } from '../../shared/attention.ts'
+import { useState, type FocusEvent, type MouseEvent } from 'react'
+import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import type { WorktreeRow as Row } from '../../shared/types.ts'
 import { shellQuote } from '../lib/format.ts'
+import { sessionsByRecency, type ChangeLine as Line } from '../lib/stages.ts'
+import { ChangeLine } from './ChangeLine.tsx'
 import { CopyButton } from './CopyButton.tsx'
 import { Icon } from './Icon.tsx'
 import { ClosedPr, PrBadges } from './PrBadges.tsx'
 import { SessionInfo } from './SessionInfo.tsx'
-import { StatusDot } from './StatusDot.tsx'
+import { StageGlyph, UnseenDot } from './StageGlyph.tsx'
 
 function GitState({ row }: { row: Row }) {
   const { git } = row.worktree
@@ -38,18 +40,61 @@ function GitState({ row }: { row: Row }) {
   )
 }
 
+/**
+ * The latest session (state, title, 2-line recap); the others behind "+N sessions", which only folds them (the
+ * click reaches the row, which marks it seen and pins its stage: it doesn't open it).
+ */
+function Sessions({ row, now }: { row: Row; now: number }) {
+  const [expanded, setExpanded] = useState(false)
+  const [first, ...others] = sessionsByRecency(row.sessions)
+  if (!first) return <span className="faint">No session</span>
+  return (
+    <>
+      <SessionInfo session={first} now={now} />
+      {expanded && others.map((s) => <SessionInfo key={s.sessionId} session={s} now={now} />)}
+      {others.length > 0 && (
+        <button
+          type="button"
+          className="link more-sessions"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? 'Show less' : `+${others.length} session${others.length === 1 ? '' : 's'}`}
+        </button>
+      )}
+    </>
+  )
+}
+
+/**
+ * A dashboard row: stage glyph, name (semibold with the unseen dot while something is new), branch and git state,
+ * what changed since you looked (else Claude's latest session says where it stands), the PR badges and links.
+ * Clicking it, or Enter / Space on its name, opens the worktree; any click also marks it seen (`onSeen`, which
+ * pins the row's stage until the pointer leaves it, so it doesn't jump group under the cursor).
+ */
 export function WorktreeRow({
   row,
-  reasons,
+  stage,
+  unseen,
+  changes,
+  newThreads,
   now,
   onSeen,
+  onLeave,
   onOpen,
   onContextMenu,
 }: {
   row: Row
-  reasons: Reason[]
+  stage: Stage
+  unseen: boolean
+  /** What changed since you last looked, null when nothing did */
+  changes: Line | null
+  /** An unresolved thread is new: its badge is outlined */
+  newThreads: boolean
   now: number
   onSeen: () => void
+  /** The pointer or the focus left the row */
+  onLeave: () => void
   /** Opens the worktree's terminal panel; only in the app (browser mode has no terminals) */
   onOpen?: () => void
   /** Right-click menu (open, copy, delete); only in the app */
@@ -57,24 +102,34 @@ export function WorktreeRow({
 }) {
   const { worktree, sessions, pr, closedPr, linear, terminals } = row
   const liveTerminals = terminals.filter((t) => !t.exited).length
-  const top = reasons[0]
+  const leave = (e: FocusEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onLeave()
+  }
   return (
     <li
-      className={`row ${onOpen ? 'clickable' : ''} ${top ? `attn attn-${top}` : ''}`}
+      className={`row stage-${stage} ${onOpen ? 'clickable' : ''} ${unseen ? 'unseen' : ''}`}
       onContextMenu={onContextMenu}
+      onMouseLeave={onLeave}
+      onBlur={leave}
       onClick={(e) => {
         onSeen()
-        // Links and buttons do their own thing; anywhere else opens the worktree
-        if (onOpen && !(e.target as HTMLElement).closest('a,button')) onOpen()
+        // Links and buttons do their own thing (the name's button opens); anywhere else opens the worktree
+        const control = (e.target as HTMLElement).closest('a,button')
+        if (onOpen && (!control || control.classList.contains('row-open'))) onOpen()
       }}
-      title={`${worktree.path}${reasons.length ? `\nNeeds you: ${reasons.map((r) => REASON_LABELS[r]).join(', ')}` : ''}`}
+      title={`${worktree.path}\n${STAGE_LABELS[stage]}`}
     >
-      <StatusDot sessions={sessions} unseen={reasons.includes('idle-unseen')} />
+      <StageGlyph stage={stage} />
       <div className="col-name">
         <div className="wt-name">
-          {worktree.name}
-          {/* Other reasons already show as PR badges; the left border colour gives the top one */}
-          {reasons.includes('idle-unseen') && <span className="reason reason-idle-unseen">New</span>}
+          {onOpen ? (
+            <button type="button" className="row-open">
+              {worktree.name}
+            </button>
+          ) : (
+            <span>{worktree.name}</span>
+          )}
+          {unseen && <UnseenDot />}
         </div>
         <div className="wt-branch">
           <span className="branch" title={worktree.branch ?? 'detached HEAD'}>
@@ -83,15 +138,12 @@ export function WorktreeRow({
           <GitState row={row} />
         </div>
       </div>
-      <div className="col-sessions">
-        {sessions.length === 0 ? (
-          <span className="faint">No session</span>
-        ) : (
-          sessions.map((s) => <SessionInfo key={s.sessionId} session={s} now={now} />)
-        )}
+      <div className="col-state">
+        {changes && <ChangeLine line={changes} now={now} />}
+        <Sessions row={row} now={now} />
       </div>
       <div className="col-pr">
-        {pr ? <PrBadges pr={pr} newThreads={reasons.includes('new-threads')} /> : closedPr ? <ClosedPr pr={closedPr} /> : <span className="faint">No PR</span>}
+        {pr ? <PrBadges pr={pr} newThreads={newThreads} /> : closedPr ? <ClosedPr pr={closedPr} /> : <span className="faint">No PR</span>}
       </div>
       <div className="col-links">
         {linear && (

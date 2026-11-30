@@ -1,23 +1,39 @@
-/* Dashboard: worktree rows (list and cards) with their status dot, sessions and PR badges (also used by the
-   sidebar and the PR tab), the other sections and the freshness footer */
+/* Dashboard: worktree rows grouped by stage (or A–Z), with their stage glyph, what changed, the latest session and
+   the PR badges (glyphs, tones, badges and sessions are also used by the sidebar, the review cards and the PR tab),
+   the other sections and the freshness footer */
 .rows,
-.simple {
+.simple,
+.group-rows {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-/* Rows share one grid (subgrid) so columns line up across rows */
+/* Rows share one grid (subgrid, through the stage groups) so columns line up across rows and groups. A subgrid's
+   border and padding are taken from its edge tracks: the glyph's track holds the row's 4 px edge and 12 px padding
+   too, or the glyph would overflow into the name */
 .rows {
   display: grid;
-  grid-template-columns: 18px minmax(220px, 1fr) minmax(300px, 2fr) minmax(280px, 1.2fr) max-content;
-  column-gap: 16px;
+  grid-template-columns: calc(4px + var(--sp-3) + var(--icon-md)) minmax(220px, 1fr) minmax(300px, 2fr) minmax(280px, 1.2fr) max-content;
+  column-gap: var(--sp-4);
+}
+.stage-group,
+.group-rows {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.group-rows[hidden] {
+  display: none;
+}
+.stage-group + .stage-group {
+  margin-top: var(--sp-5);
 }
 .row {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: subgrid;
-  row-gap: 4px;
+  row-gap: var(--sp-1);
   align-items: start;
   padding: 10px 12px;
   border-left: 4px solid transparent;
@@ -27,116 +43,224 @@
 .row:hover {
   background: var(--hover);
 }
-/* "Needs me" colour on the left edge. Two classes, so it also wins over the sidebar's own .side-row border */
-.attn.attn-idle-unseen {
+/* The left edge follows the stage (not every PR problem: rows were almost all red) */
+.row.stage-your-turn {
   border-left-color: var(--accent);
 }
-.attn.attn-ci-failed,
-.attn.attn-conflicts,
-.attn.attn-changes-requested {
-  border-left-color: var(--red);
-}
-.attn.attn-new-threads {
+.row.stage-changed {
   border-left-color: var(--amber-solid);
 }
-.attn.attn-ready {
+.row.stage-ready {
   border-left-color: var(--green-solid);
 }
-.attn.attn-cleanup {
+.row.stage-cleanup {
   border-left-color: var(--border-hover);
 }
 
-/* Card layout: same row markup, one card per worktree; the attention colour stays on the left border */
-.rows.cards {
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-  gap: 12px;
-}
-.cards .row {
-  grid-column: auto;
-  grid-template-columns: 18px minmax(0, 1fr);
-  column-gap: 8px;
-  grid-template-rows: auto auto auto 1fr;
-  row-gap: 10px;
-  padding: 12px 14px;
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  border-left-width: 4px;
-  border-radius: var(--r-lg);
-  transition: box-shadow var(--dur-fast) var(--ease-out);
-}
-.cards .row:not(.attn) {
-  border-left-color: var(--border);
-}
-.cards .row:hover {
-  background: var(--surface);
-  box-shadow: var(--shadow-hover);
-}
-.cards .row > :not(.dot) {
-  grid-column: 2;
-}
-.cards .wt-name {
-  font-size: 14px;
-}
-.cards .session-head > :not(.session-title) {
-  flex-shrink: 0;
-}
-.cards .session-context {
-  -webkit-line-clamp: 4;
-}
-.cards .col-links {
-  align-self: end;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  padding-top: 8px;
-  border-top: 1px solid var(--divider);
-}
-.cards .col-links:empty {
-  display: none;
-}
-
-/* Claude's state in a worktree (StatusDot): told apart by shape, colour only backs it up */
-.dot {
+/* A stage group's header: "Your turn 3", a fold toggle (Waiting, Clean up), "Mark seen" */
+.stage-head {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  height: 18px;
+  gap: var(--sp-2);
+  min-height: 28px;
+  padding: 0 var(--sp-3) var(--sp-1) 0;
+  border-bottom: 1px solid var(--border);
 }
-/* The list's first track is narrower than the glyph once the row's padding is taken: it overflows to the right,
-   into the column gap, as the text glyph it replaces did */
-.dot svg {
+.stage-title {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.group-static,
+.stage-title button.group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  /* The caret's room, so labels line up whether the group folds or not */
+  padding: 0 var(--sp-1) 0 18px;
+}
+.stage-title button.group-toggle {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding-left: 2px;
+  border-radius: var(--r-sm);
+}
+.stage-title button.group-toggle:hover {
+  background: none;
+  color: var(--text);
+}
+.group-toggle .caret {
+  width: var(--icon-xs);
+  margin: 0 var(--sp-0-5);
+  color: var(--text-3);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.group-toggle .caret.folded {
+  transform: rotate(-90deg);
+}
+.group-count {
+  margin-left: var(--sp-1);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-weight: var(--fw-semibold);
+  color: var(--text-2);
+  background: var(--hover);
+  border-radius: var(--r-pill);
+  padding: 0 6px;
+}
+/* "Your turn" is the one group whose count is in the accent */
+.sg-your-turn .group-count {
+  color: var(--accent-text);
+  background: var(--accent-subtle);
+}
+.stage-head button.group-seen {
+  margin: 0 0 0 auto;
+  font-size: var(--fs-sm);
+}
+
+/* Stage glyphs (StageGlyph): the shape carries the stage, colour only backs it up */
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: var(--icon-md);
+  height: var(--lh-base);
+}
+.glyph svg,
+.glyph .ic {
   width: var(--icon-sm);
   height: var(--icon-sm);
 }
-.dot-busy {
+.g-your-turn,
+.g-working {
   color: var(--accent);
 }
-.dot-busy .arc {
+.g-working .arc {
   transform-origin: 8px 8px;
   animation: spin var(--spin-live) linear infinite;
 }
-.dot-idle {
+.g-changed {
+  color: var(--amber-solid);
+}
+.g-ready {
+  color: var(--green-solid);
+}
+.g-waiting,
+.g-cleanup {
   color: var(--text-3);
 }
-.dot-unseen {
-  color: var(--accent);
+/* The "!" and the check drawn on the filled circle */
+.glyph .on-solid {
+  stroke: var(--text-on-solid);
 }
-.dot-none {
+.glyph .on-solid-fill {
+  fill: var(--text-on-solid);
+}
+/* Something changed since you last looked: blue for your work (violet on review cards, reviews.css) */
+.unseen-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Tones of a change (CHANGE_TONES) and of the sidebar's state line; always with words, never colour alone */
+.tone-accent {
+  color: var(--accent-text);
+}
+.tone-bad {
+  color: var(--red);
+}
+.tone-warn {
+  color: var(--amber);
+}
+.tone-good {
+  color: var(--green);
+}
+.tone-neutral {
+  color: var(--text-2);
+}
+.tone-review {
+  color: var(--review-text);
+}
+/* What changed since you last looked (ChangeLine): the first change, its age, "+2 more" (all in the tooltip) */
+.change-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: var(--fw-medium);
+}
+.change-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.change-age,
+.change-more {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-weight: var(--fw-regular);
   color: var(--text-3);
+}
+.change-more {
+  font-size: var(--fs-sm);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+.col-state .change-line + .session {
+  margin-top: var(--sp-0-5);
+}
+.more-sessions {
+  font-size: var(--fs-sm);
 }
 
 .col-name,
-.col-sessions,
+.col-state,
 .col-pr {
   min-width: 0;
 }
 .wt-name {
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-medium);
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: baseline;
+  gap: var(--sp-2);
+  align-items: center;
+  min-width: 0;
+}
+.row.unseen .wt-name {
+  font-weight: var(--fw-semibold);
+}
+/* The name is the row's button (Tab, Enter / Space open it); the ring is drawn around the whole row */
+.wt-name button.row-open,
+.wt-name button.row-open:hover,
+.wt-name button.row-open:active {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wt-name button.row-open:focus-visible {
+  outline: none;
+}
+.row:has(.row-open:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: -2px;
 }
 .wt-branch {
   display: flex;
@@ -157,19 +281,6 @@
 }
 .git-behind {
   color: var(--red);
-}
-
-.reason {
-  font-weight: normal;
-  font-size: var(--fs-xs);
-  padding: 0 5px;
-  border-radius: var(--r-sm);
-  background: var(--hover);
-  color: var(--text-2);
-}
-.reason-idle-unseen {
-  color: var(--accent-text);
-  background: var(--accent-subtle);
 }
 
 .session + .session {
@@ -308,8 +419,7 @@
 .simple li {
   transition: background-color var(--dur-instant) var(--ease-out);
 }
-/* Rows are clicked with the mouse (li + onClick, not focusable yet); if one gets focus, the ring sits inside it */
-.row:focus-visible,
+/* If a list item gets focus itself, the ring sits inside it */
 .simple li:focus-visible {
   outline-offset: -2px;
 }

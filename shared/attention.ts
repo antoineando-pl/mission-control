@@ -1,6 +1,6 @@
 import type { CiState, PullRequest, ReviewRequest, Snapshot, SourceName, SourceStatus, WorktreeRow } from './types.ts'
 
-// What changed since the user last looked, each worktree's stage, and the dashboard's "needs me" triage.
+// What changed since the user last looked, and each worktree's stage.
 // Pure functions: the UI keeps the seen state (localStorage `mc.seen`) and passes it in; the backend stays stateless.
 
 // ---- Seen state ----
@@ -324,8 +324,9 @@ export function changeLabel(c: Change): string {
     case 'pr-opened':
       return c.pr ? `PR #${c.pr} opened` : 'PR opened'
     case 'new-commits':
-    case 'review-new-commits':
       return 'New commits'
+    case 'review-new-commits':
+      return 'New commits since you looked'
     case 'new-files':
       return `${plural(n, 'new file')}${c.detail ? ` in ${c.detail}` : ''}`
   }
@@ -475,66 +476,4 @@ export function stageOf(row: WorktreeRow, seen: SeenState): Stage {
   if (row.pr && isReady(row.pr)) return 'ready'
   if (row.closedPr && !row.pr) return 'cleanup'
   return 'waiting'
-}
-
-// ---- "Needs me" (today's dashboard; PR B2 moves it to stages) ----
-
-/** In priority order: the first reasons sort first. */
-export const REASONS = [
-  'idle-unseen',
-  'ci-failed',
-  'conflicts',
-  'changes-requested',
-  'new-threads',
-  'ready',
-  'cleanup',
-] as const
-export type Reason = (typeof REASONS)[number]
-
-export const REASON_LABELS: Record<Reason, string> = {
-  'idle-unseen': 'session finished',
-  'ci-failed': 'CI failed',
-  conflicts: 'conflicts',
-  'changes-requested': 'changes requested',
-  'new-threads': 'new threads',
-  ready: 'ready to merge',
-  cleanup: 'cleanup',
-}
-
-/** Unresolved threads of the open PR that weren't there when the user last looked (none before a baseline) */
-function hasNewThreads(row: WorktreeRow, seen: SeenState): boolean {
-  const base = seen.worktrees[row.worktree.path]?.pr
-  if (!row.pr || !base || base.number !== row.pr.number) return false
-  return row.pr.unresolvedThreadIds.some((id) => !base.threads.includes(id))
-}
-
-export function reasonsFor(row: WorktreeRow, seen: SeenState): Reason[] {
-  const out: Reason[] = []
-  const { pr } = row
-  if (finishedSessions(row, seen).length) out.push('idle-unseen')
-  if (pr) {
-    if (hasFailedCi(pr)) out.push('ci-failed')
-    if (pr.mergeStateStatus === 'DIRTY') out.push('conflicts')
-    if (pr.reviewDecision === 'CHANGES_REQUESTED') out.push('changes-requested')
-    if (hasNewThreads(row, seen)) out.push('new-threads')
-    if (isReady(pr)) out.push('ready')
-  }
-  if (row.closedPr && !pr) out.push('cleanup')
-  return out
-}
-
-const lastActivity = (row: WorktreeRow) =>
-  Math.max(0, ...row.sessions.map((s) => Math.max(s.statusUpdatedAt, s.lastActivityAt ?? 0)))
-
-export type SortMode = 'attention' | 'name'
-
-export function sortRows(rows: WorktreeRow[], seen: SeenState, mode: SortMode): WorktreeRow[] {
-  const byName = (a: WorktreeRow, b: WorktreeRow) =>
-    Number(b.worktree.isMain) - Number(a.worktree.isMain) || a.worktree.name.localeCompare(b.worktree.name)
-  if (mode === 'name') return [...rows].sort(byName)
-  const rank = (row: WorktreeRow) => {
-    const r = reasonsFor(row, seen)
-    return r.length ? REASONS.indexOf(r[0]!) : REASONS.length
-  }
-  return [...rows].sort((a, b) => rank(a) - rank(b) || lastActivity(b) - lastActivity(a) || byName(a, b))
 }
