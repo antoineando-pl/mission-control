@@ -58,3 +58,8 @@ One line per version; details live in the topic files.
   PRs, Claude orange only on Claude), its buttons and badges, Phosphor icons instead of text glyphs, a dark rounded
   frame around the terminal and its toolbar (`#1b1e24`), visible focus rings, reduced motion. No layout change. →
   [UI](ui.md)
+- **v18** (2026-11-30): retheme, part 2a, under the hood: each worktree and review request remembers what you last
+  saw (PR, CI, reviews, thread ids, commits, saved files), from which the app works out what changed since and each
+  worktree's stage, for the next part to show. Nothing changes on screen yet, except a new unresolved thread now always
+  flagged, even when another was resolved in the same minute. The smoke test runs with its own Electron profile
+  (`MC_USER_DATA`), so it no longer reads or rewrites the app's localStorage. → [UI](ui.md), [data sources](data-sources.md)

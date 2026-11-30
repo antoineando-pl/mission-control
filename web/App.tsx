@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { emptySeen, markRowsSeen, reasonsFor, recordFirstSight, sortRows, type SeenState, type SortMode } from '../shared/attention.ts'
+import {
+  emptySeen,
+  loadedSources,
+  markReviewSeen,
+  markRowsSeen,
+  migrateSeen,
+  reasonsFor,
+  recordSight,
+  sortRows,
+  type SeenState,
+  type SortMode,
+} from '../shared/attention.ts'
 import { AppBanners } from './components/AppBanners.tsx'
 import { isReviewDir, isReviewOf, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
 import type { ReviewRequest } from '../shared/types.ts'
@@ -25,7 +36,7 @@ import { selectedTarget } from './lib/selection.ts'
  */
 export function App() {
   const { snapshot, error, refresh, reload } = useSnapshot()
-  const [seen, setSeen] = useLocalStorage<SeenState>('mc.seen', emptySeen)
+  const [seen, setSeen] = useLocalStorage<SeenState>('mc.seen', emptySeen, migrateSeen)
   const [sort, setSort] = useLocalStorage<SortMode>('mc.sort', 'attention')
   const [layout, setLayout] = useLocalStorage<Layout>('mc.layout', 'list')
   const [tab, setTab] = useLocalStorage<MainTab>('mc.tab', 'worktrees')
@@ -39,16 +50,29 @@ export function App() {
   const { selection, setSelection } = actions
 
   useEffect(() => {
-    if (snapshot) setSeen((prev) => recordFirstSight(prev, snapshot.rows, snapshot.generatedAt))
+    if (snapshot) setSeen((prev) => recordSight(prev, snapshot))
   }, [snapshot, setSeen])
 
   const target = snapshot && selection ? selectedTarget(snapshot, selection.path) : null
 
   // The open worktree is being looked at: keep its "new" flags cleared (re-run only when new data arrives)
   const openRow = target?.row ?? null
+  // Before the first PR load, an open row's missing PR isn't "no PR": the PR seen is recorded once loaded
+  const prsLoaded = !!snapshot?.sources.prs.updatedAt
   useEffect(() => {
-    if (openRow) setSeen((prev) => markRowsSeen(prev, [openRow], Date.now()))
-  }, [openRow, setSeen])
+    if (openRow) setSeen((prev) => markRowsSeen(prev, [openRow], Date.now(), { worktrees: true, reviews: true, prs: prsLoaded }))
+  }, [openRow, prsLoaded, setSeen])
+
+  // The open review view is being looked at: its request and head count as seen (again when its head moves)
+  const viewedReview =
+    !selection && tab === 'reviews' && hasTerminals ? (snapshot?.reviewRequests.find((r) => r.number === openReview) ?? null) : null
+  // Primitives, so it re-runs on another PR or a new head, not on every snapshot
+  const viewedNumber = viewedReview?.number ?? null
+  const viewedHead = viewedReview?.headRefOid ?? null
+  useEffect(() => {
+    if (viewedNumber !== null && viewedHead !== null)
+      setSeen((prev) => markReviewSeen(prev, { number: viewedNumber, headRefOid: viewedHead }, Date.now()))
+  }, [viewedNumber, viewedHead, setSeen])
 
   const rows = useMemo(() => (snapshot ? sortRows(snapshot.rows, seen, sort) : []), [snapshot, seen, sort])
 
@@ -100,7 +124,7 @@ export function App() {
               onSort: setSort,
               layout,
               onLayout: setLayout,
-              onMarkAllSeen: () => setSeen(markRowsSeen(seen, snapshot.rows, Date.now())),
+              onMarkAllSeen: () => setSeen(markRowsSeen(seen, snapshot.rows, Date.now(), loadedSources(snapshot.sources))),
             }
       }
       onNewWorktree={actions.newWorktree}
@@ -209,7 +233,7 @@ export function App() {
             row={row}
             reasons={reasonsFor(row, seen)}
             now={now}
-            onSeen={() => setSeen((prev) => markRowsSeen(prev, [row], Date.now()))}
+            onSeen={() => setSeen((prev) => markRowsSeen(prev, [row], Date.now(), loadedSources(snapshot.sources)))}
             onOpen={hasTerminals ? () => actions.open(row) : undefined}
             onContextMenu={actions.rowContextMenu(row)}
           />

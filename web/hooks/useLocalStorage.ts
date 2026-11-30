@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 
-/** useState persisted in localStorage under `key`. */
-export function useLocalStorage<T>(key: string, initial: T) {
+/** useState persisted in localStorage under `key`; `parse` reads (or migrates) what was stored. */
+export function useLocalStorage<T>(key: string, initial: T, parse?: (stored: unknown) => T) {
   const [value, setValue] = useState<T>(() => {
     try {
       const raw = localStorage.getItem(key)
-      return raw === null ? initial : (JSON.parse(raw) as T)
+      if (raw === null) return initial
+      const stored: unknown = JSON.parse(raw)
+      return parse ? parse(stored) : (stored as T)
     } catch {
       return initial
     }

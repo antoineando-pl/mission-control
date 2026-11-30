@@ -1,4 +1,5 @@
-// Prints what each collector returns, with timings. Debugging aid: `npm run probe [sessions|worktrees|prs|reviews]`.
+// Prints what each collector returns, with timings. Debugging aid: `npm run probe [sessions|worktrees|prs|reviews|artifacts]`.
+import { collectArtifactSummaries } from '../server/collectors/artifacts.ts'
 import { collectPrs } from '../server/collectors/prs.ts'
 import { collectReviewRequests } from '../server/collectors/reviews.ts'
 import { collectSessions } from '../server/collectors/sessions.ts'
@@ -26,6 +27,10 @@ if (!only || only === 'prs') {
   const branches = worktrees.map((w) => w.branch).filter((b): b is string => b !== null)
   const prs = await timed('prs', () => collectPrs(config, branches))
   console.log(JSON.stringify({ open: prs.open, byBranch: Object.fromEntries(prs.byBranch) }, null, 2))
+}
+if (!only || only === 'artifacts') {
+  const summaries = await timed('artifacts', () => collectArtifactSummaries(worktrees.map((w) => w.path), config.artifactsDir))
+  console.log(JSON.stringify(Object.fromEntries(summaries), null, 2))
 }
 if (!only || only === 'reviews') {
   console.log(JSON.stringify(await timed('reviews', () => collectReviewRequests(config)), null, 2))

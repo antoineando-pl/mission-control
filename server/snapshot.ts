@@ -1,4 +1,5 @@
 import type {
+  ArtifactSummary,
   Linear,
   PullRequest,
   ReviewRequest,
@@ -24,6 +25,8 @@ export interface SnapshotInput {
   sessions: Session[]
   prs: PrData
   reviewRequests: ReviewRequest[]
+  /** Artifacts summary per worktree path; missing until the artifacts source looked at it */
+  artifacts: Map<string, ArtifactSummary>
   reviewsDir: string
   /** Mission Control terminals; null when unavailable (browser mode) */
   terminals: TerminalInfo[] | null
@@ -87,6 +90,7 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
       closedPr,
       linear: linearFor([w.branch, pr?.title, closedPr?.title], input.linear.workspace, input.linear.pattern),
       terminals: (terminalsByPath.get(w.path) ?? []).sort((a, b) => a.createdAt - b.createdAt),
+      artifacts: input.artifacts.get(w.path) ?? null,
     }
   })
 

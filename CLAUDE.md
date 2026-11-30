@@ -17,8 +17,8 @@ npm run dev        # Electron + vite hot reload for web/ (restart it for electro
 npm run web        # dashboard only, in a browser at http://127.0.0.1:4242 (no terminals)
 npm test           # vitest: unit tests + a ptyd integration test (real daemon in a temp dir)
 npm run typecheck  # tsc --noEmit
-npm run smoke      # end-to-end: drives the real app with Playwright, isolated daemon, screenshots in /tmp/mc-*.png
-npm run probe [sessions|worktrees|prs|reviews]   # raw collector output with timings: start here when data looks wrong
+npm run smoke      # end-to-end: drives the real app with Playwright, isolated daemon and Electron profile, screenshots in /tmp/mc-*.png
+npm run probe [sessions|worktrees|prs|reviews|artifacts]   # raw collector output with timings: start here when data looks wrong
 npm run ptyd       # runs the terminal daemon in the foreground (debugging)
 ```
 
@@ -49,7 +49,8 @@ terminals and the Claude sessions in them keep running.
 
 ```
 shared/types.ts          Snapshot shape: the contract between collectors and UI. Start here.
-shared/attention.ts      "Needs me" rules + sorting. Pure, unit-tested.
+shared/attention.ts      Seen state (v2, `mc.seen`), what changed since you looked (`changesSince`), stages
+                         (`stageOf`), "needs me" rules + sorting. Pure, unit-tested.
 shared/approval.ts       Approval state (complete / changes requested / needs approval), shown apart from other badges.
 shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to Claude.
 shared/review.ts         Reviews tab's "Claude review": the local review prompt, the `claude` command, its denied
@@ -70,7 +71,8 @@ server/collectors/       One file per data source; parsing functions are exporte
   reviewFindings.ts      Claude's latest findings block for a PR, from its review's transcripts (`pr:findings`)
   github.ts              GraphQL pieces prs.ts and prDetail.ts read the same way (failed states, bot authors)
   artifacts.ts           Files tab: what Claude saved in `<worktree>/tmp/artifacts/<intent>/` (`config.artifactsDir`),
-                         grouped by subfolder (`files:artifacts`); only paths below it can be read
+                         grouped by subfolder (`files:artifacts`); only paths below it can be read. Also the
+                         `artifacts` source: a per-worktree summary (count, newest files) for "N new files"
   files.ts               file contents for the Files tab's viewer (`files:read`); thumbnails (Quick Look) and
                          Quick Look itself are in electron/ipc/files.ts
 server/sources.ts        Starts all collectors (Source<T>: periodic refresh, keeps last good value + error).
@@ -112,6 +114,17 @@ Restarting ptyd kills every terminal it hosts, including the user's running Clau
 **A new field or column**: add it to `shared/types.ts`, fill it in the collector (or in `server/snapshot.ts` if derived
 from several sources), render it in `web/components/WorktreeRow.tsx` (and `SidebarRow.tsx` if it matters next to a
 terminal), add a test next to the parser.
+
+**A new change kind** ("what changed since you looked"): add it to `CHANGE_KINDS` (position = priority),
+`CHANGE_TONES` and `changeLabel` in `shared/attention.ts`; if it needs something remembered, add it to `SeenPr` /
+`SeenWorktree` (filled by `seenPrOf` / `markRowsSeen`; old stored states lack it, so treat a missing field as "not
+recorded yet" and flag nothing), detect it in `changesSince` by comparing with what was seen, not with times; test it
+in `test/attention.test.ts`. The data comes from a collector field (`shared/types.ts`), never from the backend
+remembering anything.
+
+**A stage rule**: `stageOf` in `shared/attention.ts` (first match wins; `STAGES` is the display order and
+`STAGE_LABELS` the words), its rule in `docs/ui.md` ("What changed since you last looked, and stages"), a test per
+rule in `test/attention.test.ts`. A stage says where the worktree is, not whether it is new: newness is `isUnseen`.
 
 **A new "needs me" rule**: add the reason to `REASONS` (position = priority) and `REASON_LABELS` in
 `shared/attention.ts`, detect it in `reasonsFor`, add a CSS `.attn-<reason>` border colour in

@@ -2,7 +2,14 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { groupArtifacts, listArtifacts, resolveArtifact } from '../server/collectors/artifacts.ts'
+import {
+  collectArtifactSummaries,
+  groupArtifacts,
+  listArtifacts,
+  RECENT_ARTIFACTS,
+  resolveArtifact,
+  summarizeArtifacts,
+} from '../server/collectors/artifacts.ts'
 import { promptPath } from '../web/lib/format.ts'
 
 describe('groupArtifacts', () => {
@@ -79,6 +86,42 @@ describe('listArtifacts', () => {
     const empty = mkdtempSync(join(tmpdir(), 'mc-artifacts-empty-'))
     expect(await listArtifacts(empty, 'tmp/artifacts')).toEqual({ dir: 'tmp/artifacts', groups: [], truncated: false })
     rmSync(empty, { recursive: true, force: true })
+  })
+
+  it('summarizes every worktree, empty ones included', async () => {
+    const empty = mkdtempSync(join(tmpdir(), 'mc-artifacts-empty-'))
+    const summaries = await collectArtifactSummaries([root, empty], 'tmp/artifacts')
+    expect(summaries.get(root)).toMatchObject({ count: 3 })
+    expect(summaries.get(root)!.recent.at(-1)).toEqual({ mtimeMs: 1000, group: null }) // report.md, oldest
+    expect(summaries.get(empty)).toEqual({ count: 0, newestMs: null, recent: [] })
+    rmSync(empty, { recursive: true, force: true })
+  })
+})
+
+describe('summarizeArtifacts', () => {
+  it('counts files and keeps the newest ones with their group, newest first', () => {
+    const groups = groupArtifacts('d', [
+      { rel: 'QA/a.png', size: 1, mtimeMs: 100 },
+      { rel: 'notes.md', size: 1, mtimeMs: 300 },
+      { rel: 'QA/b.png', size: 1, mtimeMs: 200 },
+    ])
+    expect(summarizeArtifacts({ dir: 'd', groups, truncated: false })).toEqual({
+      count: 3,
+      newestMs: 300,
+      recent: [
+        { mtimeMs: 300, group: null },
+        { mtimeMs: 200, group: 'QA' },
+        { mtimeMs: 100, group: 'QA' },
+      ],
+    })
+  })
+
+  it('keeps at most RECENT_ARTIFACTS of them', () => {
+    const found = Array.from({ length: RECENT_ARTIFACTS + 5 }, (_, i) => ({ rel: `f${i}`, size: 1, mtimeMs: i }))
+    const s = summarizeArtifacts({ dir: 'd', groups: groupArtifacts('d', found), truncated: false })
+    expect(s.count).toBe(RECENT_ARTIFACTS + 5)
+    expect(s.recent).toHaveLength(RECENT_ARTIFACTS)
+    expect(s.recent[0]!.mtimeMs).toBe(RECENT_ARTIFACTS + 4)
   })
 })
 

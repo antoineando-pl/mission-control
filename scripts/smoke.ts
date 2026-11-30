@@ -27,7 +27,8 @@ const shots = process.argv[2] ?? '/tmp'
 const home = mkdtempSync(join(tmpdir(), 'mc-smoke-'))
 const scratch = join(home, 'scratch')
 mkdirSync(scratch)
-const env = { ...process.env, MC_HOME: home } as Record<string, string>
+// Own Electron profile too (kept across the restart step), so the user's localStorage is never read or migrated
+const env = { ...process.env, MC_HOME: home, MC_USER_DATA: join(home, 'electron-profile') } as Record<string, string>
 const WORKTREE = process.env.SMOKE_WORKTREE ?? 'chromatik'
 
 const step = (msg: string) => console.log(`• ${msg}`)

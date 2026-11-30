@@ -1,5 +1,6 @@
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
-import type { ReviewRequest, Session, Snapshot, Worktree, WorktreeGitStatus } from '../shared/types.ts'
+import type { ArtifactSummary, ReviewRequest, Session, Snapshot, Worktree, WorktreeGitStatus } from '../shared/types.ts'
+import { collectArtifactSummaries } from './collectors/artifacts.ts'
 import { collectPrs, type PrData } from './collectors/prs.ts'
 import { collectReviewRequests } from './collectors/reviews.ts'
 import { collectSessions } from './collectors/sessions.ts'
@@ -39,7 +40,16 @@ export async function startSources(config: Config) {
     config.intervals.prs,
   )
   const reviews = new Source<ReviewRequest[]>('reviews', [], () => collectReviewRequests(config), config.intervals.reviews)
-  const all = [worktrees, sessions, gitStatus, prs, reviews]
+  const artifacts = new Source<Map<string, ArtifactSummary>>(
+    'artifacts',
+    new Map(),
+    async () => {
+      if (!worktrees.status.updatedAt) await worktrees.refresh()
+      return collectArtifactSummaries(worktrees.value.map((w) => w.path), config.artifactsDir)
+    },
+    config.intervals.artifacts,
+  )
+  const all = [worktrees, sessions, gitStatus, prs, reviews, artifacts]
   all.forEach((s) => s.start())
 
   return {
@@ -52,6 +62,7 @@ export async function startSources(config: Config) {
         sessions: sessions.value,
         prs: prs.value,
         reviewRequests: reviews.value,
+        artifacts: artifacts.value,
         reviewsDir: config.reviewsDir,
         terminals,
         sources: {
@@ -60,6 +71,7 @@ export async function startSources(config: Config) {
           gitStatus: gitStatus.status,
           prs: prs.status,
           reviews: reviews.status,
+          artifacts: artifacts.status,
         },
         now: Date.now(),
       }),
@@ -75,6 +87,7 @@ export async function startSources(config: Config) {
       await worktrees.refresh(true)
       void gitStatus.refresh(true)
       void prs.refresh(true)
+      void artifacts.refresh(true)
     },
     /** Current worktree list (git's paths, which can differ from other tools' through symlinks) */
     worktrees: () => worktrees.value,

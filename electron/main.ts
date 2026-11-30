@@ -9,6 +9,8 @@ import { registerIpcHandlers } from './ipc/index.ts'
 import { PtydConnection } from './ptyd.ts'
 
 const devUrl = process.env.MC_DEV_URL
+// The smoke test runs with its own profile so it never touches the user's localStorage (seen state, layout…)
+if (process.env.MC_USER_DATA) app.setPath('userData', process.env.MC_USER_DATA)
 let win: BrowserWindow | null = null
 
 function createWindow() {

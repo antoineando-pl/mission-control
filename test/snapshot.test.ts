@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { buildSnapshot, linearFor, worktreeFor } from '../server/snapshot.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
-import type { PullRequest, SourceStatus } from '../shared/types.ts'
+import type { ArtifactSummary, PullRequest, SourceStatus } from '../shared/types.ts'
 import { sessionsElsewhere } from '../web/lib/selection.ts'
 import { pr, session, worktree } from './fixtures.ts'
 
 const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
-const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok }
+const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok }
 const main = worktree({ path: '/r/repo', name: 'repo', branch: 'main', isMain: true })
 const feat = worktree()
 const nested = worktree({ path: '/r/repo/.claude/worktrees/x', name: 'x', branch: 'me/x' })
@@ -16,6 +16,7 @@ const build = (over: {
   open?: PullRequest[]
   byBranch?: Map<string, PullRequest>
   terminals?: TerminalInfo[] | null
+  artifacts?: Map<string, ArtifactSummary>
 }) =>
   buildSnapshot({
     repo: { path: '/r/repo', github: 'o/repo', defaultBranch: 'main' },
@@ -25,6 +26,7 @@ const build = (over: {
     sessions: over.sessions ?? [],
     prs: { open: over.open ?? [], byBranch: over.byBranch ?? new Map() },
     reviewRequests: [],
+    artifacts: over.artifacts ?? new Map(),
     reviewsDir: '/tmp/mc/reviews',
     terminals: over.terminals === undefined ? null : over.terminals,
     sources,
@@ -59,6 +61,13 @@ describe('buildSnapshot', () => {
     expect(row.pr?.number).toBe(100)
     expect(row.linear?.id).toBe('FRO-12')
     expect(snap.otherSessions.map((s) => s.sessionId)).toEqual(['s2'])
+  })
+
+  it('attaches the artifacts summary of each worktree, null until it was looked at', () => {
+    const summary: ArtifactSummary = { count: 1, newestMs: 9, recent: [{ mtimeMs: 9, group: 'QA' }] }
+    const snap = build({ artifacts: new Map([['/r/repo.feat', summary]]) })
+    expect(snap.rows.find((r) => r.worktree.path === '/r/repo.feat')!.artifacts).toEqual(summary)
+    expect(snap.rows.find((r) => r.worktree.isMain)!.artifacts).toBeNull()
   })
 
   it('reports merged PRs as closedPr only when no PR is open', () => {

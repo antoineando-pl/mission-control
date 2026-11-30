@@ -60,17 +60,43 @@ export interface FailingCheck {
   url: string | null
 }
 
+/** A reviewer's latest approval or change request (`latestOpinionatedReviews`) */
+export interface PrReview {
+  /** Login; '?' when the account is gone */
+  author: string
+  state: 'APPROVED' | 'CHANGES_REQUESTED' | (string & {})
+  /** ISO time it was submitted */
+  submittedAt: string | null
+  /** A GitHub bot, a `config.botReviewers` login, or a deleted account: not counted as an approver */
+  isBot: boolean
+}
+
 export interface PullRequest {
   number: number
   title: string
   url: string
   headRefName: string
+  /** Head commit: a change of it is "new commits" */
+  headRefOid: string
+  /**
+   * Committer date of the head commit (ISO), the closest GitHub gives to when it was pushed (`pushedDate` is
+   * always null now); a rebase or amend sets it to that moment
+   */
+  headCommittedAt: string | null
   isDraft: boolean
   state: 'OPEN' | 'MERGED' | 'CLOSED'
+  createdAt: string
+  /** When it was merged or closed (ISO) */
+  closedAt: string | null
   reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null
   /** GitHub mergeStateStatus: CLEAN, DIRTY (conflicts), BLOCKED, BEHIND, UNSTABLE, ... */
   mergeStateStatus: string | null
   ci: CiState
+  /**
+   * When CI reached its current state (ISO), as far as the first 100 checks tell: the newest failing check's
+   * completion when failing, the newest completion when passing, null otherwise
+   */
+  ciAt: string | null
   /** Failing checks among the first 100 (jeancaisse PRs have ~140): may be fewer than failingCheckCount */
   failingChecks: FailingCheck[]
   /** Exact number of failing checks, from GitHub's per-state counts */
@@ -79,7 +105,11 @@ export interface PullRequest {
   botApprovals: string[]
   changesRequestedBy: string[]
   requestedReviewers: string[]
+  /** Latest approval or change request per reviewer, bots included (`isBot`) */
+  reviews: PrReview[]
   unresolvedThreads: number
+  /** GraphQL ids of the unresolved threads among the first 100: a new id is a new thread */
+  unresolvedThreadIds: string[]
   updatedAt: string
 }
 
@@ -97,6 +127,13 @@ export interface ReviewRequest {
   headRefName: string
   /** The head commit when listed: the review prompt names it, so Claude reviews what the card showed */
   headRefOid: string
+  /** Committer date of the head commit (ISO), see `PullRequest.headCommittedAt` */
+  headCommittedAt: string | null
+  /**
+   * When you were last asked (ISO): your own request's time, or, through a team, the latest request to one of the
+   * teams asked (GitHub doesn't say which of them is yours). Null when not among the last 50 requests.
+   */
+  requestedAt: string | null
   additions: number
   deletions: number
   changedFiles: number
@@ -126,7 +163,17 @@ export interface SourceStatus {
   running: boolean
 }
 
-export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews'
+export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews' | 'artifacts'
+
+/** What a worktree's artifacts directory holds, for "N new files" (the Files tab lists them in full). */
+export interface ArtifactSummary {
+  /** Files, up to the Files tab's limit */
+  count: number
+  /** mtime of the newest file, null when there is none */
+  newestMs: number | null
+  /** The newest files (at most `RECENT_ARTIFACTS`), newest first: enough to count those saved since a time */
+  recent: { mtimeMs: number; /** subfolder (its intent), null at the top level */ group: string | null }[]
+}
 
 export interface Linear {
   id: string
@@ -143,6 +190,8 @@ export interface WorktreeRow {
   linear: Linear | null
   /** Mission Control terminals whose cwd is in this worktree */
   terminals: TerminalInfo[]
+  /** Files Claude saved in its artifacts directory; null until the artifacts source has looked */
+  artifacts: ArtifactSummary | null
 }
 
 export interface Snapshot {

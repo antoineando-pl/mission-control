@@ -3,7 +3,7 @@
 import type { Dirent } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ArtifactFile, ArtifactGroup, Artifacts } from '../../shared/types.ts'
+import type { ArtifactFile, ArtifactGroup, Artifacts, ArtifactSummary } from '../../shared/types.ts'
 import { isInside } from '../lib/paths.ts'
 import { resolveInside } from './files.ts'
 
@@ -80,4 +80,32 @@ export async function listArtifacts(root: string, dir: string, limit = MAX_ARTIF
   const found: FoundFile[] = []
   const truncated = await walk(resolveInside(root, dir), '', 0, found, limit)
   return { dir, groups: groupArtifacts(dir, found), truncated }
+}
+
+/** Newest files kept in a worktree's summary: "N new files" counts up to this many. */
+export const RECENT_ARTIFACTS = 50
+
+/** The snapshot's digest of a listing: count, newest mtime, the newest files' mtimes and groups. */
+export function summarizeArtifacts(artifacts: Artifacts): ArtifactSummary {
+  const files = artifacts.groups
+    .flatMap((g) => g.files.map((f) => ({ mtimeMs: f.mtimeMs, group: g.name })))
+    .sort((a, b) => b.mtimeMs - a.mtimeMs)
+  return { count: files.length, newestMs: files[0]?.mtimeMs ?? null, recent: files.slice(0, RECENT_ARTIFACTS) }
+}
+
+/**
+ * Summaries for every worktree (background source `artifacts`): the same walk as the Files tab, a few
+ * `readdir`s per worktree since the directory is usually missing or small. A worktree that fails is left out.
+ */
+export async function collectArtifactSummaries(paths: string[], dir: string): Promise<Map<string, ArtifactSummary>> {
+  const entries = await Promise.all(
+    paths.map(async (p) => {
+      try {
+        return [p, summarizeArtifacts(await listArtifacts(p, dir))] as const
+      } catch {
+        return null
+      }
+    }),
+  )
+  return new Map(entries.filter((e) => e !== null))
 }

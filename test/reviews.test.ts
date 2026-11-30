@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
-import { buildReviewsQuery, mapReviewsResponse } from '../server/collectors/reviews.ts'
+import { buildReviewsQuery, mapReviewsResponse, requestedAt } from '../server/collectors/reviews.ts'
 import { isReviewDir, isReviewOf, reviewCommand, reviewDeniedTools, reviewDirOf, reviewPrompt, reviewSessionName } from '../shared/review.ts'
 
 const node = (over: object = {}) => ({
@@ -26,7 +26,14 @@ const node = (over: object = {}) => ({
       { requestedReviewer: { __typename: 'User', login: 'other' } },
     ],
   },
-  commits: { nodes: [{ commit: { statusCheckRollup: { state: 'SUCCESS' } } }] },
+  timelineItems: {
+    nodes: [
+      { createdAt: '2026-11-21T10:00:00Z', requestedReviewer: { __typename: 'User', login: 'me' } },
+      { createdAt: '2026-11-22T10:00:00Z', requestedReviewer: { __typename: 'Team', name: 'Team X' } },
+      { createdAt: '2026-11-23T10:00:00Z', requestedReviewer: { __typename: 'User', login: 'other' } },
+    ],
+  },
+  commits: { nodes: [{ commit: { committedDate: '2026-11-24T10:00:00Z', statusCheckRollup: { state: 'SUCCESS' } } }] },
   ...over,
 })
 
@@ -64,6 +71,9 @@ describe('mapReviewsResponse', () => {
     const r = result.find((x) => x.number === 2)!
     expect(r).toMatchObject({ author: 'someone', ci: 'SUCCESS', additions: 12, deletions: 3, changedFiles: 2, requestedTeams: ['Team X'] })
     expect(r.yourLastReview).toBeNull()
+    expect(r).toMatchObject({ headCommittedAt: '2026-11-24T10:00:00Z', requestedAt: '2026-11-21T10:00:00Z' })
+    // asked through a team only: that team's request
+    expect(result.find((x) => x.number === 1)!.requestedAt).toBe('2026-11-22T10:00:00Z')
     expect(result.find((x) => x.number === 3)!.yourLastReview).toEqual({
       state: 'COMMENTED',
       submittedAt: '2026-11-21T00:00:00Z',
@@ -74,6 +84,22 @@ describe('mapReviewsResponse', () => {
   it('tolerates missing fields', () => {
     const [r] = mapReviewsResponse({ reviews: { nodes: [{ number: 9, title: 't', updatedAt: '' }] } })
     expect(r).toMatchObject({ number: 9, author: null, ci: null, direct: false, requestedTeams: [], yourLastReview: null })
+    expect(r).toMatchObject({ headCommittedAt: null, requestedAt: null })
+  })
+})
+
+describe('requestedAt', () => {
+  const ev = (createdAt: string, requestedReviewer: object | null) => ({ createdAt, requestedReviewer })
+  const events = [
+    ev('2026-11-21T00:00:00Z', { __typename: 'User', login: 'me' }),
+    ev('2026-11-25T00:00:00Z', { __typename: 'User', login: 'me' }),
+    ev('2026-11-26T00:00:00Z', { __typename: 'Team', name: 'Other team' }),
+    ev('2026-11-27T00:00:00Z', null), // reviewer gone
+  ]
+  it('is your latest request when asked by name, else the latest to a team asked now', () => {
+    expect(requestedAt(events, 'me', true, [])).toBe('2026-11-25T00:00:00Z')
+    expect(requestedAt(events, 'me', false, ['Other team'])).toBe('2026-11-26T00:00:00Z')
+    expect(requestedAt(events, 'me', false, ['Gone team'])).toBeNull()
   })
 })
 

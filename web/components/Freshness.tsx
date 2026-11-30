@@ -10,13 +10,17 @@ export const SOURCE_LABELS: Record<SourceName, string> = {
   gitStatus: 'Git status',
   prs: 'GitHub',
   reviews: 'Reviews',
+  artifacts: 'Files',
 }
+
+/** Cheap local scans whose age isn't worth a footer entry; their errors still show in SourceErrors. */
+const HIDDEN_IN_FOOTER: SourceName[] = ['artifacts']
 
 /** Footer: when each source last refreshed, red when its last run failed. */
 export function Freshness({ sources, now }: { sources: Record<SourceName, SourceStatus>; now: number }) {
   return (
     <footer className="freshness">
-      {(Object.keys(SOURCE_LABELS) as SourceName[]).map((name) => {
+      {(Object.keys(SOURCE_LABELS) as SourceName[]).filter((n) => !HIDDEN_IN_FOOTER.includes(n)).map((name) => {
         const s = sources[name]
         return (
           <span key={name} className={s.error ? 'bad' : ''} title={s.error ?? undefined}>

@@ -8,18 +8,18 @@ import { FAILED, isBotAuthor, requestedReviewerNames, type ReviewAuthor } from '
 // latest PR of each worktree branch comes from aliased `pullRequests(headRefName:)` lookups.
 
 const PR_FIELDS = `
-  number title url headRefName isDraft state updatedAt
+  number title url headRefName headRefOid isDraft state createdAt closedAt updatedAt
   reviewDecision mergeStateStatus
   reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } ... on Team { name } ... on Bot { login } } } }
-  latestOpinionatedReviews(first: 20) { nodes { state author { __typename login } } }
-  reviewThreads(first: 100) { nodes { isResolved } }
-  commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) {
+  latestOpinionatedReviews(first: 20) { nodes { state submittedAt author { __typename login } } }
+  reviewThreads(first: 100) { nodes { id isResolved } }
+  commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state contexts(first: 100) {
     checkRunCountsByState { state count }
     statusContextCountsByState { state count }
     nodes {
     __typename
-    ... on CheckRun { name conclusion detailsUrl }
-    ... on StatusContext { context state targetUrl }
+    ... on CheckRun { name conclusion detailsUrl completedAt }
+    ... on StatusContext { context state targetUrl createdAt }
   } } } } } }
 `
 
@@ -39,9 +39,23 @@ export function buildQuery(githubRepo: string, branches: string[]): string {
 }`
 }
 
+/**
+ * When CI reached its rollup state (ISO), from the checks listed (the first 100): the newest failing check's
+ * completion when failing, the newest completion when passing, null while pending or without checks.
+ */
+export function ciReachedAt(state: string | null, contexts: any[]): string | null {
+  const at = (c: any): string | null => (c.__typename === 'CheckRun' ? c.completedAt : c.createdAt) ?? null
+  const failed = (c: any) => FAILED.has(c.__typename === 'CheckRun' ? c.conclusion : c.state)
+  const pick = state === 'FAILURE' || state === 'ERROR' ? contexts.filter(failed) : state === 'SUCCESS' ? contexts : []
+  const times = pick.map(at).filter((t): t is string => !!t)
+  // ISO 8601 UTC strings sort as times
+  return times.length ? times.reduce((a, b) => (b > a ? b : a)) : null
+}
+
 // GraphQL payloads are loosely typed on purpose: this file (with github.ts) is the only place that knows their shape.
 export function mapPullRequest(n: any, botReviewers: string[]): PullRequest {
-  const rollup = n.commits?.nodes?.[0]?.commit?.statusCheckRollup
+  const commit = n.commits?.nodes?.[0]?.commit
+  const rollup = commit?.statusCheckRollup
   const failingChecks: FailingCheck[] = []
   for (const c of rollup?.contexts?.nodes ?? []) {
     if (c.__typename === 'CheckRun' && FAILED.has(c.conclusion)) failingChecks.push({ name: c.name, url: c.detailsUrl })
@@ -54,25 +68,38 @@ export function mapPullRequest(n: any, botReviewers: string[]): PullRequest {
   ]
   const counted = counts.filter((c) => FAILED.has(c.state)).reduce((sum, c) => sum + c.count, 0)
   const isBot = (a: ReviewAuthor) => isBotAuthor(a, botReviewers)
-  const reviews: { state: string; author: ReviewAuthor }[] = n.latestOpinionatedReviews?.nodes ?? []
+  const reviews: { state: string; submittedAt?: string | null; author: ReviewAuthor }[] = n.latestOpinionatedReviews?.nodes ?? []
   const approved = reviews.filter((r) => r.state === 'APPROVED')
+  const unresolved = (n.reviewThreads?.nodes ?? []).filter((t: { isResolved: boolean }) => !t.isResolved)
   return {
     number: n.number,
     title: n.title,
     url: n.url,
     headRefName: n.headRefName,
+    headRefOid: n.headRefOid ?? '',
+    headCommittedAt: commit?.committedDate ?? null,
     isDraft: n.isDraft,
     state: n.state,
+    createdAt: n.createdAt ?? n.updatedAt,
+    closedAt: n.closedAt ?? null,
     reviewDecision: n.reviewDecision ?? null,
     mergeStateStatus: n.mergeStateStatus ?? null,
     ci: (rollup?.state ?? null) as CiState,
+    ciAt: ciReachedAt(rollup?.state ?? null, rollup?.contexts?.nodes ?? []),
     failingChecks,
     failingCheckCount: Math.max(counted, failingChecks.length),
     humanApprovals: approved.filter((r) => !isBot(r.author)).map((r) => r.author!.login!),
     botApprovals: approved.filter((r) => isBot(r.author)).map((r) => r.author?.login ?? 'bot'),
     changesRequestedBy: reviews.filter((r) => r.state === 'CHANGES_REQUESTED').map((r) => r.author?.login ?? '?'),
     requestedReviewers: requestedReviewerNames(n.reviewRequests?.nodes ?? []),
-    unresolvedThreads: (n.reviewThreads?.nodes ?? []).filter((t: { isResolved: boolean }) => !t.isResolved).length,
+    reviews: reviews.map((r) => ({
+      author: r.author?.login ?? '?',
+      state: r.state,
+      submittedAt: r.submittedAt ?? null,
+      isBot: isBot(r.author),
+    })),
+    unresolvedThreads: unresolved.length,
+    unresolvedThreadIds: unresolved.map((t: { id?: string }) => t.id).filter((id: unknown): id is string => typeof id === 'string'),
     updatedAt: n.updatedAt,
   }
 }

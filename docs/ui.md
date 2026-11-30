@@ -88,9 +88,64 @@ v15 on top of it:
 - One row per worktree, sorted by **"needs me"** (or a–z): session finished since last looked, CI failed, conflicts,
   changes requested, new unresolved threads, ready to merge, cleanup (merged PR). Rules and priority live in
   `shared/attention.ts`.
-- "Seen" state lives in localStorage; the backend stays stateless. The seen thread count follows resolutions down
-  (v6), so a new thread is flagged even when the total comes back to what was seen. Thread IDs would be exact, but a
-  resolve and a new thread within one PR poll still cancel out.
+- "Seen" state lives in localStorage (`mc.seen`); the backend stays stateless. ~~The seen thread count follows
+  resolutions down (v6), so a new thread is flagged even when the total comes back to what was seen.~~ Superseded
+  (v18): unresolved thread **ids** are remembered instead, so a resolve and a new thread within one PR poll no
+  longer cancel out (see below). The "new threads" flag otherwise behaves as before.
+
+### What changed since you last looked, and stages (v18, decided model; shown from PR B2)
+
+Antoine's main pain with 8+ long-lived worktrees (most wait weeks on approval, CI or the merge queue, some created by
+agents) is not seeing what changed since he last looked. So every worktree and review request remembers what he last
+saw, and the app derives two things from it, as pure functions in `shared/attention.ts` (unit-tested). v18 adds the
+data and the functions only; the dashboard still sorts and flags by "needs me" (`reasonsFor`, unchanged for the
+user). PR B2 renders them; PR C's sidebar groups by stage.
+
+- **Seen state v2** (`SeenState`, version 2):
+  - per **session** (unchanged): when it was last looked at;
+  - per **worktree path** (`SeenWorktree`): when the app first saw it, when it was last opened or marked seen (null:
+    never, a new worktree), the PR seen then (`SeenPr`: number, state, head, CI state, review decision, merge state,
+    the approvals and change requests with their `submittedAt`, unresolved thread ids), the newest artifact mtime seen,
+    and when it was last present (refreshed daily; entries absent for 30 days are dropped, as are sessions);
+  - per **review request** (PR number): the head seen and when, recorded while its review view is open;
+  - `since`: when tracking started for worktrees and for review requests.
+- **First sight, and the upgrade**: the first snapshot with worktrees loaded (first run, or the upgrade from v1's
+  `{sessions, threads}`) records every worktree as seen as it is, so nothing is flagged on first load; the same for
+  review requests. After that, an unknown worktree is **new** (never opened, nothing of it seen) and an unknown review
+  request is a **new request**. A worktree's PR and artifacts are recorded when their sources first answer (a row's
+  missing PR means "no PR" only once PRs were loaded), so a slow first GitHub call doesn't turn every PR into "PR
+  opened". `migrateSeen` keeps v1's session times (a finished, unseen session stays flagged) and drops its thread
+  counts (replaced by ids at the first sight). `mc.seen` is still one key; the smoke test shares it, which is why
+  absent worktrees are only forgotten after 30 days rather than at once.
+- **Opening or "mark seen"** (`markRowsSeen`): the row's sessions, PR, head, threads and files now count as seen.
+  The open worktree is re-marked whenever new data arrives, as before; the open review view marks its request
+  (`markReviewSeen`) and again when its head moves.
+- **Changes** (`changesSince(row, seen, now)`, `reviewChangesSince`): compared with what was seen (not with times,
+  so a review submitted just before a look at 90 s-old data still shows), each `{ kind, at?, by?, count?, detail?,
+  pr? }` with when it happened when GitHub or the disk says. Kinds, in priority order (`CHANGE_KINDS`, the first is
+  what a row leads with): Claude finished (the session's status time), new worktree (first sight), review requested
+  (when you were asked), CI failed (newest failing check; again on a new head), conflicts, changes requested by X,
+  N new threads, new commits since your review, approved by X (people only: bot approvals aren't counted, as in the
+  badges), CI fixed, conflicts resolved (not while GitHub says UNKNOWN), PR merged / closed (since seen open, or
+  closed after the last look), PR #N opened, new commits (head commit time), new commits on a review, N new files
+  (their folder when they share one). Words for each in `changeLabel` (sentence case), a colour family in
+  `CHANGE_TONES`: B2 only renders them. Times ahead of this machine's clock read as now.
+- **Unseen** (`isUnseen`, `isReviewUnseen`): something changed. It is the row's dot, separate from its stage.
+- **Stage** (`stageOf(row, seen)`, `STAGES` in display order, `STAGE_LABELS`), first match wins:
+  1. **Your turn**: a session finished since seen, or a new worktree never opened.
+  2. **Working**: a session is active (any status but idle).
+  3. **Changed**: the open PR needs action (CI failing, conflicts, changes requested, unresolved threads), **seen or
+     not**: a failing CI must not hide in the quiet Waiting group after one glance (Antoine keeps PRs green); the
+     unseen dot says whether it is new.
+  4. **Ready to merge**: `isReady` (approved, clean, not a draft).
+  5. **Clean up**: its PR was merged or closed and none is open.
+  6. **Waiting**: the rest (an open PR waiting on others, or idle without a PR, like the main checkout), so every
+     worktree has exactly one stage.
+- **Not available, or too expensive**: who wrote a new thread's latest comment and when (`comments(last: 1)` per
+  thread took the PR query's cost from 6 to 118 points, ~4 700 an hour at one query every 90 s, nearly the whole
+  5 000 budget: so new threads have a count, no time or author); when a commit was pushed (GitHub's `pushedDate` is
+  always null: the committer date stands in, which a rebase or amend sets to that moment); when conflicts appeared
+  (GitHub gives no time); who created a worktree (git doesn't record it).
 - **List or cards** (v7): header toggle, remembered in localStorage. Cards show the same content as rows (status,
   name, branch, git state, sessions with up to four lines of recap, PR badges, links) in a responsive grid, the top
   reason colouring the left border, for reading many worktrees at a glance. Opening a worktree always shows the

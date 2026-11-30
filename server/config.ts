@@ -37,6 +37,8 @@ export const config = {
     gitStatus: 60_000,
     prs: 90_000,
     reviews: 120_000,
+    /** Artifacts directory of every worktree, for "N new files" (the Files tab rereads its own every 3 s) */
+    artifacts: 15_000,
   },
   /** Parallel `git status` runs (each takes seconds on a large repo) */
   gitStatusConcurrency: 3,

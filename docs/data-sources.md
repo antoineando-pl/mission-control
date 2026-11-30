@@ -12,11 +12,22 @@ Where each piece of data comes from, how it is joined, and the known limits.
 - **PRs**: one GraphQL query through `gh api graphql`, using search for open PRs plus a per-branch lookup for
   merged/closed PRs. `gh pr list --author @me` returns HTTP 502 on jeancaisse. `gh` exits 1 whenever the response
   has `errors`, even next to usable data: partial data is kept (v6), so one failing branch lookup doesn't fail them all.
+  - v18, for "what changed since you looked" ([ui.md](ui.md)): the head oid and its committer date (`pushedDate` is
+    always null now), `createdAt` and `closedAt`, each reviewer's latest approval or change request with its
+    `submittedAt` (`reviews`, bots marked `isBot`), the unresolved thread **ids** (`unresolvedThreadIds`), and
+    `ciAt`, when CI reached its state: the newest failing check's completion when failing, the newest completion when
+    passing (from the first 100 checks, `completedAt` / a status context's `createdAt`). All plain fields on
+    connections the query already reads: the GraphQL cost stays at **6 points** (measured with `rateLimit { cost }`,
+    12 worktree branches), the response grows from ~430 to ~520 kB, the call still takes 6.5–9 s. A thread's latest
+    comment (`comments(last: 1)`) was tried and dropped: it took the cost to 118.
 - **Review requests** (v10, Reviews tab): one search, `repo:<repo> is:pr is:open review-requested:@me`, every 2 min.
   It matches requests to me by name *and* to any team I am in (`user-review-requested:` would drop the team ones);
   `direct` says which, from a `User` request with the viewer's login among the first 100 requested reviewers
   (jeancaisse PRs ask 20+ users and teams). Also the head oid, size, CI rollup state and my latest review
   (`viewerLatestReview`, set when I was asked again after reviewing). First 50 results; there are about a dozen.
+  - v18: the head commit's committer date, and `requestedAt`, when I was asked, from the last 50
+    `ReviewRequestedEvent`s of the PR's timeline: my own request's time when asked by name, else the latest request
+    to one of the teams asked now (GitHub doesn't say which team is mine). Cost 1 → 2 points, same ~2.5 s.
 - **Worktrees**: `git worktree list` (fast), plus `git status` and `rev-list` vs origin/master in the background (about
   3 s per worktree). `wt list` is not used: about 25 s per call. `git status` runs with `--no-optional-locks` (v6):
   otherwise it takes `index.lock` while it runs and the user's own `git commit` in that worktree fails.
@@ -68,6 +79,13 @@ Where each piece of data comes from, how it is joined, and the known limits.
     as the reason (a rule is only advice; a hook is enforced). Both are my own Claude Code config, not the app's: it
     never writes to `~/.claude`. Not `--append-system-prompt` or an env var set by the app: they would only reach the
     terminals it starts, and an env var would need a ptyd protocol change.
+  - **Artifacts summary** (v18, background source `artifacts`, every 15 s, `config.intervals.artifacts`): the same
+    walk for every worktree, digested into `WorktreeRow.artifacts` (`ArtifactSummary`: count, newest mtime, the 50
+    newest files' mtimes and folders), so the seen state can say "3 new files in QA 2nd round" without the Files tab
+    open. Its own source rather than inside `gitStatus` (60 s, ~30 s per pass on jeancaisse) or `worktrees` (10 s,
+    must stay fast): a few `readdir`s per worktree, the directory usually missing or small (2–4 ms for 12
+    worktrees). A worktree whose walk fails is left out (its row says null, "not looked at", which flags nothing).
+    Not in the freshness footer (its age says nothing useful); its errors still show in the banner.
   - Superseded (v16): v5's directory listings (`files:list`, `readdir` + `git check-ignore` per directory) went
     with the explorer ([ui.md](ui.md)).
 
