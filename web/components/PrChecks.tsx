@@ -1,11 +1,24 @@
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
+import { CircleIcon } from '@phosphor-icons/react/Circle'
+import { ClockIcon } from '@phosphor-icons/react/Clock'
+import { MinusCircleIcon } from '@phosphor-icons/react/MinusCircle'
+import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import type { PrCheck } from '../../shared/types.ts'
+import { Icon } from './Icon.tsx'
 
-const CHECK_ICON: Record<PrCheck['status'], string> = { failure: '✗', pending: '…', success: '✓', skipped: '–', neutral: '○' }
+const CHECK_ICON: Record<PrCheck['status'], PhosphorIcon> = {
+  failure: XCircleIcon,
+  pending: ClockIcon,
+  success: CheckCircleIcon,
+  skipped: MinusCircleIcon,
+  neutral: CircleIcon,
+}
 
 function CheckRow({ c }: { c: PrCheck }) {
   return (
     <li className={`check check-${c.status}`}>
-      <span className="check-icon">{CHECK_ICON[c.status]}</span>
+      <Icon of={CHECK_ICON[c.status]} className="check-icon" label={c.status} />
       {c.url ? (
         <a href={c.url} target="_blank" rel="noreferrer">
           {c.workflow ? <span className="faint">{c.workflow} / </span> : null}

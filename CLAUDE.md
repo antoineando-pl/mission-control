@@ -128,6 +128,11 @@ ptyd lacks the primitive (see ptyd rules).
 **UI pieces**: labels in sentence case, an action Claude performs is a `<ClaudeButton>` and refresh a
 `<RefreshButton>` (`components/Buttons.tsx`), errors go in `<Banner>`, dialogs in `<Modal>`, periodic refreshes
 through `usePolling`, paths on screen through `shortenHome`; CSS in the `web/styles/` file of its area.
+Colours, spacing, radius, shadows, durations and icon sizes come from the tokens in `web/styles/base.css` (no raw
+hex in area CSS; add a token there instead). Icons are Phosphor regular through `<Icon of={…Icon} />`
+(`components/Icon.tsx`, one import per icon: `@phosphor-icons/react/X`), decorative next to a word, with a
+`label` when the icon alone carries the meaning; no text glyphs or emoji as icons. Violet (`--review*`) only
+means reviews, orange (`--claude*`) only Claude.
 
 ## Rules
 

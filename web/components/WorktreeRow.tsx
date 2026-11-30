@@ -1,8 +1,13 @@
+import { ArrowDownIcon } from '@phosphor-icons/react/ArrowDown'
+import { ArrowUpIcon } from '@phosphor-icons/react/ArrowUp'
+import { PlusMinusIcon } from '@phosphor-icons/react/PlusMinus'
+import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
 import type { MouseEvent } from 'react'
 import { REASON_LABELS, type Reason } from '../../shared/attention.ts'
 import type { WorktreeRow as Row } from '../../shared/types.ts'
 import { shellQuote } from '../lib/format.ts'
 import { CopyButton } from './CopyButton.tsx'
+import { Icon } from './Icon.tsx'
 import { ClosedPr, PrBadges } from './PrBadges.tsx'
 import { SessionInfo } from './SessionInfo.tsx'
 import { StatusDot } from './StatusDot.tsx'
@@ -12,11 +17,21 @@ function GitState({ row }: { row: Row }) {
   if (!git) return <span className="faint" title="git status not computed yet">…</span>
   return (
     <>
-      {git.dirty && <span className="git-dirty" title="uncommitted changes">±</span>}
-      {git.unpushed ? <span className="git-ahead" title={`${git.unpushed} commit(s) not pushed`}>↑{git.unpushed}</span> : null}
+      {git.dirty && (
+        <span className="git-dirty with-icon" title="uncommitted changes">
+          <Icon of={PlusMinusIcon} size="xs" label="uncommitted changes" />
+        </span>
+      )}
+      {git.unpushed ? (
+        <span className="git-ahead with-icon" title={`${git.unpushed} commit(s) not pushed`}>
+          <Icon of={ArrowUpIcon} size="xs" label="not pushed:" />
+          {git.unpushed}
+        </span>
+      ) : null}
       {git.behindBase > 0 && (
-        <span className="git-behind" title={`${git.behindBase} commit(s) behind the local origin/master ref`}>
-          ↓{git.behindBase}
+        <span className="git-behind with-icon" title={`${git.behindBase} commit(s) behind the local origin/master ref`}>
+          <Icon of={ArrowDownIcon} size="xs" label="behind master:" />
+          {git.behindBase}
         </span>
       )}
     </>
@@ -87,7 +102,10 @@ export function WorktreeRow({
         {/* The whole row opens the worktree; this only says it has Mission Control terminals */}
         {liveTerminals > 0 && (
           <span className="side-term" title={`${liveTerminals} Mission Control terminal(s) running`}>
-            ▣ {liveTerminals}
+            <span className="with-icon">
+              <Icon of={TerminalWindowIcon} size="xs" label="Mission Control terminals:" />
+              {liveTerminals}
+            </span>
           </span>
         )}
         {!onOpen && sessions.length === 0 && (

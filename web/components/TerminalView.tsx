@@ -5,10 +5,9 @@ import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { useEffect, useRef } from 'react'
 
-const theme = {
-  background: '#15171c',
-  foreground: '#d7dae0',
-  cursor: '#d7dae0',
+// One Dark's ANSI colours (Claude Code's dark theme expects a dark terminal). Background and text come from the
+// --term-bg / --term-text tokens (base.css), so the terminal and the frame around it can't drift apart.
+const ansi = {
   selectionBackground: '#3e4451',
   black: '#282c34',
   red: '#e06c75',
@@ -28,6 +27,14 @@ const theme = {
   brightWhite: '#ffffff',
 }
 
+/** The terminal's theme: the ANSI palette above on the tokens' background and text (fallbacks: same values) */
+function terminalTheme() {
+  const css = getComputedStyle(document.documentElement)
+  const token = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback
+  const text = token('--term-text', '#d7dae0')
+  return { ...ansi, background: token('--term-bg', '#1b1e24'), foreground: text, cursor: text }
+}
+
 /** Element of a terminal view, with its text exposed for end-to-end tests (WebGL draws no DOM text). */
 export type TerminalElement = HTMLDivElement & { mcText?: () => string }
 
@@ -45,7 +52,7 @@ export function TerminalView({ terminalId }: { terminalId: string }) {
     const term = new Terminal({
       fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace",
       fontSize: 13,
-      theme,
+      theme: terminalTheme(),
       scrollback: 5000,
       macOptionIsMeta: true,
       cursorBlink: true,

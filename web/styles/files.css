@@ -20,7 +20,7 @@
 .artifact-group h2 {
   margin: 18px 0 10px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--text);
   text-transform: none;
   letter-spacing: normal;
@@ -39,17 +39,21 @@
   flex-direction: column;
   gap: 4px;
   padding: 6px;
-  border: 1px solid var(--border-soft);
-  border-radius: 8px;
-  background: var(--bg-row);
+  border: 1px solid var(--divider);
+  border-radius: var(--r-lg);
+  background: var(--surface);
   font-weight: normal;
   text-align: left;
   color: var(--text);
+  box-shadow: none;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 .artifact-tile:hover {
-  border-color: var(--border);
-  background: var(--bg-row);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+  border-color: var(--border-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-hover);
 }
 .artifact-thumb {
   aspect-ratio: 4 / 3;
@@ -57,8 +61,8 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border-radius: 5px;
-  background: var(--bg-soft);
+  border-radius: var(--r-md);
+  background: var(--hover);
 }
 /* Screenshots are tall: their top (headers, the page's first screen) says the most */
 .artifact-thumb img {
@@ -69,22 +73,31 @@
 }
 .artifact-ext {
   font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  color: var(--text-2);
 }
 .artifact-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 .artifact-meta {
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 /* The lightbox: one file in its viewer, on a white card over the dimmed app */
 .artifact-lightbox {
-  --yarl__color_backdrop: rgb(20 22 28 / 0.82);
+  --yarl__color_backdrop: var(--backdrop-strong);
+}
+/* The lightbox's own ← / → keep its look, not the app's buttons */
+.artifact-lightbox .yarl__button,
+.artifact-lightbox .yarl__button:hover,
+.artifact-lightbox .yarl__button:active,
+.artifact-lightbox .yarl__button:disabled {
+  background: none;
+  border: none;
+  box-shadow: none;
 }
 .artifact-slide {
   width: min(1600px, calc(100% - 120px));
@@ -92,8 +105,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 10px;
-  background: var(--bg-row);
+  border-radius: var(--r-xl);
+  background: var(--surface);
   color: var(--text);
   text-align: left;
 }
@@ -121,13 +134,13 @@
 }
 /* A long path loses the end of its folders, never the file name */
 .file-viewer-path .dir {
-  color: var(--muted);
+  color: var(--text-2);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .file-viewer-path .name {
   flex-shrink: 0;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 .file-viewer > .banner {
   margin: 8px 10px 0;
@@ -144,7 +157,7 @@
 .file-viewer-image {
   padding: 16px;
   /* Checkerboard behind transparent images */
-  background: repeating-conic-gradient(#eceef2 0 25%, #ffffff 0 50%) 0 0 / 16px 16px;
+  background: repeating-conic-gradient(var(--hover) 0 25%, var(--surface) 0 50%) 0 0 / 16px 16px;
   height: 100%;
   display: flex;
   align-items: center;
@@ -154,7 +167,7 @@
   max-width: 100%;
   max-height: 100%;
   cursor: zoom-in;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+  box-shadow: var(--shadow-2);
 }
 .file-viewer-image.actual-size {
   display: block;
@@ -191,7 +204,7 @@
   margin-right: 2ch;
   padding-right: 1ch;
   text-align: right;
-  color: var(--faint);
+  color: var(--text-3);
   user-select: none;
 }
 .code pre.plain {

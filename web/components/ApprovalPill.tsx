@@ -1,4 +1,7 @@
+import { CheckIcon } from '@phosphor-icons/react/Check'
+import { XIcon } from '@phosphor-icons/react/X'
 import type { Approval } from '../../shared/approval.ts'
+import { Icon } from './Icon.tsx'
 
 /**
  * Approval, set apart from the other badges: a filled pill once the PR is fully approved (or changes are
@@ -10,13 +13,15 @@ export function ApprovalPill({ approval, requested }: { approval: Approval; requ
   if (state === 'approved')
     return (
       <span className="approval approved" title={`Approved${approvers.length ? ` by ${approvers.join(', ')}` : ''}${asked}`}>
-        ✓ Approved
+        <Icon of={CheckIcon} size="xs" />
+        Approved
       </span>
     )
   if (state === 'changes-requested')
     return (
       <span className="approval changes" title={`Changes requested by ${changesRequestedBy.join(', ') || 'a reviewer'}${asked}`}>
-        ✗ Changes requested
+        <Icon of={XIcon} size="xs" />
+        Changes requested
       </span>
     )
   return (
@@ -25,7 +30,10 @@ export function ApprovalPill({ approval, requested }: { approval: Approval; requ
       title={`${approvers.length ? `Approved by ${approvers.join(', ')}, not enough yet` : 'No human approval yet'}${asked}`}
     >
       Needs approval
-      {approvers.length > 0 && <span className="approval-partial"> · ✓ {approvers.length === 1 ? approvers[0] : approvers.length}</span>}
+      {approvers.length > 0 && <span className="approval-partial">
+          {' · '}
+          <Icon of={CheckIcon} size="xs" label="approved by" /> {approvers.length === 1 ? approvers[0] : approvers.length}
+        </span>}
       {approvers.length === 0 && requested.length > 0 && <span className="approval-partial"> · {requested.length} asked</span>}
     </span>
   )

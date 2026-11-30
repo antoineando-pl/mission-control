@@ -13,13 +13,13 @@
 .pr-header h2 {
   margin: 0 0 4px;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--text);
   text-transform: none;
   letter-spacing: 0;
 }
 .pr-header h2 a {
-  color: var(--cyan);
+  color: var(--accent-text);
 }
 .pr-header > .faint {
   white-space: nowrap;
@@ -28,14 +28,14 @@
   margin-left: 6px;
   padding: 0 6px;
   border: 1px solid;
-  border-radius: 10px;
-  font-size: 11px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
 }
 .pr-section {
   margin-top: 18px;
 }
 .pr-section h3 {
-  font-size: 13px;
+  font-size: var(--fs-base);
   margin: 0 0 8px;
   display: inline;
 }
@@ -45,9 +45,9 @@
 /* Summary card: status, what blocks the PR, actions */
 .pr-summary {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r-lg);
   padding: 12px 14px;
-  background: var(--bg-row);
+  background: var(--surface);
 }
 .summary-status,
 .reviewers {
@@ -57,13 +57,13 @@
   gap: 6px;
 }
 .summary-status .badge {
-  font-size: 13px;
+  font-size: var(--fs-base);
   padding: 1px 8px;
 }
 .summary-status .approval {
   font-size: 14px;
   padding: 2px 12px;
-  border-radius: 12px;
+  border-radius: var(--r-pill);
 }
 .reviewers {
   margin-top: 8px;
@@ -77,13 +77,13 @@
 .summary-block {
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid var(--border-soft);
+  border-top: 1px solid var(--divider);
 }
 .summary-block h4 {
   margin: 0 0 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text-2);
 }
 .summary-list {
   list-style: none;
@@ -97,7 +97,7 @@
   padding: 1px 0;
 }
 .summary-list .path {
-  color: var(--branch);
+  color: var(--text-2);
 }
 .failed-check {
   color: var(--text);
@@ -112,7 +112,8 @@ button.link {
   font-weight: normal;
   padding: 0;
   margin-top: 2px;
-  color: var(--cyan);
+  color: var(--accent-text);
+  box-shadow: none;
 }
 button.link:hover {
   background: none;
@@ -140,19 +141,19 @@ button.link:hover {
   color: var(--red);
 }
 .check-pending .check-icon {
-  color: var(--yellow);
+  color: var(--amber);
 }
 .check-success .check-icon {
   color: var(--green);
 }
 .check-skipped,
 .check-neutral {
-  color: var(--faint);
+  color: var(--text-3);
 }
 .pr-thread {
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-row);
+  border-radius: var(--r-lg);
+  background: var(--surface);
   margin-bottom: 10px;
   overflow: hidden;
 }
@@ -164,15 +165,15 @@ button.link:hover {
   gap: 8px;
   align-items: baseline;
   padding: 6px 10px;
-  background: var(--bg);
+  background: var(--surface-subtle);
 }
 .pr-thread-head .path {
-  color: var(--branch);
+  color: var(--text-2);
 }
 .hunk {
   margin: 0;
   padding: 6px 10px;
-  background: var(--bg-code);
+  background: var(--hover);
   overflow-x: auto;
 }
 .hunk .add {
@@ -183,12 +184,12 @@ button.link:hover {
 }
 .pr-comment {
   padding: 8px 10px;
-  border-top: 1px solid var(--border-soft);
+  border-top: 1px solid var(--divider);
 }
 .pr-section > .pr-comment {
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-row);
+  border-radius: var(--r-lg);
+  background: var(--surface);
   margin-bottom: 8px;
 }
 .pr-comment-head {
@@ -205,15 +206,15 @@ button.link:hover {
   overflow-wrap: anywhere;
 }
 .gh-html a {
-  color: var(--cyan);
+  color: var(--accent-text);
 }
 .gh-html img {
   max-width: 100%;
 }
 .gh-html pre,
 .gh-html code {
-  background: var(--bg-code);
-  border-radius: 4px;
+  background: var(--hover);
+  border-radius: var(--r-sm);
 }
 .gh-html code {
   padding: 1px 4px;
@@ -237,7 +238,7 @@ button.link:hover {
   margin: 0;
   padding-left: 10px;
   border-left: 3px solid var(--border);
-  color: var(--muted);
+  color: var(--text-2);
 }
 .gh-html p:first-child {
   margin-top: 0;

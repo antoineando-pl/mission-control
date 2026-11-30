@@ -1,3 +1,6 @@
+import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
+import { ClockIcon } from '@phosphor-icons/react/Clock'
+import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { ClaudeButton } from './Buttons.tsx'
 import type { MouseEvent } from 'react'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
@@ -8,6 +11,7 @@ import { ago, shellQuote } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { draftKey } from '../lib/reviewDraft.ts'
 import { CopyButton } from './CopyButton.tsx'
+import { Icon } from './Icon.tsx'
 
 // The Reviews tab: open PRs asking for your review, as cards, filtered and sorted. A card opens the PR's review
 // view (ReviewDetail); "Claude review" starts a local Claude review in the PR's own empty directory
@@ -44,9 +48,27 @@ export function applyFilters(reviews: ReviewRequest[], f: ReviewFilters): Review
 }
 
 function Ci({ ci }: { ci: ReviewRequest['ci'] }) {
-  if (ci === 'SUCCESS') return <span className="badge good">CI ✓</span>
-  if (ci === 'FAILURE' || ci === 'ERROR') return <span className="badge bad">CI ✗</span>
-  if (ci === 'PENDING' || ci === 'EXPECTED') return <span className="badge warn">CI …</span>
+  if (ci === 'SUCCESS')
+    return (
+      <span className="badge good" title="CI passed">
+        <Icon of={CheckCircleIcon} size="xs" label="CI passed" />
+        CI
+      </span>
+    )
+  if (ci === 'FAILURE' || ci === 'ERROR')
+    return (
+      <span className="badge bad" title="CI failed">
+        <Icon of={XCircleIcon} size="xs" label="CI failed" />
+        CI
+      </span>
+    )
+  if (ci === 'PENDING' || ci === 'EXPECTED')
+    return (
+      <span className="badge warn" title="CI running">
+        <Icon of={ClockIcon} size="xs" label="CI running" />
+        CI
+      </span>
+    )
   return null
 }
 

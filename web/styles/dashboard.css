@@ -21,15 +21,15 @@
   align-items: start;
   padding: 10px 12px;
   border-left: 4px solid transparent;
-  border-bottom: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--divider);
   cursor: default;
 }
 .row:hover {
-  background: var(--bg-hover);
+  background: var(--hover);
 }
 /* "Needs me" colour on the left edge. Two classes, so it also wins over the sidebar's own .side-row border */
 .attn.attn-idle-unseen {
-  border-left-color: var(--green);
+  border-left-color: var(--accent);
 }
 .attn.attn-ci-failed,
 .attn.attn-conflicts,
@@ -37,13 +37,13 @@
   border-left-color: var(--red);
 }
 .attn.attn-new-threads {
-  border-left-color: var(--orange);
+  border-left-color: var(--amber-solid);
 }
 .attn.attn-ready {
-  border-left-color: var(--cyan);
+  border-left-color: var(--green-solid);
 }
 .attn.attn-cleanup {
-  border-left-color: var(--faint);
+  border-left-color: var(--border-hover);
 }
 
 /* Card layout: same row markup, one card per worktree; the attention colour stays on the left border */
@@ -58,19 +58,20 @@
   grid-template-rows: auto auto auto 1fr;
   row-gap: 10px;
   padding: 12px 14px;
-  background: var(--bg-row);
+  background: var(--surface);
   border-top: 1px solid var(--border);
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   border-left-width: 4px;
-  border-radius: 8px;
+  border-radius: var(--r-lg);
+  transition: box-shadow var(--dur-fast) var(--ease-out);
 }
 .cards .row:not(.attn) {
   border-left-color: var(--border);
 }
 .cards .row:hover {
-  background: var(--bg-row);
-  box-shadow: 0 2px 6px rgb(31 35 40 / 0.08);
+  background: var(--surface);
+  box-shadow: var(--shadow-hover);
 }
 .cards .row > :not(.dot) {
   grid-column: 2;
@@ -89,28 +90,40 @@
   justify-content: flex-start;
   flex-wrap: wrap;
   padding-top: 8px;
-  border-top: 1px solid var(--border-soft);
+  border-top: 1px solid var(--divider);
 }
 .cards .col-links:empty {
   display: none;
 }
 
+/* Claude's state in a worktree (StatusDot): told apart by shape, colour only backs it up */
 .dot {
-  font-size: 14px;
-  line-height: 18px;
+  display: flex;
+  align-items: center;
+  height: 18px;
+}
+/* The list's first track is narrower than the glyph once the row's padding is taken: it overflows to the right,
+   into the column gap, as the text glyph it replaces did */
+.dot svg {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
 .dot-busy {
-  color: var(--yellow);
+  color: var(--accent);
+}
+.dot-busy .arc {
+  transform-origin: 8px 8px;
+  animation: spin var(--spin-live) linear infinite;
 }
 .dot-idle {
-  color: var(--green);
+  color: var(--text-3);
 }
 .dot-unseen {
-  color: var(--green);
-  text-shadow: 0 0 4px rgb(26 127 55 / 0.45);
+  color: var(--accent);
 }
 .dot-none {
-  color: var(--faint);
+  color: var(--text-3);
 }
 
 .col-name,
@@ -119,7 +132,7 @@
   min-width: 0;
 }
 .wt-name {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -131,32 +144,32 @@
   min-width: 0;
 }
 .branch {
-  color: var(--branch);
+  color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .git-dirty {
-  color: var(--orange);
+  color: var(--amber);
 }
 .git-ahead {
-  color: var(--cyan);
+  color: var(--accent-text);
 }
 .git-behind {
   color: var(--red);
-  opacity: 0.8;
 }
 
 .reason {
   font-weight: normal;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   padding: 0 5px;
-  border-radius: 4px;
-  background: var(--bg-soft);
-  color: var(--muted);
+  border-radius: var(--r-sm);
+  background: var(--hover);
+  color: var(--text-2);
 }
 .reason-idle-unseen {
-  color: var(--green);
+  color: var(--accent-text);
+  background: var(--accent-subtle);
 }
 
 .session + .session {
@@ -168,21 +181,22 @@
   align-items: baseline;
   min-width: 0;
 }
+/* Busy (or any state but idle) reads as working, in the accent; idle is quiet */
 .state {
-  font-size: 11px;
-  color: var(--yellow);
+  font-size: var(--fs-xs);
+  color: var(--accent-text);
 }
 .state-idle {
-  color: var(--green);
+  color: var(--text-3);
 }
 .session-title {
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .session-context {
-  color: var(--muted);
+  color: var(--text-2);
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -196,35 +210,47 @@
   align-items: baseline;
 }
 .pr-link {
-  color: var(--cyan);
+  color: var(--accent-text);
 }
-/* Tinted with their own colour instead of outlined: quieter, still colour-coded */
+.pr-link.muted {
+  color: var(--text-2);
+}
+/* Tinted with their tone's subtle colour instead of outlined: quieter, still colour-coded, and each has an icon
+   or a word so the tone is never the only cue */
 .badge {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   padding: 0 6px;
-  border-radius: 4px;
-  color: var(--muted);
-  background: color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  background: var(--hover);
   white-space: nowrap;
+}
+.badge > .ic,
+.approval > .ic {
+  margin-right: 3px;
 }
 .badge.good {
   color: var(--green);
+  background: var(--green-subtle);
 }
 .badge.bad {
   color: var(--red);
+  background: var(--red-subtle);
 }
 .badge.warn {
-  color: var(--orange);
+  color: var(--amber);
+  background: var(--amber-subtle);
 }
 .badge.muted {
-  color: var(--muted);
+  color: var(--text-2);
 }
 .badge.faint {
-  color: var(--faint);
+  color: var(--text-3);
 }
+/* Merged / closed: neutral grey (violet only ever means reviews) */
 .badge.closed {
-  color: var(--purple);
+  color: var(--text-2);
 }
 .badge.strong {
   box-shadow: inset 0 0 0 1px currentColor;
@@ -238,10 +264,13 @@
   white-space: nowrap;
 }
 .col-links a {
-  color: var(--purple);
+  color: var(--text-2);
+}
+.col-links a:hover {
+  color: var(--text);
 }
 .copy {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   padding: 0 6px;
 }
 
@@ -250,7 +279,7 @@
   gap: 14px;
   align-items: baseline;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--divider);
 }
 .orphan-title {
   min-width: 240px;
@@ -264,37 +293,49 @@
   margin-top: 24px;
   display: flex;
   gap: 18px;
-  color: var(--faint);
-  font-size: 12px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.freshness .ic {
+  margin-left: 3px;
 }
 
 /* Clickable rows (app mode) */
 .clickable {
   cursor: pointer;
 }
+.row,
+.simple li {
+  transition: background-color var(--dur-instant) var(--ease-out);
+}
+/* Rows are clicked with the mouse (li + onClick, not focusable yet); if one gets focus, the ring sits inside it */
+.row:focus-visible,
+.simple li:focus-visible {
+  outline-offset: -2px;
+}
 
 /* Approval: the migration's bottleneck, so it reads apart from the prerequisite badges after it. Filled once
    decided (fully approved, or changes requested); outlined while it still needs approval. */
 .approval {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
   padding: 0 8px;
-  border-radius: 10px;
+  border-radius: var(--r-pill);
   white-space: nowrap;
   border: 1px solid transparent;
 }
 .approval.approved {
-  background: var(--green);
-  color: #fff;
+  background: var(--green-solid);
+  color: var(--text-on-solid);
 }
 .approval.changes {
   background: var(--red);
-  color: #fff;
+  color: var(--text-on-solid);
 }
 .approval.pending {
-  color: var(--yellow);
-  background: #fff8e1;
-  border: 1px dashed #d4a72c;
+  color: var(--amber);
+  background: var(--amber-subtle);
+  border: 1px dashed var(--amber-solid);
 }
 .approval-partial {
   font-weight: normal;
@@ -304,6 +345,6 @@
 .badge-sep {
   align-self: stretch;
   width: 1px;
-  margin: 2px 2px;
+  margin: var(--sp-0-5);
   background: var(--border);
 }

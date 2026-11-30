@@ -45,6 +45,9 @@ async function launch(launchEnv = env): Promise<{ app: ElectronApplication; page
   page.on('pageerror', (e) => logs.push(`[ui error] ${e.message}`))
   // No setViewportSize: its emulation desynchronizes the WebGL canvas from the real window's pixel ratio
   page.on('dialog', (d) => void d.accept()) // "Kill …?" confirmations
+  // Reduced motion turns transitions off (base.css): a window in the background doesn't advance them, so
+  // screenshots would catch a toggle or a selected row half-way
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   // The tab and the open review are remembered (localStorage): a run that stopped on the Reviews tab, or inside a
   // review, would leave it there
   await page.evaluate(() => localStorage.removeItem('mc.openReview'))
@@ -142,7 +145,7 @@ try {
   await page.locator('.view-tabs button', { hasText: 'PR #' }).click()
   await page.waitForSelector('.pr-summary', { timeout: 500 })
   if (await page.locator('.pr-view', { hasText: /^Loading #/ }).count()) throw new Error('PR tab loading again')
-  await page.getByRole('button', { name: '×' }).click()
+  await page.getByRole('button', { name: 'Close panel' }).click()
 
   step('card layout: cards on the dashboard, the sidebar list once a worktree is open')
   await page.getByRole('group', { name: 'Layout' }).getByRole('button', { name: 'cards' }).click()
@@ -150,7 +153,7 @@ try {
   await page.screenshot({ path: join(shots, 'mc-3c-cards.png') })
   await page.locator('ul.rows.cards li', { hasText: WORKTREE }).first().locator('.col-name').click()
   await page.waitForSelector('.side-row.selected')
-  await page.getByRole('button', { name: '×' }).click()
+  await page.getByRole('button', { name: 'Close panel' }).click()
   await page.waitForSelector('ul.rows.cards li') // the chosen layout comes back after closing
   await page.getByRole('group', { name: 'Layout' }).getByRole('button', { name: 'list' }).click()
 
@@ -210,7 +213,7 @@ try {
     await page.locator('.review-tabs button', { hasText: /^Overview/ }).click()
     await page.locator('.review-tabs button', { hasText: /^Files/ }).click()
     await page.waitForSelector('.diff-main, .diff-view > p.faint', { timeout: 500 })
-    await page.getByRole('button', { name: '← reviews' }).click()
+    await page.getByRole('button', { name: 'Back to reviews' }).click()
     await page.locator('.review-card .review-actions button', { hasText: /^Open$/ }).first().click()
     await page.waitForSelector('.review-detail .review-tabs', { timeout: 500 })
     step('diff and PR shown from the cache when coming back')
@@ -221,7 +224,8 @@ try {
     // The isolated daemon runs no review: the tab offers to start one (not clicked: it would review a real PR)
     await page.locator('.review-tabs button', { hasText: /^Claude/ }).click()
     await page.getByRole('button', { name: 'start Claude review' }).waitFor({ timeout: 10_000 })
-    await page.getByRole('button', { name: '← reviews' }).click()
+    await page.screenshot({ path: join(shots, 'mc-3j-review-claude.png') })
+    await page.getByRole('button', { name: 'Back to reviews' }).click()
     await page.waitForSelector('.review-card')
   }
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'worktrees' }).click()
@@ -244,7 +248,7 @@ try {
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo })
   execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo })
   ;({ app, page } = await launch({ ...env, MC_REPO_PATH: repo }))
-  await page.getByRole('button', { name: '+ worktree' }).click()
+  await page.getByRole('button', { name: 'New worktree' }).click()
   await page.getByLabel('Branch').fill('me/fro-1-smoke')
   if ((await page.getByLabel('Folder').inputValue()) !== 'repo.fro-1-smoke') throw new Error('folder not suggested from branch')
   await page.getByLabel(/Run setup/).uncheck() // `wt setup` is a jeancaisse alias

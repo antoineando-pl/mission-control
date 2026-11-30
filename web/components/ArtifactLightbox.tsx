@@ -1,7 +1,9 @@
+import { XIcon } from '@phosphor-icons/react/X'
 import Lightbox from 'yet-another-react-lightbox'
 import 'yet-another-react-lightbox/styles.css'
 import type { ArtifactFile } from '../../shared/types.ts'
 import { FileViewer } from './FileViewer.tsx'
+import { Icon } from './Icon.tsx'
 
 declare module 'yet-another-react-lightbox' {
   interface SlideTypes {
@@ -44,7 +46,7 @@ export function ArtifactLightbox({
       close={onClose}
       slides={files.map((f) => ({ type: 'artifact' as const, path: f.path }))}
       on={{ view: ({ index: i }) => onIndex(i) }}
-      // Our own header has the buttons (and ×); text in the viewer must be selectable, not dragged to the next file
+      // Our own header has the buttons (and Close); text in the viewer must be selectable, not dragged to the next file
       toolbar={{ buttons: [] }}
       carousel={{ finite: true, preload: 1 }}
       controller={{ closeOnBackdropClick: true, disableSwipeNavigation: true }}
@@ -85,8 +87,8 @@ export function ArtifactLightbox({
                     <button type="button" onClick={() => onOpenInEditor(file)} title="Open the worktree in your editor with this file (MC_EDITOR)">
                       Open in editor
                     </button>
-                    <button type="button" onClick={onClose} title="Close (Esc)" aria-label="Close">
-                      ×
+                    <button type="button" className="icon-button" onClick={onClose} title="Close (Esc)" aria-label="Close">
+                      <Icon of={XIcon} />
                     </button>
                   </>
                 }

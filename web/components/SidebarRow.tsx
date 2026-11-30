@@ -1,7 +1,12 @@
+import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
+import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
+import { WarningIcon } from '@phosphor-icons/react/Warning'
+import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { capitalize } from '../lib/format.ts'
 import { hasFailedCi, isReady, type Reason } from '../../shared/attention.ts'
 import type { WorktreeRow } from '../../shared/types.ts'
 import type { MouseEvent } from 'react'
+import { Icon } from './Icon.tsx'
 import { StatusDot } from './StatusDot.tsx'
 
 /** Compact row shown next to an open terminal: status, name, branch and the PR signals that matter. */
@@ -28,7 +33,7 @@ export function SidebarRow({
           {worktree.name}
           {terminals.some((t) => !t.exited) && (
             <span className="side-term" title="Has Mission Control terminals">
-              ▣
+              <Icon of={TerminalWindowIcon} size="xs" label="Has Mission Control terminals" />
             </span>
           )}
         </div>
@@ -36,9 +41,14 @@ export function SidebarRow({
           <span className="branch">{worktree.branch ?? '(detached)'}</span>
           {pr && (
             <span className="side-pr">
-              {hasFailedCi(pr) && <span className="bad">✗</span>}
-              {pr.mergeStateStatus === 'DIRTY' && <span className="bad">⚠</span>}
-              {pr.unresolvedThreads > 0 && <span className="warn-text">💬{pr.unresolvedThreads}</span>}
+              {hasFailedCi(pr) && <Icon of={XCircleIcon} className="bad" label="CI failed" />}
+              {pr.mergeStateStatus === 'DIRTY' && <Icon of={WarningIcon} className="bad" label="Conflicts" />}
+              {pr.unresolvedThreads > 0 && (
+                <span className="warn-text with-icon" title={`${pr.unresolvedThreads} unresolved thread(s)`}>
+                  <Icon of={ChatCircleIcon} label="Unresolved threads:" />
+                  {pr.unresolvedThreads}
+                </span>
+              )}
               {isReady(pr) && <span className="good-text">Ready</span>}
             </span>
           )}

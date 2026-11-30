@@ -1,6 +1,8 @@
+import { PlusIcon } from '@phosphor-icons/react/Plus'
 import type { SortMode } from '../../shared/attention.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { RefreshButton } from './Buttons.tsx'
+import { Icon } from './Icon.tsx'
 
 /** Dashboard layout. An open worktree always shows the compact sidebar list, whatever this is. */
 export type Layout = 'list' | 'cards'
@@ -28,7 +30,7 @@ function Toggle<T extends string>({ label, value, options, onChange }: { label: 
   return (
     <div className="toggle" role="group" aria-label={label}>
       {options.map(([v, text]) => (
-        <button key={v} type="button" className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
+        <button key={v} type="button" className={`opt-${v} ${value === v ? 'on' : ''}`} aria-pressed={value === v} onClick={() => onChange(v)}>
           {text}
         </button>
       ))}
@@ -74,7 +76,8 @@ export function AppHeader({
       <div className="spacer" />
       {hasTerminals && (
         <button type="button" onClick={onNewWorktree} title="Create a worktree with Worktrunk">
-          + Worktree
+          <Icon of={PlusIcon} />
+          New worktree
         </button>
       )}
       {controls && (

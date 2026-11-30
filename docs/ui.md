@@ -2,7 +2,63 @@
 
 Layout and behaviour of the screens.
 
-## Look (v14)
+## Look (v17)
+
+The approved retheme mockup's look (`tmp/artifacts/Retheme direction 2nd round/`), brought into the existing
+layouts with no layout or behaviour change; the persistent sidebar, stage groups and change tracking come later.
+
+- **Tokens** (`web/styles/base.css`, the mockup's `:root`): semantic colours (surfaces `--surface`,
+  `--surface-sidebar` (also the dashboard's canvas), `--surface-subtle`, `--hover`, `--press`, `--selected`;
+  text `--text` / `-2` / `-3` / `--text-disabled`; borders `--border`, `--border-strong`, `--divider`), status
+  green / amber / red (a text tone, a `-solid` for fills and graphics, a `-subtle` tint), and scales: spacing
+  `--sp-*` (4-based), radius `--r-sm/md/lg/xl/pill`, elevation `--shadow-1/2/3`, type `--fs-xs…lg` and weights,
+  motion `--dur-*` + `--ease-out`, icon sizes `--icon-xs…lg`, the focus ring. **No raw colour outside the token
+  block**: the area stylesheets only use `var(--…)`. Exceptions: TerminalView's ANSI palette (One Dark's terminal
+  colours, not UI colours), Shiki's syntax colours, and GitHub label colours (data, set inline as the label's
+  border). Every text pair is at 4.5:1 or more (lowest: `--text-3` on `--selected` 4.66).
+- **One blue accent** (`--accent`, `--accent-text` for text): primary buttons, links, PR numbers, the selected
+  row and tab, the focus ring, "your turn" (a finished, unseen Claude session: its dot and the row's "needs me"
+  edge). The purple app name, the indigo branches and the purple Linear links are neutral now (branches stay
+  monospace, in `--text-3`); "ready" is green, like its badge.
+- **Review violet** (`--review*`), only as accents where reviews are: the review view's PR number and active tab
+  underline, and the "Reviews" option of the header toggle when chosen. Never a large surface.
+- **Merged / closed PRs are neutral grey** (with a merge or PR icon): violet only ever means "review".
+- **Claude orange** (`--claude*`) only on what Claude does: the spark of `ClaudeButton` and its hover / press tint.
+- **Buttons** are the mockup's: white, 1 px `--border-strong`, a hairline shadow; primary blue, merge and approve
+  green, danger red text (red tint on hover), Claude buttons with the spark. Disabled ones are greyed (solid ones
+  fade). Badges are tinted with their tone's `-subtle` token and always carry an icon or a word.
+- **Claude's state** (`StatusDot`) is told by shape: a turning arc while working (accent), a filled dot when it
+  finished since you looked (accent), a ring when idle, a small dot without a session. "Busy" reads in the accent,
+  "Idle" in grey.
+- **Framed terminal**: on a worktree's Claude tab and in the review view's Claude tab, the terminal toolbar (terminal
+  tabs, New Claude, New shell, Kill; in a review: its state and Kill) is dark too, and toolbar + terminal sit in one
+  rounded frame (`.term-frame`, 1 px near-black border) inset 12 px in the white panel, so the page goes from light
+  to dark once, at a clean edge, instead of twice in the middle of the panel. The selected terminal tab is the
+  terminal's own colour. Terminal background **`#1b1e24`** (`--term-bg`, was `#15171c`): a slightly lifted dark
+  that makes a smaller jump next to white and keeps 11.9:1 for text. TerminalView reads `--term-bg` and
+  `--term-text` from the CSS when it creates the terminal, so frame and xterm can't drift apart. It stays a dark
+  theme: Claude Code's own dark colours keep working.
+- **Icons**: Phosphor, regular weight, through `components/Icon.tsx` (`<Icon of={XIcon} size="xs" />`), imported
+  one per module (`@phosphor-icons/react/X`). They replace the text glyphs used as icons (▣ ✗ ⚠ ± 💬 ↗ ↑ ↓ ✓ × ← →
+  ⟳ and the 💬 emoji); Claude's spark stays the app's own `ClaudeIcon`. Next to a word that says the same, an icon is
+  decorative (`aria-hidden`); when it carries the meaning alone (the CI cross next to "CI", the sidebar's CI /
+  conflict / thread marks), it gets a label (`role="img"`, a `<title>`), so status is never colour or shape only.
+  Words were added where the glyph was the meaning and there is room ("CI passed", "CI 2 failing").
+  `@phosphor-icons/react` (MIT) rather than inlined paths: it works with React 19 and the strict CSP (plain inline
+  SVG, no fonts or network), and per-icon imports keep the bundle to the ~25 icons used (+45 kB minified). The root
+  import isn't used: its type declarations don't resolve under `NodeNext`.
+- **Focus rings**: one `:focus-visible` ring (2 px `--focus-ring`, offset 2 px) on buttons, links, toggles, tabs,
+  inputs (inputs and text areas show it on any focus), and inset on rows if they get focus. The rows (dashboard,
+  sidebar, review cards) are still `li` with `onClick`, not focusable: a keyboard gap left for later.
+- **Motion**: short hover / press transitions (`--dur-instant` 80 ms), tab underline and colour (`--dur-fast`), the
+  working arc (`--spin-live` 1.6 s). `prefers-reduced-motion: reduce` turns every animation and transition off (the
+  smoke test runs that way, so screenshots never catch a half-finished transition).
+
+### Look (v14)
+
+**Superseded (v17)** where it conflicts: the grey canvas and soft-filled buttons became the mockup's white outlined
+buttons and tokens; `color-mix` badge tints became the `-subtle` tokens; `--terminal-bg` (`#15171c`) became
+`--term-bg` (`#1b1e24`). Still true: light theme, monospace only for code-like text, Shiki's `github-light`.
 
 Light theme, for readability over long sessions; the dark One Dark look (v1–v13) is superseded. Tokens in
 `web/styles/base.css`: a grey canvas, white surfaces (cards, PR tab, diffs, dialogs), soft-filled buttons and
@@ -19,11 +75,11 @@ v15 on top of it:
   (address all issues, Claude review / open Claude review, start Claude review, new Claude, continue last
   conversation) is a secondary button with Claude's spark, so it reads apart from plain actions. Reading Claude's
   findings isn't an action of Claude's: a plain button.
-- **Refresh is an icon** (`RefreshButton`), spinning while the PR views refetch.
+- **Refresh is an icon** (`RefreshButton`), spinning while the PR views refetch (Phosphor's arrow since v17).
 - **"Add to merge queue" is green**: the final, positive step (faded while blocked).
 - **Page title**: an h1 "Worktrees" or "Reviews" under the header (not in a review's view, whose title is the PR's);
   the app name in the header is no longer the h1.
-- **"Needs me" edge** 4 px wide, and shown in the sidebar too (`.attn.attn-*`, two classes so it wins over
+- **"Needs me" edge** 4 px wide (colours: see v17, "your turn" is the accent and "ready" green), and shown in the sidebar too (`.attn.attn-*`, two classes so it wins over
   `.side-row`'s own border); before, the sidebar's border hid it.
 - **The worktree's PR tab takes the panel's full width** (no 1100 px cap).
 
@@ -39,9 +95,9 @@ v15 on top of it:
   name, branch, git state, sessions with up to four lines of recap, PR badges, links) in a responsive grid, the top
   reason colouring the left border, for reading many worktrees at a glance. Opening a worktree always shows the
   compact sidebar list next to the panel; closing it returns to the chosen layout.
-- Clicking a row or card opens the worktree; there is no "open" or "wt switch" button (v7). A live-terminal count (▣ N)
-  stays as a marker; the branch is copied from the right-click menu.
-- The header (counts, sort, layout, "+ worktree", refresh) stays at the top while the dashboard scrolls (v7).
+- Clicking a row or card opens the worktree; there is no "open" or "wt switch" button (v7). A live-terminal count (a terminal icon
+  and N, v17) stays as a marker; the branch is copied from the right-click menu.
+- The header (counts, sort, layout, "New worktree", refresh) stays at the top while the dashboard scrolls (v7).
 - Below: open PRs without a worktree, sessions outside the repo, other terminals.
 - Right-click an open PR without a worktree (v7): "Create worktree…" checks its branch out in a new worktree
   ([actions.md](actions.md)), plus open on GitHub, copy branch, copy URL. A native menu like the worktree rows', so

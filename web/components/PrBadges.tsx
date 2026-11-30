@@ -1,8 +1,16 @@
+import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
+import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
+import { CheckIcon } from '@phosphor-icons/react/Check'
+import { ClockIcon } from '@phosphor-icons/react/Clock'
+import { GitMergeIcon } from '@phosphor-icons/react/GitMerge'
+import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
+import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { capitalize } from '../lib/format.ts'
 import { hasFailedCi, isReady } from '../../shared/attention.ts'
 import { approvalOf } from '../../shared/approval.ts'
 import type { PullRequest } from '../../shared/types.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
+import { Icon } from './Icon.tsx'
 
 function Ci({ pr }: { pr: PullRequest }) {
   if (hasFailedCi(pr)) {
@@ -18,12 +26,25 @@ function Ci({ pr }: { pr: PullRequest }) {
         rel="noreferrer"
         title={names ? `Failing:\n${names}` : 'Failing checks (open the checks tab)'}
       >
-        CI ✗{count > 1 ? ` ${count}` : ''}
+        <Icon of={XCircleIcon} size="xs" label="CI failed" />
+        CI{count > 1 ? ` ${count}` : ''}
       </a>
     )
   }
-  if (pr.ci === 'SUCCESS') return <span className="badge good">CI ✓</span>
-  if (pr.ci === 'PENDING' || pr.ci === 'EXPECTED') return <span className="badge warn">CI …</span>
+  if (pr.ci === 'SUCCESS')
+    return (
+      <span className="badge good" title="CI passed">
+        <Icon of={CheckCircleIcon} size="xs" label="CI passed" />
+        CI
+      </span>
+    )
+  if (pr.ci === 'PENDING' || pr.ci === 'EXPECTED')
+    return (
+      <span className="badge warn" title="CI running">
+        <Icon of={ClockIcon} size="xs" label="CI running" />
+        CI
+      </span>
+    )
   return null
 }
 
@@ -50,7 +71,8 @@ export function PrBadges({ pr, newThreads }: { pr: PullRequest; newThreads: bool
       <Ci pr={pr} />
       {pr.botApprovals.length > 0 && (
         <span className="badge faint" title={`Bot approvals: ${pr.botApprovals.join(', ')}`}>
-          Bot ✓
+          <Icon of={CheckIcon} size="xs" />
+          Bot
         </span>
       )}
       {pr.unresolvedThreads > 0 && (
@@ -61,7 +83,8 @@ export function PrBadges({ pr, newThreads }: { pr: PullRequest; newThreads: bool
           rel="noreferrer"
           title={`${pr.unresolvedThreads} unresolved review thread(s)${newThreads ? ', new since you last looked' : ''}`}
         >
-          💬 {pr.unresolvedThreads}
+          <Icon of={ChatCircleIcon} size="xs" label="Unresolved threads:" />
+          {pr.unresolvedThreads}
         </a>
       )}
       <Merge pr={pr} />
@@ -76,6 +99,7 @@ export function ClosedPr({ pr }: { pr: PullRequest }) {
         #{pr.number}
       </a>
       <span className="badge closed" title="No open PR for this branch: the worktree can probably be removed">
+        <Icon of={pr.state === 'MERGED' ? GitMergeIcon : GitPullRequestIcon} size="xs" />
         {capitalize(pr.state.toLowerCase())} → cleanup
       </span>
     </div>

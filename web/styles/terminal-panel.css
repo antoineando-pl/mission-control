@@ -4,7 +4,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--bg-row);
+  background: var(--surface);
 }
 
 /* Panel header: worktree name + view tabs */
@@ -16,7 +16,7 @@
   border-bottom: 1px solid var(--border);
 }
 .terminal-name {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   margin-right: 6px;
 }
 .panel-header .terminal-name {
@@ -27,15 +27,22 @@
 }
 .view-tabs {
   display: flex;
-  gap: 2px;
+  gap: var(--sp-0-5);
 }
 .view-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   border: none;
   border-bottom: 2px solid transparent;
   border-radius: 0;
+  box-shadow: none;
   padding: 10px 14px 8px;
-  color: var(--muted);
+  color: var(--text-2);
   background: transparent;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
 .view-tabs button:hover {
   background: transparent;
@@ -43,44 +50,136 @@
 }
 .view-tabs button.on {
   color: var(--text);
-  border-bottom-color: var(--purple);
+  border-bottom-color: var(--accent);
+}
+.view-tabs button:focus-visible {
+  outline-offset: -2px;
 }
 
-/* Claude tab: terminal tabs, the terminal, or the empty state */
-.terminal-tabs {
+/* Claude tab: one dark frame, inset in the light panel, holding the terminal toolbar and the terminal (or the
+   empty state), so the page goes from light to dark only once, at the frame's edge */
+.claude-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: var(--sp-3);
+}
+.term-frame {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--term-frame);
+  border-radius: var(--r-lg);
+  background: var(--term-bg);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+  color: var(--term-text);
+}
+/* Terminal tabs, + Claude / + shell, kill */
+.term-bar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--border);
+  gap: var(--sp-0-5);
+  min-height: 38px;
+  padding: var(--sp-1) 6px;
+  background: var(--term-chrome);
+  border-bottom: 1px solid var(--term-border);
+  color: var(--term-dim);
+  font-size: var(--fs-sm);
 }
-.tab {
+.term-bar .sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: var(--term-border);
+}
+/* Every button of the bar: flat on the dark chrome */
+.term-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: 5px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--term-dim);
+  font-size: var(--fs-sm);
+}
+.term-bar button > .ic {
+  color: inherit;
+  margin: 0;
+}
+.term-bar button:hover {
+  background: var(--term-hover);
+  border-color: transparent;
+  color: var(--term-text);
+}
+.term-bar button:active {
+  background: var(--term-border);
+}
+.term-bar button:focus-visible {
+  outline-color: var(--term-focus);
+  outline-offset: 1px;
+}
+.term-bar button:disabled,
+.term-bar button:disabled:hover {
+  background: transparent;
+  color: var(--term-dim);
+  opacity: 0.5;
+}
+.term-bar button.danger:hover {
+  color: var(--term-danger);
+  background: var(--term-danger-subtle);
+}
+.term-bar button.danger > .ic {
+  color: inherit;
+}
+/* A terminal's tab; the selected one is the terminal's own colour, so it reads as part of it */
+.term-bar .tab {
   max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  padding: 0 10px;
 }
-.tab.on {
-  color: var(--text);
-  background: var(--bg-selected);
+.term-bar .tab.on {
+  color: var(--term-text);
+  background: var(--term-bg);
+  box-shadow: inset 0 0 0 1px var(--term-border);
 }
 .tab.exited {
   text-decoration: line-through;
+}
+/* The bar's status text (the review's Claude tab: "Claude working") */
+.term-status {
+  padding: 0 var(--sp-2);
+  color: var(--term-text);
+}
+.term-status.ended {
+  color: var(--term-dim);
 }
 /* Terminals stay dark inside the light app (Claude Code's dark theme) */
 .terminal-view {
   flex: 1;
   min-height: 0;
-  padding: 6px 0 0 8px;
-  background: var(--terminal-bg);
+  padding: 6px 0 0 var(--sp-2);
+  background: var(--term-bg);
 }
 .terminal-empty {
-  padding: 40px;
-  color: var(--text);
-  max-width: 720px;
+  padding: var(--sp-8) 40px;
+  color: var(--term-text);
+  max-width: 760px;
+}
+.terminal-empty .muted {
+  color: var(--term-dim);
 }
 .terminal-empty-actions {
   display: flex;
-  gap: 8px;
-  margin-top: 16px;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
 }

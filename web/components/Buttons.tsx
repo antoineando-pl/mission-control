@@ -1,4 +1,6 @@
+import { ArrowClockwiseIcon } from '@phosphor-icons/react/ArrowClockwise'
 import type { ButtonHTMLAttributes } from 'react'
+import { Icon } from './Icon.tsx'
 
 // Buttons with a meaning of their own: the icon-only refresh, and the "AI" variant for any action Claude
 // performs (address all issues, Claude review, start Claude…), so those read apart from plain actions.
@@ -14,15 +16,6 @@ export function ClaudeIcon() {
         const a = (i * Math.PI) / 4 + Math.PI / 8
         return <line key={i} x1={0} y1={0} x2={Math.cos(a) * r} y2={Math.sin(a) * r} />
       })}
-    </svg>
-  )
-}
-
-function RefreshIcon() {
-  return (
-    <svg className="icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <path d="M13.25 8a5.25 5.25 0 1 1-1.54-3.71" />
-      <path d="M13.25 2.25v3h-3" />
     </svg>
   )
 }
@@ -47,7 +40,7 @@ export function RefreshButton({ loading = false, title = 'Refresh', className, .
       aria-label="Refresh"
       {...props}
     >
-      <RefreshIcon />
+      <Icon of={ArrowClockwiseIcon} />
     </button>
   )
 }

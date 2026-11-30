@@ -1,3 +1,11 @@
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
+import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
+import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
+import { CheckIcon } from '@phosphor-icons/react/Check'
+import { ClockIcon } from '@phosphor-icons/react/Clock'
+import { WarningIcon } from '@phosphor-icons/react/Warning'
+import { XCircleIcon } from '@phosphor-icons/react/XCircle'
+import { XIcon } from '@phosphor-icons/react/X'
 import { ClaudeButton } from './Buttons.tsx'
 import { useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
@@ -7,6 +15,7 @@ import type { PrConflicts, PrDetail } from '../../shared/types.ts'
 import { ago, capitalize, errorMessage } from '../lib/format.ts'
 import type { ClaudeTarget } from '../lib/selection.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
+import { Icon } from './Icon.tsx'
 
 /** Conflicting files of the PR head, fetched by the PR tab when GitHub reports conflicts */
 export interface ConflictState {
@@ -87,7 +96,16 @@ export function PrSummary({
   const fixBlocked = !claude && claudeElsewhere
 
   const ciTone = pr.ci === 'SUCCESS' ? 'good' : failing.length || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? 'bad' : 'warn'
-  const ciText = failing.length ? `✗ ${failing.length} failing` : pr.ci === 'SUCCESS' ? '✓' : pending ? `… ${pending} pending` : '…'
+  const ciText = failing.length
+    ? `${failing.length} failing`
+    : pr.ci === 'SUCCESS'
+      ? 'passed'
+      : pending
+        ? `${pending} pending`
+        : pr.ci === 'PENDING' || pr.ci === 'EXPECTED'
+          ? 'running'
+          : '…'
+  const ciIcon = ciTone === 'good' ? CheckCircleIcon : ciTone === 'bad' ? XCircleIcon : ClockIcon
 
   return (
     <section className="pr-section pr-summary">
@@ -97,11 +115,22 @@ export function PrSummary({
         {open && <span className="badge-sep" />}
         {!open && <span className="badge closed">{capitalize(pr.state.toLowerCase())}</span>}
         {pr.isDraft && <span className="badge faint">Draft</span>}
-        <span className={`badge ${ciTone}`}>CI {ciText}</span>
+        <span className={`badge ${ciTone}`}>
+          <Icon of={ciIcon} size="xs" />
+          CI {ciText}
+        </span>
         {issues.conflicts && (
-          <span className="badge bad">⚠ {conflictData ? `${conflictData.files.length} conflicting` : 'Conflicts'}</span>
+          <span className="badge bad">
+            <Icon of={WarningIcon} size="xs" />
+            {conflictData ? `${conflictData.files.length} conflicting` : 'Conflicts'}
+          </span>
         )}
-        {issues.unresolvedThreads > 0 && <span className="badge warn">💬 {issues.unresolvedThreads} unresolved</span>}
+        {issues.unresolvedThreads > 0 && (
+          <span className="badge warn">
+            <Icon of={ChatCircleIcon} size="xs" />
+            {issues.unresolvedThreads} unresolved
+          </span>
+        )}
         {entry && (
           <span className="badge good strong" title={entry.enqueuedAt ? `queued ${new Date(entry.enqueuedAt).toLocaleString()}` : undefined}>
             In queue{entry.position ? ` #${entry.position}` : ''} · {entry.state.toLowerCase().replace('_', ' ')}
@@ -144,12 +173,17 @@ export function PrSummary({
       <div className="reviewers">
         {humans.map((r) => (
           <span key={r.author} className={`badge ${reviewTone(r.state)}`}>
-            {r.state === 'APPROVED' ? '✓' : r.state === 'CHANGES_REQUESTED' ? '✗' : '💬'} {r.author}
+            <Icon
+              of={r.state === 'APPROVED' ? CheckIcon : r.state === 'CHANGES_REQUESTED' ? XIcon : ChatCircleIcon}
+              size="xs"
+              label={r.state === 'APPROVED' ? 'approved:' : r.state === 'CHANGES_REQUESTED' ? 'changes requested:' : 'commented:'}
+            />
+            {r.author}
           </span>
         ))}
         {bots.map((r) => (
           <span key={r.author} className="badge faint">
-            Bot {r.state === 'APPROVED' ? '✓' : r.state.toLowerCase()} {r.author}
+            Bot {r.state === 'APPROVED' ? <Icon of={CheckIcon} size="xs" label="approved" /> : r.state.toLowerCase()} {r.author}
           </span>
         ))}
         {pr.requestedReviewers.length > 0 && <span className="muted">Asked: {pr.requestedReviewers.join(', ')}</span>}
@@ -165,12 +199,12 @@ export function PrSummary({
               <li key={i}>
                 {c.url ? (
                   <a className="failed-check" href={c.url} target="_blank" rel="noreferrer" title="Open in the browser">
-                    <span className="bad">✗</span> {c.workflow && <span className="faint">{c.workflow} / </span>}
-                    {c.name} <span className="faint">↗</span>
+                    <Icon of={XCircleIcon} className="bad" label="failed:" /> {c.workflow && <span className="faint">{c.workflow} / </span>}
+                    {c.name} <Icon of={ArrowSquareOutIcon} size="xs" className="faint" />
                   </a>
                 ) : (
                   <span>
-                    <span className="bad">✗</span> {c.name}
+                    <Icon of={XCircleIcon} className="bad" label="failed:" /> {c.name}
                   </span>
                 )}
                 {c.required && <span className="badge faint">Required</span>}

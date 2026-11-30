@@ -4,3 +4,6 @@ dist/
 *.log
 dist-electron/
 .mcp.json
+
+# Files Claude saves for me (tmp/artifacts/<intent>/) and other scratch output
+tmp/

@@ -1,3 +1,6 @@
+import { ArrowLeftIcon } from '@phosphor-icons/react/ArrowLeft'
+import { ArrowRightIcon } from '@phosphor-icons/react/ArrowRight'
+import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
 import { Fragment, useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react'
 import type { DiffFile, DiffLine, DiffSide, PrDetail, PrDiff, PrThread } from '../../shared/types.ts'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
@@ -5,6 +8,7 @@ import { ago } from '../lib/format.ts'
 import { highlightLines, langFor } from '../lib/highlight.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { newId, type DraftItem, type ReviewDraft } from '../lib/reviewDraft.ts'
+import { Icon } from './Icon.tsx'
 import { Thread } from './PrComments.tsx'
 
 // The Reviews tab's "Files" view: the PR's changed files, then one file's diff, highlighted, with the review
@@ -347,13 +351,15 @@ export function DiffView({
         {file && (
           <>
             <button type="button" disabled={index <= 0} onClick={() => onFile(files[index - 1]!.path)}>
-              ← Prev
+              <Icon of={ArrowLeftIcon} />
+              Prev
             </button>
             <span className="faint">
               {index + 1}/{files.length}
             </span>
             <button type="button" disabled={index >= files.length - 1} onClick={() => onFile(files[index + 1]!.path)}>
-              Next →
+              Next
+              <Icon of={ArrowRightIcon} className="after" />
             </button>
           </>
         )}
@@ -383,7 +389,12 @@ export function DiffView({
                       <span className="diff-file-name">
                         {f.path.slice(slash + 1)} <span className="faint">{f.path.slice(0, slash)}</span>
                       </span>
-                      {open > 0 && <span className="warn-text">💬{open}</span>}
+                      {open > 0 && (
+                        <span className="warn-text with-icon" title={`${open} unresolved thread(s)`}>
+                          <Icon of={ChatCircleIcon} label="Unresolved threads:" />
+                          {open}
+                        </span>
+                      )}
                       {drafts > 0 && <span className="badge warn">{drafts}</span>}
                       <span className="good-text">+{f.additions}</span>
                       <span className="bad">−{f.deletions}</span>

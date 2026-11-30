@@ -54,3 +54,7 @@ One line per version; details live in the topic files.
   worktree's explorer: a grid of Quick Look thumbnails by intent ("QA 1st round"), a lightbox with ←/→ in the
   existing viewer, and "Send to Claude", which types the file's path into Claude's prompt without sending it. →
   [UI](ui.md), [data sources](data-sources.md)
+- **v17** (2026-11-30): retheme, part 1: the approved mockup's tokens (one blue accent, review violet, neutral merged
+  PRs, Claude orange only on Claude), its buttons and badges, Phosphor icons instead of text glyphs, a dark rounded
+  frame around the terminal and its toolbar (`#1b1e24`), visible focus rings, reduced motion. No layout change. →
+  [UI](ui.md)

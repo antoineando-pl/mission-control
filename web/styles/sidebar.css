@@ -12,7 +12,7 @@
   min-height: 0;
   padding: 12px 10px;
   border-right: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--surface-sidebar);
   overflow: hidden;
 }
 .sidebar header {
@@ -37,14 +37,21 @@
   gap: 6px;
   padding: 6px 8px;
   border-left: 4px solid transparent;
-  border-radius: 4px 6px 6px 4px;
+  border-radius: var(--r-sm) var(--r-md) var(--r-md) var(--r-sm);
   cursor: pointer;
+  transition: background-color var(--dur-instant) var(--ease-out);
 }
 .side-row:hover {
-  background: var(--bg-hover);
+  background: var(--hover);
 }
 .side-row.selected {
-  background: var(--bg-selected);
+  background: var(--selected);
+}
+.side-row.selected:hover {
+  background: var(--selected-hover);
+}
+.side-row:focus-visible {
+  outline-offset: -2px;
 }
 .side-main {
   min-width: 0;
@@ -54,19 +61,21 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Has Mission Control terminals */
 .side-term {
   margin-left: 6px;
-  color: var(--cyan);
-  font-size: 11px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
 }
 .side-sub {
   display: flex;
   gap: 8px;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .side-pr {
   display: flex;
+  align-items: center;
   gap: 5px;
   flex-shrink: 0;
 }

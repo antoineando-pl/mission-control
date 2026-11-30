@@ -1,3 +1,13 @@
+import { ArrowLeftIcon } from '@phosphor-icons/react/ArrowLeft'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
+import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
+import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
+import { CheckIcon } from '@phosphor-icons/react/Check'
+import { ClockIcon } from '@phosphor-icons/react/Clock'
+import { StopCircleIcon } from '@phosphor-icons/react/StopCircle'
+import { WarningIcon } from '@phosphor-icons/react/Warning'
+import { XCircleIcon } from '@phosphor-icons/react/XCircle'
+import { XIcon } from '@phosphor-icons/react/X'
 import { ClaudeButton, RefreshButton } from './Buttons.tsx'
 import { useCallback, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
@@ -11,6 +21,7 @@ import { draftKey, emptyDraft, type ReviewDraft } from '../lib/reviewDraft.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
 import { Banner } from './Banner.tsx'
 import { DiffView } from './DiffView.tsx'
+import { Icon } from './Icon.tsx'
 import { Checks } from './PrChecks.tsx'
 import { ConversationSection, DescriptionSection, ThreadsSection } from './PrSections.tsx'
 import { ReviewSubmit } from './ReviewSubmit.tsx'
@@ -58,9 +69,9 @@ function ClaudeTab({
       </div>
     )
   return (
-    <div className="review-claude">
-      <div className="review-claude-bar">
-        <span className={live ? '' : 'faint'}>
+    <section className="term-frame review-terminal" aria-label="Claude review terminal">
+      <div className="term-bar">
+        <span className={`term-status ${live ? '' : 'ended'}`}>
           {live ? `Claude ${(status && STATUS_TEXT[status]) ?? 'running'}` : 'This review ended; its last screen:'}
         </span>
         <div className="spacer" />
@@ -71,6 +82,7 @@ function ClaudeTab({
             onClick={() => confirm('Stop this Claude review?') && void window.mc!.pty.kill(live.id)}
             title="Stop this review's terminal"
           >
+            <Icon of={StopCircleIcon} />
             Kill
           </button>
         ) : (
@@ -79,10 +91,8 @@ function ClaudeTab({
           </ClaudeButton>
         )}
       </div>
-      <div className="review-terminal">
-        <TerminalView key={terminal.id} terminalId={terminal.id} />
-      </div>
-    </div>
+      <TerminalView key={terminal.id} terminalId={terminal.id} />
+    </section>
   )
 }
 
@@ -133,8 +143,9 @@ export function ReviewDetail({
   )
 
   const back = (
-    <button type="button" onClick={onBack} title="Back to the review requests">
-      ← Reviews
+    <button type="button" onClick={onBack} title="Back to the review requests" aria-label="Back to reviews">
+      <Icon of={ArrowLeftIcon} />
+      Reviews
     </button>
   )
   if (!pr)
@@ -214,7 +225,8 @@ export function ReviewDetail({
           </ClaudeButton>
         )}
         <button type="button" onClick={() => window.open(pr.url)} title="Open the PR in the browser">
-          GitHub ↗
+          GitHub
+          <Icon of={ArrowSquareOutIcon} size="xs" className="after" />
         </button>
       </header>
       {error && (
@@ -227,7 +239,7 @@ export function ReviewDetail({
           Review posted.{' '}
           {posted.url && (
             <a href={posted.url} target="_blank" rel="noreferrer">
-              See it on GitHub ↗
+              See it on GitHub <Icon of={ArrowSquareOutIcon} size="xs" />
             </a>
           )}
         </div>
@@ -242,10 +254,21 @@ export function ReviewDetail({
         <span className="badge-sep" />
         {pr.isDraft && <span className="badge faint">Draft</span>}
         <span className={`badge ${failing || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? 'bad' : pr.ci === 'SUCCESS' ? 'good' : 'warn'}`}>
-          CI {failing ? `✗ ${failing} failing` : pr.ci === 'SUCCESS' ? '✓' : pending ? `… ${pending} pending` : '…'}
+          <Icon of={failing || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? XCircleIcon : pr.ci === 'SUCCESS' ? CheckCircleIcon : ClockIcon} size="xs" />
+          CI {failing ? `${failing} failing` : pr.ci === 'SUCCESS' ? 'passed' : pending ? `${pending} pending` : pr.ci === 'PENDING' || pr.ci === 'EXPECTED' ? 'running' : '…'}
         </span>
-        {pr.mergeable === 'CONFLICTING' && <span className="badge bad">⚠ conflicts</span>}
-        {unresolved > 0 && <span className="badge warn">💬 {unresolved} unresolved</span>}
+        {pr.mergeable === 'CONFLICTING' && (
+          <span className="badge bad">
+            <Icon of={WarningIcon} size="xs" />
+            Conflicts
+          </span>
+        )}
+        {unresolved > 0 && (
+          <span className="badge warn">
+            <Icon of={ChatCircleIcon} size="xs" />
+            {unresolved} unresolved
+          </span>
+        )}
         {last && (
           <span className={`badge ${last.commitOid && last.commitOid !== pr.headRefOid ? 'warn' : 'muted'}`}>
             you {STATE_TEXT[last.state] ?? last.state.toLowerCase()}
@@ -258,7 +281,8 @@ export function ReviewDetail({
           .filter((r) => r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED')
           .map((r) => (
             <span key={r.author} className={`badge ${r.state === 'APPROVED' ? 'good' : 'bad'}`}>
-              {r.state === 'APPROVED' ? '✓' : '✗'} {r.author}
+              <Icon of={r.state === 'APPROVED' ? CheckIcon : XIcon} size="xs" label={r.state === 'APPROVED' ? 'approved:' : 'changes requested:'} />
+              {r.author}
             </span>
           ))}
       </div>

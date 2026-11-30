@@ -16,7 +16,7 @@ function createWindow() {
     width: 1600,
     height: 1000,
     title: 'Mission Control',
-    backgroundColor: '#f6f7f9',
+    backgroundColor: '#f5f6f8', // --surface-sidebar (base.css): no flash before the page paints
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       contextIsolation: true,

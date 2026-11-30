@@ -1,28 +1,128 @@
-/* Tokens, element defaults, buttons, banners and colour utilities shared by every area */
+/* Tokens, element defaults, buttons, banners and colour utilities shared by every area.
+   Every colour, radius, shadow and duration used by the other stylesheets comes from these tokens (v17, from the
+   approved retheme mockup): no raw hex outside this block. */
 :root {
-  /* Light theme: a grey canvas, white surfaces (cards, panels, diffs), soft fills instead of borders */
-  --bg: #f6f7f9;
-  --bg-row: #ffffff;
-  --bg-hover: #eceef2;
-  --bg-soft: #eceef1;
-  --bg-selected: #e2e8f4;
-  --bg-code: #f2f4f7;
-  --border: #dde1e7;
-  --border-soft: #e9ecf0;
-  --text: #1f2328;
-  --muted: #5b636e;
-  --faint: #8a929c;
-  --branch: #4a5ba6;
-  --green: #1a7f37;
-  --yellow: #9a6700;
-  --red: #cf222e;
-  --orange: #bc4c00;
-  --cyan: #0969da;
-  --purple: #8250df;
-  /* Terminals stay dark (Claude Code's dark theme); same colour as TerminalView's */
-  --terminal-bg: #15171c;
+  /* Neutrals: white surfaces on a light grey canvas (the sidebar's colour) */
+  --surface: #ffffff;
+  --surface-sidebar: #f5f6f8;
+  --surface-subtle: #f8f9fa;
+  --hover: #eef0f3;
+  --press: #e4e7eb;
+  --selected: #e8effd;
+  --selected-hover: #dfe8fc;
+  --border: #e3e6ea;
+  --border-strong: #d2d6dc;
+  --border-hover: #c3c8cf;
+  --divider: #eceef1;
+  --backdrop: rgb(15 20 30 / 0.32);
+  --backdrop-strong: rgb(20 22 28 / 0.82);
+  /* Text */
+  --text: #1c2026;
+  --text-2: #4b525d;
+  --text-3: #646b76;
+  --text-disabled: #a2a8b1;
+  --text-on-solid: #ffffff;
+  /* One accent: selection, primary buttons, links, focus, "your turn" */
+  --accent: #2463eb;
+  --accent-hover: #1d55d0;
+  --accent-press: #1a4bb8;
+  --accent-text: #1f5bd8;
+  --accent-subtle: #eaf1fe;
+  --focus-ring: #2463eb;
+  /* Status */
+  --green: #187733;
+  --green-solid: #1a7f37;
+  --green-solid-hover: #166c2f;
+  --green-solid-press: #125a27;
+  --green-subtle: #e8f5ec;
+  --green-border: #b4e0c0;
+  --amber: #8f5f00;
+  --amber-solid: #d29a12;
+  --amber-subtle: #fdf3d9;
+  --amber-border: #eed9a1;
+  --red: #c9252d;
+  --red-solid-hover: #ad1f26;
+  --red-subtle: #fdecec;
+  --red-press: #f9d6d7;
+  --red-border: #f2b8bb;
+  /* Review territory: violet only means "reviewing someone else's PR" (accents, never large surfaces) */
+  --review: #7a4fd6;
+  --review-text: #6a3fc8;
+  --review-subtle: #f3effd;
+  --review-selected: #f0ebfd;
+  --review-rail: #cbbdf3;
+  /* Claude: its actions and states only (the spark, hover tint) */
+  --claude: #d97757;
+  --claude-text: #b0502c;
+  --claude-subtle: #fbefe9;
+  --claude-press: #f6dccf;
+  --claude-border: #efc6b5;
+  /* Terminal: stays dark (Claude Code's dark theme). TerminalView reads --term-bg and --term-text for xterm */
+  --term-bg: #1b1e24;
+  --term-chrome: #23272e;
+  --term-border: #2e333b;
+  --term-frame: #12141a;
+  --term-hover: #2c3139;
+  --term-text: #d7dae0;
+  --term-dim: #8b929c;
+  --term-focus: #6b9bff;
+  --term-danger: #ff8f8f;
+  --term-danger-subtle: rgb(255 90 90 / 0.12);
+  /* Diffs: added / removed lines, hunk headers */
+  --diff-add: #e9f8ee;
+  --diff-del: #fdeeee;
+  --diff-hunk: #eef4fd;
+  /* Type: system font only */
   --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --fs-xs: 11px;
+  --lh-xs: 14px;
+  --fs-sm: 12px;
+  --lh-sm: 16px;
+  --fs-base: 13px;
+  --lh-base: 20px;
+  --fs-md: 15px;
+  --lh-md: 22px;
+  --fs-lg: 18px;
+  --lh-lg: 24px;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  /* Spacing (4-based) */
+  --sp-0-5: 2px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  /* Radius: badges / buttons, rows / cards, terminal frame / pills */
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --r-xl: 10px;
+  --r-pill: 999px;
+  /* Elevation: buttons, terminal frame / menus, hovered cards / dialogs */
+  --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06);
+  --shadow-2: 0 4px 12px rgb(16 24 40 / 0.12), 0 0 0 1px rgb(16 24 40 / 0.06);
+  --shadow-3: 0 16px 40px rgb(16 24 40 / 0.2), 0 0 0 1px rgb(16 24 40 / 0.06);
+  --shadow-hover: 0 2px 6px rgb(16 24 40 / 0.08);
+  /* Motion: hover / press, tabs, rows, panels; the live spin */
+  --dur-instant: 80ms;
+  --dur-fast: 140ms;
+  --dur-base: 200ms;
+  --dur-slow: 280ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --spin-live: 1.6s;
+  /* Icons (Phosphor regular, components/Icon.tsx) */
+  --icon-xs: 12px;
+  --icon-sm: 14px;
+  --icon-md: 16px;
+  --icon-lg: 20px;
+  /* Focus */
+  --focus-width: 2px;
+  --focus-offset: 2px;
   color-scheme: light;
 }
 
@@ -32,9 +132,9 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--surface-sidebar);
   color: var(--text);
-  font: 13px/1.5 var(--font-ui);
+  font: var(--fs-base) / 1.5 var(--font-ui);
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
 }
@@ -53,7 +153,7 @@ kbd,
 .file-list,
 .file-viewer-path {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 a {
@@ -64,22 +164,28 @@ a:hover {
   text-decoration: underline;
 }
 
+/* One visible ring for everything focusable from the keyboard (buttons, links, toggles, inputs, rows) */
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
 main {
   max-width: 1500px;
   margin: 0 auto;
-  padding: 16px 20px 40px;
+  padding: var(--sp-4) var(--sp-5) 40px;
 }
 
 .loading {
   padding: 40px;
-  color: var(--muted);
+  color: var(--text-2);
 }
 
 header {
   display: flex;
   align-items: baseline;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
 }
 /* The dashboard header (counts, sort, layout, actions) stays visible while the page scrolls; dialogs (z-index 10)
    still cover it. The sidebar header needs nothing: only its list scrolls. */
@@ -89,68 +195,129 @@ main > header {
   z-index: 5;
   padding: 10px 0;
   margin-top: -10px;
-  background: var(--bg);
+  background: var(--surface-sidebar);
   border-bottom: 1px solid var(--border);
 }
 /* App name, in the header */
 .brand {
-  font-size: 15px;
-  font-weight: 650;
-  color: var(--purple);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
 }
 /* Page title under the header: Worktrees, Reviews */
 h1 {
   font-size: 22px;
-  font-weight: 650;
+  font-weight: var(--fw-semibold);
   letter-spacing: -0.01em;
   margin: 0;
 }
 .page-title {
-  margin: 18px 0 12px;
+  margin: 18px 0 var(--sp-3);
 }
 h2 {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--faint);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-3);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  margin: 28px 0 8px;
+  margin: 28px 0 var(--sp-2);
 }
 .spacer {
   flex: 1;
 }
 
-/* Soft buttons: a fill, no border, so rows of actions don't read as a wall of boxes */
+/* Icons: Phosphor regular (components/Icon.tsx); CSS sizes win over the SVG's own width/height */
+.ic {
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: -0.15em;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.ic-xs {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+.ic-md {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+.ic-lg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+/* An icon with a count or a word after it ("💬 3" before v17) */
+.with-icon {
+  white-space: nowrap;
+}
+.with-icon > .ic {
+  margin-right: 2px;
+}
+
+/* Buttons: white, a 1px border, a hairline shadow (the mockup's .btn); variants below */
 button {
   font: inherit;
-  font-weight: 500;
-  color: #3d444d;
-  background: var(--bg-soft);
-  border: 1px solid transparent;
-  border-radius: 6px;
+  font-weight: var(--fw-medium);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
   padding: 3px 10px;
   cursor: pointer;
+  transition:
+    background-color var(--dur-instant) var(--ease-out),
+    border-color var(--dur-instant) var(--ease-out),
+    color var(--dur-instant) var(--ease-out),
+    box-shadow var(--dur-instant) var(--ease-out);
 }
 button:hover {
-  color: var(--text);
-  background: #e1e4e9;
+  background: var(--surface-subtle);
+  border-color: var(--border-hover);
+}
+button:active {
+  background: var(--press);
+  box-shadow: none;
+}
+/* Buttons that hold an icon and a label: the icon sits on the text's line (an inline-flex button would lose the
+   text's baseline, which headers align on); `.after` for an icon after the label (GitHub ↗, Next →) */
+button > .ic {
+  color: var(--text-2);
+  margin-right: 5px;
+}
+button > .ic.after {
+  margin: 0 0 0 5px;
+}
+button.icon-button > .ic {
+  margin: 0;
 }
 button.primary {
-  color: #fff;
-  background: var(--cyan);
+  color: var(--text-on-solid);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 button.primary:hover {
-  color: #fff;
-  background: #0757b8;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
-/* Adds to the merge queue: the final, positive step */
-button.merge {
-  color: #fff;
-  background: #1f883d;
+button.primary:active {
+  background: var(--accent-press);
 }
-button.merge:hover {
-  color: #fff;
-  background: #1a7f37;
+/* Adds to the merge queue (and approves a review): the final, positive step */
+button.merge,
+button.approve {
+  color: var(--text-on-solid);
+  background: var(--green-solid);
+  border-color: var(--green-solid);
+}
+button.merge:hover,
+button.approve:hover {
+  background: var(--green-solid-hover);
+  border-color: var(--green-solid-hover);
+}
+button.merge:active,
+button.approve:active {
+  background: var(--green-solid-press);
 }
 /* An action Claude performs (address all issues, Claude review, start Claude…): secondary, with Claude's icon */
 button.ai {
@@ -159,15 +326,19 @@ button.ai {
   gap: 6px;
 }
 button.ai:hover {
-  background: #f6e7e0;
+  background: var(--claude-subtle);
+  border-color: var(--claude-border);
+}
+button.ai:active {
+  background: var(--claude-press);
 }
 .claude-icon {
   flex-shrink: 0;
-  stroke: #d97757;
+  stroke: var(--claude);
   stroke-width: 1.7;
   stroke-linecap: round;
 }
-/* Icon-only buttons (refresh) */
+/* Icon-only buttons (refresh, close) */
 button.icon-button {
   display: inline-flex;
   align-items: center;
@@ -176,14 +347,7 @@ button.icon-button {
   /* No text to sit on the baseline of the header it is in */
   align-self: center;
 }
-.icon {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.spinning .icon {
+.spinning .ic {
   animation: spin 0.9s linear infinite;
 }
 @keyframes spin {
@@ -191,75 +355,131 @@ button.icon-button {
     transform: rotate(360deg);
   }
 }
-button.danger:hover {
+button.danger,
+button.request-changes {
   color: var(--red);
-  background: #fbe9ea;
+}
+button.danger > .ic,
+button.request-changes > .ic {
+  color: var(--red);
+}
+button.danger:hover,
+button.request-changes:hover {
+  background: var(--red-subtle);
+  border-color: var(--red-border);
+}
+button.danger:active,
+button.request-changes:active {
+  background: var(--red-press);
 }
 button.danger-solid {
-  color: #fff;
+  color: var(--text-on-solid);
   background: var(--red);
+  border-color: var(--red);
 }
 button.danger-solid:hover {
-  background: #a40e26;
-  color: #fff;
+  background: var(--red-solid-hover);
+  border-color: var(--red-solid-hover);
 }
-button:disabled {
-  opacity: 0.5;
+button:disabled,
+button:disabled:hover {
+  color: var(--text-disabled);
+  background: var(--surface-subtle);
+  border-color: var(--border);
+  box-shadow: none;
   cursor: default;
+}
+button:disabled > .ic {
+  color: var(--text-disabled);
+}
+button:disabled .claude-icon {
+  opacity: 0.45;
+}
+/* Solid buttons stay their colour, faded, while disabled ("Add to merge queue" while blocked) */
+button.primary:disabled,
+button.merge:disabled,
+button.approve:disabled,
+button.danger-solid:disabled {
+  color: var(--text-on-solid);
+  opacity: 0.45;
+}
+button.primary:disabled {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+button.merge:disabled,
+button.approve:disabled {
+  background: var(--green-solid);
+  border-color: var(--green-solid);
+}
+button.danger-solid:disabled {
+  background: var(--red);
+  border-color: var(--red);
 }
 /* Segmented control: a track, the chosen option raised on it */
 .toggle {
   display: inline-flex;
-  padding: 2px;
-  gap: 2px;
-  background: var(--bg-soft);
+  padding: var(--sp-0-5);
+  gap: var(--sp-0-5);
+  background: var(--hover);
   border-radius: 7px;
 }
 .toggle button {
   background: transparent;
-  color: var(--muted);
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-2);
   padding: 2px 9px;
   border-radius: 5px;
 }
 .toggle button:hover {
   background: transparent;
+  border-color: transparent;
   color: var(--text);
 }
 .toggle button.on {
   color: var(--text);
-  background: var(--bg-row);
-  box-shadow: 0 1px 2px rgb(31 35 40 / 0.12);
+  background: var(--surface);
+  box-shadow: var(--shadow-1), 0 0 0 1px var(--border);
+}
+/* The Reviews option of the header toggle: reviews' violet, as an accent only */
+.toggle button.opt-reviews.on {
+  color: var(--review-text);
 }
 
 .banner {
-  border: 1px solid #f5c2c6;
-  background: #fdf0f1;
+  border: 1px solid var(--red-border);
+  background: var(--red-subtle);
   color: var(--red);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   padding: 6px 10px;
   margin-bottom: 10px;
 }
 .notice {
-  border: 1px solid #b4e0c0;
-  background: #effaf2;
+  border: 1px solid var(--green-border);
+  background: var(--green-subtle);
   color: var(--green);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   padding: 6px 10px;
   margin-bottom: 10px;
   cursor: pointer;
 }
+/* Their leading icon (warning, check) */
+.lead-ic {
+  margin-right: 6px;
+}
 
 .muted {
-  color: var(--muted);
+  color: var(--text-2);
 }
 .faint {
-  color: var(--faint);
+  color: var(--text-3);
 }
 .bad {
   color: var(--red);
 }
 .warn-text {
-  color: var(--orange);
+  color: var(--amber);
 }
 .good-text {
   color: var(--green);
@@ -272,5 +492,15 @@ details summary {
 
 /* A panel that crashed while rendering (ErrorBoundary) */
 .panel-error {
-  padding: 20px;
+  padding: var(--sp-5);
+}
+
+/* No spin, no fades for whoever asked the system for less motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

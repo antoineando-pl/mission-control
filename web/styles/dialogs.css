@@ -2,7 +2,7 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgb(15 20 30 / 0.32);
+  background: var(--backdrop);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -11,10 +11,10 @@
 }
 .modal {
   width: min(640px, 92vw);
-  background: var(--bg-row);
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 12px 32px rgb(31 35 40 / 0.18);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-3);
   padding: 20px 22px;
   display: flex;
   flex-direction: column;
@@ -26,17 +26,17 @@
   text-transform: none;
   letter-spacing: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 .modal-subtitle {
   margin: -10px 0 0;
-  color: var(--muted);
+  color: var(--text-2);
 }
 .modal label {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  color: var(--muted);
+  color: var(--text-2);
 }
 .modal label.check {
   flex-direction: row;
@@ -47,21 +47,22 @@
 .modal textarea {
   font: inherit;
   color: var(--text);
-  background: var(--bg-row);
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   padding: 6px 8px;
   resize: vertical;
 }
+/* Inputs show the focus ring on any focus (typing needs it as much as tabbing) */
 .modal input:focus,
 .modal textarea:focus {
-  outline: none;
-  border-color: var(--cyan);
-  box-shadow: 0 0 0 3px rgb(9 105 218 / 0.15);
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 0;
+  border-color: transparent;
 }
 .modal .hint {
-  font-size: 11px;
-  color: var(--faint);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
 }
 .modal-actions {
   display: flex;
@@ -76,7 +77,7 @@
   overflow-y: auto;
 }
 .delete-dialog h3 {
-  font-size: 13px;
+  font-size: var(--fs-base);
   margin: 4px 0 6px;
 }
 .delete-dialog code {
@@ -88,10 +89,10 @@
   padding: 6px 8px;
   max-height: 220px;
   overflow-y: auto;
-  background: var(--bg);
+  background: var(--surface-subtle);
   border: 1px solid var(--border);
-  border-radius: 4px;
-  font-size: 12px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
 }
 .file-list li {
   display: flex;
@@ -99,7 +100,7 @@
 }
 .file-status {
   flex: 0 0 82px;
-  color: var(--muted);
+  color: var(--text-2);
 }
 .status-untracked {
   color: var(--green);
@@ -107,7 +108,7 @@
 .status-modified,
 .status-renamed,
 .status-type-changed {
-  color: var(--orange);
+  color: var(--amber);
 }
 .status-deleted,
 .status-conflict {

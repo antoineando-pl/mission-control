@@ -1,5 +1,7 @@
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
 import type { Session } from '../../shared/types.ts'
 import { ago, capitalize } from '../lib/format.ts'
+import { Icon } from './Icon.tsx'
 
 /** One live Claude session: state, title, and Claude's recap (or the last prompt). */
 export function SessionInfo({ session, now }: { session: Session; now: number }) {
@@ -17,8 +19,9 @@ export function SessionInfo({ session, now }: { session: Session; now: number })
           {session.title ?? session.name}
         </span>
         {external && (
-          <span className="faint" title="Runs outside Mission Control (herdr, iTerm…): no embedded terminal">
-            ↗ External
+          <span className="faint with-icon" title="Runs outside Mission Control (herdr, iTerm…): no embedded terminal">
+            <Icon of={ArrowSquareOutIcon} size="xs" />
+            External
           </span>
         )}
       </div>
