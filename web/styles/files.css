@@ -214,3 +214,23 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+/* Saved since the worktree was opened (v21): a "New" tag on the thumbnail, in words */
+.artifact-thumb {
+  position: relative;
+}
+.new-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--text-on-solid);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-sm);
+  font-weight: var(--fw-semibold);
+}
+.artifact-tile.is-new {
+  border-color: var(--accent);
+}

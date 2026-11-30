@@ -246,3 +246,67 @@
   gap: var(--sp-2);
   margin-top: var(--sp-4);
 }
+
+/* After a tab's name (v21): Claude's state ("Waiting for you" in the accent, "Working"), the files saved since the
+   worktree was opened ("3 new") */
+.view-tabs .tab-state {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+}
+.view-tabs .tab-state.accent-state {
+  color: var(--accent-text);
+}
+.new-pill {
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--text-on-solid);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-sm);
+  font-weight: var(--fw-semibold);
+}
+
+/* "Since 9:12 · Claude finished 12m ago · …" (v21): what changed since the last look, between the header and the
+   tab's body, on one line (it wraps when long) */
+.since-strip {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-3) var(--sp-3) 0;
+  padding: 6px var(--sp-2) 6px var(--sp-3);
+  border-radius: var(--r-lg);
+  background: var(--accent-subtle);
+  color: var(--text-2);
+}
+.since-strip > .ic {
+  color: var(--accent-text);
+}
+.since-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.since-text strong {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+.since-text button.link {
+  color: var(--text-2);
+  text-decoration: underline;
+  text-decoration-color: var(--border-hover);
+  text-underline-offset: 2px;
+}
+.since-text button.link:hover {
+  color: var(--accent-text);
+  text-decoration-color: currentColor;
+}
+.since-strip button.icon-button {
+  padding: 3px 5px;
+}
+/* The strip's own margin replaces the body's top padding */
+.since-strip + * > .claude-body,
+.since-strip + .claude-body {
+  padding-top: var(--sp-2);
+}

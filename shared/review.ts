@@ -1,5 +1,5 @@
 import { shellQuote } from './shell.ts'
-import type { ReviewFindings, ReviewRequest } from './types.ts'
+import type { ClaudeFindingsSummary, ClaudeReviewStatus, ReviewFindings, ReviewRequest, SessionStatus } from './types.ts'
 
 // The Reviews tab's "Claude review": a `claude` session that reviews a PR locally. It runs in an empty directory of
 // its own (`reviewDirOf`), not in a checkout: the main checkout is where the user works, on another branch, and a
@@ -141,3 +141,45 @@ export function reviewCommand(pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPa
 /** Whether a terminal was started by `reviewCommand` for PR `number` (to open it again instead of starting another). */
 export const isReviewOf = (command: string | null | undefined, number: number) =>
   !!command?.startsWith('claude ') && command.includes(` --name ${reviewSessionName(number)} `)
+
+// ---- Claude review status (v21) ----
+
+export const NO_CLAUDE_REVIEW: ClaudeReviewStatus = { state: 'none', findings: null, at: null }
+
+/** What the latest review transcript of a PR says (server/collectors/claudeReviews.ts) */
+export interface ReviewTranscript {
+  sessionId: string
+  /** Last write (ms) */
+  mtimeMs: number
+  /** Its last findings block, null when it has none (yet) */
+  findings: ClaudeFindingsSummary | null
+}
+
+export const summarizeFindings = (f: ReviewFindings): ClaudeFindingsSummary => ({ count: f.comments.length, commit: f.commit, at: f.at })
+
+/**
+ * The latest Claude review of a PR, first match wins:
+ * - reviewing: a session in its review directory is busy (writing or revising its findings);
+ * - findings ready: the latest transcript has a findings block, even if its terminal still runs (Claude waits there);
+ * - reviewing: its terminal runs and no findings yet (starting, or asking the user something);
+ * - ended: a transcript without findings, nothing running;
+ * - none.
+ * Only the latest transcript counts: a new review hides the previous one's findings until it reports its own.
+ */
+export function claudeReviewStatus(
+  transcript: ReviewTranscript | null,
+  sessionStatuses: SessionStatus[],
+  terminalRunning: boolean,
+): ClaudeReviewStatus {
+  const findings = transcript?.findings ?? null
+  const at = transcript?.mtimeMs ?? null
+  if (sessionStatuses.some((s) => s !== 'idle')) return { state: 'reviewing', findings, at }
+  if (findings) return { state: 'findings', findings, at }
+  if (terminalRunning) return { state: 'reviewing', findings: null, at }
+  if (transcript) return { state: 'ended', findings: null, at }
+  return NO_CLAUDE_REVIEW
+}
+
+/** The findings are about another commit than the PR's head (full or abbreviated SHAs) */
+export const findingsOnOlderCommit = (f: Pick<ClaudeFindingsSummary, 'commit'>, head: string) =>
+  !!f.commit && !!head && !head.startsWith(f.commit) && !f.commit.startsWith(head)

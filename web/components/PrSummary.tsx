@@ -1,11 +1,9 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
 import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
 import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
-import { CheckIcon } from '@phosphor-icons/react/Check'
 import { ClockIcon } from '@phosphor-icons/react/Clock'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
-import { XIcon } from '@phosphor-icons/react/X'
 import { ClaudeButton } from './Buttons.tsx'
 import { useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
@@ -15,6 +13,7 @@ import type { PrConflicts, PrDetail } from '../../shared/types.ts'
 import { ago, capitalize, errorMessage } from '../lib/format.ts'
 import type { ClaudeTarget } from '../lib/selection.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
+import { PrReviewers } from './PrReviewers.tsx'
 import { Icon } from './Icon.tsx'
 
 /** Conflicting files of the PR head, fetched by the PR tab when GitHub reports conflicts */
@@ -27,9 +26,6 @@ export interface ConflictState {
 /** Failing checks shown before "show all" */
 const CHECKS_SHOWN = 8
 
-/** Badge colour of a review decision or a review's state. */
-const reviewTone = (state: string | null) => (state === 'APPROVED' ? 'good' : state === 'CHANGES_REQUESTED' ? 'bad' : 'muted')
-
 /**
  * The PR at a glance: status badges, what blocks it (failing checks, conflicting files) with links, and the
  * two actions: hand everything to Claude, or queue it. Queuing always targets the head commit shown here.
@@ -41,6 +37,7 @@ export function PrSummary({
   claudeElsewhere,
   onSendToClaude,
   onChanged,
+  nudgeTemplate,
 }: {
   pr: PrDetail
   conflicts: ConflictState
@@ -49,6 +46,8 @@ export function PrSummary({
   claudeElsewhere: boolean
   onSendToClaude: (prompt: string) => void
   onChanged: () => Promise<void>
+  /** "Copy nudge"'s message (`config.nudgeTemplate`) */
+  nudgeTemplate: string
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -56,7 +55,6 @@ export function PrSummary({
   const blockers = queueBlockers(pr)
   const entry = pr.mergeQueue.entry
   const humans = pr.reviews.filter((r) => !r.isBot)
-  const bots = pr.reviews.filter((r) => r.isBot)
   const failing = pr.checks.filter((c) => c.status === 'failure')
   const pending = pr.checks.filter((c) => c.status === 'pending').length
   const conflictData = conflicts.data?.headOid === pr.headRefOid ? conflicts.data : null
@@ -170,24 +168,7 @@ export function PrSummary({
         )}
       </div>
 
-      <div className="reviewers">
-        {humans.map((r) => (
-          <span key={r.author} className={`badge ${reviewTone(r.state)}`}>
-            <Icon
-              of={r.state === 'APPROVED' ? CheckIcon : r.state === 'CHANGES_REQUESTED' ? XIcon : ChatCircleIcon}
-              size="xs"
-              label={r.state === 'APPROVED' ? 'approved:' : r.state === 'CHANGES_REQUESTED' ? 'changes requested:' : 'commented:'}
-            />
-            {r.author}
-          </span>
-        ))}
-        {bots.map((r) => (
-          <span key={r.author} className="badge faint">
-            Bot {r.state === 'APPROVED' ? <Icon of={CheckIcon} size="xs" label="approved" /> : r.state.toLowerCase()} {r.author}
-          </span>
-        ))}
-        {pr.requestedReviewers.length > 0 && <span className="muted">Asked: {pr.requestedReviewers.join(', ')}</span>}
-      </div>
+      <PrReviewers pr={pr} template={nudgeTemplate} now={Date.now()} />
 
       {error && <div className="banner">{error}</div>}
 

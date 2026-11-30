@@ -34,6 +34,15 @@ Where each piece of data comes from, how it is joined, and the known limits.
 - After creating or removing a worktree, the list is re-read with a run that starts after the change (v6): joining
   a run already in flight returned the old list.
 - **PR detail** (PR tab): loaded on demand, see [ui.md](ui.md).
+  - **Reviewers** (v21, in the same query, so on demand and every 30 s while the tab is open, not in the 90 s
+    `prs` poll): `reviewRequests` (users, teams, bots, with a user's `name`), `latestReviews` (comments included,
+    pending left out) and the last 50 `ReviewRequestedEvent`s of the timeline, merged by `mapReviewers` into
+    `PrDetail.reviewers` (`PrReviewer`: kind, asked now, when last asked, latest review state and time). Someone
+    asked then removed isn't listed. Bots are GitHub `Bot`s and `config.botReviewers`. **Approvals required**
+    (`requiredApprovals`): the highest `requiredApprovingReviewCount` of the base ref's `rules` (rulesets, how
+    jeancaisse protects master: 2) and its `branchProtectionRule` (null there); null when neither says, or when
+    GitHub refuses to show them (partial data is kept, so the rest of the PR still loads). Cost: still **1 point**,
+    1.7–3 s as before (measured with `rateLimit { cost }` on three jeancaisse PRs).
 - **Conflicting files** (PR tab, v8): GitHub only says a PR conflicts. When it does, `pr:conflicts` runs
   `git fetch --no-tags --no-write-fetch-head origin <base> refs/pull/N/head` in the main checkout (`origin/<base>`
   moves; the PR ref, which also covers forks, writes no ref), then
@@ -62,6 +71,22 @@ Where each piece of data comes from, how it is joined, and the known limits.
   (where v10–v11 reviews ran), Claude's own text
   replies only (`assistantTexts` in transcript.ts: no subagent, no tool call), and keeps the latest block naming
   the PR. It does not depend on the review terminal still being open. Read-only, like every transcript read.
+  - **Claude review status** (v21, background source `claudeReviews`, every 5 s, `config.intervals.claudeReviews`):
+    for each PR asking for my review (the `reviews` source's list, a dozen), the newest transcript of its review
+    directory's project folder (`claudeReviews.ts`), and the findings block it ends with, if any (count, commit,
+    time: `ClaudeFindingsSummary`). Cheap: one `readdir` and a `stat` per transcript per PR (3 ms cold, 1 ms
+    cached for 10 PRs, `npm run probe claudeReviews`); a transcript's last 1 MB is reread only when its size or mtime
+    changed. Only the review directory: the main checkout's project folder (pre-v12 reviews) holds hundreds of
+    jeancaisse transcripts, too many to scan every 5 s; Submit review's lookup (`pr:findings`) still reads both. Its
+    own source rather than part of `reviews`: that one polls GitHub every 2 min, findings must show within seconds
+    of Claude writing them. Hidden from the freshness footer, like `artifacts`.
+    `buildSnapshot` joins it into `ReviewRequest.claudeReview` with the sessions whose cwd is the review directory
+    and the terminal started for it (`isReviewOf`): `claudeReviewStatus` (shared/review.ts) says **reviewing** if a
+    session there is busy, **findings ready** if the latest transcript has a block (even while its terminal still
+    runs: Claude waits there), **reviewing** if its terminal runs without findings yet, **ended** with a transcript and
+    nothing running, else **none**. Only the latest transcript counts: a new review hides the previous one's findings
+    until it reports its own. The transcripts are read from `config.reviewClaudeDir` (`MC_REVIEW_CLAUDE_DIR`, else
+    `claudeDir`), so the smoke test reads a synthetic one from a temp dir and never writes to `~/.claude`.
 - **Artifacts** (Files tab, v16): `artifacts.ts` walks `<worktree>/tmp/artifacts` (`config.artifactsDir`,
   `MC_ARTIFACTS_DIR`) over IPC (`files:artifacts`) every 3 s while the tab is open: files grouped by first
   subfolder, dotfiles skipped, symlinked folders not followed, 4 levels deep, 500 files at most (the tab says when

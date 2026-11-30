@@ -14,8 +14,11 @@ import { SyncStatus } from './Freshness.tsx'
 import { Icon } from './Icon.tsx'
 import { StageGroupHeader } from './StageGroupHeader.tsx'
 
-/** The sidebar lists this many reviews at most; "All N" lists every one */
-export const SIDEBAR_REVIEWS = 8
+/**
+ * The sidebar lists this many reviews at most, then "+N more to do"; "All N" lists every one. 6 (v21, 8 before):
+ * leaves room for the work list on the laptop
+ */
+export const SIDEBAR_REVIEWS = 6
 
 /**
  * The persistent sidebar (v20): app name, New worktree, hide; "Since you last looked" (the overview) with the count

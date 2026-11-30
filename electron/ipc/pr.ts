@@ -35,7 +35,7 @@ export function registerPrHandlers({ sources }: IpcContext): void {
   ipcMain.handle('pr:findings', (_, n: number) => {
     // The review's own directory; the main checkout too, where reviews ran before v12
     const main = sources.snapshot().rows.find((r) => r.worktree.isMain)?.worktree.path
-    return findReviewFindings(config, [reviewDirOf(config.reviewsDir, n), config.repoPath, ...(main ? [main] : [])], n)
+    return findReviewFindings(config.reviewClaudeDir, [reviewDirOf(config.reviewsDir, n), config.repoPath, ...(main ? [main] : [])], n)
   })
   // The empty directory a Claude review runs in, created on the user's click (in the app's own state directory)
   ipcMain.handle('pr:reviewDir', async (_, n: number) => {

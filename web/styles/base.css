@@ -94,6 +94,9 @@
   --lh-md: 22px;
   --fs-lg: 18px;
   --lh-lg: 24px;
+  /* Headings in GitHub-rendered markdown (descriptions, comments): h1 is --fs-lg */
+  --fs-md-h2: 16px;
+  --fs-md-h3: 14px;
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;

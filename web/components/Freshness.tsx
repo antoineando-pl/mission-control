@@ -13,10 +13,11 @@ export const SOURCE_LABELS: Record<SourceName, string> = {
   prs: 'GitHub',
   reviews: 'Reviews',
   artifacts: 'Files',
+  claudeReviews: 'Claude reviews',
 }
 
 /** Cheap local scans whose age isn't worth a footer entry; their errors still show in SourceErrors. */
-const HIDDEN_IN_FOOTER: SourceName[] = ['artifacts']
+const HIDDEN_IN_FOOTER: SourceName[] = ['artifacts', 'claudeReviews']
 
 /** "Sessions 1s ago", "GitHub loading…", "Reviews 2m ago · failed: …" */
 const sourceLine = (name: SourceName, s: SourceStatus, now: number) =>

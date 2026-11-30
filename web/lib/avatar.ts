@@ -6,8 +6,8 @@
 export const AVATAR_TINTS = 7
 
 /**
- * Two letters from a GitHub login: the first letters of its first two words, split on `-`, `_`, `.`, spaces, digits
- * and camelCase ("nina-m" → NM, "hugoCarle" → HC), else its first two letters ("sofia" → SO); "?" for a deleted
+ * Two letters from a GitHub login (or a person's name): the first letters of its first two words, split on `-`, `_`,
+ * `.`, spaces, digits and camelCase (accented letters are letters: "Cédric Moreau" → CM) ("nina-m" → NM, "hugoCarle" → HC), else its first two letters ("sofia" → SO); "?" for a deleted
  * account (null).
  */
 export function initials(login: string | null): string {
@@ -15,7 +15,7 @@ export function initials(login: string | null): string {
   const words = login
     .replace(/\[bot\]$/i, '')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .split(/[^A-Za-z]+/)
+    .split(/[^\p{L}]+/u)
     .filter(Boolean)
   if (words.length === 0) return login.slice(0, 2).toUpperCase() || '?'
   if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase()

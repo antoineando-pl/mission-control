@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { checkStatus, mapPrDetail, sortChecks } from '../server/collectors/prDetail.ts'
+import { checkStatus, mapPrDetail, requiredApprovals, sortChecks } from '../server/collectors/prDetail.ts'
 import { queueBlockers } from '../shared/merge.ts'
 import type { PrDetail } from '../shared/types.ts'
 
@@ -92,6 +92,60 @@ describe('mapPrDetail', () => {
     expect(r.pendingReview).toEqual({ id: 'PRR_1', comments: 2 })
     // A pending viewerLatestReview is not a submitted review
     expect(mapPrDetail(raw({ viewerLatestReview: { state: 'PENDING' } }), [], [], 0).viewerLatestReview).toBeNull()
+  })
+})
+
+describe('reviewers (v21)', () => {
+  const reviewer = (login: string, extra: object = {}) => ({ __typename: 'User', login, ...extra })
+  const data = raw({
+    reviewRequests: { nodes: [
+      { requestedReviewer: reviewer('lucien') },
+      { requestedReviewer: { __typename: 'Team', name: 'frontend-reviewers' } },
+      // Asked again after commenting
+      { requestedReviewer: reviewer('marie', { name: 'Marie Fontaine' }) },
+    ] },
+    latestReviews: { nodes: [
+      { state: 'COMMENTED', submittedAt: '2026-11-25T12:00:00Z', author: reviewer('marie', { name: 'Marie Fontaine' }) },
+      { state: 'APPROVED', submittedAt: '2026-11-25T11:00:00Z', author: { __typename: 'Bot', login: 'renovate' } },
+      { state: 'APPROVED', submittedAt: '2026-11-25T11:30:00Z', author: reviewer('pl-jeanclaude') },
+      { state: 'PENDING', submittedAt: null, author: reviewer('me') },
+    ] },
+    requestEvents: { nodes: [
+      { createdAt: '2026-11-20T10:00:00Z', requestedReviewer: reviewer('marie') },
+      { createdAt: '2026-11-20T10:00:00Z', requestedReviewer: reviewer('lucien') },
+      { createdAt: '2026-11-20T10:00:00Z', requestedReviewer: { __typename: 'Team', name: 'frontend-reviewers' } },
+      // Asked, then removed: not listed
+      { createdAt: '2026-11-21T10:00:00Z', requestedReviewer: reviewer('gone') },
+      { createdAt: '2026-11-26T09:00:00Z', requestedReviewer: reviewer('marie') },
+    ] },
+    baseRef: {
+      branchProtectionRule: null,
+      rules: { nodes: [
+        { type: 'PULL_REQUEST', parameters: { requiredApprovingReviewCount: 2 } },
+        { type: 'PULL_REQUEST', parameters: { requiredApprovingReviewCount: 0 } },
+        { type: 'MERGE_QUEUE', parameters: {} },
+      ] },
+    },
+  })
+
+  it('lists users, then teams, then bots, each with when they were last asked and their latest review', () => {
+    const pr = mapPrDetail(data, [], ['pl-jeanclaude'], 0)
+    expect(pr.reviewers).toEqual([
+      { login: 'marie', name: 'Marie Fontaine', kind: 'user', requested: true, requestedAt: '2026-11-26T09:00:00Z', state: 'COMMENTED', reviewedAt: '2026-11-25T12:00:00Z' },
+      { login: 'lucien', name: null, kind: 'user', requested: true, requestedAt: '2026-11-20T10:00:00Z', state: null, reviewedAt: null },
+      { login: 'frontend-reviewers', name: null, kind: 'team', requested: true, requestedAt: '2026-11-20T10:00:00Z', state: null, reviewedAt: null },
+      { login: 'pl-jeanclaude', name: null, kind: 'bot', requested: false, requestedAt: null, state: 'APPROVED', reviewedAt: '2026-11-25T11:30:00Z' },
+      { login: 'renovate', name: null, kind: 'bot', requested: false, requestedAt: null, state: 'APPROVED', reviewedAt: '2026-11-25T11:00:00Z' },
+    ])
+    expect(pr.requiredApprovals).toBe(2)
+  })
+
+  it('reads the approvals required from rulesets or branch protection, else says nothing', () => {
+    expect(requiredApprovals({ branchProtectionRule: { requiredApprovingReviewCount: 1 }, rules: { nodes: [] } })).toBe(1)
+    expect(requiredApprovals({ branchProtectionRule: { requiredApprovingReviewCount: 1 }, rules: null })).toBe(1)
+    // Not readable (an error leaves it null), or no rule
+    expect(requiredApprovals(null)).toBeNull()
+    expect(requiredApprovals({ branchProtectionRule: null, rules: { nodes: [{ type: 'DELETION', parameters: null }] } })).toBeNull()
   })
 })
 

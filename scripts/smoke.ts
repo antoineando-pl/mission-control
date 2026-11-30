@@ -12,8 +12,13 @@
 //   3k. seed an older "seen" baseline (sessions finished since, CI passing then, older heads, a review never seen):
 //       unseen dots and change lines in the overview, the sidebar and the review cards; the open row keeps its group;
 //       the sidebar hides and comes back; the overview at 2560×1440
+//   3l. a synthetic Claude review transcript (temp MC_REVIEW_CLAUDE_DIR) for a PR to review: its avatar's spark, the
+//       overview's "Claude review ready · 2 findings" and "Read findings", which opens Submit review with them loaded
+//       ("Add to my review" and the submit buttons are not clicked); the Claude tab says "Findings ready"
 //   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check claude opens in it
 //   4b. save artifacts in it: the Files tab groups them by folder, a click opens the lightbox, ←/→ and Esc work
+//   4c. seed an older look at it: reopened, the "Since …" strip says the files saved since, Files says "3 new", its
+//       link opens Files on their folder, × hides the strip
 //   5. delete it from the context menu: the dialog lists uncommitted files and processes, then everything is gone
 // Screenshots go to the directory given as argument (default /tmp). Run `npm start` once first (builds).
 //
@@ -22,6 +27,8 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { FINDINGS_TAG, reviewDirOf } from '../shared/review.ts'
+import { projectDir } from '../server/collectors/transcript.ts'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
 import { PtydClient } from '../ptyd/client.ts'
 import { processesIn } from '../server/actions/removeWorktree.ts'
@@ -32,7 +39,10 @@ const home = mkdtempSync(join(tmpdir(), 'mc-smoke-'))
 const scratch = join(home, 'scratch')
 mkdirSync(scratch)
 // Own Electron profile too (kept across the restart step), so the user's localStorage is never read or migrated
-const env = { ...process.env, MC_HOME: home, MC_USER_DATA: join(home, 'electron-profile') } as Record<string, string>
+// Claude reviews' transcripts are read from a temp dir too (MC_REVIEW_CLAUDE_DIR): the synthetic one of step 3l is
+// never written to the real ~/.claude
+const reviewClaudeDir = join(home, 'claude')
+const env = { ...process.env, MC_HOME: home, MC_USER_DATA: join(home, 'electron-profile'), MC_REVIEW_CLAUDE_DIR: reviewClaudeDir } as Record<string, string>
 const WORKTREE = process.env.SMOKE_WORKTREE ?? 'chromatik'
 
 const step = (msg: string) => console.log(`• ${msg}`)
@@ -114,6 +124,11 @@ try {
     if (!(await page.locator('.sidebar .terr-label', { hasText: part }).count())) throw new Error(`sidebar without "${part}"`)
   if (await page.getByRole('group', { name: 'View' }).count()) throw new Error('the worktrees | reviews toggle is back')
   await page.screenshot({ path: join(shots, 'mc-1-overview.png') })
+  // v21: at most 6 reviews in the sidebar, then "+N more to do"
+  await page.locator('.sidebar .side-reviews > li').first().waitFor({ timeout: 30_000 }).catch(() => undefined)
+  const sideReviews = await page.locator('.sidebar .side-reviews > li').count()
+  if (sideReviews > 6) throw new Error(`${sideReviews} reviews in the sidebar, at most 6`)
+  step(`${sideReviews} review(s) in the sidebar${(await page.locator('.sidebar .side-more').count()) ? `, then "${await page.locator('.sidebar .side-more').innerText()}"` : ''}`)
 
   step(`open ${WORKTREE} from the keyboard (its sidebar entry is a button) and start a shell`)
   // Tab from the entry before it lands on this one: the focus ring is drawn inside it
@@ -181,6 +196,15 @@ try {
   // Never clicked: it would send a real prompt to Claude in the user's worktree
   const fixButton = await page.getByRole('button', { name: 'address all issues' }).count()
   step(`summary card ${fixButton ? 'offers' : 'has no'} "address all issues"`)
+  // Reviewers (v21): who was asked and since when; "Copy nudge" is not clicked (it would overwrite the clipboard)
+  await page.locator('.pr-summary :is(.reviewers-block, .reviewers-none)').waitFor({ timeout: 10_000 })
+  const nudges = page.locator('.pr-summary button.nudge')
+  if ((await nudges.count()) && !(await nudges.first().getAttribute('title'))?.includes('could you take a look'))
+    throw new Error('"Copy nudge" does not carry the message')
+  for (const r of await page.locator('.pr-summary .reviewer').all())
+    if (!(await r.locator('.reviewer-state').innerText()).trim()) throw new Error('a reviewer without a state in words')
+  const reviewersHead = await page.locator('.pr-summary .reviewers-head').innerText().catch(() => 'none')
+  step(`reviewers: ${await page.locator('.pr-summary .reviewer').count()}, ${await nudges.count()} "Copy nudge"; "${reviewersHead.trim()}"`)
   await page.screenshot({ path: join(shots, 'mc-3b-pr.png') })
   const threads = page.locator('.pr-fold > summary', { hasText: 'Unresolved threads' })
   if (await threads.count()) {
@@ -319,6 +343,42 @@ try {
   await toOverview(page)
   await showAllRows(page)
 
+  step('a synthetic Claude review with findings: the spark, "Claude review ready", "Read findings"')
+  const toReview = await page.evaluate(async () => {
+    const snap = await window.mc!.snapshot()
+    const pr = snap.reviewRequests.find((r) => !r.yourLastReview || r.yourLastReview.commitOid !== r.headRefOid)
+    return pr ? { number: pr.number, head: pr.headRefOid } : null
+  })
+  if (toReview) {
+    // Where the review session of that PR would write its transcript, in the temp Claude dir; synthetic findings
+    const dir = projectDir(reviewClaudeDir, reviewDirOf(join(home, 'reviews'), toReview.number))
+    mkdirSync(dir, { recursive: true })
+    const block = { pr: toReview.number, commit: toReview.head, summary: 'Smoke test findings: not a real review.', comments: [
+      { path: 'smoke/first.ts', line: 1, body: 'First synthetic finding.' },
+      { path: 'smoke/second.ts', line: 2, body: 'Second synthetic finding.' },
+    ] }
+    const text = `Done.\n\n\`\`\`${FINDINGS_TAG}\n${JSON.stringify(block)}\n\`\`\``
+    writeFileSync(join(dir, 'smoke-review.jsonl'), `${JSON.stringify({ type: 'assistant', timestamp: new Date().toISOString(), message: { content: [{ type: 'text', text }] } })}\n`)
+    const item = page.locator('.overview .ov-review', { has: page.locator(`a:text-is("#${toReview.number}")`) })
+    await item.locator('.av-badge-findings').waitFor({ timeout: 20_000 })
+    if (!(await item.innerText()).includes('Claude review ready · 2 findings')) throw new Error(`no "Claude review ready": ${await item.innerText()}`)
+    // New since the reviews were last seen: the change line leads with it
+    if (!(await item.locator('.change-line.tone-claude').count())) throw new Error('the findings are not a change')
+    await item.hover()
+    await page.locator('.overview .pane-scroll').evaluate((el) => el.scrollTo(0, 0))
+    await page.screenshot({ path: join(shots, 'mc-10-findings-overview.png') })
+    await item.getByRole('button', { name: 'Read findings' }).click()
+    await page.waitForSelector('.review-tabs button.on:has-text("Submit review")', { timeout: 30_000 })
+    // They load on their own (pr:findings reads the same temp dir); "Add to my review" is not clicked
+    await page.waitForSelector('.review-submit .findings:has-text("2 findings")', { timeout: 15_000 })
+    if (!(await page.locator('.review-tabs button', { hasText: 'Findings ready' }).count())) throw new Error('Claude tab without "Findings ready"')
+    if (!(await page.locator('.review-detail-header .av-badge-findings').count())) throw new Error('review header without the spark')
+    await page.screenshot({ path: join(shots, 'mc-10b-findings-submit.png') })
+    step(`#${toReview.number}: findings shown in the overview, the sidebar${(await page.locator('.sidebar .side-review .av-badge-findings').count()) ? '' : ' (not among its 6)'} and Submit review`)
+    await toOverview(page)
+    await showAllRows(page)
+  } else step('no review to do: the findings status is not checked')
+
   step('seeded older baseline: unseen dots and change lines, and the open row keeps its group')
   // What a user would have seen hours ago: sessions finished since, CI passing and older heads on every other PR,
   // a review request never seen and another seen on an older head. Only this profile's localStorage is written
@@ -368,6 +428,12 @@ try {
     await page.waitForTimeout(4_000)
     if (!(await pinned.count())) throw new Error(`the open worktree ${name} left "Your turn" once seen`)
     step(`${name} stays under "Your turn" while open`)
+    // Opened from the overview, whose click marked it seen first: the strip still compares with the look before
+    const strip = page.locator('.since-strip')
+    if (await strip.count()) {
+      step(`its strip: "${(await strip.innerText()).replace(/\s+/g, ' ').trim()}"`)
+      await page.screenshot({ path: join(shots, 'mc-7d-since-strip.png') })
+    } else step('no strip: nothing but "new worktree" changed there')
     await page.screenshot({ path: join(shots, 'mc-7b-unseen-sidebar.png') })
     await toOverview(page)
     await showAllRows(page)
@@ -463,6 +529,41 @@ try {
   await page.waitForSelector('.artifact-slide', { state: 'detached', timeout: 5_000 })
   // That Esc was the lightbox's: the worktree stays open
   if (!(await page.locator('.terminal-panel').count())) throw new Error("the lightbox's Esc also left the worktree")
+  await page.locator('.view-tabs button', { hasText: 'Claude' }).click()
+
+  step('reopened after an older look: the "Since …" strip and Files "3 new"')
+  await toOverview(page)
+  const seededPath = await page.evaluate(async () => {
+    const snap = await window.mc!.snapshot()
+    const path = snap.rows.find((r) => r.worktree.branch === 'me/fro-1-smoke')?.worktree.path
+    const seen = JSON.parse(localStorage.getItem('mc.seen') ?? 'null')
+    if (!path || !seen?.worktrees?.[path]) return null
+    // Last looked at an hour ago, before any of its files were saved
+    seen.worktrees[path] = { ...seen.worktrees[path], seenAt: Date.now() - 3_600_000, artifactsAt: 0 }
+    localStorage.setItem('mc.seen', JSON.stringify(seen))
+    return path
+  })
+  if (!seededPath) throw new Error('the new worktree is not in the seen state')
+  await page.reload()
+  await showAllRows(page)
+  await page.locator('.side-row', { hasText: 'fro-1-smoke' }).click()
+  const sinceStrip = page.locator('.since-strip')
+  await sinceStrip.waitFor({ timeout: 10_000 })
+  const stripText = (await sinceStrip.innerText()).replace(/\s+/g, ' ').trim()
+  if (!/^Since \d/.test(stripText) || !stripText.includes('3 files saved')) throw new Error(`strip: "${stripText}"`)
+  const filesTab = page.locator('.view-tabs button', { hasText: 'Files' })
+  if (!(await filesTab.innerText()).includes('3 new')) throw new Error(`Files tab: "${await filesTab.innerText()}"`)
+  step(`strip: "${stripText}"; tabs: "${(await page.locator('.view-tabs').innerText()).replace(/\s+/g, ' ')}"`)
+  await page.screenshot({ path: join(shots, 'mc-5e-since-strip.png') })
+  await sinceStrip.getByRole('button', { name: '3 files saved' }).click()
+  await page.waitForSelector('.files-view .artifact-tile.is-new .new-tag', { timeout: 10_000 })
+  if ((await page.locator('.files-view .new-tag').count()) !== 3) throw new Error('not every new file says "New"')
+  await page.screenshot({ path: join(shots, 'mc-5f-files-new.png') })
+  // It keeps its baseline while open (the row is marked seen meanwhile), until ×
+  await page.waitForTimeout(3_500)
+  if (!(await sinceStrip.count())) throw new Error('the strip went away while the worktree is open')
+  await sinceStrip.getByRole('button', { name: 'Hide what changed' }).click()
+  await sinceStrip.waitFor({ state: 'detached', timeout: 2_000 })
   await page.locator('.view-tabs button', { hasText: 'Claude' }).click()
 
   step('delete it from the context menu')

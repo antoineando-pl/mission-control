@@ -11,11 +11,12 @@ import { ClaudeButton, RefreshButton } from './Buttons.tsx'
 import { useCallback, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
-import type { PrDetail, ReviewRequest, SessionStatus } from '../../shared/types.ts'
+import type { ClaudeReviewStatus, PrDetail, ReviewRequest, SessionStatus } from '../../shared/types.ts'
 import { useLocalStorage } from '../hooks/useLocalStorage.ts'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
+import { claudeBadge } from '../lib/overview.ts'
 import { draftKey, emptyDraft, type ReviewDraft } from '../lib/reviewDraft.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
 import { Avatar } from './Avatar.tsx'
@@ -37,6 +38,17 @@ const REFRESH_MS = 30_000
 export type ReviewView = 'overview' | 'files' | 'submit' | 'claude'
 
 const STATUS_TEXT: Partial<Record<SessionStatus, string>> = { busy: 'working', idle: 'waiting for you' }
+
+/**
+ * What the Claude tab's label says after "Claude" (v21): "Findings ready" once the latest review reported them,
+ * else its live session's state ("Working", "Waiting for you"), else nothing
+ */
+export function reviewClaudeTabState(review: ClaudeReviewStatus | null, live: boolean, status: SessionStatus | null): string | null {
+  if (review?.state === 'findings') return 'Findings ready'
+  if (!live) return review?.state === 'reviewing' ? 'Working' : null
+  const text = (status && STATUS_TEXT[status]) ?? 'running'
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
 
 /** The Claude tab: the review's terminal (live, or the screen of the last one), or how to start one. */
 function ClaudeTab({
@@ -201,11 +213,13 @@ export function ReviewDetail({
     setView('claude')
     if (!liveReview && !claudeStarting) onStartClaudeReview(pr)
   }
-  const tab = (v: ReviewView, label: string) => (
+  const tab = (v: ReviewView, label: string, state: string | null = null) => (
     <button type="button" role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
       {label}
+      {state && <span className="tab-state claude-state">{state}</span>}
     </button>
   )
+  const findings = request?.claudeReview.state === 'findings' ? request.claudeReview.findings : null
 
   return (
     <div className="review-detail">
@@ -213,7 +227,7 @@ export function ReviewDetail({
         <div className="review-detail-title">
           {eyebrow}
           <div className="title-line">
-            <Avatar login={author} size="lg" badge={liveReview ? 'reviewing' : null} />
+            <Avatar login={author} size="lg" badge={request ? claudeBadge(request) : liveReview ? 'reviewing' : null} />
             <h1 className="pane-heading" tabIndex={-1}>
               <a href={pr.url} target="_blank" rel="noreferrer" title="Open on GitHub">
                 #{pr.number}
@@ -316,7 +330,7 @@ export function ReviewDetail({
         {tab('overview', 'Overview')}
         {tab('files', `Files ${pr.changedFiles}`)}
         {tab('submit', drafted ? `Submit review · ${draft.comments.length} comment${draft.comments.length === 1 ? '' : 's'}` : 'Submit review')}
-        {tab('claude', liveReview ? `Claude · ${(claudeStatus && STATUS_TEXT[claudeStatus]) ?? 'running'}` : 'Claude')}
+        {tab('claude', 'Claude', reviewClaudeTabState(request?.claudeReview ?? null, !!liveReview, claudeStatus))}
       </nav>
 
       {view === 'overview' && (
@@ -336,6 +350,7 @@ export function ReviewDetail({
           pr={pr}
           draft={draft}
           onDraft={onDraft}
+          findingsAt={findings ? (findings.at ?? 0) : null}
           onShowComment={(path) => {
             setFile(path)
             setView('files')

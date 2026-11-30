@@ -4,9 +4,9 @@ import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewCommand, reviewDirOf, type ReviewContext } from '../../shared/review.ts'
 import { ago, shellQuote } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
-import { askedLine, claudeReviewState, claudeReviewText, type ReviewItem } from '../lib/overview.ts'
+import { askedLine, claudeBadge, claudeReviewText, type ReviewItem } from '../lib/overview.ts'
 import { Avatar } from './Avatar.tsx'
-import { ClaudeButton } from './Buttons.tsx'
+import { ClaudeButton, ClaudeIcon } from './Buttons.tsx'
 import { ChangeLine } from './ChangeLine.tsx'
 import { CopyButton } from './CopyButton.tsx'
 import { Icon } from './Icon.tsx'
@@ -16,7 +16,7 @@ import { UnseenDot } from './StageGlyph.tsx'
  * A review in the overview (v20): the author's avatar (with Claude's state as a badge), the title, #number · author,
  * the violet unseen dot and its age; what changed (else when you were asked), Claude's review in words, the size
  * and when it was opened. One action, shown on hover or focus only, so the list isn't a column of identical
- * buttons: Claude review, or Watch while Claude reviews it. Clicking it, or Enter / Space on its title, opens the
+ * buttons: Claude review, Watch while Claude reviews it, or Read findings once they are ready (v21). Clicking it, or Enter / Space on its title, opens the
  * review view (in the app; in browser mode the PR on GitHub).
  */
 export function OverviewReviewItem({
@@ -28,6 +28,7 @@ export function OverviewReviewItem({
   onOpen,
   onClaudeReview,
   onWatch,
+  onReadFindings,
   onContextMenu,
 }: {
   item: ReviewItem
@@ -41,10 +42,16 @@ export function OverviewReviewItem({
   onClaudeReview: () => void
   /** Opens the review on its Claude tab */
   onWatch: () => void
+  /** Opens the review on Submit review, where its findings load */
+  onReadFindings: () => void
   onContextMenu: (e: MouseEvent) => void
 }) {
   const { pr, changes, at } = item
-  const state = claudeReviewState(terminal)
+  const state = pr.claudeReview.state
+  // Watch needs the app's own terminal (a review started from a copied command runs elsewhere)
+  const watching = !!terminal && !terminal.exited
+  // The change line already says the findings are ready: not said twice
+  const claudeSaid = !!changes && [changes.lead, ...changes.more].some((c) => c.kind === 'claude-findings')
   const dir = reviewDirOf(reviewCtx.reviewsDir, pr.number)
   return (
     <li
@@ -57,7 +64,7 @@ export function OverviewReviewItem({
       title={`#${pr.number} ${pr.title}\nby ${pr.author ?? 'ghost'} · ${pr.headRefName} → ${pr.baseRefName}`}
     >
       <span className="ov-lead">
-        <Avatar login={pr.author} size="lg" badge={state === 'reviewing' ? 'reviewing' : null} />
+        <Avatar login={pr.author} size="lg" badge={claudeBadge(pr)} />
       </span>
       <div className="ov-body">
         <div className="ov-head">
@@ -77,8 +84,15 @@ export function OverviewReviewItem({
         <div className="ov-line">
           {changes ? <ChangeLine line={changes} now={now} /> : <span className="muted">{askedLine(pr, now)}</span>}
           <span className="dotsep">·</span>
-          <span className={state === 'reviewing' ? 'ov-claude' : 'faint'}>{starting ? 'Claude starting…' : claudeReviewText(terminal, now)}</span>
-          <span className="dotsep">·</span>
+          {(!claudeSaid || starting) && (
+            <>
+              <span className={state === 'reviewing' || state === 'findings' ? 'ov-claude with-icon' : 'faint'}>
+                {state === 'findings' && !starting && <ClaudeIcon />}
+                {starting ? 'Claude starting…' : claudeReviewText(pr, terminal, now)}
+              </span>
+              <span className="dotsep">·</span>
+            </>
+          )}
           <span className="faint ov-size">
             <span className="good-text">+{pr.additions}</span> <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} file
             {pr.changedFiles === 1 ? '' : 's'}
@@ -94,7 +108,11 @@ export function OverviewReviewItem({
                 text={`mkdir -p ${shellQuote(dir)} && cd ${shellQuote(dir)} && ${reviewCommand(pr, reviewCtx)}`}
                 title="Copy a command that starts Claude reviewing this PR locally (nothing is posted)"
               />
-            ) : state === 'reviewing' ? (
+            ) : state === 'findings' ? (
+              <button type="button" onClick={onReadFindings} title="Open the review on Submit review, with Claude's findings">
+                Read findings
+              </button>
+            ) : watching ? (
               <button type="button" onClick={onWatch} title="Open the review on its Claude tab">
                 <Icon of={TerminalWindowIcon} />
                 Watch

@@ -1,3 +1,4 @@
+import { findingsOnOlderCommit } from './review.ts'
 import type { CiState, PullRequest, ReviewRequest, Snapshot, SourceName, SourceStatus, WorktreeRow } from './types.ts'
 
 // What changed since the user last looked, and each worktree's stage.
@@ -233,6 +234,7 @@ export const markReviewSeen = (seen: SeenState, review: Pick<ReviewRequest, 'num
 /** In priority order: the first change is the one a row leads with. */
 export const CHANGE_KINDS = [
   'session-finished',
+  'claude-findings',
   'new-worktree',
   'review-requested',
   'ci-failed',
@@ -264,13 +266,16 @@ export interface Change {
   detail?: string
   /** The PR (opened, merged, closed) */
   pr?: number
+  /** Claude's findings are about an older commit than the PR's head */
+  older?: boolean
 }
 
-/** Colour family of a change, for the UI (tokens: accent, red, amber, green, neutral, review violet) */
-export type ChangeTone = 'accent' | 'bad' | 'warn' | 'good' | 'neutral' | 'review'
+/** Colour family of a change, for the UI (tokens: accent, red, amber, green, neutral, review violet, Claude orange) */
+export type ChangeTone = 'accent' | 'bad' | 'warn' | 'good' | 'neutral' | 'review' | 'claude'
 
 export const CHANGE_TONES: Record<ChangeKind, ChangeTone> = {
   'session-finished': 'accent',
+  'claude-findings': 'claude',
   'new-worktree': 'accent',
   'review-requested': 'review',
   'ci-failed': 'bad',
@@ -297,6 +302,8 @@ export function changeLabel(c: Change): string {
   switch (c.kind) {
     case 'session-finished':
       return n > 1 ? `${n} sessions finished` : 'Claude finished'
+    case 'claude-findings':
+      return c.older ? 'Claude reviewed an older commit' : `Claude review ready · ${plural(n, 'finding')}`
     case 'new-worktree':
       return 'New worktree'
     case 'review-requested':
@@ -423,9 +430,9 @@ export function changesSince(row: WorktreeRow, seen: SeenState, now: number): Ch
 export const isUnseen = (row: WorktreeRow, seen: SeenState) => changesSince(row, seen, Infinity).length > 0
 
 /**
- * What changed in a review request since the user last opened it: a new request (or, asked by name, asked again
- * since), new commits since it was seen, said "since your review" when you reviewed an older commit.
- * Nothing before review requests were first loaded.
+ * What changed in a review request since the user last opened it: Claude's review reported findings (v21), a new
+ * request (or, asked by name, asked again since), new commits since it was seen, said "since your review" when you
+ * reviewed an older commit. Nothing before review requests were first loaded.
  */
 export function reviewChangesSince(review: ReviewRequest, seen: SeenState, now: number): Change[] {
   if (seen.since.reviews === null) return []
@@ -439,6 +446,11 @@ export function reviewChangesSince(review: ReviewRequest, seen: SeenState, now: 
   const sinceReview = !!review.yourLastReview?.commitOid && review.yourLastReview.commitOid !== review.headRefOid
   if (sinceReview && (!entry || entry.head !== review.headRefOid)) out.push({ kind: 'review-new-commits-since-review', at })
   else if (entry && entry.head !== review.headRefOid) out.push({ kind: 'review-new-commits', at })
+  // Findings reported after the user last opened it (or, never opened, after reviews were first tracked)
+  const claude = review.claudeReview
+  const f = claude?.state === 'findings' ? claude.findings : null
+  if (f && f.at !== null && f.at > (entry?.seenAt ?? seen.since.reviews))
+    out.push({ kind: 'claude-findings', at: f.at, count: f.count, older: findingsOnOlderCommit(f, review.headRefOid) || undefined })
   return clamp(out, now)
 }
 

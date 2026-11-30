@@ -17,10 +17,12 @@ import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import type { PullRequest, Session, WorktreeRow } from '../../shared/types.ts'
 import { shortenHome } from '../lib/format.ts'
 import type { ClaudeTarget } from '../lib/selection.ts'
+import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { FilesView } from './FilesView.tsx'
 import { Icon } from './Icon.tsx'
 import { PrView } from './PrView.tsx'
+import { SinceStrip } from './SinceStrip.tsx'
 import { StageGlyph } from './StageGlyph.tsx'
 import { TerminalView } from './TerminalView.tsx'
 
@@ -50,6 +52,10 @@ export function TerminalPanel({
   onKill,
   row,
   stage,
+  since,
+  now,
+  onDismissSince,
+  nudgeTemplate,
 }: {
   name: string
   path: string
@@ -74,8 +80,24 @@ export function TerminalPanel({
   row: WorktreeRow | null
   /** Its stage as the sidebar shows it (pinned while open) */
   stage: Stage | null
+  /**
+   * Against what it looked like when opened (v21, web/lib/since.ts): the strip (null: nothing changed, or dismissed),
+   * the files newer than then, the Claude tab's state
+   */
+  since: { strip: Strip | null; newFiles: { count: number; after: number } | null; claudeState: string | null }
+  now: number
+  onDismissSince: () => void
+  /** "Copy nudge"'s message (PR tab) */
+  nudgeTemplate: string
 }) {
   const [copied, setCopied] = useState(false)
+  // The Files tab scrolls to this folder when a strip link opens it (`n` tells two clicks on the same folder apart)
+  const [filesFocus, setFilesFocus] = useState<{ group: string | null; n: number } | null>(null)
+  const go = (target: SinceTarget) => {
+    if (target.view === 'files') setFilesFocus((f) => ({ group: target.group, n: (f?.n ?? 0) + 1 }))
+    onView(target.view)
+  }
+  const newFiles = since.newFiles?.count ?? 0
   // The PR tab falls back to Claude when the branch has no PR (anymore)
   const current: PanelView = view === 'pr' && !pr ? 'claude' : view
   const tab = (v: PanelView) => ({ role: 'tab', 'aria-selected': current === v, className: current === v ? 'on' : '', onClick: () => onView(v) }) as const
@@ -145,10 +167,18 @@ export function TerminalPanel({
           <button type="button" {...tab('claude')}>
             <Icon of={TerminalWindowIcon} />
             Claude{live > 1 ? <span className="faint"> {live}</span> : null}
+            {since.claudeState && (
+              <span className={`tab-state ${since.claudeState === 'Waiting for you' ? 'accent-state' : ''}`}>{since.claudeState}</span>
+            )}
           </button>
           <button type="button" {...tab('files')}>
             <Icon of={ImageSquareIcon} />
             Files
+            {newFiles > 0 ? (
+              <span className="new-pill">{newFiles} new</span>
+            ) : row?.artifacts?.count ? (
+              <span className="faint">{row.artifacts.count}</span>
+            ) : null}
           </button>
           {pr && (
             <button type="button" {...tab('pr')} title={pr.title}>
@@ -168,6 +198,8 @@ export function TerminalPanel({
         </nav>
       </header>
 
+      {since.strip && <SinceStrip strip={since.strip} now={now} onGo={go} onDismiss={onDismissSince} />}
+
       <ErrorBoundary key={`${path}:${current}`}>
         {current === 'pr' && pr ? (
           <PrView
@@ -176,9 +208,17 @@ export function TerminalPanel({
             claude={claude}
             claudeElsewhere={externalSessions.length > 0}
             onSendToClaude={onSendToClaude}
+            nudgeTemplate={nudgeTemplate}
           />
         ) : current === 'files' ? (
-          <FilesView key={path} root={path} claude={claude} onPrefillClaude={onPrefillClaude} />
+          <FilesView
+            key={path}
+            root={path}
+            claude={claude}
+            onPrefillClaude={onPrefillClaude}
+            newAfter={since.newFiles?.after ?? null}
+            focus={filesFocus}
+          />
         ) : (
           <ClaudeTab
             name={name}

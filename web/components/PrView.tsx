@@ -20,11 +20,13 @@ export function PrView({
   claude,
   claudeElsewhere,
   onSendToClaude,
+  nudgeTemplate,
 }: {
   number: number
   claude: ClaudeTarget | null
   claudeElsewhere: boolean
   onSendToClaude: (prompt: string) => void
+  nudgeTemplate: string
 }) {
   const {
     data: pr,
@@ -96,6 +98,7 @@ export function PrView({
         claudeElsewhere={claudeElsewhere}
         onSendToClaude={onSendToClaude}
         onChanged={load}
+        nudgeTemplate={nudgeTemplate}
       />
 
       {/* Folded: the summary already counts them, and they make the tab long when all you want is the status */}

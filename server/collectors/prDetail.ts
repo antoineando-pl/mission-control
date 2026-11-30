@@ -1,4 +1,4 @@
-import type { CheckStatus, PrCheck, PrComment, PrDetail, YourReview } from '../../shared/types.ts'
+import type { CheckStatus, PrCheck, PrComment, PrDetail, PrReviewer, YourReview } from '../../shared/types.ts'
 import type { Config } from '../config.ts'
 import { FAILED, isBotAuthor, requestedReviewerNames } from './github.ts'
 import { ghGraphql } from './prs.ts'
@@ -16,6 +16,11 @@ const CHECK_CONTEXTS = `
     ... on StatusContext { context state targetUrl isRequired(pullRequestNumber: $number) }
   }`
 
+/** A requested reviewer: user, team or bot */
+const REVIEWER = '__typename ... on User { login name } ... on Team { name } ... on Bot { login }'
+/** Latest review request events read, for when each reviewer was asked (jeancaisse PRs ask 20+ users and teams) */
+const REQUEST_EVENTS = 50
+
 export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
@@ -26,8 +31,16 @@ export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: 
       mergeable mergeStateStatus reviewDecision
       isMergeQueueEnabled
       mergeQueueEntry { position state enqueuedAt estimatedTimeToMerge }
-      reviewRequests(first: 30) { nodes { requestedReviewer { ... on User { login } ... on Team { name } ... on Bot { login } } } }
+      reviewRequests(first: 30) { nodes { requestedReviewer { ${REVIEWER} } } }
       latestOpinionatedReviews(first: 30) { nodes { state author { __typename login } } }
+      latestReviews(first: 50) { nodes { state submittedAt author { __typename login ... on User { name } } } }
+      requestEvents: timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: ${REQUEST_EVENTS}) { nodes { ... on ReviewRequestedEvent {
+        createdAt requestedReviewer { ${REVIEWER} }
+      } } }
+      baseRef {
+        branchProtectionRule { requiredApprovingReviewCount }
+        rules(first: 30) { nodes { type parameters { ... on PullRequestParameters { requiredApprovingReviewCount } } } }
+      }
       reviews(last: 30) { nodes { state submittedAt createdAt url author { login } bodyHTML } }
       viewerDidAuthor
       viewerLatestReview { state submittedAt commit { oid } }
@@ -96,6 +109,68 @@ export const yourReview = (r: Raw): YourReview | null =>
     ? { state: r.state, submittedAt: r.submittedAt ?? null, commitOid: r.commit?.oid ?? null }
     : null
 
+/** A `requestedReviewer` or review author node as a reviewer's identity; null for what isn't one (a mannequin) */
+function identity(r: Raw, botReviewers: string[]): Pick<PrReviewer, 'login' | 'name' | 'kind'> | null {
+  if (!r) return null
+  if (r.__typename === 'Team') return r.name ? { login: r.name, name: null, kind: 'team' } : null
+  if (!r.login) return null
+  return { login: r.login, name: r.name ?? null, kind: isBotAuthor(r, botReviewers) ? 'bot' : 'user' }
+}
+
+const KIND_ORDER: Record<PrReviewer['kind'], number> = { user: 0, team: 1, bot: 2 }
+const newest = (a: string | null, b: string | null | undefined) => (b && (!a || b > a) ? b : a)
+
+/**
+ * Everyone asked to review or who reviewed: who is asked now (`reviewRequests`), when each was last asked (the latest
+ * ReviewRequestedEvent naming them, among the last 50), their latest review (`latestReviews`, comments included).
+ * Users, then teams, then bots; inside each, the latest activity first.
+ */
+export function mapReviewers(pr: Raw, botReviewers: string[]): PrReviewer[] {
+  const byKey = new Map<string, PrReviewer>()
+  const get = (node: Raw): PrReviewer | null => {
+    const id = identity(node, botReviewers)
+    if (!id) return null
+    const key = `${id.kind === 'team' ? 'team' : 'user'}:${id.login}`
+    const prev = byKey.get(key)
+    if (prev) {
+      prev.name ??= id.name
+      return prev
+    }
+    const r: PrReviewer = { ...id, requested: false, requestedAt: null, state: null, reviewedAt: null }
+    byKey.set(key, r)
+    return r
+  }
+  for (const n of pr.reviewRequests?.nodes ?? []) {
+    const r = get(n.requestedReviewer)
+    if (r) r.requested = true
+  }
+  for (const n of pr.latestReviews?.nodes ?? []) {
+    if (n.state === 'PENDING') continue
+    const r = get(n.author)
+    if (r) {
+      r.state = n.state
+      r.reviewedAt = n.submittedAt ?? null
+    }
+  }
+  // Only the people and teams asked now or who reviewed: someone asked then removed isn't waited on
+  for (const e of pr.requestEvents?.nodes ?? []) {
+    const id = identity(e?.requestedReviewer, botReviewers)
+    const r = id ? byKey.get(`${id.kind === 'team' ? 'team' : 'user'}:${id.login}`) : undefined
+    if (r) r.requestedAt = newest(r.requestedAt, e.createdAt)
+  }
+  const activity = (r: PrReviewer) => newest(r.reviewedAt, r.requestedAt) ?? ''
+  return [...byKey.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || activity(b).localeCompare(activity(a)) || a.login.localeCompare(b.login))
+}
+
+/** The approvals the base branch needs: the highest of its rulesets' pull request rules and its branch protection */
+export function requiredApprovals(baseRef: Raw): number | null {
+  const counts = [
+    baseRef?.branchProtectionRule?.requiredApprovingReviewCount,
+    ...(baseRef?.rules?.nodes ?? []).filter((n: Raw) => n?.type === 'PULL_REQUEST').map((n: Raw) => n.parameters?.requiredApprovingReviewCount),
+  ].filter((n): n is number => typeof n === 'number')
+  return counts.length ? Math.max(...counts) : null
+}
+
 export function mapPrDetail(pr: Raw, extraChecks: Raw[], botReviewers: string[], now: number): PrDetail {
   const rollup = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup
   const rawChecks = [...(rollup?.contexts?.nodes ?? []), ...extraChecks]
@@ -129,6 +204,8 @@ export function mapPrDetail(pr: Raw, extraChecks: Raw[], botReviewers: string[],
       isBot: isBotAuthor(r.author, botReviewers),
     })),
     requestedReviewers: requestedReviewerNames(pr.reviewRequests?.nodes ?? []),
+    reviewers: mapReviewers(pr, botReviewers),
+    requiredApprovals: requiredApprovals(pr.baseRef),
     reviewBodies: (pr.reviews?.nodes ?? [])
       // A PENDING review is the viewer's unsubmitted draft: not part of the conversation, and has no submittedAt
       .filter((r: Raw) => r.state !== 'PENDING' && r.bodyHTML?.trim())

@@ -31,9 +31,10 @@ import { useAppActions } from './hooks/useAppActions.ts'
 import { useLocalStorage } from './hooks/useLocalStorage.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
 import { hasTerminals } from './lib/mode.ts'
-import { listedReviews, overviewWork, sinceTime } from './lib/overview.ts'
+import { claudeBadge, listedReviews, overviewWork, sinceTime } from './lib/overview.ts'
 import { OVERVIEW, routeKey, shownRoute } from './lib/route.ts'
 import { selectedTarget } from './lib/selection.ts'
+import { claudeTabState, newFilesSince, sinceStrip } from './lib/since.ts'
 import {
   changeLine,
   COLLAPSIBLE,
@@ -82,8 +83,9 @@ export function App() {
     : actions.route
   const selectedPath = route.kind === 'worktree' ? route.path : null
 
-  // A row just clicked in the overview (marked seen) keeps its group until the pointer or the focus leaves it
-  const [rowPin, setRowPin] = useState<{ path: string; stage: Stage } | null>(null)
+  // A row just clicked in the overview (marked seen) keeps its group until the pointer or the focus leaves it; the
+  // click also keeps what was seen before it (`seen`, at `at`), the baseline if it opens the worktree
+  const [rowPin, setRowPin] = useState<{ path: string; stage: Stage; seen?: SeenState; at?: number } | null>(null)
   // The open worktree keeps the group it was in when opened, until another opens or it closes. Set while
   // rendering when the route changes, so it reads the stage before the effect below marks the row seen
   const [openPin, setOpenPin] = useState<{ path: string | null; stage: Stage | null }>({ path: null, stage: null })
@@ -92,6 +94,19 @@ export function App() {
     // Opened by a click on its overview item: that click already marked it seen and pinned the stage it showed
     const stage = !selectedRow ? null : rowPin?.path === selectedPath ? rowPin.stage : stageOf(selectedRow, seen)
     setOpenPin({ path: selectedPath, stage })
+  }
+  // What the open worktree looked like when it was opened (v21): the seen state just before opening marked it seen,
+  // kept while it stays open, for the "Since 9:12" strip, Files' "N new" and the Claude tab's state. Captured while
+  // rendering, like the pin above, so the effect that marks the row seen hasn't run yet. An overview click marks
+  // it seen before it opens: that click kept the state from before
+  const [baseline, setBaseline] = useState<{ path: string | null; seen: SeenState | null; dismissed: boolean }>({
+    path: null,
+    seen: null,
+    dismissed: false,
+  })
+  if (baseline.path !== selectedPath) {
+    const clicked = rowPin?.path === selectedPath && rowPin.seen && Date.now() - (rowPin.at ?? 0) < 2_000 ? rowPin.seen : null
+    setBaseline({ path: selectedPath, seen: selectedPath ? (clicked ?? seen) : null, dismissed: false })
   }
 
   useEffect(() => {
@@ -113,10 +128,12 @@ export function App() {
   // Primitives, so it re-runs on another PR or a new head, not on every snapshot
   const viewedNumber = viewedReview?.number ?? null
   const viewedHead = viewedReview?.headRefOid ?? null
+  // Claude's findings arriving while it is open are seen too
+  const viewedFindings = viewedReview?.claudeReview.findings?.at ?? null
   useEffect(() => {
     if (viewedNumber !== null && viewedHead !== null)
       setSeen((prev) => markReviewSeen(prev, { number: viewedNumber, headRefOid: viewedHead }, Date.now()))
-  }, [viewedNumber, viewedHead, setSeen])
+  }, [viewedNumber, viewedHead, viewedFindings, setSeen])
 
   // Each row's stage (pins applied) and what changed since it was seen
   const view = useMemo(() => {
@@ -297,7 +314,7 @@ export function App() {
         now={now}
         moved={moved.has(path)}
         onSeen={() => {
-          setRowPin({ path, stage })
+          setRowPin({ path, stage, seen, at: Date.now() })
           markSeen([row])
         }}
         onLeave={() => setRowPin((p) => (p?.path === path ? null : p))}
@@ -322,6 +339,12 @@ export function App() {
 
   let main: ReactNode
   if (route.kind === 'worktree' && target) {
+    const base = baseline.path === route.path ? baseline.seen : null
+    const since = {
+      strip: target.row && base && !baseline.dismissed ? sinceStrip(target.row, base, now) : null,
+      newFiles: target.row && base ? newFilesSince(target.row, base) : null,
+      claudeState: target.row ? claudeTabState(target.row, base) : null,
+    }
     main = (
       <TerminalPanel
         name={target.name}
@@ -340,6 +363,10 @@ export function App() {
         onSendToClaude={(prompt) => void actions.sendToClaude(route.path, target.claude?.terminalId ?? null, prompt)}
         onPrefillClaude={(terminalId, text) => void actions.prefillClaude(route.path, terminalId, text)}
         onKill={(id) => void actions.kill(id)}
+        since={since}
+        now={now}
+        onDismissSince={() => setBaseline((b) => ({ ...b, dismissed: true }))}
+        nudgeTemplate={snapshot.nudgeTemplate}
       />
     )
   } else if (route.kind === 'review') {
@@ -408,6 +435,7 @@ export function App() {
             onOpen={() => openReview(item.pr)}
             onClaudeReview={() => claudeReview(item.pr)}
             onWatch={() => openReview(item.pr, 'claude')}
+            onReadFindings={() => openReview(item.pr, 'submit')}
             onContextMenu={actions.reviewContextMenu(item.pr)}
           />
         )}
@@ -444,7 +472,7 @@ export function App() {
               key={item.pr.number}
               item={item}
               now={now}
-              badge={runningReview(item.pr) ? 'reviewing' : null}
+              badge={claudeBadge(item.pr)}
               selected={route.kind === 'review' && route.number === item.pr.number}
               onClick={() => openReview(item.pr)}
               onContextMenu={actions.reviewContextMenu(item.pr)}

@@ -224,12 +224,75 @@ describe('Claude review findings', async () => {
       writeFileSync(join(dir, 's1.jsonl'), entry(block({ pr: 5, summary: 'first', comments: [] }), '2026-11-28T10:00:00Z') + '\n')
       writeFileSync(join(dir, 's2.jsonl'), entry(block({ pr: 5, summary: 'second', comments: [] }), '2026-11-28T11:00:00Z') + '\n')
       writeFileSync(join(dir, 's3.jsonl'), entry('nothing here', '2026-11-28T12:00:00Z') + '\n')
-      const cfg = { ...({} as object), claudeDir } as never
-      expect((await findReviewFindings(cfg, [main], 5))?.summary).toBe('second')
-      expect(await findReviewFindings(cfg, [main], 6)).toBeNull()
-      expect(await findReviewFindings(cfg, ['/elsewhere'], 5)).toBeNull()
+      expect((await findReviewFindings(claudeDir, [main], 5))?.summary).toBe('second')
+      expect(await findReviewFindings(claudeDir, [main], 6)).toBeNull()
+      expect(await findReviewFindings(claudeDir, ['/elsewhere'], 5)).toBeNull()
     } finally {
       rmSync(claudeDir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('Claude review status (v21)', async () => {
+  const { claudeReviewStatus, findingsOnOlderCommit, reviewDirOf: dirOf, FINDINGS_TAG } = await import('../shared/review.ts')
+  const { collectClaudeReviews } = await import('../server/collectors/claudeReviews.ts')
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+
+  const findings = { count: 2, commit: 'abc', at: 10 }
+  const transcript = (f: typeof findings | null = findings) => ({ sessionId: 's', mtimeMs: 20, findings: f })
+
+  it('reviewing while its session is busy, findings once reported, reviewing while its terminal runs without', () => {
+    expect(claudeReviewStatus(null, [], false)).toEqual({ state: 'none', findings: null, at: null })
+    expect(claudeReviewStatus(null, ['busy'], false).state).toBe('reviewing')
+    // Revising its findings: still reviewing, the earlier ones kept
+    expect(claudeReviewStatus(transcript(), ['busy'], true)).toEqual({ state: 'reviewing', findings, at: 20 })
+    // Done: findings ready even though its terminal still runs (Claude waits there)
+    expect(claudeReviewStatus(transcript(), ['idle'], true)).toEqual({ state: 'findings', findings, at: 20 })
+    expect(claudeReviewStatus(transcript(), [], false).state).toBe('findings')
+    expect(claudeReviewStatus(transcript(null), ['idle'], true).state).toBe('reviewing')
+    expect(claudeReviewStatus(null, [], true).state).toBe('reviewing')
+    expect(claudeReviewStatus(transcript(null), [], false)).toEqual({ state: 'ended', findings: null, at: 20 })
+  })
+
+  it('tells findings on an older commit, full or abbreviated SHAs', () => {
+    expect(findingsOnOlderCommit({ commit: 'abc' }, 'abcdef')).toBe(false)
+    expect(findingsOnOlderCommit({ commit: 'abcdef' }, 'abc')).toBe(false)
+    expect(findingsOnOlderCommit({ commit: 'abc' }, 'def')).toBe(true)
+    expect(findingsOnOlderCommit({ commit: null }, 'def')).toBe(false)
+  })
+
+  it("reads each PR's latest review transcript in its review directory, rereading only what changed", async () => {
+    const home = mkdtempSync(join(tmpdir(), 'mc-claude-reviews-'))
+    try {
+      const claudeDir = join(home, 'claude')
+      const reviewsDir = join(home, 'reviews')
+      const project = (n: number) => join(claudeDir, 'projects', dirOf(reviewsDir, n).replace(/[^a-zA-Z0-9]/g, '-'))
+      const entry = (text: string, ts: string) => JSON.stringify({ type: 'assistant', timestamp: ts, message: { content: [{ type: 'text', text }] } })
+      const block = (o: object) => `Done.\n\n\`\`\`${FINDINGS_TAG}\n${JSON.stringify(o)}\n\`\`\``
+      mkdirSync(project(5), { recursive: true })
+      mkdirSync(project(6), { recursive: true })
+      const old = join(project(5), 'old.jsonl')
+      const latest = join(project(5), 'new.jsonl')
+      writeFileSync(old, entry(block({ pr: 5, commit: 'c0', summary: 'old', comments: [] }), '2026-11-28T10:00:00Z') + '\n')
+      writeFileSync(latest, entry(block({ pr: 5, commit: 'c1', summary: 's', comments: [{ path: 'a.ts', line: 1, body: 'x' }] }), '2026-11-28T11:00:00Z') + '\n')
+      utimesSync(old, new Date('2026-11-28T10:00:00Z'), new Date('2026-11-28T10:00:00Z'))
+      writeFileSync(join(project(6), 's6.jsonl'), entry('Still reading the diff.', '2026-11-28T11:00:00Z') + '\n')
+
+      const first = await collectClaudeReviews(claudeDir, reviewsDir, [5, 6, 7])
+      expect(first.get(5)).toMatchObject({ sessionId: 'new', findings: { count: 1, commit: 'c1', at: Date.parse('2026-11-28T11:00:00Z') } })
+      expect(first.get(6)).toMatchObject({ sessionId: 's6', findings: null })
+      expect(first.has(7)).toBe(false) // never reviewed
+      // Unchanged: the same object (from the cache, not reread)
+      expect((await collectClaudeReviews(claudeDir, reviewsDir, [5])).get(5)).toBe(first.get(5))
+      // A new review of 5 without findings yet hides the previous one's
+      const newer = join(project(5), 'newer.jsonl')
+      writeFileSync(newer, entry('Looking.', '2026-11-28T12:00:00Z') + '\n')
+      utimesSync(newer, new Date(Date.now() + 60_000), new Date(Date.now() + 60_000))
+      expect((await collectClaudeReviews(claudeDir, reviewsDir, [5])).get(5)).toMatchObject({ sessionId: 'newer', findings: null })
+    } finally {
+      rmSync(home, { recursive: true, force: true })
     }
   })
 })

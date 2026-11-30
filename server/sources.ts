@@ -1,6 +1,8 @@
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { ArtifactSummary, ReviewRequest, Session, Snapshot, Worktree, WorktreeGitStatus } from '../shared/types.ts'
+import type { ReviewTranscript } from '../shared/review.ts'
 import { collectArtifactSummaries } from './collectors/artifacts.ts'
+import { collectClaudeReviews } from './collectors/claudeReviews.ts'
 import { collectPrs, type PrData } from './collectors/prs.ts'
 import { collectReviewRequests } from './collectors/reviews.ts'
 import { collectSessions } from './collectors/sessions.ts'
@@ -49,7 +51,15 @@ export async function startSources(config: Config) {
     },
     config.intervals.artifacts,
   )
-  const all = [worktrees, sessions, gitStatus, prs, reviews, artifacts]
+  // Its own local source rather than part of `reviews`: that one polls GitHub every 2 min, findings must show within
+  // seconds of Claude writing them. Only the PRs asking for your review are looked at
+  const claudeReviews = new Source<Map<number, ReviewTranscript>>(
+    'claudeReviews',
+    new Map(),
+    () => collectClaudeReviews(config.reviewClaudeDir, config.reviewsDir, reviews.value.map((r) => r.number)),
+    config.intervals.claudeReviews,
+  )
+  const all = [worktrees, sessions, gitStatus, prs, reviews, artifacts, claudeReviews]
   all.forEach((s) => s.start())
 
   return {
@@ -63,7 +73,9 @@ export async function startSources(config: Config) {
         prs: prs.value,
         reviewRequests: reviews.value,
         artifacts: artifacts.value,
+        claudeReviews: claudeReviews.value,
         reviewsDir: config.reviewsDir,
+        nudgeTemplate: config.nudgeTemplate,
         terminals,
         sources: {
           sessions: sessions.status,
@@ -72,6 +84,7 @@ export async function startSources(config: Config) {
           prs: prs.status,
           reviews: reviews.status,
           artifacts: artifacts.status,
+          claudeReviews: claudeReviews.status,
         },
         now: Date.now(),
       }),

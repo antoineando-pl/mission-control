@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PrDetail, ReviewEvent, ReviewFindings } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
 import { emptyDraft, mergeFindings, type ReviewDraft } from '../lib/reviewDraft.ts'
@@ -13,12 +13,15 @@ export function ReviewSubmit({
   pr,
   draft,
   onDraft,
+  findingsAt = null,
   onShowComment,
   onSubmitted,
 }: {
   pr: PrDetail
   draft: ReviewDraft
   onDraft: (update: (d: ReviewDraft) => ReviewDraft) => void
+  /** When Claude's latest review reported findings (v21, the snapshot's status): they load on their own, null: none */
+  findingsAt?: number | null
   /** Opens the Files view on this file */
   onShowComment: (path: string) => void
   onSubmitted: (url: string | null) => Promise<void>
@@ -53,6 +56,14 @@ export function ReviewSubmit({
       setFindings({ loading: false, result: undefined, error: errorMessage(e) })
     }
   }
+  // Findings ready ("Read findings" opens here): shown at once, and again when Claude reports new ones
+  const loaded = useRef<number | null>(null)
+  useEffect(() => {
+    if (findingsAt === null || loaded.current === findingsAt || !window.mc) return
+    loaded.current = findingsAt
+    void loadFindings()
+  }, [findingsAt, pr.number])
+
   const importFindings = async (f: ReviewFindings) => {
     try {
       // GitHub only takes line comments inside the PR's diff: checked against it (the fetch is usually reused)
@@ -113,7 +124,7 @@ export function ReviewSubmit({
           you can edit or delete before submitting.
         </p>
         <button type="button" disabled={findings.loading} onClick={() => void loadFindings()}>
-          {findings.loading ? 'Looking…' : "Look for Claude's findings"}
+          {findings.loading ? 'Looking…' : findings.result ? 'Look again' : "Look for Claude's findings"}
         </button>
         {findings.error && <div className="bad">{findings.error}</div>}
         {findings.result === null && (

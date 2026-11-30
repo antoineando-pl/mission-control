@@ -1,0 +1,107 @@
+import { changeLabel, changesSince, type Change, type ChangeKind, type SeenState } from '../../shared/attention.ts'
+import type { WorktreeRow } from '../../shared/types.ts'
+import { ago } from './format.ts'
+
+// The open worktree against what it looked like when it was opened (v21): the "Since 9:12" strip under its header,
+// the Files tab's "N new" and the Claude tab's state. The baseline is the seen state captured just before opening
+// marked the worktree seen (App.tsx), kept while it stays open. Pure, tested in test/since.test.ts.
+
+/** The tab a strip part links to; files also say which folder */
+export type SinceTarget = { view: 'claude' } | { view: 'pr' } | { view: 'files'; group: string | null }
+
+export interface SincePart {
+  kind: ChangeKind
+  text: string
+  /** Where clicking it goes; null: not a link */
+  target: SinceTarget | null
+}
+
+export interface SinceStrip {
+  /** The last look it compares with (ms): the worktree's last open or "mark seen", else when the app first saw it */
+  at: number
+  parts: SincePart[]
+}
+
+const PR_KINDS: ReadonlySet<ChangeKind> = new Set([
+  'ci-failed',
+  'conflicts',
+  'changes-requested',
+  'new-threads',
+  'approved',
+  'ci-fixed',
+  'conflicts-resolved',
+  'pr-merged',
+  'pr-closed',
+  'pr-opened',
+  'new-commits',
+])
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+
+/** Mid-line, words start lower case ("new commit"), names and acronyms don't ("CI failed", "PR merged", "Claude") */
+const midLine = (text: string) => (/^[A-Z][a-z]/.test(text) && !text.startsWith('Claude') ? text[0]!.toLowerCase() + text.slice(1) : text)
+
+function partText(c: Change, row: WorktreeRow, all: Change[], now: number): string {
+  const n = c.count ?? 1
+  switch (c.kind) {
+    case 'session-finished':
+      return `${n > 1 ? `${n} sessions finished` : 'Claude finished'}${c.at !== undefined ? ` ${ago(c.at, now)} ago` : ''}`
+    case 'new-files':
+      return `${plural(n, 'file')} saved${c.detail ? ` in ${c.detail}` : ''}`
+    // The strip's parts are separated by "·": none inside one
+    case 'ci-failed':
+      return `CI failed${c.count ? ` on ${plural(c.count, 'check')}` : ''}`
+    case 'new-commits': {
+      const pr = row.pr
+      const head = pr?.headRefOid ? ` ${pr.headRefOid.slice(0, 7)}` : ''
+      // CI's state on the new head, unless a CI change already says it
+      const ciSaid = all.some((x) => x.kind === 'ci-failed' || x.kind === 'ci-fixed')
+      const ci = !pr || ciSaid ? '' : pr.ci === 'SUCCESS' ? ', CI passed' : pr.ci === 'PENDING' || pr.ci === 'EXPECTED' ? ', CI running' : ''
+      return `New commit${head}${ci}`
+    }
+    default:
+      return changeLabel(c)
+  }
+}
+
+const targetOf = (c: Change): SinceTarget | null => {
+  if (c.kind === 'session-finished') return { view: 'claude' }
+  if (c.kind === 'new-files') return { view: 'files', group: c.detail ?? null }
+  return PR_KINDS.has(c.kind) ? { view: 'pr' } : null
+}
+
+/**
+ * What changed in the worktree since `baseline` (its seen state when it was opened), in `changesSince`'s priority
+ * order; null when nothing did or the worktree wasn't known then. "New worktree" is left out: the panel says so.
+ */
+export function sinceStrip(row: WorktreeRow, baseline: SeenState, now: number): SinceStrip | null {
+  const entry = baseline.worktrees[row.worktree.path]
+  if (!entry) return null
+  const changes = changesSince(row, baseline, now).filter((c) => c.kind !== 'new-worktree')
+  if (!changes.length) return null
+  return {
+    at: entry.seenAt ?? entry.firstSeenAt,
+    parts: changes.map((c, i) => ({ kind: c.kind, text: i === 0 ? partText(c, row, changes, now) : midLine(partText(c, row, changes, now)), target: targetOf(c) })),
+  }
+}
+
+/**
+ * Files newer than the baseline: their count (the Files tab's "N new") and the time they are newer than (each such
+ * thumbnail says "New"). Null when the baseline didn't record the worktree's files (nothing is new then).
+ */
+export function newFilesSince(row: WorktreeRow, baseline: SeenState): { count: number; after: number } | null {
+  const entry = baseline.worktrees[row.worktree.path]
+  if (!entry || entry.artifactsAt === undefined || !row.artifacts) return null
+  const after = entry.artifactsAt ?? -Infinity
+  return { count: row.artifacts.recent.filter((f) => f.mtimeMs > after).length, after }
+}
+
+/**
+ * The Claude tab's state (v21): "Working" while a session there is active, "Waiting for you" when one is idle and
+ * finished since the baseline, else nothing.
+ */
+export function claudeTabState(row: WorktreeRow, baseline: SeenState | null): string | null {
+  if (row.sessions.some((s) => s.status !== 'idle')) return 'Working'
+  const finished = row.sessions.some((s) => s.status === 'idle' && s.statusUpdatedAt > (baseline?.sessions[s.sessionId] ?? Infinity))
+  return finished ? 'Waiting for you' : null
+}

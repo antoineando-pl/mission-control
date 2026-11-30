@@ -100,5 +100,6 @@ export const review = (over: Partial<ReviewRequest> = {}): ReviewRequest => ({
   direct: true,
   requestedTeams: [],
   yourLastReview: null,
+  claudeReview: { state: 'none', findings: null, at: null },
   ...over,
 })

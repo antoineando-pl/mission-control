@@ -17,6 +17,12 @@ export const config = {
   /** Review authors counted as bots (in addition to GitHub Bot accounts) */
   botReviewers: ['pl-jeanclaude'],
   claudeDir: process.env.CLAUDE_CONFIG_DIR ?? join(home, '.claude'),
+  /**
+   * Claude config directory whose transcripts tell Claude reviews' status and findings (`claudeReviews` source,
+   * `pr:findings`). The same as `claudeDir` unless MC_REVIEW_CLAUDE_DIR says otherwise: the smoke test points it at
+   * a temp dir with a synthetic review transcript, so nothing is written to the real ~/.claude
+   */
+  reviewClaudeDir: process.env.MC_REVIEW_CLAUDE_DIR ?? process.env.CLAUDE_CONFIG_DIR ?? join(home, '.claude'),
   /** Claude reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`) */
   reviewsDir: join(mcHome(), 'reviews'),
   /**
@@ -30,6 +36,12 @@ export const config = {
    * `<editor> <worktree> -g <file>` opens the worktree's window with the file.
    */
   editor: process.env.MC_EDITOR ?? 'cursor',
+  /**
+   * "Copy nudge" in the PR tab (v21): the message copied to the clipboard for a reviewer, to paste in Slack. Nothing
+   * is sent. {first}: their first name (from their GitHub name, else their login; a team's name), {title}, {url},
+   * {number}: the PR's; {age}: how long they were asked ("6 days")
+   */
+  nudgeTemplate: "Hi {first}, could you take a look at {title} ({url})? It's been waiting for your review for {age}.",
   /** Collector intervals in ms */
   intervals: {
     sessions: 3_000,
@@ -39,6 +51,8 @@ export const config = {
     reviews: 120_000,
     /** Artifacts directory of every worktree, for "N new files" (the Files tab rereads its own every 3 s) */
     artifacts: 15_000,
+    /** Claude reviews' transcripts (local, one folder per PR asking for your review): findings show within seconds */
+    claudeReviews: 5_000,
   },
   /** Parallel `git status` runs (each takes seconds on a large repo) */
   gitStatusConcurrency: 3,

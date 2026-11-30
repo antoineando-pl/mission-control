@@ -1,5 +1,6 @@
 import { reviewChangesSince, type SeenState, type Stage } from '../../shared/attention.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
+import { findingsOnOlderCommit } from '../../shared/review.ts'
 import type { ReviewRequest, WorktreeRow } from '../../shared/types.ts'
 import { ago } from './format.ts'
 import { changeLine, type ChangeLine, type StageGroup } from './stages.ts'
@@ -58,16 +59,22 @@ export function askedLine(pr: ReviewRequest, now: number): string {
   return `Asked ${ago(at, now)} ago${via}`
 }
 
-/** Claude's review of a PR, from its terminal: running, ended, or none */
-export type ClaudeReviewState = 'none' | 'reviewing' | 'ended'
+/** Claude's review of a PR as its avatar badge shows it: the arc while reviewing, the spark once findings are ready */
+export const claudeBadge = (pr: Pick<ReviewRequest, 'claudeReview'>): 'reviewing' | 'findings' | null =>
+  pr.claudeReview.state === 'reviewing' ? 'reviewing' : pr.claudeReview.state === 'findings' ? 'findings' : null
 
-export const claudeReviewState = (terminal: TerminalInfo | null): ClaudeReviewState =>
-  !terminal ? 'none' : terminal.exited ? 'ended' : 'reviewing'
+const findingsWords = (n: number) => `${n} finding${n === 1 ? '' : 's'}`
 
-/** In words, for the overview's review items ("Claude reviewing · 6m", "Claude: not started") */
-export function claudeReviewText(terminal: TerminalInfo | null, now: number): string {
-  const state = claudeReviewState(terminal)
-  if (state === 'reviewing') return `Claude reviewing · ${ago(terminal!.createdAt, now)}`
+/**
+ * Claude's review in words, for the overview's review items (v21, from the snapshot's status): "Claude reviewing ·
+ * 6m" (its terminal's age), "Claude review ready · 4 findings", "Claude reviewed an older commit · 4 findings",
+ * "Claude review ended" (without findings), "Claude: not started".
+ */
+export function claudeReviewText(pr: Pick<ReviewRequest, 'claudeReview' | 'headRefOid'>, terminal: TerminalInfo | null, now: number): string {
+  const { state, findings } = pr.claudeReview
+  if (state === 'reviewing') return terminal && !terminal.exited ? `Claude reviewing · ${ago(terminal.createdAt, now)}` : 'Claude reviewing'
+  if (state === 'findings' && findings)
+    return `${findingsOnOlderCommit(findings, pr.headRefOid) ? 'Claude reviewed an older commit' : 'Claude review ready'} · ${findingsWords(findings.count)}`
   if (state === 'ended') return 'Claude review ended'
   return 'Claude: not started'
 }

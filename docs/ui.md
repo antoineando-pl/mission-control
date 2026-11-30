@@ -113,7 +113,7 @@ labels, the overview's area titles, the panes' eyebrows).
   hidden, a button at the pane's top left brings it back; `mc.sidebar`); **Since you last looked** (the overview)
   with one neutral count: the items with an unseen dot, the same number as the overview's "N new"; **Your reviews**
   (violet label, "N to do", "All N ›" for the full list, a thin violet rail beside the list): the reviews to do
-  (below), at most 8 then "+N more to do", each its author's avatar (Claude's state as a badge), the title on one
+  (below), at most ~~8~~ 6 (v21: leaves room for the work list on the laptop) then "+N more to do", each its author's avatar (Claude's state as a badge), the title on one
   line (number, author, size and every change in the tooltip), the violet unseen dot and its age; **Your work** ("N
   worktrees" and a compact **Stage | A–Z** sort, moved from v19's header): v19's stage groups (`SidebarRow`, folded
   Waiting and Clean up, pins); then the **sync footer** (`SyncStatus`): "Synced 3s ago" (the latest refresh) or which
@@ -128,7 +128,9 @@ labels, the overview's area titles, the panes' eyebrows).
   camelCase) in white on one of seven muted tints (`--avatar-0…6`, 4.8:1 or more), picked by a hash of the login so a
   person keeps their colour. Drawn locally, no image fetched. Decorative (the author is in the text or tooltip next to
   it); its **badge** is named and carries Claude's review state: a turning arc while Claude reviews it (its terminal
-  runs), none otherwise. The spark ("findings ready") is the badge's other variant, left for PR C2 to set.
+  runs), none otherwise. ~~The spark ("findings ready") is the badge's other variant, left for PR C2 to set.~~ (v21)
+  The spark once Claude's findings are ready, from the snapshot's Claude review status (`claudeBadge`), in the
+  sidebar, the overview, the review cards and the review view's header; the arc while it reviews.
 - **Pane headers with eyebrows**: the worktree panel says "**Your work** · FRO-1880 · Your turn" above its name (the
   stage repeats the sidebar group, so the open worktree is placed without looking left); a review says
   "**Reviewing** · nina-m's PR · asked of you 3d ago" (`requestedAt`; "asked of <team>" through a team).
@@ -154,9 +156,16 @@ and **Mark all seen** (every worktree and review request).
   (`OverviewReviewItem`): the avatar (24 px, with Claude's badge), the title, "#number · author", the violet dot and
   its age; then what changed (`reviewChangesSince`: "Review requested", "New commits since you looked"…) or, with
   nothing new, "Asked 3d ago" ("via frontend-infra"), Claude's review in words ("Claude: not started", "Claude
-  reviewing · 6m" from its terminal, "Claude review ended"), +/− and files, "opened 3d ago". **One action, shown only
-  on hover or focus**, so the list isn't a column of identical buttons: Claude review (starts it and opens the review
-  on its Claude tab), or **Watch** while Claude reviews it. The item opens the review view.
+  reviewing · 6m" from its terminal, "Claude review ended"; v21, from the snapshot's status: "Claude review ready · 4
+  findings" with the spark, in Claude's orange, or "Claude reviewed an older commit · 4 findings"; not repeated when
+  the change line already says it), +/− and files, "opened 3d ago". **One action, shown only on hover or focus**, so
+  the list isn't a column of identical buttons: Claude review (starts it and opens the review on its Claude tab),
+  **Watch** while Claude reviews it, or (v21) **Read findings** once they are ready (a plain button: reading isn't an
+  action of Claude's), which opens the review on Submit review, its findings loaded. The item opens the review view.
+- **Claude's findings are a your-turn moment** (v21): findings reported after the review was last opened are a
+  change of their own, `claude-findings` (first in `CHANGE_KINDS`, Claude's tone): "Claude review ready · 4 findings",
+  or "Claude reviewed an older commit" when they name another commit than the head. The review gets its dot; opening
+  it (or findings arriving while it is open) marks them seen. Findings older than the last look flag nothing.
 - **Your work N** ("· 6 new", Mark seen): the groups Your turn, Changed and Ready to merge in full (`stageOf`, v19's
   grouping and pins), then the rows of Working, Waiting and Clean up that have something new (`overviewWork`), each
   group under a subheading. An item (`OverviewWorkItem`, v19's row content): the stage glyph, the name, Linear id ·
@@ -332,13 +341,15 @@ last review (and "new commits since"), a pending github.com review, the approver
   under their line (GitHub's line + side); outdated ones, or ones on lines not in this diff, are listed above it.
   Click a line number to write a comment (old-side number: on the base version), shift-click a second line of the
   same side for a range; it goes into the draft, shown dashed under its line with edit / delete.
-- **Submit review**: Claude's findings ("look for Claude's findings", then "add to my review": its summary appended to
+- **Submit review**: Claude's findings ("look for Claude's findings"; v21: loaded on their own when the snapshot says
+  they are ready, as "Read findings" opens this tab, and again when Claude reports new ones; then "add to my review": its summary appended to
   the body, each finding a draft line comment when its line is in the diff, else a bullet of the body, since GitHub
   refuses a comment outside the diff), the draft's line comments (click one to see it in Files), the body, and
   **Comment / Approve / Request changes**, disabled with the reason when they can't apply (own PR: comment only; a
   change request needs a body). Each opens a confirmation with the commit, the number of comments and the body.
 - **Claude** (v12): the terminal of Claude's review of this PR (its status in the tab name: working / waiting for
-  you), with kill; the last screen of an ended one, with "start a new review"; else what it does and a start button.
+  you; v21: "Findings ready" in Claude's colour once its latest review reported them, `reviewClaudeTabState`), with
+  kill; the last screen of an ended one, with "start a new review"; else what it does and a start button.
 - **The draft** (body + line comments) lives in localStorage per PR until submitted or discarded: nothing reaches
   GitHub before that click, and it survives reloads. It remembers the head it was written on; if the PR moved, Submit
   warns that lines may have shifted, with "keep them for this commit".
@@ -366,6 +377,22 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   panel closes (v20: the route moves elsewhere). The pin is taken while rendering the new selection, before the
   effect that marks the row seen.
 
+- **"Since 9:12" strip** (v21), between the header and the tab's body: what changed since I last looked at the
+  worktree, on one line, "Since 9:12 · Claude finished 12m ago · 3 files saved in QA 2nd round · new commit a3f91c2,
+  CI running · 2 new threads" (`web/lib/since.ts`, `SinceStrip`). The **baseline** is the seen state captured when
+  the worktree is opened, *before* opening marks it seen: taken while rendering the new route, like the stage pin; an
+  overview click, which marks the row seen before it opens, hands over the state from before the click. It is kept
+  while the worktree stays open (the row is marked seen at every snapshot meanwhile), so the strip doesn't vanish
+  under me, and grows if something else happens. It is `changesSince(row, baseline)` in its priority order ("New
+  worktree" left out: the header says so), parts in `sinceLabel`'s time format, each a link where there is one:
+  Claude finished → Claude tab, files → Files tab scrolled to their folder, PR changes (CI, threads, commits,
+  approvals, conflicts) → PR tab. The new commit says its short SHA and CI on it (running / passed) unless a CI change
+  already does. × hides it until the worktree is opened again; nothing changed, no strip. Reopening after a restart
+  compares with the last look before quitting.
+- **Tab labels** (v21): **Claude** says "Working" while a session there is active, "Waiting for you" (accent) when
+  one is idle and finished since the baseline; **Files** says "3 new" (accent pill) for the files saved since the
+  baseline (`newFilesSince`, from the 50 newest of the artifacts summary), else its file count, faint. On the Files
+  tab, those files' tiles carry a "New" tag and an accent border.
 - **Claude**: the worktree's terminals, with "+ claude / + shell" and kill; when empty, start buttons (and
   `claude --continue` unless a session runs there from elsewhere: herdr, iTerm, or (v6) a Mission Control terminal
   opened in another directory that `cd`'d here).
@@ -417,6 +444,18 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     APPROVED; one human approval when no review is required), filled red "✗ changes requested", else a dashed yellow
     "needs approval" with the partial approvers or the number asked. Bot approvals stay a faint badge after the
     divider.
+  - **Reviewers** (v21, `PrReviewers`, replaces the reviewer badges and "Asked: …"): "Review requested 5d ago ·
+    nobody approved yet · 2 approvals needed" (the first request among people and teams; "1 of 2 approved"; the count
+    needed only when GitHub says it, [data-sources.md](data-sources.md)), then one line per user, team and bot asked or
+    who reviewed: avatar (initials from their name), name, their latest review in words with its icon (Approved,
+    Changes requested, Commented, Dismissed, else "No response", for a team "Nobody picked it up"), when ("25m ago",
+    "asked 6d ago", "asked again 2d ago", "team · asked 6d ago"), bots last, "bot · 6d ago · not counted". **Copy
+    nudge** for every person and team asked who hasn't approved, on an open PR: copies a Slack-ready message to the
+    clipboard (`config.nudgeTemplate`, `shared/nudge.ts`: "Hi Marie, could you take a look at <title> (<url>)? It's
+    been waiting for your review for 6 days.", first name from their GitHub name, else their login; the wait since
+    they were last asked). Only copied: nothing is sent, nothing changes on GitHub. The message is in its tooltip.
+  - **GitHub markdown headings** (v21): descriptions and comments kept GitHub's 2em/1.5em headings, louder than the
+    PR's title: now h1 18 px, h2 16, h3 14, h4–h6 13 (`--fs-lg`, `--fs-md-h2`, `--fs-md-h3`, `--fs-base`).
   - **Folded below** (v8): unresolved threads (count and resolved count in the heading) and all checks, since they
     made the tab long when all you want is the status. They stay open across the 30 s refreshes. Comments and
   descriptions use GitHub's own sanitized HTML; links open in the browser. The viewer's pending (unsubmitted) review

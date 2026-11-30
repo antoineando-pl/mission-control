@@ -476,3 +476,14 @@
 .review-claude-empty {
   max-width: 720px;
 }
+
+/* The Claude tab's state (v21): "Findings ready" in Claude's colour, "Working", "Waiting for you" */
+.review-tabs .tab-state {
+  margin-left: 6px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+}
+.review-tabs .claude-state {
+  color: var(--claude-text);
+}

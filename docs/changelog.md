@@ -78,3 +78,11 @@ One line per version; details live in the topic files.
   headers say whose they are ("Your work · FRO-1880 · Your turn", "Reviewing · nina's PR · asked of you 3d ago"); no
   more "← Reviews". The open worktree or review (and its tab) is remembered across restarts; Esc goes back to the
   overview. → [UI](ui.md)
+- **v21** (2026-11-30): retheme, part 4: the data the mockup assumed. Claude's review status per PR in the snapshot
+  (a local `claudeReviews` source over each review directory's transcripts): the avatar's spark, "Claude review ready
+  · 4 findings" (a change of its own, so the review gets its dot) and "Read findings", which opens Submit review with
+  them loaded; the review's Claude tab says "Findings ready". The PR tab lists each reviewer with their state and when
+  they were asked, "nobody approved yet · 2 approvals needed", and **Copy nudge** (a Slack-ready message, clipboard
+  only). An opened worktree shows "Since 9:12 · Claude finished 12m ago · 3 files saved in QA 2nd round · …" under its
+  header, its Files tab "3 new" (the new tiles tagged), its Claude tab "Working" / "Waiting for you". The sidebar lists
+  6 reviews, not 8; GitHub markdown headings are scaled down. → [UI](ui.md), [data sources](data-sources.md)

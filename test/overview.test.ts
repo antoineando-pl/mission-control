@@ -5,6 +5,7 @@ import type { WorktreeRow } from '../shared/types.ts'
 import { AVATAR_TINTS, avatarTint, initials } from '../web/lib/avatar.ts'
 import {
   askedLine,
+  claudeBadge,
   claudeReviewText,
   isToDo,
   listedReviews,
@@ -74,9 +75,21 @@ describe('reviews to do', () => {
       rows: 24,
       ...over,
     })
-    expect(claudeReviewText(null, NOW)).toBe('Claude: not started')
-    expect(claudeReviewText(term(), NOW)).toBe('Claude reviewing · 6m')
-    expect(claudeReviewText(term({ exited: true }), NOW)).toBe('Claude review ended')
+    const status = (state: 'none' | 'reviewing' | 'findings' | 'ended', commit: string | null = 'r1') =>
+      review({ claudeReview: { state, findings: state === 'findings' ? { count: 4, commit, at: NOW } : null, at: NOW } })
+    expect(claudeReviewText(status('none'), null, NOW)).toBe('Claude: not started')
+    expect(claudeReviewText(status('reviewing'), term(), NOW)).toBe('Claude reviewing · 6m')
+    // Busy in a terminal the app didn't start (a copied command run in iTerm)
+    expect(claudeReviewText(status('reviewing'), null, NOW)).toBe('Claude reviewing')
+    expect(claudeReviewText(status('ended'), term({ exited: true }), NOW)).toBe('Claude review ended')
+    expect(claudeReviewText(status('findings'), term(), NOW)).toBe('Claude review ready · 4 findings')
+    expect(claudeReviewText(status('findings', 'r0'), null, NOW)).toBe('Claude reviewed an older commit · 4 findings')
+  })
+
+  it("badges the author's avatar with Claude's state", () => {
+    const badge = (state: 'none' | 'reviewing' | 'findings' | 'ended') =>
+      claudeBadge(review({ claudeReview: { state, findings: null, at: null } }))
+    expect([badge('none'), badge('reviewing'), badge('findings'), badge('ended')]).toEqual([null, 'reviewing', 'findings', null])
   })
 })
 
@@ -145,6 +158,9 @@ describe('avatars', () => {
     expect(initials('nina-m')).toBe('NM')
     expect(initials('hugo_carle')).toBe('HC')
     expect(initials('hugoCarle')).toBe('HC')
+    // A display name (the PR tab's reviewers): accented letters are letters
+    expect(initials('Cédric Moreau')).toBe('CM')
+    expect(initials('Élodie')).toBe('ÉL')
     expect(initials('marie.f')).toBe('MF')
     expect(initials('sofia')).toBe('SO')
     expect(initials('dependabot[bot]')).toBe('DE')

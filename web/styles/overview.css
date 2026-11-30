@@ -814,3 +814,17 @@
 .ov-item .change-line .change-age {
   display: none;
 }
+
+/* Claude's own colour on Claude's states (v21): findings ready in a change line and in the review items */
+.tone-claude {
+  color: var(--claude-text);
+}
+.ov-claude .claude-icon,
+.change-line .claude-icon {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+.ov-claude .claude-icon {
+  margin-right: 4px;
+}

@@ -246,3 +246,115 @@ button.link:hover {
 .gh-html p:last-child {
   margin-bottom: 0;
 }
+/* Their headings, scaled to the panes' type (v21): GitHub's own sizes (2em, 1.5em…) outweighed the PR's title */
+.gh-html h1,
+.gh-html h2,
+.gh-html h3,
+.gh-html h4,
+.gh-html h5,
+.gh-html h6 {
+  margin: 16px 0 6px;
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+.gh-html h1 {
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+}
+.gh-html h2 {
+  font-size: var(--fs-md-h2);
+  line-height: var(--lh-md);
+}
+.gh-html h3 {
+  font-size: var(--fs-md-h3);
+  line-height: var(--lh-base);
+}
+.gh-html h4,
+.gh-html h5,
+.gh-html h6 {
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+}
+.gh-html > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-top: 0;
+}
+
+/* Reviewers (v21): when review was asked and how far approval is, then one line per reviewer and "Copy nudge" */
+.reviewers-block {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--divider);
+}
+.reviewers-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.reviewers-head strong {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+.reviewers-none {
+  margin: 8px 0 0;
+}
+.reviewer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.reviewer {
+  display: grid;
+  /* Fixed tracks, so every line (each its own grid) lines up, with or without a nudge */
+  grid-template-columns: minmax(0, 220px) 170px minmax(0, 1fr) 116px;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 30px;
+}
+.reviewer-who {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.reviewer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--fw-medium);
+}
+.reviewer-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--text-2);
+}
+.reviewer-bot .reviewer-name {
+  color: var(--text-2);
+}
+.reviewer-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.reviewer-when {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reviewer-action {
+  justify-self: end;
+}
+.reviewer-action button.nudge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: var(--fs-sm);
+}

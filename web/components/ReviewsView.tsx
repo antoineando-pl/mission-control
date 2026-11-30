@@ -11,7 +11,7 @@ import { useLocalStorage } from '../hooks/useLocalStorage.ts'
 import { ago, shellQuote } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { draftKey } from '../lib/reviewDraft.ts'
-import { isToDo, newSinceYourReview } from '../lib/overview.ts'
+import { claudeBadge, isToDo, newSinceYourReview } from '../lib/overview.ts'
 import { changeLine, type ChangeLine as Line } from '../lib/stages.ts'
 import { Avatar } from './Avatar.tsx'
 import { ChangeLine } from './ChangeLine.tsx'
@@ -108,7 +108,7 @@ function ReviewCard({
   return (
     <li className={`review-card ${changes ? 'unseen' : ''}`} onClick={open} onContextMenu={onContextMenu}>
       <div className="review-title">
-        <Avatar login={pr.author} badge={running && !running.exited ? 'reviewing' : null} />
+        <Avatar login={pr.author} badge={claudeBadge(pr)} />
         <span className="review-title-text">
           <a className="pr-link" href={pr.url} target="_blank" rel="noreferrer">
             #{pr.number}

@@ -1,5 +1,7 @@
-// Prints what each collector returns, with timings. Debugging aid: `npm run probe [sessions|worktrees|prs|reviews|artifacts]`.
+// Prints what each collector returns, with timings. Debugging aid:
+// `npm run probe [sessions|worktrees|prs|reviews|artifacts|claudeReviews]`.
 import { collectArtifactSummaries } from '../server/collectors/artifacts.ts'
+import { collectClaudeReviews } from '../server/collectors/claudeReviews.ts'
 import { collectPrs } from '../server/collectors/prs.ts'
 import { collectReviewRequests } from '../server/collectors/reviews.ts'
 import { collectSessions } from '../server/collectors/sessions.ts'
@@ -32,6 +34,14 @@ if (!only || only === 'artifacts') {
   const summaries = await timed('artifacts', () => collectArtifactSummaries(worktrees.map((w) => w.path), config.artifactsDir))
   console.log(JSON.stringify(Object.fromEntries(summaries), null, 2))
 }
-if (!only || only === 'reviews') {
-  console.log(JSON.stringify(await timed('reviews', () => collectReviewRequests(config)), null, 2))
+if (!only || only === 'reviews' || only === 'claudeReviews') {
+  const reviews = await timed('reviews', () => collectReviewRequests(config))
+  if (only !== 'claudeReviews') console.log(JSON.stringify(reviews, null, 2))
+  if (!only || only === 'claudeReviews') {
+    const numbers = reviews.map((r) => r.number)
+    const found = await timed('claudeReviews', () => collectClaudeReviews(config.reviewClaudeDir, config.reviewsDir, numbers))
+    // Again: what each 5 s refresh costs once the transcripts are cached
+    await timed('claudeReviews (cached)', () => collectClaudeReviews(config.reviewClaudeDir, config.reviewsDir, numbers))
+    console.log(JSON.stringify(Object.fromEntries(found), null, 2))
+  }
 }

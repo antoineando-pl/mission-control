@@ -2,8 +2,8 @@ import { avatarTint, initials } from '../lib/avatar.ts'
 import { ClaudeIcon } from './Buttons.tsx'
 
 /**
- * Claude's review of the PR, as a badge on its author's avatar: none, a turning arc while reviewing, or (left for
- * the findings, PR C2) the spark once findings are ready. Ended reviews show no badge.
+ * Claude's review of the PR, as a badge on its author's avatar: none, a turning arc while reviewing, or the spark
+ * once findings are ready (v21, `claudeBadge`). Ended reviews show no badge.
  */
 export type AvatarBadge = 'reviewing' | 'findings' | null
 
@@ -17,11 +17,22 @@ const BADGE_LABELS: Record<NonNullable<AvatarBadge>, string> = {
  * read apart from worktrees (which lead with their stage glyph) even in greyscale. Decorative: the author is in the
  * text or the tooltip next to it; the badge is named, since it carries Claude's state on its own.
  */
-export function Avatar({ login, size = 'md', badge = null }: { login: string | null; size?: 'sm' | 'md' | 'lg'; badge?: AvatarBadge }) {
+export function Avatar({
+  login,
+  name = null,
+  size = 'md',
+  badge = null,
+}: {
+  login: string | null
+  /** Their display name, when shown instead of the login: the initials come from it (the tint stays the login's) */
+  name?: string | null
+  size?: 'sm' | 'md' | 'lg'
+  badge?: AvatarBadge
+}) {
   return (
     <span className={`avatar-wrap av-${size}`} title={login ?? 'ghost'}>
       <span className={`avatar av-tint-${avatarTint(login)}`} aria-hidden="true">
-        {initials(login)}
+        {initials(name || login)}
       </span>
       {badge && (
         <span className={`av-badge av-badge-${badge}`} role="img" aria-label={BADGE_LABELS[badge]} title={BADGE_LABELS[badge]}>

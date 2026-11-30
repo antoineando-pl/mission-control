@@ -13,6 +13,7 @@ import type {
 } from '../shared/types.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { PrData } from './collectors/prs.ts'
+import { claudeReviewStatus, isReviewOf, reviewDirOf, type ReviewTranscript } from '../shared/review.ts'
 import { isInside } from './lib/paths.ts'
 
 // Pure join of the collector outputs into what the UI renders. No I/O here, so it is easy to test.
@@ -27,7 +28,10 @@ export interface SnapshotInput {
   reviewRequests: ReviewRequest[]
   /** Artifacts summary per worktree path; missing until the artifacts source looked at it */
   artifacts: Map<string, ArtifactSummary>
+  /** PR number -> its latest Claude review transcript (claudeReviews source) */
+  claudeReviews: Map<number, ReviewTranscript>
   reviewsDir: string
+  nudgeTemplate: string
   /** Mission Control terminals; null when unavailable (browser mode) */
   terminals: TerminalInfo[] | null
   sources: Record<SourceName, SourceStatus>
@@ -99,8 +103,15 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     repo: input.repo,
     rows,
     orphanPrs: prs.open.filter((p) => !branchesWithWorktree.has(p.headRefName)),
-    reviewRequests: input.reviewRequests,
+    reviewRequests: input.reviewRequests.map((r) => {
+      // Its review runs in its own directory: the sessions there, and the terminal started for it
+      const dir = reviewDirOf(input.reviewsDir, r.number)
+      const statuses = sessions.filter((s) => s.cwd === dir).map((s) => s.status)
+      const running = terminals.some((t) => !t.exited && isReviewOf(t.command, r.number))
+      return { ...r, claudeReview: claudeReviewStatus(input.claudeReviews.get(r.number) ?? null, statuses, running) }
+    }),
     reviewsDir: input.reviewsDir,
+    nudgeTemplate: input.nudgeTemplate,
     otherSessions,
     otherTerminals: input.terminals ? otherTerminals : null,
     sources: input.sources,

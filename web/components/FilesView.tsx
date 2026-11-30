@@ -1,4 +1,4 @@
-import { useCallback, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { ArtifactFile, Artifacts } from '../../shared/types.ts'
 import { usePolling } from '../hooks/usePolling.ts'
 import { errorMessage, promptPath } from '../lib/format.ts'
@@ -19,11 +19,17 @@ export function FilesView({
   root,
   claude,
   onPrefillClaude,
+  newAfter = null,
+  focus = null,
 }: {
   root: string
   /** The worktree's running Claude, where "send to Claude" types the path; null: none */
   claude: ClaudeTarget | null
   onPrefillClaude: (terminalId: string, text: string) => void
+  /** Files modified after this (ms) are new since the worktree was opened (v21): their tile says so; null: none */
+  newAfter?: number | null
+  /** Scroll to this folder (a strip link: "3 files saved in QA 2nd round"); `n` changes on each click */
+  focus?: { group: string | null; n: number } | null
 }) {
   const [artifacts, setArtifacts] = useState<Artifacts | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -71,6 +77,16 @@ export function FilesView({
   const openIndex = open === null ? -1 : files.findIndex((f) => f.path === open)
   const titled = groups.length > 1 || groups.some((g) => g.name !== null)
 
+  // A strip link asked for a folder: scrolled to once it is listed
+  const sections = useRef(new Map<string, HTMLElement>())
+  const scrolled = useRef<number | null>(null)
+  const listed = artifacts !== null
+  useEffect(() => {
+    if (!focus || !listed || scrolled.current === focus.n) return
+    scrolled.current = focus.n
+    sections.current.get(focus.group ?? '')?.scrollIntoView({ block: 'start' })
+  }, [focus, listed])
+
   return (
     <div className="files-view">
       {error && <Banner onDismiss={() => setError(null)}>{error}</Banner>}
@@ -84,7 +100,14 @@ export function FilesView({
         </div>
       )}
       {groups.map((g) => (
-        <section key={g.name ?? ''} className="artifact-group">
+        <section
+          key={g.name ?? ''}
+          className="artifact-group"
+          ref={(el) => {
+            if (el) sections.current.set(g.name ?? '', el)
+            else sections.current.delete(g.name ?? '')
+          }}
+        >
           {titled && (
             <h2>
               {g.name ?? 'Other files'} <span className="faint">{g.files.length}</span>
@@ -92,7 +115,15 @@ export function FilesView({
           )}
           <ul className="artifact-grid">
             {g.files.map((f) => (
-              <ArtifactTile key={f.path} root={root} file={f} now={now} onOpen={() => setOpen(f.path)} onContextMenu={contextMenu(f)} />
+              <ArtifactTile
+                key={f.path}
+                root={root}
+                file={f}
+                now={now}
+                isNew={newAfter !== null && f.mtimeMs > newAfter}
+                onOpen={() => setOpen(f.path)}
+                onContextMenu={contextMenu(f)}
+              />
             ))}
           </ul>
         </section>

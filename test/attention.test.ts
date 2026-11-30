@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CHANGE_TONES,
   CHANGE_KINDS,
   changeLabel,
   changesSince,
@@ -89,7 +90,7 @@ describe('first sight', () => {
   it('reads which sources loaded from the snapshot', () => {
     const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
     const never: SourceStatus = { updatedAt: null, error: null, running: true }
-    const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: never, reviews: never, artifacts: ok }
+    const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: never, reviews: never, artifacts: ok, claudeReviews: ok }
     const seen = recordSight(emptySeen, { rows: [row({ pr: null })], reviewRequests: [], sources, generatedAt: NOW })
     expect(seen.worktrees['/r/repo.feat']!.pr).toBeUndefined()
     expect(seen.since.reviews).toBeNull()
@@ -298,6 +299,9 @@ describe('changeLabel', () => {
       'review-new-commits': changeLabel({ kind: 'review-new-commits' }),
       'new-files': changeLabel({ kind: 'new-files', count: 3, detail: 'QA 2nd round' }),
       'new-file': changeLabel({ kind: 'new-files', count: 1 }),
+      'claude-findings': changeLabel({ kind: 'claude-findings', count: 4 }),
+      'claude-finding': changeLabel({ kind: 'claude-findings', count: 1 }),
+      'claude-older': changeLabel({ kind: 'claude-findings', count: 4, older: true }),
     }
     expect(labels).toEqual({
       'session-finished': 'Claude finished',
@@ -321,7 +325,11 @@ describe('changeLabel', () => {
       'review-new-commits': 'New commits since you looked',
       'new-files': '3 new files in QA 2nd round',
       'new-file': '1 new file',
+      'claude-findings': 'Claude review ready · 4 findings',
+      'claude-finding': 'Claude review ready · 1 finding',
+      'claude-older': 'Claude reviewed an older commit',
     })
+    expect(CHANGE_TONES['claude-findings']).toBe('claude')
     for (const kind of CHANGE_KINDS) expect(changeLabel({ kind })).toMatch(/^[A-Z0-9]/)
   })
 })
@@ -395,6 +403,23 @@ describe('review requests', () => {
     // asked again after reviewing, never seen
     const asked = { ...reviewed, number: 202 }
     expect(kinds(reviewChangesSince(asked, tracked, NOW))).toEqual(['review-requested', 'review-new-commits-since-review'])
+  })
+
+  it("Claude's findings reported since it was seen, first; on an older commit said so", () => {
+    const ready = (at: number, commit: string | null = 'r1') =>
+      review({ claudeReview: { state: 'findings', findings: { count: 4, commit, at }, at } })
+    expect(reviewChangesSince(ready(NOW - 5_000), tracked, NOW)).toEqual([]) // before the last look
+    expect(reviewChangesSince(ready(NOW - 10), tracked, NOW)).toEqual([{ kind: 'claude-findings', at: NOW - 10, count: 4, older: undefined }])
+    expect(reviewChangesSince(ready(NOW - 10, 'r0'), tracked, NOW)).toEqual([{ kind: 'claude-findings', at: NOW - 10, count: 4, older: true }])
+    // abbreviated SHAs name the same commit
+    expect(reviewChangesSince(review({ headRefOid: 'abcdef12', claudeReview: { state: 'findings', findings: { count: 1, commit: 'abcdef', at: NOW }, at: NOW } }), tracked, NOW)[0]?.older).toBeUndefined()
+    // opened since: seen
+    expect(reviewChangesSince(ready(NOW - 10), markReviewSeen(tracked, review(), NOW), NOW)).toEqual([])
+    // still reviewing: nothing yet, even with findings from before
+    const busy = review({ claudeReview: { state: 'reviewing', findings: { count: 4, commit: 'r1', at: NOW }, at: NOW } })
+    expect(reviewChangesSince(busy, tracked, NOW)).toEqual([])
+    // leads, before a new request
+    expect(kinds(reviewChangesSince({ ...ready(NOW - 10), number: 203 }, tracked, NOW))).toEqual(['claude-findings', 'review-requested'])
   })
 
   it('forgets requests gone for 30 days', () => {

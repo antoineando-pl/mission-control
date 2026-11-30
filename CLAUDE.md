@@ -54,7 +54,9 @@ shared/attention.ts      Seen state (v2, `mc.seen`), what changed since you look
 shared/approval.ts       Approval state (complete / changes requested / needs approval), shown apart from other badges.
 shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to Claude.
 shared/review.ts         Reviews tab's "Claude review": the local review prompt, the `claude` command, its denied
-                         tools, and `parseFindings` (the findings block Claude ends its reply with).
+                         tools, `parseFindings` (the findings block Claude ends its reply with), and
+                         `claudeReviewStatus` (none / reviewing / findings ready / ended, v21).
+shared/nudge.ts          PR tab's "Copy nudge": the Slack message for a reviewer (`config.nudgeTemplate`).
 shared/ptyd-protocol.ts  Daemon wire protocol + PROTOCOL_VERSION.
 shared/bridge.ts         window.mc API (Electron only; undefined in browser mode).
 server/config.ts         Every user/machine-specific value (repo path, GitHub repo, bots, intervals).
@@ -69,6 +71,8 @@ server/collectors/       One file per data source; parsing functions are exporte
   conflicts.ts           files a conflicting PR conflicts on: fetch base + PR head, `git merge-tree` (`pr:conflicts`)
   prDiff.ts              Reviews tab diff: fetch, then `git diff origin/<base>...<head>` parsed into hunks (`pr:diff`)
   reviewFindings.ts      Claude's latest findings block for a PR, from its review's transcripts (`pr:findings`)
+  claudeReviews.ts       each review request's latest review transcript and its findings (source `claudeReviews`,
+                         5 s, `config.reviewClaudeDir`); joined with sessions + terminals by `claudeReviewStatus`
   github.ts              GraphQL pieces prs.ts and prDetail.ts read the same way (failed states, bot authors)
   artifacts.ts           Files tab: what Claude saved in `<worktree>/tmp/artifacts/<intent>/` (`config.artifactsDir`),
                          grouped by subfolder (`files:artifacts`); only paths below it can be read. Also the
@@ -97,7 +101,9 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
   lib/                   format (ago, shortenHome, errorMessage…), selection (open panel), highlight (Shiki),
                          stages (stage groups, the state line, the latest session: pure, test/stages.test.ts),
                          route (the route, its migration), overview (reviews to do, the overview's work, "since"),
-                         avatar (initials, tint): pure, test/route.test.ts and test/overview.test.ts.
+                         avatar (initials, tint): pure, test/route.test.ts and test/overview.test.ts; since (v21:
+                         the open worktree against its baseline when opened: the "Since 9:12" strip, Files' "N new",
+                         the Claude tab's state; test/since.test.ts).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews: imported in this order by
                          main.tsx, which matters (equal-specificity rules of different areas override each other).
 test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): never commit real company data.
@@ -185,6 +191,12 @@ the `.pane-head` class (room for the sidebar's show button); Esc in it goes back
   the viewer's pending github.com review isn't the one shown), replying to and resolving threads, and conversation
   comments. Drafts (body + line comments) stay in localStorage until submitted. Never call these on a real PR from a
   test: `test/review-actions.test.ts` mocks `ghGraphql`, the smoke test only checks the buttons exist.
+- **Copy nudge only copies** (v21, PR tab): the message to a slow reviewer goes to the clipboard for the user to paste
+  in Slack. Nothing is sent anywhere and nothing changes on GitHub (no re-request, no comment). The smoke test doesn't
+  click it (it would overwrite the user's clipboard).
+- **Claude review status is read, never written** (v21): the `claudeReviews` source only reads the review
+  directories' transcripts under `config.reviewClaudeDir` (`MC_REVIEW_CLAUDE_DIR`, else `~/.claude`); the smoke test
+  points that at a temp dir holding a synthetic transcript, never at the real `~/.claude`.
 - **Actions live in `server/actions/` and run only on an explicit user click.** Today: opening a file in the editor
   (`server/actions/editor.ts`, `MC_EDITOR`), creating a worktree (`wt switch --create --no-cd`, or
   `wt switch pr:N --no-cd` for an open PR without a worktree; user and project hooks included). `wt` runs without

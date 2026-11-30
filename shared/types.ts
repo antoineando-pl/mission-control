@@ -145,6 +145,32 @@ export interface ReviewRequest {
   requestedTeams: string[]
   /** Your latest review, when you already reviewed it and were asked again */
   yourLastReview: YourReview | null
+  /**
+   * Claude's latest local review of it (v21): joined in the snapshot from its review directory's transcripts, its
+   * sessions and terminals (`claudeReviewStatus`, shared/review.ts); 'none' as the collector returns it
+   */
+  claudeReview: ClaudeReviewStatus
+}
+
+/**
+ * Claude's latest local review of a PR (v21): none, reviewing (its session is busy, or its terminal runs without
+ * findings yet), findings ready (its latest transcript has a findings block), or ended without findings.
+ */
+export interface ClaudeReviewStatus {
+  state: 'none' | 'reviewing' | 'findings' | 'ended'
+  /** The latest review's findings: always set when 'findings'; while 'reviewing', the ones it may be revising */
+  findings: ClaudeFindingsSummary | null
+  /** Last write to the latest review's transcript (ms), null without one */
+  at: number | null
+}
+
+export interface ClaudeFindingsSummary {
+  /** Line comments */
+  count: number
+  /** Commit it reviewed, when it said */
+  commit: string | null
+  /** When it reported them (ms) */
+  at: number | null
 }
 
 /** Your latest submitted review of a PR */
@@ -163,7 +189,7 @@ export interface SourceStatus {
   running: boolean
 }
 
-export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews' | 'artifacts'
+export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews' | 'artifacts' | 'claudeReviews'
 
 /** What a worktree's artifacts directory holds, for "N new files" (the Files tab lists them in full). */
 export interface ArtifactSummary {
@@ -204,6 +230,8 @@ export interface Snapshot {
   reviewRequests: ReviewRequest[]
   /** Parent of the empty per-PR directories Claude reviews run in */
   reviewsDir: string
+  /** "Copy nudge"'s message (`config.nudgeTemplate`, shared/nudge.ts): {first} {title} {url} {number} {age} */
+  nudgeTemplate: string
   /** Live sessions running outside the repo's worktrees */
   otherSessions: Session[]
   /** Terminals outside the repo's worktrees; null when terminals are unavailable (browser mode) */
@@ -258,6 +286,26 @@ export interface PrReviewState {
   isBot: boolean
 }
 
+/**
+ * Someone asked to review a PR, or who reviewed it (v21, the PR tab's reviewers): a user, a team or a bot, when they
+ * were last asked, and their latest review.
+ */
+export interface PrReviewer {
+  /** Login; a team's name */
+  login: string
+  /** A user's display name ("Marie Fontaine"), for the nudge's first name */
+  name: string | null
+  /** 'bot': a GitHub bot or a `config.botReviewers` login, never counted as an approver */
+  kind: 'user' | 'team' | 'bot'
+  /** In the PR's review requests now (asked and not reviewed since, or asked again) */
+  requested: boolean
+  /** When they were last asked (ISO): the latest ReviewRequestedEvent naming them; null when not among the last 50 */
+  requestedAt: string | null
+  /** Their latest review (APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED); null: none */
+  state: string | null
+  reviewedAt: string | null
+}
+
 export interface MergeQueueEntry {
   position: number | null
   /** QUEUED, AWAITING_CHECKS, MERGEABLE, UNMERGEABLE, LOCKED */
@@ -293,6 +341,13 @@ export interface PrDetail {
   checks: PrCheck[]
   reviews: PrReviewState[]
   requestedReviewers: string[]
+  /** Everyone asked or who reviewed (v21): users first, then teams, then bots */
+  reviewers: PrReviewer[]
+  /**
+   * Approvals the base branch requires (the highest of its rulesets' and its branch protection's), null when GitHub
+   * doesn't say (not readable, or no rule)
+   */
+  requiredApprovals: number | null
   /** Review summaries that have a body */
   reviewBodies: (PrComment & { state: string })[]
   threads: PrThread[]
