@@ -4,16 +4,24 @@ import { StopCircleIcon } from '@phosphor-icons/react/StopCircle'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
-import { XIcon } from '@phosphor-icons/react/X'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
+import { CheckIcon } from '@phosphor-icons/react/Check'
+import { GitBranchIcon } from '@phosphor-icons/react/GitBranch'
+import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
+import { ImageSquareIcon } from '@phosphor-icons/react/ImageSquare'
+import { LinkSimpleIcon } from '@phosphor-icons/react/LinkSimple'
+import { useState } from 'react'
 import { ClaudeButton } from './Buttons.tsx'
-import { hasFailedCi } from '../../shared/attention.ts'
+import { hasFailedCi, STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
-import type { PullRequest, Session } from '../../shared/types.ts'
+import type { PullRequest, Session, WorktreeRow } from '../../shared/types.ts'
+import { shortenHome } from '../lib/format.ts'
 import type { ClaudeTarget } from '../lib/selection.ts'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { FilesView } from './FilesView.tsx'
 import { Icon } from './Icon.tsx'
 import { PrView } from './PrView.tsx'
+import { StageGlyph } from './StageGlyph.tsx'
 import { TerminalView } from './TerminalView.tsx'
 
 export type PanelView = 'claude' | 'files' | 'pr'
@@ -21,7 +29,8 @@ export type PanelView = 'claude' | 'files' | 'pr'
 const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.command || 'shell'
 
 /**
- * Right side of the split layout for one worktree. Tabs: Claude (its terminals), Files (what Claude saved for
+ * The main pane for one worktree (or another directory with terminals). Header (v20): the eyebrow "Your work ·
+ * FRO-1880 · Your turn", the name and branch, GitHub / Linear / copy PR link at the right. Tabs: Claude (its terminals), Files (what Claude saved for
  * the user in the worktree's artifacts directory) and, when the branch has one, PR (status, threads, checks, merge queue).
  */
 export function TerminalPanel({
@@ -39,7 +48,8 @@ export function TerminalPanel({
   onSendToClaude,
   onPrefillClaude,
   onKill,
-  onClose,
+  row,
+  stage,
 }: {
   name: string
   path: string
@@ -60,29 +70,89 @@ export function TerminalPanel({
   /** Types `text` into Claude's prompt in `terminalId` without sending it, then shows that terminal */
   onPrefillClaude: (terminalId: string, text: string) => void
   onKill: (terminalId: string) => void
-  onClose: () => void
+  /** The worktree, for the header's eyebrow, branch and links; null for another directory */
+  row: WorktreeRow | null
+  /** Its stage as the sidebar shows it (pinned while open) */
+  stage: Stage | null
 }) {
+  const [copied, setCopied] = useState(false)
   // The PR tab falls back to Claude when the branch has no PR (anymore)
   const current: PanelView = view === 'pr' && !pr ? 'claude' : view
   const tab = (v: PanelView) => ({ role: 'tab', 'aria-selected': current === v, className: current === v ? 'on' : '', onClick: () => onView(v) }) as const
   const selected = terminals.find((t) => t.id === selectedId) ?? terminals[0] ?? null
   const live = terminals.filter((t) => !t.exited).length
 
+  const linkTitle = pr ? `Copy the link to PR #${pr.number}` : ''
   return (
     <section className="terminal-panel">
-      <div className="panel-header">
-        <span className="terminal-name" title={path}>
-          {name}
-        </span>
-        <nav className="view-tabs" role="tablist">
+      <header className="panel-header pane-head">
+        <div className="panel-title">
+          <div className={`eyebrow ${row ? 'eb-work' : ''}`}>
+            <span className="eb-terr">{row ? 'Your work' : 'Terminal'}</span>
+            {row?.linear && <span>· {row.linear.id}</span>}
+            {stage && <span>· {STAGE_LABELS[stage]}</span>}
+            {!row && <span>· outside the repo's worktrees</span>}
+          </div>
+          <div className="title-line">
+            {stage && <StageGlyph stage={stage} />}
+            <h1 className="pane-heading terminal-name" tabIndex={-1} title={path}>
+              {name}
+            </h1>
+            {row ? (
+              <span className="branch with-icon" title={row.worktree.branch ?? `detached HEAD ${row.worktree.head}`}>
+                <Icon of={GitBranchIcon} size="xs" />
+                {row.worktree.branch ?? `(detached ${row.worktree.head.slice(0, 8)})`}
+              </span>
+            ) : (
+              <span className="branch" title={path}>
+                {shortenHome(path)}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="spacer" />
+        <div className="panel-links">
+          {pr && (
+            <a className="ext-link" href={pr.url} target="_blank" rel="noreferrer" title={`Open PR #${pr.number} on GitHub`}>
+              GitHub
+              <Icon of={ArrowSquareOutIcon} size="xs" />
+            </a>
+          )}
+          {row?.linear && (
+            <a className="ext-link" href={row.linear.url} target="_blank" rel="noreferrer" title="Open the ticket in Linear">
+              {row.linear.id}
+              <Icon of={ArrowSquareOutIcon} size="xs" />
+            </a>
+          )}
+          {pr && (
+            <button
+              type="button"
+              className="icon-button ghost"
+              title={copied ? 'Copied' : linkTitle}
+              aria-label={copied ? 'Copied' : linkTitle}
+              onClick={() =>
+                void navigator.clipboard.writeText(pr.url).then(() => {
+                  setCopied(true)
+                  setTimeout(() => setCopied(false), 1200)
+                })
+              }
+            >
+              <Icon of={copied ? CheckIcon : LinkSimpleIcon} />
+            </button>
+          )}
+        </div>
+        <nav className="view-tabs" role="tablist" aria-label="Worktree views">
           <button type="button" {...tab('claude')}>
+            <Icon of={TerminalWindowIcon} />
             Claude{live > 1 ? <span className="faint"> {live}</span> : null}
           </button>
           <button type="button" {...tab('files')}>
+            <Icon of={ImageSquareIcon} />
             Files
           </button>
           {pr && (
             <button type="button" {...tab('pr')} title={pr.title}>
+              <Icon of={GitPullRequestIcon} />
               PR #{pr.number}
               {pr.state !== 'OPEN' && <span className="faint"> {pr.state.toLowerCase()}</span>}
               {hasFailedCi(pr) && <Icon of={XCircleIcon} className="bad" label="CI failed" />}
@@ -96,11 +166,7 @@ export function TerminalPanel({
             </button>
           )}
         </nav>
-        <div className="spacer" />
-        <button type="button" className="icon-button" onClick={onClose} title="Back to the overview (terminals keep running)" aria-label="Close panel">
-          <Icon of={XIcon} />
-        </button>
-      </div>
+      </header>
 
       <ErrorBoundary key={`${path}:${current}`}>
         {current === 'pr' && pr ? (

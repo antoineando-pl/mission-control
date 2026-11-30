@@ -14,7 +14,7 @@ anywhere except the `gh` calls the user already makes.
 npm install        # also fixes node-pty's spawn-helper permissions (scripts/postinstall.ts)
 npm start          # builds and launches the Electron app
 npm run dev        # Electron + vite hot reload for web/ (restart it for electron/ or server/ changes)
-npm run web        # dashboard only, in a browser at http://127.0.0.1:4242 (no terminals)
+npm run web        # sidebar + overview only, in a browser at http://127.0.0.1:4242 (no terminals)
 npm test           # vitest: unit tests + a ptyd integration test (real daemon in a temp dir)
 npm run typecheck  # tsc --noEmit
 npm run smoke      # end-to-end: drives the real app with Playwright, isolated daemon and Electron profile, screenshots in /tmp/mc-*.png
@@ -35,7 +35,7 @@ by esbuild (`scripts/build-electron.ts`) into `dist-electron/`.
             ┌──────────── Electron app (restart freely) ─────────────┐
             │ electron/main.ts  collectors (server/) + ptyd client   │
             │ electron/preload.ts  window.mc bridge (shared/bridge)  │
-            │ web/  React UI: dashboard, sidebar, terminal panel     │
+            │ web/  React UI: sidebar, overview, worktree / review   │
             └───────────────┬────────────────────────────────────────┘
                             │ Unix socket ~/.mission-control/ptyd.sock (NDJSON, shared/ptyd-protocol.ts)
             ┌───────────────┴──────── ptyd (long-lived) ─────────────┐
@@ -84,15 +84,21 @@ ptyd/                    Terminal daemon + its client (client.ts, used by Electr
 electron/main.ts         Window and startup; ptyd.ts keeps the daemon connection (reconnects, terminal list).
 electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty), registered in ipc/index.ts.
 electron/menu.ts         popupMenu: native context menus that resolve with the item picked (or null).
-web/                     React UI (Vite). App.tsx picks the layout; hooks/useSnapshot.ts polls the snapshot every
-                         3 s; hooks/useAppActions.ts holds what the user does (open, terminals, menus, dialogs).
-  components/            One component per file; Banner (⚠ errors), Modal (dialog backdrop), PrView + Pr*.tsx.
+web/                     React UI (Vite). App.tsx: one layout (v20), the persistent Sidebar and the main pane, which
+                         shows the route (lib/route.ts: overview | worktree | review | all reviews, `mc.route`);
+                         hooks/useSnapshot.ts polls the snapshot every 3 s; hooks/useAppActions.ts holds the route
+                         and what the user does (open, terminals, menus, dialogs).
+  components/            One component per file; Banner (⚠ errors), Modal (dialog backdrop), PrView + Pr*.tsx,
+                         Sidebar (+ SidebarRow, SidebarReviewRow), Overview (+ OverviewWorkItem, OverviewReviewItem),
+                         Avatar (a PR author: initials, tint, Claude badge), StageGlyph, ChangeLine.
   hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Files, PR tabs).
   hooks/useCachedQuery.ts  A fetch whose result outlives the view (lib/queryCache.ts, in memory): PR detail,
                          conflicts, diff show at once when coming back, then refetch.
   lib/                   format (ago, shortenHome, errorMessage…), selection (open panel), highlight (Shiki),
-                         stages (stage groups, the state line, the latest session: pure, test/stages.test.ts).
-  styles/<area>.css      base, dashboard, sidebar, terminal-panel, pr, files, dialogs, reviews: imported in this order by
+                         stages (stage groups, the state line, the latest session: pure, test/stages.test.ts),
+                         route (the route, its migration), overview (reviews to do, the overview's work, "since"),
+                         avatar (initials, tint): pure, test/route.test.ts and test/overview.test.ts.
+  styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews: imported in this order by
                          main.tsx, which matters (equal-specificity rules of different areas override each other).
 test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): never commit real company data.
 ```
@@ -113,8 +119,8 @@ Restarting ptyd kills every terminal it hosts, including the user's running Clau
 ## How to add things
 
 **A new field or column**: add it to `shared/types.ts`, fill it in the collector (or in `server/snapshot.ts` if derived
-from several sources), render it in `web/components/WorktreeRow.tsx` (and `SidebarRow.tsx` if it matters next to a
-terminal), add a test next to the parser.
+from several sources), render it in `web/components/OverviewWorkItem.tsx` (and `SidebarRow.tsx` if it matters
+in the sidebar), add a test next to the parser.
 
 **A new change kind** ("what changed since you looked"): add it to `CHANGE_KINDS` (position = priority),
 `CHANGE_TONES` and `changeLabel` in `shared/attention.ts`; if it needs something remembered, add it to `SeenPr` /
@@ -129,8 +135,9 @@ rule in `test/attention.test.ts`. A stage says where the worktree is, not whethe
 
 **Showing them** (v19: the old "needs me" reasons and their `.attn-*` edges are gone, stages and changes replace
 them): a new change kind also needs its icon in `CHANGE_ICONS` (`web/components/StageGlyph.tsx`; its tone's
-`.tone-<tone>` class is in `web/styles/dashboard.css`); a new stage its glyph in `StageGlyph`, a `.g-<stage>`
-colour and a `.row.stage-<stage>` edge (dashboard.css), and `COLLAPSIBLE` in `web/lib/stages.ts` if it folds.
+`.tone-<tone>` class is in `web/styles/overview.css`); a new stage its glyph in `StageGlyph`, a `.g-<stage>`
+colour (overview.css), `COLLAPSIBLE` in `web/lib/stages.ts` if it folds, and `LISTED_STAGES` in
+`web/lib/overview.ts` if the overview always lists it.
 Grouping, the state line and the sidebar's short form live in `web/lib/stages.ts`, tested in
 `test/stages.test.ts`. Which group a row shows in can be pinned by the UI (`pinnedStage`: the open row, a row
 just clicked); never by changing `stageOf`.
@@ -150,7 +157,10 @@ Colours, spacing, radius, shadows, durations and icon sizes come from the tokens
 hex in area CSS; add a token there instead). Icons are Phosphor regular through `<Icon of={…Icon} />`
 (`components/Icon.tsx`, one import per icon: `@phosphor-icons/react/X`), decorative next to a word, with a
 `label` when the icon alone carries the meaning; no text glyphs or emoji as icons. Violet (`--review*`) only
-means reviews, orange (`--claude*`) only Claude.
+means reviews, orange (`--claude*`) only Claude. A review leads with its author's `<Avatar>`, a worktree with its
+`<StageGlyph>`. A new main pane view is a `Route` kind (`web/lib/route.ts`, `parseRoute` and `shownRoute`
+included) whose header has an `h1.pane-heading` with `tabIndex={-1}` (the focus lands there on a route change) and
+the `.pane-head` class (room for the sidebar's show button); Esc in it goes back to the overview.
 
 ## Rules
 
@@ -223,7 +233,7 @@ Decisions and their reasons live in [docs/](docs/README.md), one file per topic:
 | `docs/data-sources.md`  | `server/collectors/`, joins, limits                         |
 | `docs/terminals.md`     | `ptyd/`, protocol, terminal rendering                       |
 | `docs/actions.md`       | `server/actions/`: worktree create/delete, merge queue      |
-| `docs/ui.md`            | `web/`: dashboard, stages, Claude / Files / PR tabs        |
+| `docs/ui.md`            | `web/`: sidebar, overview, stages, worktree / review views  |
 | `docs/changelog.md`     | one line per version                                       |
 
 **A change is not done until its docs are, in the same commit:**

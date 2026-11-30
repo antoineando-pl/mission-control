@@ -1,13 +1,7 @@
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import type { Session, Snapshot } from '../../shared/types.ts'
-import type { PanelView } from '../components/TerminalPanel.tsx'
 
-/** The open worktree (or other directory), its tab (Claude, Files or PR) and the selected terminal. */
-export interface Selection {
-  path: string
-  view: PanelView
-  terminalId: string | null
-}
+// What the open worktree's panel shows (the route, lib/route.ts, says which directory is open).
 
 /**
  * Sessions running here but not in one of `terminals`: outside Mission Control (herdr, iTerm), or in a

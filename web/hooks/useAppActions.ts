@@ -1,18 +1,26 @@
-import { useState, type MouseEvent } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewCommand, type ReviewContext, type ReviewTarget } from '../../shared/review.ts'
 import type { PullRequest, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
 import type { NewWorktreeForm, PrForWorktree } from '../components/NewWorktreeDialog.tsx'
 import { errorMessage, shellQuote } from '../lib/format.ts'
-import type { Selection } from '../lib/selection.ts'
+import { LEGACY_ROUTE_KEYS, legacyRoute, OVERVIEW, parseRoute, type Route } from '../lib/route.ts'
+import { useLocalStorage } from './useLocalStorage.ts'
+
+/** Shows a directory's terminals in the main pane (a worktree, or another directory), on its Claude tab */
+const terminalRoute = (path: string, terminalId: string | null): Route => ({ kind: 'worktree', path, view: 'claude', terminalId })
 
 /**
- * What the user does from the dashboard and the sidebar: opening a worktree's panel, starting and killing
- * terminals, the native context menus and the dialogs they lead to. `reload` re-reads the snapshot after
- * an action so the UI follows at once.
+ * What the user does from the sidebar and the main pane: where the main pane is (the route, remembered in
+ * `mc.route`), opening a worktree, starting and killing terminals, the native context menus and the dialogs they
+ * lead to. `reload` re-reads the snapshot after an action so the UI follows at once.
  */
 export function useAppActions(reload: () => Promise<void>) {
-  const [selection, setSelection] = useState<Selection | null>(null)
+  // v19's open review reopens on the first run of v20 (legacyRoute); its keys go once read
+  const [route, setRoute] = useLocalStorage<Route>('mc.route', () => legacyRoute((k) => localStorage.getItem(k)), parseRoute)
+  useEffect(() => {
+    for (const key of LEGACY_ROUTE_KEYS) localStorage.removeItem(key)
+  }, [])
   const [actionError, setActionError] = useState<string | null>(null)
   // The "new worktree" dialog: closed (null), blank, or for an open PR without a worktree
   const [creatingWorktree, setCreatingWorktree] = useState<{ pr?: PrForWorktree } | null>(null)
@@ -23,11 +31,11 @@ export function useAppActions(reload: () => Promise<void>) {
   const open = (row: Row) => {
     const live = row.terminals.filter((t) => !t.exited)
     const withClaude = live.find((t) => row.sessions.some((s) => s.terminalId === t.id))
-    setSelection({ path: row.worktree.path, view: 'claude', terminalId: (withClaude ?? live[0] ?? row.terminals[0])?.id ?? null })
+    setRoute(terminalRoute(row.worktree.path, (withClaude ?? live[0] ?? row.terminals[0])?.id ?? null))
   }
 
-  /** Opens a directory's panel on one of its terminals (other sessions and terminals of the dashboard). */
-  const openTerminal = (path: string, terminalId: string | null) => setSelection({ path, view: 'claude', terminalId })
+  /** Opens a directory's panel on one of its terminals (the overview's other sessions and terminals). */
+  const openTerminal = (path: string, terminalId: string | null) => setRoute(terminalRoute(path, terminalId))
 
   /** Right-click on a worktree row: native menu (open, copy, delete). */
   const rowContextMenu = (row: Row) => async (e: MouseEvent) => {
@@ -47,7 +55,7 @@ export function useAppActions(reload: () => Promise<void>) {
       setCreatingWorktree({ pr: { number: pr.number, title: pr.title, headRefName: pr.headRefName } })
   }
 
-  /** Right-click on a Reviews tab card: native menu (create a worktree for the PR, open, copy). */
+  /** Right-click on a review (sidebar, overview, all reviews): native menu (create a worktree for the PR, open, copy). */
   const reviewContextMenu = (pr: ReviewRequest) => async (e: MouseEvent) => {
     if (!window.mc) return
     e.preventDefault()
@@ -69,7 +77,7 @@ export function useAppActions(reload: () => Promise<void>) {
   const start = (path: string, command?: string) =>
     act(async () => {
       const info: TerminalInfo = await window.mc!.pty.create(path, 120, 40, command)
-      setSelection({ path, view: 'claude', terminalId: info.id })
+      setRoute(terminalRoute(path, info.id))
       await reload()
     })
 
@@ -90,7 +98,7 @@ export function useAppActions(reload: () => Promise<void>) {
       mc.pty.input(terminalId, `\x1b[200~${prompt}\x1b[201~`)
       await new Promise((r) => setTimeout(r, 300))
       mc.pty.input(terminalId, '\r')
-      setSelection({ path, view: 'claude', terminalId })
+      setRoute(terminalRoute(path, terminalId))
     })
 
   /**
@@ -101,11 +109,11 @@ export function useAppActions(reload: () => Promise<void>) {
     act(async () => {
       // A bracketed paste, so no character is read as a shortcut (see sendToClaude)
       window.mc!.pty.input(terminalId, `\x1b[200~${text}\x1b[201~`)
-      setSelection({ path, view: 'claude', terminalId })
+      setRoute(terminalRoute(path, terminalId))
     })
 
   /**
-   * Reviews tab, on the user's click: starts Claude reviewing the PR locally (`reviewCommand`: nothing posted), in
+   * On the user's click (a review's "Claude review"): starts Claude reviewing the PR locally (`reviewCommand`: nothing posted), in
    * the PR's own empty review directory. No panel opens: the review view shows the terminal in its Claude tab.
    */
   const startReview = (pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo'>) =>
@@ -127,14 +135,14 @@ export function useAppActions(reload: () => Promise<void>) {
     await act(async () => {
       const claude = await mc.pty.create(path, 120, 40, form.prompt.trim() ? `claude ${shellQuote(form.prompt.trim())}` : 'claude')
       if (form.setup) await mc.pty.create(path, 120, 40, 'wt setup')
-      setSelection({ path, view: 'claude', terminalId: claude.id })
+      setRoute(terminalRoute(path, claude.id))
       await reload()
     })
   }
 
   /** After the delete dialog removed `row`: closes it (and its panel if open) and says what was stopped. */
   const deleted = (row: Row, killed: number) => {
-    if (selection?.path === row.worktree.path) setSelection(null)
+    setRoute((r) => (r.kind === 'worktree' && r.path === row.worktree.path ? OVERVIEW : r))
     setDeleting(null)
     setNotice(`Deleted ${row.worktree.name}${killed ? `, stopped ${killed} process${killed > 1 ? 'es' : ''}` : ''}`)
     void reload()
@@ -143,13 +151,13 @@ export function useAppActions(reload: () => Promise<void>) {
   const kill = (id: string) =>
     act(async () => {
       await window.mc!.pty.kill(id)
-      setSelection((s) => (s ? { ...s, terminalId: null } : s))
+      setRoute((r) => (r.kind === 'worktree' && r.terminalId === id ? { ...r, terminalId: null } : r))
       await reload()
     })
 
   return {
-    selection,
-    setSelection,
+    route,
+    setRoute,
     actionError,
     dismissActionError: () => setActionError(null),
     creatingWorktree,

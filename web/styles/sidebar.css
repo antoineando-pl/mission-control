@@ -1,38 +1,276 @@
-/* Split layout: worktree sidebar (stage groups, compact entries) + terminal panel. Glyphs, tones and the unseen dot
-   come from dashboard.css */
-.split {
+/* The app frame (v20): the persistent sidebar (280 px, can be hidden) and the main pane. Then the sidebar: top bar,
+   "Since you last looked", the two territories (reviews in violet, work by stage), the sync footer. Glyphs, tones,
+   avatars and the unseen dot come from overview.css */
+.app {
   display: grid;
-  grid-template-columns: 340px 1fr;
+  grid-template-columns: 280px minmax(0, 1fr);
   height: 100vh;
   overflow: hidden;
 }
+.app.side-hidden {
+  grid-template-columns: minmax(0, 1fr);
+}
+.loading {
+  padding: 40px;
+  color: var(--text-2);
+}
+/* The main pane: one view at a time, each with its own header (.pane-head) and scrolling body */
+.pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+}
+.pane-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.pane-banners:not(:empty) {
+  padding: var(--sp-3) var(--sp-6) 0;
+}
+.pane-banners .banner,
+.pane-banners .notice {
+  margin-bottom: var(--sp-2);
+}
+/* Sidebar hidden: a button at the pane's top left brings it back; headers make room for it */
+.side-show {
+  position: absolute;
+  top: 12px;
+  left: 10px;
+  z-index: 2;
+}
+.side-hidden .pane-head {
+  padding-left: 52px;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 12px 10px;
   border-right: 1px solid var(--border);
   background: var(--surface-sidebar);
   overflow: hidden;
 }
-.sidebar header {
-  flex-wrap: wrap;
-  gap: 6px 10px;
+.side-top {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-0-5);
+  height: 44px;
+  padding: 0 var(--sp-2) 0 14px;
 }
-.sidebar .freshness {
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 8px;
+.wordmark {
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-base);
+  letter-spacing: -0.005em;
+}
+.side-top button.icon-button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+.side-fixed {
+  flex-shrink: 0;
+  padding: 0 var(--sp-2);
+}
+/* "Since you last looked": the overview, with the number of items that have a dot (neutral: both territories) */
+button.side-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  height: 30px;
+  padding: 0 var(--sp-2);
+  font-weight: var(--fw-medium);
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: var(--r-md);
+  box-shadow: none;
+}
+button.side-nav > .ic {
+  margin: 0;
+  color: var(--text-2);
+}
+button.side-nav:hover {
+  background: var(--hover);
+}
+button.side-nav.selected {
+  background: var(--selected);
+}
+button.side-nav.selected > .ic {
+  color: var(--accent-text);
+}
+button.side-nav:focus-visible {
+  outline-offset: -2px;
+}
+.nav-count {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  line-height: 16px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  color: var(--text-on-solid);
+  background: var(--text-2);
+}
+/* A territory: its label line ("Your reviews 6 to do  All 12 ›", "Your work 13 worktrees  By stage | A–Z") */
+.side-territory {
+  margin-top: 10px;
+}
+.terr-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  white-space: nowrap;
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-2);
+}
+.terr-work .terr-label .ic {
+  color: var(--accent-text);
+}
+.terr-review .terr-label {
+  color: var(--review-text);
+}
+.terr-review .terr-label .ic {
+  color: var(--review);
+}
+.terr-count {
+  font-weight: var(--fw-regular);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.terr-label .toggle {
+  flex-shrink: 0;
+}
+.terr-label .toggle button {
+  white-space: nowrap;
+}
+button.terr-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+  padding: 0 4px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--review-text);
+  background: transparent;
+  border: none;
+  border-radius: var(--r-sm);
+  box-shadow: none;
+}
+button.terr-link > .ic {
+  margin: 0;
+  color: inherit;
+}
+button.terr-link:hover,
+button.terr-link.selected {
+  background: var(--review-subtle);
+}
+/* The reviews' list, with a thin violet rail beside it */
+.side-reviews {
+  position: relative;
+}
+.side-reviews::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--review-rail);
+}
+.side-list button.side-review {
+  display: grid;
+  grid-template-columns: var(--icon-md) minmax(0, 1fr) auto;
+  column-gap: var(--sp-2);
+  align-items: center;
+  width: 100%;
+  min-height: 26px;
+  padding: 3px 8px;
+  font: inherit;
+  font-weight: var(--fw-regular);
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: var(--r-md);
+  box-shadow: none;
+  transition: background-color var(--dur-instant) var(--ease-out);
+}
+.side-list button.side-review:hover {
+  background: var(--hover);
+}
+.side-list button.side-review:active {
+  background: var(--press);
+}
+.side-list button.side-review.selected {
+  background: var(--review-selected);
+}
+.side-list button.side-review:focus-visible {
+  outline-offset: -2px;
+}
+.side-review .avatar-wrap {
+  justify-self: center;
+}
+.side-review-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-base);
+  line-height: 18px;
+}
+.side-review.unseen .side-review-title {
+  font-weight: var(--fw-semibold);
+}
+.side-review .unseen-dot {
+  background: var(--review);
+}
+.sidebar .av-badge {
+  box-shadow: 0 0 0 1.5px var(--surface-sidebar);
+}
+button.side-more {
+  margin: 2px 0 0 32px;
+  font-size: var(--fs-xs);
+  color: var(--review-text);
+}
+.side-empty {
+  margin: 2px 0 0;
+  padding: 0 var(--sp-2) 0 32px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+/* Your work: its label stays, the groups under it are the only thing that scrolls */
+.terr-work {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.terr-work .terr-label {
+  flex-shrink: 0;
+  margin: 0 var(--sp-2);
+  padding: 0 0 0 var(--sp-2);
 }
 .side-rows {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   /* Room for the focus ring of the entries */
-  padding: 2px;
-  margin: 0 -2px;
+  padding: 2px var(--sp-2) var(--sp-1);
 }
-.side-group + .side-group {
-  margin-top: var(--sp-1);
+.side-group {
+  margin-top: 2px;
 }
 .side-list {
   list-style: none;
@@ -42,6 +280,74 @@
   flex-direction: column;
   gap: 1px;
 }
+/* The footer: "Synced 3s ago" (details on click), refresh */
+.side-foot {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 34px;
+  padding: 0 var(--sp-2) 0 var(--sp-2);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+button.sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 6px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
+  color: var(--text-2);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--r-sm);
+}
+button.sync:hover {
+  background: var(--hover);
+}
+button.sync > .ic {
+  margin: 0;
+}
+.sync-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green-solid);
+}
+.sync-dot.never {
+  background: var(--text-disabled);
+}
+.side-foot button.icon-button {
+  padding: 3px 5px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.side-foot button.icon-button:hover {
+  background: var(--hover);
+}
+.sync-details {
+  position: absolute;
+  left: var(--sp-2);
+  right: var(--sp-2);
+  bottom: 100%;
+  margin: 0 0 var(--sp-1);
+  padding: 6px 10px;
+  list-style: none;
+  background: var(--surface);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  color: var(--text-2);
+  z-index: 3;
+}
+
 /* Compact group header: 22 px, small grey label ("Your turn" in full text colour, its count in the accent) */
 .stage-head.compact {
   min-height: 22px;

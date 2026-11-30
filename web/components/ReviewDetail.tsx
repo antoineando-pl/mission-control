@@ -1,4 +1,3 @@
-import { ArrowLeftIcon } from '@phosphor-icons/react/ArrowLeft'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
 import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
 import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
@@ -12,13 +11,14 @@ import { ClaudeButton, RefreshButton } from './Buttons.tsx'
 import { useCallback, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
-import type { PrDetail, SessionStatus } from '../../shared/types.ts'
+import type { PrDetail, ReviewRequest, SessionStatus } from '../../shared/types.ts'
 import { useLocalStorage } from '../hooks/useLocalStorage.ts'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { draftKey, emptyDraft, type ReviewDraft } from '../lib/reviewDraft.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
+import { Avatar } from './Avatar.tsx'
 import { Banner } from './Banner.tsx'
 import { DiffView } from './DiffView.tsx'
 import { Icon } from './Icon.tsx'
@@ -103,19 +103,31 @@ const STATE_TEXT: Record<string, string> = {
   DISMISSED: 'dismissed',
 }
 
+/** "asked of you 3d ago", "asked of frontend-infra 10d ago": who was asked and when (the request, from the snapshot) */
+function askedOf(request: ReviewRequest | null, now: number): string | null {
+  if (!request) return null
+  const who = request.direct ? 'you' : request.requestedTeams.length === 1 ? request.requestedTeams[0] : 'your teams'
+  const at = request.requestedAt ? Date.parse(request.requestedAt) : NaN
+  return `asked of ${who}${Number.isNaN(at) ? '' : ` ${ago(at, now)} ago`}`
+}
+
 export function ReviewDetail({
   number,
   now,
-  initialView,
+  request,
+  view,
+  onView,
   claudeReview,
   claudeStatus,
   claudeStarting,
   onStartClaudeReview,
-  onBack,
 }: {
   number: number
   now: number
-  initialView: ReviewView
+  /** The review request in the snapshot (when you were asked, through which team); null once it no longer asks you */
+  request: ReviewRequest | null
+  view: ReviewView
+  onView: (view: ReviewView) => void
   /** This PR's Claude review terminal: the live one, else the last one that ended; null if none */
   claudeReview: TerminalInfo | null
   claudeStatus: SessionStatus | null
@@ -123,9 +135,8 @@ export function ReviewDetail({
   claudeStarting: boolean
   /** Starts a new Claude review of the PR */
   onStartClaudeReview: (pr: PrDetail) => void
-  onBack: () => void
 }) {
-  const [view, setView] = useState<ReviewView>(initialView)
+  const setView = onView
   const [file, setFile] = useState<string | null>(null)
   const [posted, setPosted] = useState<{ url: string | null } | null>(null)
   const [draft, setDraft] = useLocalStorage<ReviewDraft>(draftKey(number), emptyDraft)
@@ -142,17 +153,28 @@ export function ReviewDetail({
     REFRESH_MS,
   )
 
-  const back = (
-    <button type="button" onClick={onBack} title="Back to the review requests" aria-label="Back to reviews">
-      <Icon of={ArrowLeftIcon} />
-      Reviews
-    </button>
+  const author = pr?.author ?? request?.author ?? null
+  const asked = askedOf(request, now)
+  // The eyebrow: whose PR you are reviewing and since when, so a review never reads as your own work
+  const eyebrow = (
+    <div className="eyebrow eb-review">
+      <span className="eb-terr">Reviewing</span>
+      <span>· {author ? `${author}'s PR` : 'a PR'}</span>
+      {asked && <span>· {asked}</span>}
+    </div>
   )
   if (!pr)
     return (
       <div className="review-detail">
-        {back}
-        <p className="muted">{error ? <span className="bad">{error}</span> : `Loading #${number}…`}</p>
+        <header className="review-detail-header pane-head">
+          <div className="review-detail-title">
+            {eyebrow}
+            <h1 className="pane-heading" tabIndex={-1}>
+              #{number} {request?.title ?? ''}
+            </h1>
+          </div>
+        </header>
+        <p className="muted review-loading">{error ? <span className="bad">{error}</span> : `Loading #${number}…`}</p>
       </div>
     )
 
@@ -187,17 +209,20 @@ export function ReviewDetail({
 
   return (
     <div className="review-detail">
-      <header className="pr-header review-detail-header">
-        {back}
+      <header className="review-detail-header pane-head">
         <div className="review-detail-title">
-          <h2>
-            <a href={pr.url} target="_blank" rel="noreferrer" title="Open on GitHub">
-              #{pr.number}
-            </a>{' '}
-            {pr.title}
-          </h2>
-          <div className="muted">
-            {pr.author} · <span className="branch">{pr.headRefName}</span> → {pr.baseRefName} ·{' '}
+          {eyebrow}
+          <div className="title-line">
+            <Avatar login={author} size="lg" badge={liveReview ? 'reviewing' : null} />
+            <h1 className="pane-heading" tabIndex={-1}>
+              <a href={pr.url} target="_blank" rel="noreferrer" title="Open on GitHub">
+                #{pr.number}
+              </a>{' '}
+              {pr.title}
+            </h1>
+          </div>
+          <div className="muted review-meta">
+            by {pr.author} · <span className="branch" title={pr.headRefName}>{pr.headRefName}</span> → {pr.baseRefName} ·{' '}
             <span className="good-text">+{pr.additions}</span> <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} files ·
             opened {ago(Date.parse(pr.createdAt), now)} ago
             {pr.labels.map((l) => (

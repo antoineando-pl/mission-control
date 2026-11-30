@@ -1,0 +1,72 @@
+import type { PanelView } from '../components/TerminalPanel.tsx'
+import type { ReviewView } from '../components/ReviewDetail.tsx'
+
+// What the main pane shows next to the sidebar (v20): one remembered route replaces v19's dashboard / split view,
+// its worktrees | reviews tab (`mc.tab`) and the open review (`mc.openReview`). Pure, tested in test/route.test.ts.
+
+export type Route =
+  /** "Since you last looked": what changed in your reviews and your work */
+  | { kind: 'overview' }
+  /** A worktree (or another directory with terminals): its tab and the selected terminal */
+  | { kind: 'worktree'; path: string; view: PanelView; terminalId: string | null }
+  /** A PR asking for your review, on one of its tabs */
+  | { kind: 'review'; number: number; view: ReviewView }
+  /** Every PR asking for your review, with the filters */
+  | { kind: 'reviews' }
+
+export const OVERVIEW: Route = { kind: 'overview' }
+
+const PANEL_VIEWS: readonly PanelView[] = ['claude', 'files', 'pr']
+const REVIEW_VIEWS: readonly ReviewView[] = ['overview', 'files', 'submit', 'claude']
+
+/** A stored route, checked field by field: anything unexpected reads as the overview */
+export function parseRoute(stored: unknown): Route {
+  if (!stored || typeof stored !== 'object') return OVERVIEW
+  const r = stored as Record<string, unknown>
+  if (r.kind === 'worktree' && typeof r.path === 'string' && r.path)
+    return {
+      kind: 'worktree',
+      path: r.path,
+      view: PANEL_VIEWS.includes(r.view as PanelView) ? (r.view as PanelView) : 'claude',
+      terminalId: typeof r.terminalId === 'string' ? r.terminalId : null,
+    }
+  if (r.kind === 'review' && typeof r.number === 'number' && Number.isInteger(r.number) && r.number > 0)
+    return { kind: 'review', number: r.number, view: REVIEW_VIEWS.includes(r.view as ReviewView) ? (r.view as ReviewView) : 'overview' }
+  if (r.kind === 'reviews') return { kind: 'reviews' }
+  return OVERVIEW
+}
+
+/** localStorage keys v19 used for what the route now holds; dropped once read */
+export const LEGACY_ROUTE_KEYS = ['mc.openReview', 'mc.tab', 'mc.layout'] as const
+
+/**
+ * The route to start on when none is stored (`mc.route`): v19's open review reopens (its `mc.openReview`, a PR
+ * number, was only shown on the Reviews tab, but nothing else remembered it). `mc.tab` and `mc.layout` are ignored:
+ * the overview leads with the reviews anyway. v19 didn't remember the open worktree.
+ */
+export function legacyRoute(get: (key: string) => string | null): Route {
+  try {
+    const n: unknown = JSON.parse(get('mc.openReview') ?? 'null')
+    if (typeof n === 'number' && Number.isInteger(n) && n > 0) return { kind: 'review', number: n, view: 'overview' }
+  } catch {
+    // unreadable: the overview
+  }
+  return OVERVIEW
+}
+
+/**
+ * A key that changes when the main pane shows something else (not on a tab or terminal switch): the focus moves
+ * to the pane's heading when it changes.
+ */
+export const routeKey = (r: Route) => (r.kind === 'worktree' ? `w:${r.path}` : r.kind === 'review' ? `r:${r.number}` : r.kind)
+
+/**
+ * What the main pane can show: in browser mode (no terminals) a worktree has no panel and a review no view (both
+ * need the app's IPC), so they fall back to the overview and the review list; a worktree route to a directory gone
+ * from the snapshot (deleted, its terminals closed) falls back to the overview.
+ */
+export function shownRoute(route: Route, opts: { hasTerminals: boolean; pathExists: (path: string) => boolean }): Route {
+  if (route.kind === 'worktree') return opts.hasTerminals && opts.pathExists(route.path) ? route : OVERVIEW
+  if (route.kind === 'review' && !opts.hasTerminals) return { kind: 'reviews' }
+  return route
+}

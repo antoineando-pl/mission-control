@@ -4,7 +4,7 @@ import { Icon } from './Icon.tsx'
 
 /**
  * A stage group's header: its name and count ("Your turn 3"), a fold toggle on the groups that fold (a button with
- * `aria-expanded`), and "Mark seen" when something in the group is new. Dashboard and (compact) sidebar.
+ * `aria-expanded`). In the sidebar (compact); the overview's groups have plain subheadings and "Mark seen" is per area (v20).
  */
 export function StageGroupHeader({
   stage,
@@ -12,7 +12,6 @@ export function StageGroupHeader({
   listId,
   collapsed,
   onToggle,
-  onMarkSeen,
   compact = false,
 }: {
   stage: Stage
@@ -22,8 +21,6 @@ export function StageGroupHeader({
   /** Folded or not; undefined for the groups that don't fold */
   collapsed?: boolean
   onToggle?: () => void
-  /** Marks the group's rows seen; shown only when given */
-  onMarkSeen?: () => void
   compact?: boolean
 }) {
   const label = (
@@ -44,11 +41,6 @@ export function StageGroupHeader({
           <span className="group-static">{label}</span>
         )}
       </h2>
-      {onMarkSeen && (
-        <button type="button" className="link group-seen" onClick={onMarkSeen} title={`Mark everything in ${STAGE_LABELS[stage]} as seen`}>
-          Mark seen
-        </button>
-      )}
     </div>
   )
 }

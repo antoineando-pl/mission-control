@@ -6,7 +6,7 @@ import { hasTerminals } from '../lib/mode.ts'
 import { ClosedPr, PrBadges } from './PrBadges.tsx'
 import { SessionInfo } from './SessionInfo.tsx'
 
-// The dashboard's sections below the worktree rows. Each renders nothing when empty.
+// The overview's "elsewhere" sections, under your reviews and your work. Each renders nothing when empty.
 
 /** Open PRs whose branch has no worktree; right-click to create one. */
 export function OrphanPrs({ prs, onContextMenu }: { prs: PullRequest[]; onContextMenu: (pr: PullRequest) => (e: MouseEvent) => void }) {

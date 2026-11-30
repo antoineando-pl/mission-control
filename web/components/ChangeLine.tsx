@@ -5,7 +5,7 @@ import { ChangeIcon } from './StageGlyph.tsx'
 
 /**
  * What changed since you last looked, on one line: the most important change in words, in its tone, with its age,
- * then "+2 more" (every change is in the tooltip). Dashboard rows and review cards.
+ * then "+2 more" (every change is in the tooltip). Overview items and review cards.
  */
 export function ChangeLine({ line, now }: { line: Line; now: number }) {
   const { lead, more, title } = line

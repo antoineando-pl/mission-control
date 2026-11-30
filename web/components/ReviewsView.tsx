@@ -11,13 +11,16 @@ import { useLocalStorage } from '../hooks/useLocalStorage.ts'
 import { ago, shellQuote } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { draftKey } from '../lib/reviewDraft.ts'
+import { isToDo, newSinceYourReview } from '../lib/overview.ts'
 import { changeLine, type ChangeLine as Line } from '../lib/stages.ts'
+import { Avatar } from './Avatar.tsx'
 import { ChangeLine } from './ChangeLine.tsx'
 import { CopyButton } from './CopyButton.tsx'
 import { Icon } from './Icon.tsx'
 import { UnseenDot } from './StageGlyph.tsx'
 
-// The Reviews tab: open PRs asking for your review, as cards, filtered and sorted. A card opens the PR's review
+// "All reviews" (v20: the main pane, from the sidebar's "All N ›"; v10–v19's Reviews tab): open PRs asking for your
+// review, as cards, filtered and sorted. A card opens the PR's review
 // view (ReviewDetail); "Claude review" starts a local Claude review in the PR's own empty directory
 // (shared/review.ts) and opens the view on it; nothing is posted to the PR. Right-click: worktree, GitHub, copying.
 
@@ -34,10 +37,6 @@ export interface ReviewFilters {
 
 const defaultFilters: ReviewFilters = { sort: 'updated', hideDrafts: false, onlyToDo: false }
 
-/** Commits were pushed since your last review */
-export const newSinceYourReview = (pr: ReviewRequest) =>
-  !!pr.yourLastReview?.commitOid && pr.yourLastReview.commitOid !== pr.headRefOid
-
 const SORTS: Record<ReviewSort, (a: ReviewRequest, b: ReviewRequest) => number> = {
   updated: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
   oldest: (a, b) => a.createdAt.localeCompare(b.createdAt),
@@ -47,7 +46,7 @@ const SORTS: Record<ReviewSort, (a: ReviewRequest, b: ReviewRequest) => number> 
 export function applyFilters(reviews: ReviewRequest[], f: ReviewFilters): ReviewRequest[] {
   return reviews
     .filter((r) => !(f.hideDrafts && r.isDraft))
-    .filter((r) => !f.onlyToDo || !r.yourLastReview || newSinceYourReview(r))
+    .filter((r) => !f.onlyToDo || isToDo(r))
     .sort(SORTS[f.sort])
 }
 
@@ -109,7 +108,8 @@ function ReviewCard({
   return (
     <li className={`review-card ${changes ? 'unseen' : ''}`} onClick={open} onContextMenu={onContextMenu}>
       <div className="review-title">
-        <span>
+        <Avatar login={pr.author} badge={running && !running.exited ? 'reviewing' : null} />
+        <span className="review-title-text">
           <a className="pr-link" href={pr.url} target="_blank" rel="noreferrer">
             #{pr.number}
           </a>{' '}

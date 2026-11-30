@@ -51,6 +51,15 @@
   --review-subtle: #f3effd;
   --review-selected: #f0ebfd;
   --review-rail: #cbbdf3;
+  /* Avatars of PR authors (v20): initials in white on a tint picked from the login (lib/avatar.ts), each at 4.5:1
+     or more. Muted on purpose: they are people, not statuses */
+  --avatar-0: #5b6370;
+  --avatar-1: #3f7d6e;
+  --avatar-2: #6a5aa8;
+  --avatar-3: #a0583c;
+  --avatar-4: #3e6fa8;
+  --avatar-5: #8a5a7c;
+  --avatar-6: #5d7a3a;
   /* Claude: its actions and states only (the spark, hover tint) */
   --claude: #d97757;
   --claude-text: #b0502c;
@@ -170,12 +179,6 @@ a:hover {
   outline-offset: var(--focus-offset);
 }
 
-main {
-  max-width: 1500px;
-  margin: 0 auto;
-  padding: var(--sp-4) var(--sp-5) 40px;
-}
-
 .loading {
   padding: 40px;
   color: var(--text-2);
@@ -187,32 +190,39 @@ header {
   gap: var(--sp-3);
   margin-bottom: var(--sp-3);
 }
-/* The dashboard header (counts, sort, layout, actions) stays visible while the page scrolls; dialogs (z-index 10)
-   still cover it. The sidebar header needs nothing: only its list scrolls. */
-main > header {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  padding: 10px 0;
-  margin-top: -10px;
-  background: var(--surface-sidebar);
-  border-bottom: 1px solid var(--border);
-}
-/* App name, in the header */
-.brand {
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
-  color: var(--text);
-}
-/* Page title under the header: Worktrees, Reviews */
+/* The main pane's heading (v20): one h1 per view (the overview, a worktree's name, a review's title, All reviews),
+   focused when the route changes, so it has no ring of its own for that (it isn't a control) */
 h1 {
-  font-size: 22px;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
   font-weight: var(--fw-semibold);
   letter-spacing: -0.01em;
   margin: 0;
 }
-.page-title {
-  margin: 18px 0 var(--sp-3);
+.pane-heading:focus {
+  outline: none;
+}
+/* What a pane header is about, above its title: "Your work · FRO-1880 · Your turn", "Reviewing · nina's PR · …" */
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.eb-terr {
+  font-weight: var(--fw-semibold);
+  color: var(--text-2);
+}
+.eb-work .eb-terr {
+  color: var(--accent-text);
+}
+.eb-review .eb-terr {
+  color: var(--review-text);
 }
 /* The app's small uppercase section heading; not inside GitHub's rendered markdown (descriptions, comments), whose
    headings keep their own look. :where keeps it at an element's specificity, so area rules still override it */
@@ -444,9 +454,34 @@ button.danger-solid:disabled {
   background: var(--surface);
   box-shadow: var(--shadow-1), 0 0 0 1px var(--border);
 }
-/* The Reviews option of the header toggle: reviews' violet, as an accent only */
-.toggle button.opt-reviews.on {
-  color: var(--review-text);
+/* A small segmented control (the sidebar's By stage | A–Z) */
+.toggle.mini {
+  padding: 1px;
+  gap: 1px;
+  border-radius: var(--r-md);
+}
+.toggle.mini button {
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  padding: 1px 6px;
+  border-radius: var(--r-sm);
+}
+/* Quiet buttons: no box until hovered (sidebar icons, "Mark seen", the panel's copy-link) */
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+button.ghost:hover {
+  background: var(--hover);
+  border-color: transparent;
+}
+button.ghost:active {
+  background: var(--press);
+}
+button.small {
+  font-size: var(--fs-sm);
+  padding: 1px 8px;
 }
 
 .banner {

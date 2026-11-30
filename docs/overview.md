@@ -20,7 +20,8 @@ only. Local only: nothing is sent anywhere except the `gh` calls the user alread
   reached by any web page open in the browser, whereas Electron talks to its window over IPC and opens no port. The
   browser also keeps Cmd+W/T/L for itself. Electron had been deferred in v1 because it adds packaging and slows agent
   iteration; the collectors are plain Node modules, so wrapping them was cheap.
-- **Browser mode** (`npm run web`, Hono on 127.0.0.1:4242) remains as a read-only dashboard without terminals.
+- **Browser mode** (`npm run web`, Hono on 127.0.0.1:4242) remains as a read-only view without terminals: the same
+  sidebar and overview (v20), no worktree panel, reviews open on GitHub.
 - **Not built on herdr**: herdr exposes what's needed (`terminal session observe`, `agent list` with blocked/done
   states, `events.subscribe`), but the app is meant to replace it, and its protocol (v22) is private. herdr stayed an
   investigation.

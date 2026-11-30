@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest'
+import { emptySeen, type SeenState, type Stage } from '../shared/attention.ts'
+import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
+import type { WorktreeRow } from '../shared/types.ts'
+import { AVATAR_TINTS, avatarTint, initials } from '../web/lib/avatar.ts'
+import {
+  askedLine,
+  claudeReviewText,
+  isToDo,
+  listedReviews,
+  notListedLabel,
+  overviewWork,
+  sinceLabel,
+  sinceTime,
+} from '../web/lib/overview.ts'
+import { review, row, worktree } from './fixtures.ts'
+
+const NOW = Date.parse('2026-11-26T12:00:00Z')
+const H = 3_600_000
+const named = (name: string) => row({ worktree: worktree({ path: `/r/${name}`, name }) })
+const names = (rows: WorktreeRow[]) => rows.map((r) => r.worktree.name)
+
+/** Review requests tracked since a day ago; `seenHeads` the ones opened (number -> head seen) */
+const tracked = (seenHeads: Record<number, string> = {}): SeenState => ({
+  ...emptySeen,
+  since: { worktrees: NOW - 24 * H, reviews: NOW - 24 * H },
+  reviews: Object.fromEntries(Object.entries(seenHeads).map(([n, head]) => [n, { head, seenAt: NOW - 2 * H }])),
+})
+
+describe('reviews to do', () => {
+  it('counts never reviewed, and new commits since your review, as to do', () => {
+    expect(isToDo(review())).toBe(true)
+    expect(isToDo(review({ yourLastReview: { state: 'COMMENTED', submittedAt: null, commitOid: 'r0' } }))).toBe(true)
+    expect(isToDo(review({ yourLastReview: { state: 'APPROVED', submittedAt: null, commitOid: 'r1' } }))).toBe(false)
+  })
+
+  it('lists the ones to do, any with something new, and the open one; newest activity first', () => {
+    const reviewed = { state: 'APPROVED', submittedAt: '2026-11-22T10:00:00Z', commitOid: 'r1' }
+    const reviews = [
+      review({ number: 1, requestedAt: '2026-11-26T09:00:00Z' }), // seen, to do, asked 3h ago
+      review({ number: 2, requestedAt: '2026-11-20T10:00:00Z' }), // never seen: new request
+      review({ number: 3, yourLastReview: reviewed }), // seen, done: not listed
+      review({ number: 4, yourLastReview: reviewed, requestedAt: '2026-11-26T11:00:00Z' }), // asked again since seen
+      review({ number: 5, requestedAt: '2026-11-25T12:00:00Z' }), // seen, to do, asked 1d ago
+    ]
+    const seen = tracked({ 1: 'r1', 3: 'r1', 4: 'r1', 5: 'r1' })
+    const items = listedReviews(reviews, seen, NOW)
+    // By when asked or pushed (2's head is from 11-25 08:00), not by what is new: opening one doesn't move it
+    expect(items.map((i) => i.pr.number)).toEqual([4, 1, 5, 2])
+    expect(items.map((i) => !!i.changes)).toEqual([true, false, false, true])
+    expect(items[1]!.at).toBe(Date.parse('2026-11-26T09:00:00Z'))
+    expect(listedReviews(reviews, seen, NOW, 3).map((i) => i.pr.number)).toContain(3)
+  })
+
+  it('says when you were asked when nothing changed, and through which team', () => {
+    expect(askedLine(review({ requestedAt: '2026-11-23T12:00:00Z' }), NOW)).toBe('Asked 3d ago')
+    expect(askedLine(review({ requestedAt: null, createdAt: '2026-11-16T12:00:00Z', direct: false, requestedTeams: ['frontend-infra'] }), NOW)).toBe(
+      'Asked 10d ago via frontend-infra',
+    )
+    expect(askedLine(review({ direct: false, requestedTeams: ['a', 'b'] }), NOW)).toMatch(/via 2 teams$/)
+  })
+
+  it("says Claude's review state in words", () => {
+    const term = (over: Partial<TerminalInfo> = {}): TerminalInfo => ({
+      id: 't',
+      pid: 1,
+      cwd: '/x',
+      command: 'claude',
+      title: '',
+      createdAt: NOW - 6 * 60_000,
+      exited: false,
+      exitCode: null,
+      cols: 80,
+      rows: 24,
+      ...over,
+    })
+    expect(claudeReviewText(null, NOW)).toBe('Claude: not started')
+    expect(claudeReviewText(term(), NOW)).toBe('Claude reviewing · 6m')
+    expect(claudeReviewText(term({ exited: true }), NOW)).toBe('Claude review ended')
+  })
+})
+
+describe('the overview’s work', () => {
+  const groups = (spec: [Stage, string[]][]) => spec.map(([stage, rows]) => ({ stage, rows: rows.map(named) }))
+
+  it('lists Your turn, Changed and Ready in full, and only what changed elsewhere', () => {
+    const { groups: listed, notListed } = overviewWork(
+      groups([
+        ['your-turn', ['a']],
+        ['working', ['b', 'c']],
+        ['changed', ['d']],
+        ['ready', ['e']],
+        ['waiting', ['f', 'g', 'h']],
+        ['cleanup', ['i']],
+      ]),
+      (r) => ['c', 'g'].includes(r.worktree.name),
+    )
+    expect(listed.map((g) => [g.stage, names(g.rows)])).toEqual([
+      ['your-turn', ['a']],
+      ['working', ['c']],
+      ['changed', ['d']],
+      ['ready', ['e']],
+      ['waiting', ['g']],
+    ])
+    expect(notListed).toEqual([
+      { stage: 'working', count: 1 },
+      { stage: 'waiting', count: 2 },
+      { stage: 'cleanup', count: 1 },
+    ])
+    expect(notListed.map(notListedLabel)).toEqual(['1 working', '2 waiting', '1 to clean up'])
+  })
+
+  it('lists nothing when all is quiet', () => {
+    expect(overviewWork(groups([['waiting', ['a']]]), () => false)).toEqual({ groups: [], notListed: [{ stage: 'waiting', count: 1 }] })
+  })
+})
+
+describe('since when', () => {
+  it('counts from the earliest last look among what changed', () => {
+    const seen: SeenState = {
+      ...tracked({ 7: 'old' }),
+      worktrees: {
+        '/r/a': { firstSeenAt: NOW - 30 * H, seenAt: NOW - 5 * H, presentAt: NOW },
+        '/r/b': { firstSeenAt: NOW - 3 * H, seenAt: null, presentAt: NOW },
+      },
+    }
+    expect(sinceTime([named('a'), named('b')], [], seen)).toBe(NOW - 5 * H)
+    expect(sinceTime([named('b')], [review({ number: 7 })], seen)).toBe(NOW - 3 * H)
+    // A review request never opened counts from when they were first tracked
+    expect(sinceTime([], [review({ number: 8 })], seen)).toBe(NOW - 24 * H)
+    expect(sinceTime([], [], seen)).toBeNull()
+  })
+
+  it('reads as a time today, a weekday this week, else a date', () => {
+    const now = new Date(2026, 10, 30, 15, 0).getTime()
+    expect(sinceLabel(new Date(2026, 10, 30, 9, 12).getTime(), now)).toBe('9:12')
+    expect(sinceLabel(new Date(2026, 10, 30, 0, 5).getTime(), now)).toBe('0:05')
+    expect(sinceLabel(new Date(2026, 10, 28, 18, 40).getTime(), now)).toBe('Sat 18:40')
+    expect(sinceLabel(new Date(2026, 10, 20, 9, 0).getTime(), now)).toBe('Nov 20')
+  })
+})
+
+describe('avatars', () => {
+  it('takes initials from the login’s words', () => {
+    expect(initials('nina-m')).toBe('NM')
+    expect(initials('hugo_carle')).toBe('HC')
+    expect(initials('hugoCarle')).toBe('HC')
+    expect(initials('marie.f')).toBe('MF')
+    expect(initials('sofia')).toBe('SO')
+    expect(initials('dependabot[bot]')).toBe('DE')
+    expect(initials('x42')).toBe('X')
+    expect(initials('42')).toBe('42')
+    expect(initials(null)).toBe('?')
+  })
+
+  it('gives a login always the same tint, among the tokens', () => {
+    expect(avatarTint('nina-m')).toBe(avatarTint('nina-m'))
+    expect(avatarTint('Nina-M')).toBe(avatarTint('nina-m'))
+    const tints = new Set(['nina-m', 'hugoc', 'marie.f', 'sofia', 'theo-b', 'andrei', 'lucien', 'antoine'].map(avatarTint))
+    for (const t of tints) expect(t >= 0 && t < AVATAR_TINTS).toBe(true)
+    // Spread over several tints, not all the same
+    expect(tints.size).toBeGreaterThan(3)
+    expect(avatarTint(null)).toBe(0)
+  })
+})

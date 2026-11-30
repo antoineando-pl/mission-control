@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { SidebarSimpleIcon } from '@phosphor-icons/react/SidebarSimple'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   changesSince,
   emptySeen,
@@ -11,23 +12,27 @@ import {
   type SeenState,
   type Stage,
 } from '../shared/attention.ts'
-import { AppBanners } from './components/AppBanners.tsx'
 import { isReviewDir, isReviewOf, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
 import type { ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
-import { AppHeader, type MainTab } from './components/AppHeader.tsx'
-import { OrphanPrs, OtherSessions, OtherTerminals } from './components/DashboardSections.tsx'
-import { Freshness } from './components/Freshness.tsx'
+import { AppBanners } from './components/AppBanners.tsx'
+import { OrphanPrs, OtherSessions, OtherTerminals } from './components/ElsewhereSections.tsx'
+import { Icon } from './components/Icon.tsx'
+import { Overview } from './components/Overview.tsx'
+import { OverviewReviewItem } from './components/OverviewReviewItem.tsx'
+import { OverviewWorkItem } from './components/OverviewWorkItem.tsx'
 import { ReviewDetail, type ReviewView } from './components/ReviewDetail.tsx'
 import { ReviewsView } from './components/ReviewsView.tsx'
+import { Sidebar } from './components/Sidebar.tsx'
+import { SidebarReviewRow } from './components/SidebarReviewRow.tsx'
 import { SidebarRow } from './components/SidebarRow.tsx'
-import { StageGroupHeader } from './components/StageGroupHeader.tsx'
 import { TerminalPanel } from './components/TerminalPanel.tsx'
 import { WorktreeDialogs } from './components/WorktreeDialogs.tsx'
-import { WorktreeRow } from './components/WorktreeRow.tsx'
 import { useAppActions } from './hooks/useAppActions.ts'
 import { useLocalStorage } from './hooks/useLocalStorage.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
 import { hasTerminals } from './lib/mode.ts'
+import { listedReviews, overviewWork, sinceTime } from './lib/overview.ts'
+import { OVERVIEW, routeKey, shownRoute } from './lib/route.ts'
 import { selectedTarget } from './lib/selection.ts'
 import {
   changeLine,
@@ -44,35 +49,47 @@ import {
   type SortMode,
 } from './lib/stages.ts'
 
+/** Where Esc never means "back to the overview": terminals, text fields, dialogs and the lightbox handle it */
+const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root'
+
 /**
- * Two layouts: the dashboard (its worktrees tab: worktree rows grouped by stage or A–Z, then the other sections; or
- * its reviews tab: PRs asking for your review), or, once a worktree or another directory is open, the sidebar's
- * stage groups next to its terminal panel.
+ * One layout (v20): the persistent sidebar (your reviews, your work by stage) and the main pane, which shows the
+ * route: "Since you last looked" (the overview), a worktree's panel, a review, or every review. The route is
+ * remembered (`mc.route`, in useAppActions); the sidebar can be hidden (`mc.sidebar`).
  */
 export function App() {
   const { snapshot, error, refresh, reload } = useSnapshot()
   const [seen, setSeen] = useLocalStorage<SeenState>('mc.seen', emptySeen, migrateSeen)
   const [sort, setSort] = useLocalStorage<SortMode>('mc.sort', 'stage', parseSortMode)
-  // Folded groups (Waiting, Clean up), shared by the dashboard and the sidebar
+  // Folded sidebar groups (Waiting, Clean up)
   const [collapsed, setCollapsed] = useLocalStorage<Collapsed>('mc.collapsed', defaultCollapsed, parseCollapsed)
-  const [tab, setTab] = useLocalStorage<MainTab>('mc.tab', 'worktrees')
-  // The PR open in the Reviews tab (its review view), null for the list
-  const [openReview, setOpenReview] = useLocalStorage<number | null>('mc.openReview', null)
-  // The tab the review view opens on: Claude when opened by "Claude review" on a card
-  const [reviewView, setReviewView] = useState<ReviewView>('overview')
+  const [sidebarOpen, setSidebarOpen] = useLocalStorage<boolean>('mc.sidebar', true, (v) => v !== false)
   // PR whose Claude review is being started, until its terminal is in the snapshot (no second start meanwhile)
   const [startingReview, setStartingReview] = useState<number | null>(null)
   const actions = useAppActions(reload)
-  const { selection, setSelection } = actions
-  // A dashboard row just clicked (marked seen) keeps its group until the pointer or the focus leaves it
+  const { setRoute } = actions
+  // What the pane can show of the stored route (browser mode, a deleted worktree: see shownRoute)
+  const worktreesLoaded = !!snapshot?.sources.worktrees.updatedAt
+  const route = snapshot
+    ? shownRoute(actions.route, {
+        hasTerminals,
+        pathExists: (p) =>
+          !worktreesLoaded ||
+          snapshot.rows.some((r) => r.worktree.path === p) ||
+          (snapshot.otherTerminals ?? []).some((t) => t.cwd === p) ||
+          snapshot.otherSessions.some((s) => s.cwd === p),
+      })
+    : actions.route
+  const selectedPath = route.kind === 'worktree' ? route.path : null
+
+  // A row just clicked in the overview (marked seen) keeps its group until the pointer or the focus leaves it
   const [rowPin, setRowPin] = useState<{ path: string; stage: Stage } | null>(null)
-  // The open worktree keeps the group it was in when opened, until another opens or the panel closes. Set while
-  // rendering when the selection changes, so it reads the stage before the effect below marks the row seen
+  // The open worktree keeps the group it was in when opened, until another opens or it closes. Set while
+  // rendering when the route changes, so it reads the stage before the effect below marks the row seen
   const [openPin, setOpenPin] = useState<{ path: string | null; stage: Stage | null }>({ path: null, stage: null })
-  const selectedPath = selection?.path ?? null
   const selectedRow = snapshot?.rows.find((r) => r.worktree.path === selectedPath) ?? null
   if (openPin.path !== selectedPath || (openPin.stage === null && selectedRow)) {
-    // Opened by a click on its dashboard row: that click already marked it seen and pinned the stage it showed
+    // Opened by a click on its overview item: that click already marked it seen and pinned the stage it showed
     const stage = !selectedRow ? null : rowPin?.path === selectedPath ? rowPin.stage : stageOf(selectedRow, seen)
     setOpenPin({ path: selectedPath, stage })
   }
@@ -81,7 +98,7 @@ export function App() {
     if (snapshot) setSeen((prev) => recordSight(prev, snapshot))
   }, [snapshot, setSeen])
 
-  const target = snapshot && selection ? selectedTarget(snapshot, selection.path) : null
+  const target = snapshot && selectedPath ? selectedTarget(snapshot, selectedPath) : null
 
   // The open worktree is being looked at: keep its "new" flags cleared (re-run only when new data arrives)
   const openRow = target?.row ?? null
@@ -92,8 +109,7 @@ export function App() {
   }, [openRow, prsLoaded, setSeen])
 
   // The open review view is being looked at: its request and head count as seen (again when its head moves)
-  const viewedReview =
-    !selection && tab === 'reviews' && hasTerminals ? (snapshot?.reviewRequests.find((r) => r.number === openReview) ?? null) : null
+  const viewedReview = route.kind === 'review' ? (snapshot?.reviewRequests.find((r) => r.number === route.number) ?? null) : null
   // Primitives, so it re-runs on another PR or a new head, not on every snapshot
   const viewedNumber = viewedReview?.number ?? null
   const viewedHead = viewedReview?.headRefOid ?? null
@@ -120,7 +136,61 @@ export function App() {
     return out
   }, [snapshot, seen, rowPin, openPin])
 
-  if (!snapshot) return <main className="loading">{error ?? 'Loading…'}</main>
+  // Rows whose stage just changed fade in where they land (opacity only; none under reduced motion). Measured
+  // before paint, so a moved row never shows a frame at full opacity first
+  const [moved, setMoved] = useState<ReadonlySet<string>>(() => new Set())
+  const lastStages = useRef(new Map<string, Stage>())
+  useLayoutEffect(() => {
+    const changed = new Set<string>()
+    for (const [path, { stage }] of view) {
+      const before = lastStages.current.get(path)
+      if (before && before !== stage) changed.add(path)
+    }
+    lastStages.current = new Map([...view].map(([path, { stage }]) => [path, stage]))
+    if (changed.size) setMoved(changed)
+  }, [view])
+  useEffect(() => {
+    if (!moved.size) return
+    const t = setTimeout(() => setMoved(new Set()), 400)
+    return () => clearTimeout(t)
+  }, [moved])
+
+  // A new route moves the focus to the main pane's heading, unless a terminal took it as it opened (opening a
+  // worktree is for typing into Claude). Not on the first load
+  const key = snapshot ? routeKey(route) : null
+  const lastKey = useRef<string | null>(null)
+  useEffect(() => {
+    if (key === null) return
+    const before = lastKey.current
+    lastKey.current = key
+    if (before === null || before === key) return
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement?.closest('.terminal-view')) return
+      document.querySelector<HTMLElement>('.pane .pane-heading')?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [key])
+
+  // Esc in the main pane (not in a terminal, a text field, a dialog or the lightbox) goes back to the overview;
+  // ⌘\ shows or hides the sidebar. Capture phase: the lightbox and dialogs close on the same Esc
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey && e.key === '\\') {
+        e.preventDefault()
+        setSidebarOpen((open) => !open)
+        return
+      }
+      if (e.key !== 'Escape' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+      const t = e.target instanceof HTMLElement ? e.target : null
+      if (!t || t.closest(ESC_OWNERS) || document.querySelector('.modal-backdrop, .yarl__root')) return
+      if (t !== document.body && !t.closest('.pane')) return
+      setRoute(OVERVIEW)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [setRoute, setSidebarOpen])
+
+  if (!snapshot) return <div className="loading">{error ?? 'Loading…'}</div>
 
   const now = snapshot.generatedAt
   // Claude reviews read the main checkout's objects from their own empty directory (shared/review.ts)
@@ -145,164 +215,87 @@ export function App() {
     setStartingReview(pr.number)
     void actions.startReview(pr, reviewCtx).finally(() => setStartingReview(null))
   }
-  /** "Claude review" on a card: starts it unless one runs, then opens the PR's view on its Claude tab */
+  /** A review's view (in browser mode, which has none, the PR on GitHub) */
+  const openReview = (pr: ReviewRequest, view: ReviewView = 'overview') => {
+    if (hasTerminals) setRoute({ kind: 'review', number: pr.number, view })
+    else window.open(pr.url, '_blank', 'noreferrer')
+  }
+  /** "Claude review": starts it unless one runs, then opens the PR's view on its Claude tab */
   const claudeReview = (pr: ReviewRequest) => {
     if (!runningReview(pr)) startReview(pr)
-    setReviewView('claude')
-    setOpenReview(pr.number)
+    openReview(pr, 'claude')
   }
-  // Review terminals and sessions belong to the Reviews tab, not to the dashboard's "other" sections
+  // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections
   const otherSessions = snapshot.otherSessions.filter((s) => !isReviewDir(snapshot.reviewsDir, s.cwd))
   const otherTerminals = snapshot.otherTerminals?.filter((t) => !isReviewDir(snapshot.reviewsDir, t.cwd)) ?? null
   const infoOf = (row: Row) => view.get(row.worktree.path)!
   const loaded = loadedSources(snapshot.sources)
   const markSeen = (rows: Row[]) => setSeen((prev) => markRowsSeen(prev, rows, Date.now(), loaded))
+  const markReviewsSeen = (prs: ReviewRequest[]) =>
+    setSeen((prev) => prs.reduce((s, pr) => markReviewSeen(s, pr, Date.now()), prev))
   const groups = groupByStage(snapshot.rows, (r) => infoOf(r).stage)
   const isCollapsed = (stage: Stage) => COLLAPSIBLE.includes(stage) && !!collapsed[stage]
   const toggle = (stage: Stage) => (COLLAPSIBLE.includes(stage) ? () => setCollapsed({ ...collapsed, [stage]: !collapsed[stage] }) : undefined)
-  const header = (
-    <AppHeader
-      worktrees={snapshot.rows.length}
-      busy={snapshot.rows.flatMap((r) => r.sessions).filter((s) => s.status !== 'idle').length}
-      unseen={snapshot.rows.filter((r) => infoOf(r).changes).length}
-      tabs={selection ? null : { tab, onTab: setTab, reviews: snapshot.reviewRequests.length }}
-      controls={
-        selection || tab !== 'worktrees'
-          ? null
-          : {
-              sort,
-              onSort: setSort,
-              onMarkAllSeen: () => markSeen(snapshot.rows),
-            }
-      }
-      onNewWorktree={actions.newWorktree}
-      onRefresh={() => void refresh()}
-    />
-  )
-  const banners = (
-    <>
-      <WorktreeDialogs snapshot={snapshot} actions={actions} />
-      <AppBanners snapshot={snapshot} error={error} actions={actions} />
-    </>
-  )
 
-  if (selection && target) {
-    return (
-      <div className="split">
-        <aside className="sidebar">
-          {header}
-          {banners}
-          <nav className="side-rows" aria-label="Worktrees">
-            {groups.map(({ stage, rows }) => {
-              // A folded group still shows the open worktree
-              const shown = isCollapsed(stage) ? rows.filter((r) => r.worktree.path === selection.path) : rows
-              return (
-                <section key={stage} className="side-group">
-                  <StageGroupHeader
-                    compact
-                    stage={stage}
-                    count={rows.length}
-                    listId={`side-${stage}`}
-                    collapsed={isCollapsed(stage)}
-                    onToggle={toggle(stage)}
-                  />
-                  <ul id={`side-${stage}`} className="side-list">
-                    {shown.map((row) => (
-                      <SidebarRow
-                        key={row.worktree.path}
-                        row={row}
-                        stage={stage}
-                        unseen={!!infoOf(row).changes}
-                        changes={infoOf(row).changes}
-                        now={now}
-                        prsLoaded={loaded.prs}
-                        selected={row.worktree.path === selection.path}
-                        onClick={() => actions.open(row)}
-                        onContextMenu={actions.rowContextMenu(row)}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              )
-            })}
-          </nav>
-          <Freshness sources={snapshot.sources} now={now} />
-        </aside>
-        <TerminalPanel
-          name={target.name}
-          path={selection.path}
-          terminals={target.terminals}
-          pr={target.pr}
-          externalSessions={target.externalSessions}
-          claude={target.claude}
-          view={selection.view}
-          selectedId={selection.terminalId}
-          onView={(view) => setSelection({ ...selection, view })}
-          onSelect={(id) => setSelection({ ...selection, view: 'claude', terminalId: id })}
-          onStart={(command) => void actions.start(selection.path, command)}
-          onSendToClaude={(prompt) => void actions.sendToClaude(selection.path, target.claude?.terminalId ?? null, prompt)}
-          onPrefillClaude={(terminalId, text) => void actions.prefillClaude(selection.path, terminalId, text)}
-          onKill={(id) => void actions.kill(id)}
-          onClose={() => setSelection(null)}
-        />
-      </div>
-    )
+  // The reviews to do and the work that needs you: the same items and counts in the sidebar and the overview
+  const reviewItems = listedReviews(snapshot.reviewRequests, seen, now, route.kind === 'review' ? route.number : null)
+  const unseenRows = snapshot.rows.filter((r) => infoOf(r).changes)
+  const unseenReviews = reviewItems.filter((i) => i.changes).map((i) => i.pr)
+  const unseen = unseenRows.length + unseenReviews.length
+  const work = overviewWork(groups, (r) => !!infoOf(r).changes)
+
+  /** Shows a stage's group in the sidebar: opens the sidebar, unfolds the group, scrolls to its header */
+  const reveal = (stage: Stage) => {
+    setSidebarOpen(true)
+    setSort('stage')
+    if (COLLAPSIBLE.includes(stage)) setCollapsed((c) => ({ ...c, [stage]: false }))
+    requestAnimationFrame(() => {
+      const group = document.getElementById(`side-group-${stage}`)
+      group?.scrollIntoView({ block: 'nearest' })
+      group?.querySelector<HTMLElement>('button')?.focus()
+    })
   }
 
-  if (tab === 'reviews') {
-    return (
-      <main>
-        {header}
-        {banners}
-        {(openReview === null || !hasTerminals) && <h1 className="page-title">Reviews</h1>}
-        {openReview !== null && hasTerminals ? (
-          <ReviewDetail
-            key={openReview}
-            number={openReview}
-            now={now}
-            initialView={reviewView}
-            claudeReview={reviewTerminal(openReview)}
-            claudeStatus={reviewStatus(reviewTerminal(openReview)?.id)}
-            claudeStarting={startingReview === openReview}
-            onStartClaudeReview={startReview}
-            onBack={() => {
-              setOpenReview(null)
-              setReviewView('overview')
-            }}
-          />
-        ) : (
-          <ReviewsView
-            reviews={snapshot.reviewRequests}
-            source={snapshot.sources.reviews}
-            now={now}
-            reviewCtx={reviewCtx}
-            seen={seen}
-            runningReview={runningReview}
-            onOpen={(pr) => {
-              setReviewView('overview')
-              setOpenReview(pr.number)
-            }}
-            onReview={claudeReview}
-            onContextMenu={actions.reviewContextMenu}
-          />
-        )}
-        <Freshness sources={snapshot.sources} now={now} />
-      </main>
-    )
-  }
-
-  const dashboardRow = (row: Row) => {
-    const { stage, changes, newThreads } = infoOf(row)
+  const sidebarRow = (row: Row, stage: Stage | null) => {
+    const info = infoOf(row)
     const path = row.worktree.path
     return (
-      <WorktreeRow
+      <SidebarRow
+        key={path}
+        row={row}
+        stage={stage ?? info.stage}
+        unseen={!!info.changes}
+        changes={info.changes}
+        now={now}
+        prsLoaded={loaded.prs}
+        selected={path === selectedPath}
+        moved={moved.has(path)}
+        onClick={() => {
+          if (hasTerminals) {
+            if (path !== selectedPath) actions.open(row)
+          } else {
+            // Browser mode has no panel: a click marks it seen, its group kept until the pointer leaves
+            setRowPin({ path, stage: info.stage })
+            markSeen([row])
+          }
+        }}
+        onContextMenu={actions.rowContextMenu(row)}
+      />
+    )
+  }
+
+  const overviewRow = (row: Row, stage: Stage) => {
+    const { changes, newThreads } = infoOf(row)
+    const path = row.worktree.path
+    return (
+      <OverviewWorkItem
         key={path}
         row={row}
         stage={stage}
-        unseen={!!changes}
         changes={changes}
         newThreads={newThreads}
         now={now}
+        moved={moved.has(path)}
         onSeen={() => {
           setRowPin({ path, stage })
           markSeen([row])
@@ -314,34 +307,8 @@ export function App() {
     )
   }
 
-  return (
-    <main>
-      {header}
-      {banners}
-      <h1 className="page-title">Worktrees</h1>
-
-      {sort === 'name' ? (
-        <ul className="rows">{sortByName(snapshot.rows).map(dashboardRow)}</ul>
-      ) : (
-        <div className="rows grouped">
-          {groups.map(({ stage, rows }) => (
-            <section key={stage} className={`stage-group sg-${stage}`}>
-              <StageGroupHeader
-                stage={stage}
-                count={rows.length}
-                listId={`group-${stage}`}
-                collapsed={isCollapsed(stage)}
-                onToggle={toggle(stage)}
-                onMarkSeen={rows.some((r) => infoOf(r).changes) ? () => markSeen(rows) : undefined}
-              />
-              <ul id={`group-${stage}`} className="group-rows" hidden={isCollapsed(stage)}>
-                {rows.map(dashboardRow)}
-              </ul>
-            </section>
-          ))}
-        </div>
-      )}
-
+  const elsewhere = (
+    <>
       <OrphanPrs prs={snapshot.orphanPrs} onContextMenu={actions.prContextMenu} />
       <OtherSessions
         sessions={otherSessions}
@@ -350,8 +317,166 @@ export function App() {
         onOpen={(s) => actions.openTerminal(s.cwd, s.terminalId)}
       />
       <OtherTerminals terminals={otherTerminals} onOpen={(t) => actions.openTerminal(t.cwd, t.id)} />
+    </>
+  )
 
-      <Freshness sources={snapshot.sources} now={now} />
-    </main>
+  let main: ReactNode
+  if (route.kind === 'worktree' && target) {
+    main = (
+      <TerminalPanel
+        name={target.name}
+        path={route.path}
+        row={target.row}
+        stage={target.row ? infoOf(target.row).stage : null}
+        terminals={target.terminals}
+        pr={target.pr}
+        externalSessions={target.externalSessions}
+        claude={target.claude}
+        view={route.view}
+        selectedId={route.terminalId}
+        onView={(v) => setRoute({ ...route, view: v })}
+        onSelect={(id) => setRoute({ ...route, view: 'claude', terminalId: id })}
+        onStart={(command) => void actions.start(route.path, command)}
+        onSendToClaude={(prompt) => void actions.sendToClaude(route.path, target.claude?.terminalId ?? null, prompt)}
+        onPrefillClaude={(terminalId, text) => void actions.prefillClaude(route.path, terminalId, text)}
+        onKill={(id) => void actions.kill(id)}
+      />
+    )
+  } else if (route.kind === 'review') {
+    const terminal = reviewTerminal(route.number)
+    main = (
+      <div className="pane-scroll review-pane">
+        <ReviewDetail
+          key={route.number}
+          number={route.number}
+          now={now}
+          request={viewedReview}
+          view={route.view}
+          onView={(v) => setRoute({ kind: 'review', number: route.number, view: v })}
+          claudeReview={terminal}
+          claudeStatus={reviewStatus(terminal?.id)}
+          claudeStarting={startingReview === route.number}
+          onStartClaudeReview={startReview}
+        />
+      </div>
+    )
+  } else if (route.kind === 'reviews') {
+    main = (
+      <>
+        <header className="pane-bar pane-head">
+          <h1 className="pane-heading" tabIndex={-1}>
+            All reviews
+          </h1>
+          <span className="bar-sub">
+            {snapshot.reviewRequests.length} open PR{snapshot.reviewRequests.length === 1 ? '' : 's'} asking for your review ·{' '}
+            {reviewItems.length} to do
+          </span>
+        </header>
+        <div className="pane-scroll">
+          <div className="all-reviews">
+            <ReviewsView
+              reviews={snapshot.reviewRequests}
+              source={snapshot.sources.reviews}
+              now={now}
+              reviewCtx={reviewCtx}
+              seen={seen}
+              runningReview={runningReview}
+              onOpen={(pr) => openReview(pr)}
+              onReview={claudeReview}
+              onContextMenu={actions.reviewContextMenu}
+            />
+          </div>
+        </div>
+      </>
+    )
+  } else {
+    main = (
+      <Overview
+        now={now}
+        unseen={unseen}
+        sinceAt={sinceTime(unseenRows, unseenReviews, seen)}
+        reviews={reviewItems}
+        reviewsSource={snapshot.sources.reviews}
+        renderReview={(item) => (
+          <OverviewReviewItem
+            key={item.pr.number}
+            item={item}
+            now={now}
+            terminal={reviewTerminal(item.pr.number)}
+            reviewCtx={reviewCtx}
+            starting={startingReview === item.pr.number}
+            onOpen={() => openReview(item.pr)}
+            onClaudeReview={() => claudeReview(item.pr)}
+            onWatch={() => openReview(item.pr, 'claude')}
+            onContextMenu={actions.reviewContextMenu(item.pr)}
+          />
+        )}
+        work={work.groups}
+        renderWork={overviewRow}
+        notListed={work.notListed}
+        doneReviews={snapshot.reviewRequests.length - reviewItems.length}
+        onMarkAllSeen={() => {
+          markSeen(snapshot.rows)
+          markReviewsSeen(snapshot.reviewRequests)
+        }}
+        onMarkReviewsSeen={unseenReviews.length ? () => markReviewsSeen(unseenReviews) : undefined}
+        onMarkWorkSeen={unseenRows.length ? () => markSeen(work.groups.flatMap((g) => g.rows)) : undefined}
+        onReveal={reveal}
+        elsewhere={elsewhere}
+      />
+    )
+  }
+
+  return (
+    <div className={`app ${sidebarOpen ? '' : 'side-hidden'}`}>
+      {sidebarOpen && (
+        <Sidebar
+          unseen={unseen}
+          overviewSelected={route.kind === 'overview'}
+          onOverview={() => setRoute(OVERVIEW)}
+          reviews={reviewItems}
+          reviewsTotal={snapshot.reviewRequests.length}
+          reviewsSource={snapshot.sources.reviews}
+          allReviewsSelected={route.kind === 'reviews'}
+          onAllReviews={() => setRoute({ kind: 'reviews' })}
+          renderReview={(item) => (
+            <SidebarReviewRow
+              key={item.pr.number}
+              item={item}
+              now={now}
+              badge={runningReview(item.pr) ? 'reviewing' : null}
+              selected={route.kind === 'review' && route.number === item.pr.number}
+              onClick={() => openReview(item.pr)}
+              onContextMenu={actions.reviewContextMenu(item.pr)}
+            />
+          )}
+          groups={groups}
+          rows={sortByName(snapshot.rows)}
+          sort={sort}
+          onSort={setSort}
+          isCollapsed={isCollapsed}
+          onToggle={toggle}
+          selectedPath={selectedPath}
+          renderRow={sidebarRow}
+          sources={snapshot.sources}
+          now={now}
+          onRefresh={() => void refresh()}
+          onNewWorktree={actions.newWorktree}
+          onHide={() => setSidebarOpen(false)}
+        />
+      )}
+      <main className={`pane pane-${route.kind}`}>
+        {!sidebarOpen && (
+          <button type="button" className="icon-button ghost side-show" onClick={() => setSidebarOpen(true)} title="Show the sidebar (⌘\)" aria-label="Show sidebar">
+            <Icon of={SidebarSimpleIcon} size="md" />
+          </button>
+        )}
+        <div className="pane-banners">
+          <AppBanners snapshot={snapshot} error={error} actions={actions} />
+        </div>
+        {main}
+      </main>
+      <WorktreeDialogs snapshot={snapshot} actions={actions} />
+    </div>
   )
 }

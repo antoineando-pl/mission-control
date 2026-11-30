@@ -1,4 +1,10 @@
-/* Reviews tab: cards of the PRs asking for your review, with their "Review" button */
+/* All reviews (v20, the main pane): cards of the PRs asking for your review, with their "Review" button */
+.all-reviews {
+  padding: 0 var(--sp-6) 48px;
+}
+.all-reviews > section > h2 {
+  margin-top: var(--sp-6);
+}
 .review-cards {
   list-style: none;
   margin: 0;
@@ -19,13 +25,19 @@
 }
 .review-title {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: flex-start;
   gap: var(--sp-2);
   font-weight: var(--fw-semibold);
   font-size: 14px;
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+.review-title .avatar-wrap {
+  margin-top: 1px;
+}
+.review-title-text {
+  flex: 1;
+  min-width: 0;
 }
 /* The unseen dot sits on the title's first line; violet: it is someone else's PR */
 .review-title .unseen-dot {
@@ -86,25 +98,50 @@
   cursor: pointer;
 }
 
-/* A PR's review view: header, status, Overview | Files | Submit */
+/* A PR's review view: header (eyebrow, avatar and title, meta), status, Overview | Files | Submit | Claude */
 .review-detail {
-  padding-top: 12px;
+  padding: 0 var(--sp-6) 40px;
 }
 .review-detail-header {
   align-items: flex-start;
+  margin: 0 calc(-1 * var(--sp-6)) 0;
+  padding: 12px var(--sp-4) 0 var(--sp-6);
+}
+.review-detail-title .title-line {
+  margin-top: 2px;
+}
+.review-detail-title h1 {
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  overflow-wrap: anywhere;
+}
+.review-meta {
+  margin: 2px 0 0 32px;
+  font-size: var(--fs-sm);
+}
+.review-loading {
+  margin-top: var(--sp-4);
 }
 .review-detail-header > button {
   white-space: nowrap;
+}
+/* Age, refresh and the buttons sit on the title's line, at the top right */
+.review-detail-header > :not(.review-detail-title) {
+  align-self: flex-start;
+  margin-top: 16px;
+}
+.review-detail-header > .faint {
+  margin-top: 20px;
 }
 .review-detail-title {
   min-width: 0;
 }
 /* Reviews' violet, as accents only: the PR number and the active tab */
-.review-detail-title h2 a {
+.review-detail-title h1 a {
   color: var(--review-text);
 }
 .review-status {
-  margin: 12px 0;
+  margin: 10px 0 12px 32px;
 }
 .review-status .badge {
   font-size: var(--fs-base);
@@ -113,7 +150,8 @@
   display: flex;
   gap: 4px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 12px;
+  margin: 0 calc(-1 * var(--sp-6)) 12px;
+  padding: 0 var(--sp-3);
 }
 .review-tabs button {
   border: none;

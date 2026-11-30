@@ -1,16 +1,17 @@
-// End-to-end check of the Electron app with an isolated terminal daemon (temp MC_HOME):
-//   1. open a worktree, start a shell from the UI, type a command
+// End-to-end check of the Electron app with an isolated terminal daemon (temp MC_HOME), at the laptop's 1512×945:
+//   1. the overview; open a worktree from the sidebar with the keyboard, start a shell from the UI, type a command
 //   1b. open its Files tab: the artifacts grid or its empty state (nothing is written in that worktree)
-//   2. quit and relaunch the app: the terminal and its output must still be there
+//   2. quit and relaunch the app: the remembered route reopens the worktree, its terminal and output still there
 //   3. start `claude` in a scratch folder and check its UI renders (no prompt is sent)
 //   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
-//       all issues" is clicked; a conflicting PR does fetch origin to list its files)
-//   3a. the dashboard's stage groups (Waiting and Clean up fold), the A–Z list, a row opened from the keyboard
-//   3c. open the Reviews tab and check every card has "Open" and "Claude review" (the latter not clicked: it would
+//       all issues" is clicked; a conflicting PR does fetch origin to list its files); Esc goes back to the overview
+//   3a. the sidebar's stage groups (Waiting and Clean up fold), the A–Z list; the overview's groups and items
+//   3c. open "All reviews" and check every card has "Open" and "Claude review" (the latter not clicked: it would
 //       review a real PR); open the first PR's review view: Overview, Files (its diff, computed after a fetch of
 //       origin) and Submit, whose buttons are only checked, never clicked (they would post a real review)
 //   3k. seed an older "seen" baseline (sessions finished since, CI passing then, older heads, a review never seen):
-//       unseen dots and change lines on the dashboard, the sidebar and the review cards; the open row keeps its group
+//       unseen dots and change lines in the overview, the sidebar and the review cards; the open row keeps its group;
+//       the sidebar hides and comes back; the overview at 2560×1440
 //   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check claude opens in it
 //   4b. save artifacts in it: the Files tab groups them by folder, a click opens the lightbox, ←/→ and Esc work
 //   5. delete it from the context menu: the dialog lists uncommitted files and processes, then everything is gone
@@ -39,7 +40,11 @@ const step = (msg: string) => console.log(`• ${msg}`)
 const logs: string[] = []
 let current: Page | null = null
 
-async function launch(launchEnv = env): Promise<{ app: ElectronApplication; page: Page }> {
+/** The laptop the mockups were drawn for (1512×945 CSS px) */
+const LAPTOP = { width: 1512, height: 945 }
+
+/** Launches the app; unless `keepRoute`, the main pane goes back to the overview (the route is remembered) */
+async function launch(launchEnv = env, { keepRoute = false } = {}): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({ args: ['.'], env: launchEnv })
   app.process().stdout?.on('data', (d) => logs.push(`[main] ${d}`))
   app.process().stderr?.on('data', (d) => logs.push(`[main] ${d}`))
@@ -52,21 +57,37 @@ async function launch(launchEnv = env): Promise<{ app: ElectronApplication; page
   // Reduced motion turns transitions off (base.css): a window in the background doesn't advance them, so
   // screenshots would catch a toggle or a selected row half-way
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  // The tab and the open review are remembered (localStorage): a run that stopped on the Reviews tab, or inside a
-  // review, would leave it there
-  await page.evaluate(() => localStorage.removeItem('mc.openReview'))
-  const worktreesTab = page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'worktrees' })
-  await worktreesTab.waitFor({ timeout: 30_000 })
-  await worktreesTab.click()
+  // A real window resize (not setViewportSize, see above), to the laptop's size
+  // On a display tall enough for it (a laptop's own screen loses the menu bar's height)
+  await app.evaluate(({ BrowserWindow, screen }, size) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    if (!win) return
+    const fits = screen.getAllDisplays().find((d) => d.workArea.width >= size.width && d.workArea.height >= size.height + 40)
+    if (fits) win.setPosition(fits.workArea.x, fits.workArea.y)
+    win.setContentSize(size.width, size.height)
+  }, LAPTOP)
+  // The sidebar's state and the route are remembered: a run that stopped with the sidebar hidden, or inside a review,
+  // would leave them so
+  const show = page.getByRole('button', { name: 'Show sidebar' })
+  await page.waitForSelector('.sidebar, .side-show', { timeout: 30_000 })
+  if (await show.count()) await show.click()
+  if (!keepRoute) await page.locator('.sidebar button.side-nav').click()
   await showAllRows(page)
   return { app, page }
 }
 
-/** Waits for the dashboard's worktree rows, unfolding the groups that are folded (remembered in the profile) */
+/** Waits for the sidebar's worktree entries, unfolding the groups that are folded (remembered in the profile) */
 async function showAllRows(page: Page) {
-  await page.waitForSelector('.rows .stage-head, ul.rows > li.row', { timeout: 30_000 })
-  for (const toggle of await page.locator('.rows .group-toggle[aria-expanded="false"]').all()) await toggle.click()
-  await page.waitForSelector('.rows li.row', { timeout: 30_000 })
+  await page.waitForSelector('.sidebar .side-row', { timeout: 30_000 })
+  if (await page.locator('.sidebar .toggle.mini button.on', { hasText: 'A–Z' }).count())
+    await page.getByRole('group', { name: 'Sort' }).getByRole('button', { name: 'By stage' }).click()
+  for (const toggle of await page.locator('.sidebar .group-toggle[aria-expanded="false"]').all()) await toggle.click()
+}
+
+/** Back to the overview from wherever the main pane is */
+async function toOverview(page: Page) {
+  await page.locator('.sidebar button.side-nav').click()
+  await page.waitForSelector('.overview .pane-heading')
 }
 
 const terminalText = (page: Page) =>
@@ -84,17 +105,27 @@ async function waitForText(page: Page, text: string | RegExp, timeoutMs = 15_000
 
 let ok = false
 try {
-  step('launch')
+  step('launch: the sidebar and the overview')
   let { app, page } = await launch()
+  await page.waitForSelector('.overview .pane-heading:text("Since you last looked")')
+  const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+  step(`window content ${size.width}×${size.height}`)
+  for (const part of ['Your reviews', 'Your work'])
+    if (!(await page.locator('.sidebar .terr-label', { hasText: part }).count())) throw new Error(`sidebar without "${part}"`)
+  if (await page.getByRole('group', { name: 'View' }).count()) throw new Error('the worktrees | reviews toggle is back')
   await page.screenshot({ path: join(shots, 'mc-1-overview.png') })
 
-  step(`open ${WORKTREE} from the keyboard (its name is a button) and start a shell`)
-  // Tab from the row before it lands on this row's name: the ring goes around the whole row
-  await page.locator('.rows li.row', { hasText: WORKTREE }).first().locator('button.row-open').focus()
-  if (!(await page.locator('.rows li.row:has(.row-open:focus-visible)').count())) await page.keyboard.press('Shift+Tab').then(() => page.keyboard.press('Tab'))
+  step(`open ${WORKTREE} from the keyboard (its sidebar entry is a button) and start a shell`)
+  // Tab from the entry before it lands on this one: the focus ring is drawn inside it
+  const entry = page.locator('.sidebar .side-row', { hasText: WORKTREE }).first()
+  await entry.focus()
+  if (!(await page.locator('.sidebar .side-row:focus-visible').count())) await page.keyboard.press('Shift+Tab').then(() => page.keyboard.press('Tab'))
   await page.screenshot({ path: join(shots, 'mc-1b-row-focus.png') })
   await page.keyboard.press('Enter')
   await page.waitForSelector(`.side-row.selected:has-text("${WORKTREE}")`)
+  // The eyebrow says whose this is; the focus moved to the pane's heading (or a terminal took it)
+  await page.waitForSelector('.panel-header .eyebrow.eb-work:has-text("Your work")')
+  await page.waitForFunction(() => !!document.activeElement?.closest('.pane-heading, .terminal-view'), undefined, { timeout: 2_000 })
   await page.getByRole('button', { name: 'Shell', exact: true }).click()
   await page.waitForSelector('.terminal-view .xterm')
   await page.waitForTimeout(1_500) // login shell startup
@@ -117,10 +148,11 @@ try {
 
   step('quit and relaunch the app')
   await app.close()
-  ;({ app, page } = await launch())
-  await page.locator('.rows li.row', { hasText: WORKTREE }).first().locator('.col-name').click()
+  ;({ app, page } = await launch(env, { keepRoute: true }))
+  // The route is remembered: the worktree's panel reopens on its own
+  await page.waitForSelector(`.side-row.selected:has-text("${WORKTREE}")`, { timeout: 15_000 })
   await waitForText(page, 'mc-smoke-42')
-  step('terminal survived the restart with its output')
+  step('the worktree reopened after the restart; its terminal survived with its output')
   await page.locator('.terminal-view').click()
   await page.keyboard.type('echo still-alive-$$')
   await page.keyboard.press('Enter')
@@ -161,15 +193,19 @@ try {
   await page.locator('.view-tabs button', { hasText: 'PR #' }).click()
   await page.waitForSelector('.pr-summary', { timeout: 500 })
   if (await page.locator('.pr-view', { hasText: /^Loading #/ }).count()) throw new Error('PR tab loading again')
-  await page.getByRole('button', { name: 'Close panel' }).click()
+  step('Esc in the main pane (outside the terminal) goes back to the overview')
+  await page.locator('.view-tabs button', { hasText: 'PR #' }).focus()
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.overview .pane-heading', { timeout: 2_000 })
+  await page.waitForFunction(() => document.activeElement?.classList.contains('pane-heading'), undefined, { timeout: 2_000 })
 
-  step('stage groups in STAGES order; Waiting and Clean up fold, remembered')
+  step('sidebar stage groups in STAGES order; Waiting and Clean up fold, remembered')
   const order = ['Your turn', 'Working', 'Changed', 'Ready to merge', 'Waiting', 'Clean up']
-  const heads = (await page.locator('.rows .stage-head .group-label').allInnerTexts()).map((t) => t.trim())
+  const heads = (await page.locator('.sidebar .stage-head .group-label').allInnerTexts()).map((t) => t.trim())
   if (heads.some((h, i) => i > 0 && order.indexOf(h) <= order.indexOf(heads[i - 1]!)) || heads.some((h) => !order.includes(h)))
     throw new Error(`group headers out of order: ${JSON.stringify(heads)}`)
   step(`groups: ${heads.join(', ')}`)
-  const fold = page.locator('.rows .group-toggle').first()
+  const fold = page.locator('.sidebar .group-toggle').first()
   if (await fold.count()) {
     const list = page.locator(`#${await fold.getAttribute('aria-controls')}`)
     await fold.click()
@@ -177,27 +213,40 @@ try {
     await fold.click()
     if (!(await list.isVisible())) throw new Error('group did not unfold')
   }
-  for (const r of await page.locator('.rows li.row').all())
-    if (!(await r.locator('.glyph[aria-label]').count())) throw new Error('a row has no stage glyph')
-  await page.evaluate(() => window.scrollTo(0, 0))
+  for (const r of await page.locator('.sidebar .side-row').all())
+    if (!(await r.locator('.glyph[aria-label]').count())) throw new Error('a sidebar entry has no stage glyph')
+  step('overview: your reviews, then your work in stage order; worktrees lead with a glyph, reviews with an avatar')
+  const ovHeads = (await page.locator('.overview .ov-group-head').allInnerTexts()).map((t) => t.replace(/\s*\d+$/, '').trim())
+  if (ovHeads.some((h, i) => i > 0 && order.indexOf(h) <= order.indexOf(ovHeads[i - 1]!)) || ovHeads.some((h) => !order.includes(h)))
+    throw new Error(`overview groups out of order: ${JSON.stringify(ovHeads)}`)
+  for (const item of await page.locator('.overview .area-work .ov-item').all())
+    if (!(await item.locator('.ov-lead .glyph[aria-label]').count())) throw new Error('an overview worktree has no stage glyph')
+  for (const item of await page.locator('.overview .ov-review').all())
+    if (!(await item.locator('.ov-lead .avatar').count())) throw new Error('an overview review has no avatar')
+  step(`overview: ${await page.locator('.overview .ov-review').count()} review(s), ${await page.locator('.overview .area-work .ov-item').count()} worktree(s); ${ovHeads.join(', ') || 'no group'}`)
   await page.screenshot({ path: join(shots, 'mc-3c-stages.png') })
-  step('A–Z: one flat list, stage glyphs still shown')
+  step('A–Z: one flat list in the sidebar, stage glyphs still shown')
   await page.getByRole('group', { name: 'Sort' }).getByRole('button', { name: 'A–Z' }).click()
-  await page.waitForSelector('ul.rows > li.row')
-  if (await page.locator('.rows .stage-head').count()) throw new Error('A–Z still shows group headers')
-  if ((await page.locator('ul.rows > li.row .glyph').count()) !== (await page.locator('ul.rows > li.row').count()))
-    throw new Error('A–Z rows without a stage glyph')
-  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.waitForSelector('.sidebar .toggle.mini button.on:has-text("A–Z")')
+  if (await page.locator('.sidebar .stage-head').count()) throw new Error('A–Z still shows group headers')
+  if ((await page.locator('.sidebar .side-row .glyph').count()) !== (await page.locator('.sidebar .side-row').count()))
+    throw new Error('A–Z entries without a stage glyph')
   await page.screenshot({ path: join(shots, 'mc-3c-a-z.png') })
   await page.getByRole('group', { name: 'Sort' }).getByRole('button', { name: 'By stage' }).click()
   await showAllRows(page)
   if (await page.getByRole('group', { name: 'Layout' }).count()) throw new Error('the cards layout toggle is back')
 
-  step('header stays at the top while the dashboard scrolls')
+  step('only the lists scroll: the sidebar keeps its top, the overview its bar')
+  const navTop = await page.locator('.sidebar button.side-nav').evaluate((el) => el.getBoundingClientRect().top)
+  await page.locator('.sidebar .side-rows').hover()
+  await page.mouse.wheel(0, 5_000)
+  await page.locator('.overview .pane-scroll').hover()
   await page.mouse.wheel(0, 5_000)
   await page.waitForTimeout(300)
-  const headerTop = await page.locator('main > header').evaluate((el) => el.getBoundingClientRect().top)
-  if (Math.abs(headerTop) > 1) throw new Error(`header scrolled away (top = ${headerTop})`)
+  if ((await page.locator('.sidebar button.side-nav').evaluate((el) => el.getBoundingClientRect().top)) !== navTop)
+    throw new Error('the sidebar scrolled as a whole')
+  const barTop = await page.locator('.overview .pane-bar').evaluate((el) => el.getBoundingClientRect().top)
+  if (Math.abs(barTop) > 1) throw new Error(`overview bar scrolled away (top = ${barTop})`)
   await page.screenshot({ path: join(shots, 'mc-3d-scrolled.png') })
 
   // Only the dialog is checked: creating it would check the PR out in the real repo
@@ -218,16 +267,15 @@ try {
   await page.mouse.wheel(0, -5_000)
 
   // Read-only: "Claude review" is not clicked (it would start a real Claude review of a real PR)
-  step('reviews tab: PRs asking for my review, each card with "Open" and "Claude review"')
-  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: /^reviews/i }).click()
-  await page.waitForFunction(
-    () => document.querySelector('.review-card') || document.querySelector('.review-empty:not(:empty)')?.textContent?.includes('No open PR'),
-    undefined,
-    { timeout: 60_000 },
-  )
-  // The worktrees' sort toggle; the reviews have their own ("Sort reviews")
-  if (await page.getByRole('group', { name: 'Sort', exact: true }).count()) throw new Error('sort toggle shown on the reviews tab')
+  step('all reviews: PRs asking for my review, each card with an avatar, "Open" and "Claude review"')
+  await page.locator('.sidebar .terr-link').waitFor({ timeout: 60_000 }).catch(() => undefined)
+  const allReviews = page.locator('.sidebar .terr-link')
+  if (await allReviews.count()) {
+    await allReviews.click()
+    await page.waitForSelector('.pane-heading:text("All reviews")')
+  }
   const cards = await page.locator('.review-card').count()
+  if ((await page.locator('.review-card .review-title .avatar').count()) !== cards) throw new Error('a review card has no avatar')
   const buttons = await page.locator('.review-card .review-actions button', { hasText: /^(Open Claude review|Claude review)$/ }).count()
   const opens = await page.locator('.review-card .review-actions button', { hasText: /^Open$/ }).count()
   if (buttons !== cards || opens !== cards) throw new Error(`${cards} review cards but ${buttons} Claude review and ${opens} Open buttons`)
@@ -237,6 +285,9 @@ try {
     step('review view of the first PR: overview, files (diff), submit (buttons not clicked)')
     await page.locator('.review-card .review-actions button', { hasText: /^Open$/ }).first().click()
     await page.waitForSelector('.review-detail .review-tabs', { timeout: 60_000 })
+    await page.waitForSelector('.review-detail .eyebrow.eb-review:has-text("Reviewing")')
+    if (!(await page.locator('.review-detail-header .avatar').count())) throw new Error('review view without the author avatar')
+    if (await page.getByRole('button', { name: /back to reviews/i }).count()) throw new Error('"← Reviews" is back')
     await page.screenshot({ path: join(shots, 'mc-3g-review-overview.png') })
     await page.locator('.review-tabs button', { hasText: /^Files/ }).click()
     // Fetching a large repo takes a while the first time
@@ -249,7 +300,8 @@ try {
     await page.locator('.review-tabs button', { hasText: /^Overview/ }).click()
     await page.locator('.review-tabs button', { hasText: /^Files/ }).click()
     await page.waitForSelector('.diff-main, .diff-view > p.faint', { timeout: 500 })
-    await page.getByRole('button', { name: 'Back to reviews' }).click()
+    // The sidebar is the way back (no back button)
+    await allReviews.click()
     await page.locator('.review-card .review-actions button', { hasText: /^Open$/ }).first().click()
     await page.waitForSelector('.review-detail .review-tabs', { timeout: 500 })
     step('diff and PR shown from the cache when coming back')
@@ -261,10 +313,10 @@ try {
     await page.locator('.review-tabs button', { hasText: /^Claude/ }).click()
     await page.getByRole('button', { name: 'start Claude review' }).waitFor({ timeout: 10_000 })
     await page.screenshot({ path: join(shots, 'mc-3j-review-claude.png') })
-    await page.getByRole('button', { name: 'Back to reviews' }).click()
+    await allReviews.click()
     await page.waitForSelector('.review-card')
-  }
-  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'worktrees' }).click()
+  } else step('no review request: the review view is not checked')
+  await toOverview(page)
   await showAllRows(page)
 
   step('seeded older baseline: unseen dots and change lines, and the open row keeps its group')
@@ -298,13 +350,18 @@ try {
   step(`seeded ${seeded.finished} finished session(s), ${seeded.prs} PR(s), ${seeded.reviews} review(s)`)
   await page.reload()
   await showAllRows(page)
-  await page.waitForSelector('.rows li.row.unseen .unseen-dot', { timeout: 10_000 })
-  step(`${await page.locator('.rows li.row.unseen').count()} unseen row(s), ${await page.locator('.rows .change-line').count()} change line(s)`)
-  await page.screenshot({ path: join(shots, 'mc-7-unseen-dashboard.png') })
-  const yourTurn = page.locator('.stage-group.sg-your-turn li.row')
+  await page.waitForSelector('.overview .ov-item.unseen .unseen-dot', { timeout: 10_000 })
+  // One number: the sidebar's count is the overview's "N new"
+  const count = await page.locator('.sidebar .nav-count').innerText()
+  const sub = await page.locator('.overview .bar-sub').innerText()
+  if (!sub.startsWith(`${count} new`)) throw new Error(`sidebar says ${count}, overview says "${sub}"`)
+  step(`${count} new ("${sub}"): ${await page.locator('.overview .ov-item.unseen').count()} unseen item(s), ${await page.locator('.overview .change-line').count()} change line(s), ${await page.locator('.sidebar .unseen-dot').count()} dot(s) in the sidebar`)
+  await page.locator('.overview .pane-scroll').evaluate((el) => el.scrollTo(0, 0))
+  await page.screenshot({ path: join(shots, 'mc-7-unseen-overview.png') })
+  const yourTurn = page.locator('.overview .ov-group.sg-your-turn .ov-item')
   if (await yourTurn.count()) {
-    const name = (await yourTurn.first().locator('button.row-open').innerText()).trim()
-    await yourTurn.first().locator('.col-name').click()
+    const name = (await yourTurn.first().locator('.ov-name').innerText()).trim()
+    await yourTurn.first().locator('.ov-name').click()
     const pinned = page.locator('.side-group:has(> .stage-head.sg-your-turn) .side-row.selected')
     await pinned.waitFor({ timeout: 10_000 })
     // Opening marked it seen; after the next snapshots it must still sit under "Your turn"
@@ -312,17 +369,29 @@ try {
     if (!(await pinned.count())) throw new Error(`the open worktree ${name} left "Your turn" once seen`)
     step(`${name} stays under "Your turn" while open`)
     await page.screenshot({ path: join(shots, 'mc-7b-unseen-sidebar.png') })
-    await page.getByRole('button', { name: 'Close panel' }).click()
+    await toOverview(page)
     await showAllRows(page)
   } else step('no worktree under "Your turn": the pinned open row is not checked')
   if (seeded.reviews) {
-    await page.getByRole('group', { name: 'View' }).getByRole('button', { name: /^reviews/i }).click()
+    await page.waitForSelector('.sidebar .side-review.unseen .unseen-dot', { timeout: 10_000 })
+    await allReviews.click()
     await page.waitForSelector('.review-card.unseen .change-line', { timeout: 10_000 })
-    step(`${await page.locator('.review-card.unseen').count()} unseen review card(s)`)
+    step(`${await page.locator('.review-card.unseen').count()} unseen review card(s), ${await page.locator('.sidebar .side-review.unseen').count()} in the sidebar`)
     await page.screenshot({ path: join(shots, 'mc-7c-unseen-reviews.png') })
-    await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'worktrees' }).click()
+    await toOverview(page)
     await showAllRows(page)
   }
+
+  step('the sidebar hides and comes back (⌘\\ too), remembered')
+  await page.getByRole('button', { name: 'Hide sidebar' }).click()
+  await page.waitForSelector('.sidebar', { state: 'detached' })
+  await page.screenshot({ path: join(shots, 'mc-8-sidebar-collapsed.png') })
+  await page.getByRole('button', { name: 'Show sidebar' }).click()
+  await page.waitForSelector('.sidebar')
+  await page.keyboard.press('Meta+Backslash')
+  await page.waitForSelector('.sidebar', { state: 'detached' })
+  await page.keyboard.press('Meta+Backslash')
+  await page.waitForSelector('.sidebar')
 
   step('start claude in a scratch folder')
   await page.evaluate((cwd) => window.mc!.pty.create(cwd, 120, 40, 'claude'), scratch)
@@ -333,6 +402,15 @@ try {
   await page.waitForTimeout(1_000)
   await page.screenshot({ path: join(shots, 'mc-4-claude.png') })
   await page.getByRole('button', { name: 'kill' }).click()
+
+  step('the overview on a 2560×1440 monitor: two columns, reviews the narrower')
+  await toOverview(page)
+  // Emulated (no real window that large here); last thing before closing, since it desyncs WebGL terminals
+  await page.setViewportSize({ width: 2560, height: 1440 })
+  await page.waitForTimeout(300)
+  const columns = await page.locator('.ov-areas').evaluate((el) => getComputedStyle(el).gridTemplateColumns)
+  step(`wide overview columns: ${columns}`)
+  await page.screenshot({ path: join(shots, 'mc-9-overview-monitor.png') })
   await app.close()
 
   step('create a worktree from the dialog (scratch repo)')
@@ -341,7 +419,7 @@ try {
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo })
   execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo })
   ;({ app, page } = await launch({ ...env, MC_REPO_PATH: repo }))
-  await page.getByRole('button', { name: 'New worktree' }).click()
+  await page.getByRole('button', { name: 'New worktree', exact: true }).click()
   await page.getByLabel('Branch').fill('me/fro-1-smoke')
   if ((await page.getByLabel('Folder').inputValue()) !== 'repo.fro-1-smoke') throw new Error('folder not suggested from branch')
   await page.getByLabel(/Run setup/).uncheck() // `wt setup` is a jeancaisse alias
@@ -383,6 +461,8 @@ try {
   await page.screenshot({ path: join(shots, 'mc-5d-lightbox-text.png') })
   await page.keyboard.press('Escape')
   await page.waitForSelector('.artifact-slide', { state: 'detached', timeout: 5_000 })
+  // That Esc was the lightbox's: the worktree stays open
+  if (!(await page.locator('.terminal-panel').count())) throw new Error("the lightbox's Esc also left the worktree")
   await page.locator('.view-tabs button', { hasText: 'Claude' }).click()
 
   step('delete it from the context menu')

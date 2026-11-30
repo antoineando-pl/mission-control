@@ -20,7 +20,7 @@ export interface ReviewContext {
 /** The empty directory PR `number`'s review session runs in */
 export const reviewDirOf = (reviewsDir: string, number: number) => `${reviewsDir.replace(/\/+$/, '')}/pr-${number}`
 
-/** Whether `cwd` is one of the review directories (their terminals and sessions belong to the Reviews tab). */
+/** Whether `cwd` is one of the review directories (their terminals and sessions belong to the reviews, not to "elsewhere"). */
 export const isReviewDir = (reviewsDir: string, cwd: string) => cwd.startsWith(`${reviewsDir.replace(/\/+$/, '')}/pr-`)
 
 /** git commands that change a checkout, its branches or its history */

@@ -70,3 +70,11 @@ One line per version; details live in the topic files.
   "Review requested" / "New commits since you looked". By stage | A–Z replaces the "needs me" sort, the Cards layout
   is gone, the left edge follows the stage (rows were almost all red). Rows, sidebar entries and review cards work
   from the keyboard; PR descriptions keep their own headings. → [UI](ui.md)
+- **v20** (2026-11-30): retheme, part 3: one persistent sidebar (hideable, ⌘\) and a main pane, instead of the
+  dashboard / split view and the Reviews tab. The sidebar has "Since you last looked" with one count, "Your reviews"
+  (the ones to do, each with its author's avatar and a Claude badge, "All N ›") and "Your work" (the stage groups,
+  Stage | A–Z), then "Synced 3s ago". The overview lists your reviews first, then Your turn, Changed, Ready to merge
+  and anything else new, "Not listed: …", and what runs elsewhere; two columns on a wide screen. Worktree and review
+  headers say whose they are ("Your work · FRO-1880 · Your turn", "Reviewing · nina's PR · asked of you 3d ago"); no
+  more "← Reviews". The open worktree or review (and its tab) is remembered across restarts; Esc goes back to the
+  overview. → [UI](ui.md)

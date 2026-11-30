@@ -1,7 +1,9 @@
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/ArrowClockwise'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
+import { useState } from 'react'
 import type { SourceName, SourceStatus } from '../../shared/types.ts'
 import { ago } from '../lib/format.ts'
+import { RefreshButton } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
 
 export const SOURCE_LABELS: Record<SourceName, string> = {
@@ -16,19 +18,48 @@ export const SOURCE_LABELS: Record<SourceName, string> = {
 /** Cheap local scans whose age isn't worth a footer entry; their errors still show in SourceErrors. */
 const HIDDEN_IN_FOOTER: SourceName[] = ['artifacts']
 
-/** Footer: when each source last refreshed, red when its last run failed. */
-export function Freshness({ sources, now }: { sources: Record<SourceName, SourceStatus>; now: number }) {
+/** "Sessions 1s ago", "GitHub loading…", "Reviews 2m ago · failed: …" */
+const sourceLine = (name: SourceName, s: SourceStatus, now: number) =>
+  `${SOURCE_LABELS[name]} ${s.updatedAt ? `${ago(s.updatedAt, now)} ago` : s.running ? 'loading…' : 'never'}${s.running && s.updatedAt ? ' (refreshing)' : ''}${s.error ? ` · failed: ${s.error}` : ''}`
+
+/**
+ * The sidebar's footer (v20, replaces v19's row of source ages): "Synced 3s ago" (the latest refresh), or which
+ * sources fail, in words; every source's age in the tooltip and, on click, in a list above it. Refresh beside it.
+ * Errors still get their banner (SourceErrors).
+ */
+export function SyncStatus({ sources, now, onRefresh }: { sources: Record<SourceName, SourceStatus>; now: number; onRefresh: () => void }) {
+  const [open, setOpen] = useState(false)
+  const names = (Object.keys(SOURCE_LABELS) as SourceName[]).filter((n) => !HIDDEN_IN_FOOTER.includes(n))
+  const failing = names.filter((n) => sources[n].error)
+  const newest = Math.max(0, ...names.map((n) => sources[n].updatedAt ?? 0))
+  const running = names.some((n) => sources[n].running)
   return (
-    <footer className="freshness">
-      {(Object.keys(SOURCE_LABELS) as SourceName[]).filter((n) => !HIDDEN_IN_FOOTER.includes(n)).map((name) => {
-        const s = sources[name]
-        return (
-          <span key={name} className={s.error ? 'bad' : ''} title={s.error ?? undefined}>
-            {SOURCE_LABELS[name]}: {s.updatedAt ? `${ago(s.updatedAt, now)} ago` : s.running ? 'loading…' : 'never'}
-            {s.running && s.updatedAt ? <Icon of={ArrowClockwiseIcon} size="xs" label="refreshing" /> : null}
-          </span>
-        )
-      })}
+    <footer className="side-foot">
+      {open && (
+        <ul className="sync-details" id="sync-details">
+          {names.map((n) => (
+            <li key={n} className={sources[n].error ? 'bad' : ''}>
+              {sourceLine(n, sources[n], now)}
+            </li>
+          ))}
+        </ul>
+      )}
+      <button
+        type="button"
+        className="sync"
+        aria-expanded={open}
+        aria-controls="sync-details"
+        onClick={() => setOpen(!open)}
+        title={names.map((n) => sourceLine(n, sources[n], now)).join('\n')}
+      >
+        {failing.length ? <Icon of={WarningIcon} size="xs" className="bad" /> : <span className={`sync-dot ${newest ? '' : 'never'}`} aria-hidden="true" />}
+        <span className={failing.length ? 'bad' : ''}>
+          {failing.length ? `${failing.map((n) => SOURCE_LABELS[n]).join(', ')} failing` : newest ? `Synced ${ago(newest, now)} ago` : 'Loading…'}
+        </span>
+        {running && newest > 0 && <Icon of={ArrowClockwiseIcon} size="xs" label="refreshing" />}
+      </button>
+      <span className="spacer" />
+      <RefreshButton onClick={onRefresh} title="Refresh everything now" />
     </footer>
   )
 }

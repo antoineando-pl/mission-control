@@ -55,12 +55,15 @@ function Merge({ pr }: { pr: PullRequest }) {
   return null
 }
 
-export function PrBadges({ pr, newThreads }: { pr: PullRequest; newThreads: boolean }) {
+/** The PR's status badges; `number` false leaves out its #N link (the overview shows it next to the name) */
+export function PrBadges({ pr, newThreads, number = true }: { pr: PullRequest; newThreads: boolean; number?: boolean }) {
   return (
     <div className="badges">
-      <a className="pr-link" href={pr.url} target="_blank" rel="noreferrer" title={pr.title}>
-        #{pr.number}
-      </a>
+      {number && (
+        <a className="pr-link" href={pr.url} target="_blank" rel="noreferrer" title={pr.title}>
+          #{pr.number}
+        </a>
+      )}
       {/* Approval first and set apart: it is the bottleneck, the badges after it are easy to fix */}
       <ApprovalPill
         approval={approvalOf({ reviewDecision: pr.reviewDecision, approvers: pr.humanApprovals, changesRequestedBy: pr.changesRequestedBy })}
@@ -92,12 +95,14 @@ export function PrBadges({ pr, newThreads }: { pr: PullRequest; newThreads: bool
   )
 }
 
-export function ClosedPr({ pr }: { pr: PullRequest }) {
+export function ClosedPr({ pr, number = true }: { pr: PullRequest; number?: boolean }) {
   return (
     <div className="badges">
-      <a className="pr-link muted" href={pr.url} target="_blank" rel="noreferrer" title={pr.title}>
-        #{pr.number}
-      </a>
+      {number && (
+        <a className="pr-link muted" href={pr.url} target="_blank" rel="noreferrer" title={pr.title}>
+          #{pr.number}
+        </a>
+      )}
       <span className="badge closed" title="No open PR for this branch: the worktree can probably be removed">
         <Icon of={pr.state === 'MERGED' ? GitMergeIcon : GitPullRequestIcon} size="xs" />
         {capitalize(pr.state.toLowerCase())} → cleanup

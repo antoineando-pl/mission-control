@@ -1,5 +1,7 @@
-/* Right side of the split layout: panel header with the Claude / Files / PR tabs, then the terminals */
+/* A worktree in the main pane: its header (eyebrow, name, branch, links; the Claude / Files / PR tabs), then the
+   terminals */
 .terminal-panel {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -7,23 +9,81 @@
   background: var(--surface);
 }
 
-/* Panel header: worktree name + view tabs */
+/* Header (v20): row 1 the eyebrow over the name and branch, the links at the right; row 2 the tabs */
 .panel-header {
-  display: flex;
-  align-items: stretch;
-  gap: 14px;
-  padding: 0 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'title links'
+    'tabs tabs';
+  align-items: center;
+  column-gap: var(--sp-4);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-4) 0 var(--sp-5);
   border-bottom: 1px solid var(--border);
 }
+.panel-title {
+  grid-area: title;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.title-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
 .terminal-name {
-  font-weight: var(--fw-semibold);
-  margin-right: 6px;
+  flex-shrink: 0;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
 }
-.panel-header .terminal-name {
-  align-self: center;
+.title-line .branch {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.panel-header > button {
-  align-self: center;
+.title-line .branch > .ic {
+  margin-right: 4px;
+}
+.panel-links {
+  grid-area: links;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.ext-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-md);
+  font-weight: var(--fw-medium);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.ext-link:hover {
+  background: var(--hover);
+  color: var(--text);
+  text-decoration: none;
+}
+.panel-links button.icon-button {
+  padding: 4px 6px;
+}
+.panel-header .view-tabs {
+  grid-area: tabs;
+  margin: 2px 0 0 -14px;
+}
+.panel-header .view-tabs button {
+  padding: 7px 14px 6px;
 }
 .view-tabs {
   display: flex;
@@ -32,7 +92,7 @@
 .view-tabs button {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   border: none;
   border-bottom: 2px solid transparent;
   border-radius: 0;
@@ -51,6 +111,9 @@
 .view-tabs button.on {
   color: var(--text);
   border-bottom-color: var(--accent);
+}
+.view-tabs button > .ic {
+  margin: 0;
 }
 .view-tabs button:focus-visible {
   outline-offset: -2px;

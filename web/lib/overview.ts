@@ -1,0 +1,135 @@
+import { reviewChangesSince, type SeenState, type Stage } from '../../shared/attention.ts'
+import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
+import type { ReviewRequest, WorktreeRow } from '../../shared/types.ts'
+import { ago } from './format.ts'
+import { changeLine, type ChangeLine, type StageGroup } from './stages.ts'
+
+// What the "Since you last looked" overview and the sidebar list (v20): the reviews still to do and the work that
+// needs you or changed, with the counts both show. Pure, tested in test/overview.test.ts.
+
+// ---- Reviews ----
+
+/** Commits were pushed since your last review */
+export const newSinceYourReview = (pr: ReviewRequest) =>
+  !!pr.yourLastReview?.commitOid && pr.yourLastReview.commitOid !== pr.headRefOid
+
+/** Still to do: never reviewed by you, or new commits since your review (the Reviews list's "to do only") */
+export const isToDo = (pr: ReviewRequest) => !pr.yourLastReview || newSinceYourReview(pr)
+
+const time = (iso: string | null | undefined) => {
+  const t = iso ? Date.parse(iso) : NaN
+  return Number.isNaN(t) ? undefined : t
+}
+
+export interface ReviewItem {
+  pr: ReviewRequest
+  /** What changed since you last opened it, null when nothing did */
+  changes: ChangeLine | null
+  /** Its age: the latest change's time, else when you were asked, else when it was opened */
+  at: number
+}
+
+/**
+ * Latest activity of a review request, from what doesn't depend on the seen state (so opening one never reorders
+ * the list under the pointer): when you were asked, its head commit, else when it was opened.
+ */
+export const reviewActivity = (pr: ReviewRequest) => Math.max(time(pr.requestedAt) ?? 0, time(pr.headCommittedAt) ?? 0, time(pr.createdAt) ?? 0)
+
+/**
+ * The reviews the sidebar and the overview list: the ones to do, plus any other with something new (asked again
+ * after your review, on the same commit), plus `keep` (the open one, so it doesn't vanish once seen). Newest
+ * activity first.
+ */
+export function listedReviews(reviews: ReviewRequest[], seen: SeenState, now: number, keep: number | null = null): ReviewItem[] {
+  return reviews
+    .map((pr) => {
+      const changes = changeLine(reviewChangesSince(pr, seen, now), now)
+      const at = changes?.lead.at ?? time(pr.requestedAt) ?? time(pr.createdAt) ?? 0
+      return { pr, changes, at }
+    })
+    .filter((item) => item.changes || isToDo(item.pr) || item.pr.number === keep)
+    .sort((a, b) => reviewActivity(b.pr) - reviewActivity(a.pr) || a.pr.number - b.pr.number)
+}
+
+/** A review with nothing new: when you were asked ("Asked 3d ago", "Asked 10d ago via frontend-infra") */
+export function askedLine(pr: ReviewRequest, now: number): string {
+  const at = time(pr.requestedAt) ?? time(pr.createdAt)
+  const via = pr.direct ? '' : ` via ${pr.requestedTeams.length === 1 ? pr.requestedTeams[0] : `${pr.requestedTeams.length} teams`}`
+  return `Asked ${ago(at, now)} ago${via}`
+}
+
+/** Claude's review of a PR, from its terminal: running, ended, or none */
+export type ClaudeReviewState = 'none' | 'reviewing' | 'ended'
+
+export const claudeReviewState = (terminal: TerminalInfo | null): ClaudeReviewState =>
+  !terminal ? 'none' : terminal.exited ? 'ended' : 'reviewing'
+
+/** In words, for the overview's review items ("Claude reviewing · 6m", "Claude: not started") */
+export function claudeReviewText(terminal: TerminalInfo | null, now: number): string {
+  const state = claudeReviewState(terminal)
+  if (state === 'reviewing') return `Claude reviewing · ${ago(terminal!.createdAt, now)}`
+  if (state === 'ended') return 'Claude review ended'
+  return 'Claude: not started'
+}
+
+// ---- Work ----
+
+/** Stage groups the overview always lists: they need you. The others only for their rows with something new */
+export const LISTED_STAGES: readonly Stage[] = ['your-turn', 'changed', 'ready']
+
+export interface NotListed {
+  stage: Stage
+  count: number
+}
+
+/**
+ * The overview's work: Your turn, Changed and Ready to merge in full, then the rows of the other groups (Working,
+ * Waiting, Clean up) that have something new; the rest is counted in "Not listed".
+ */
+export function overviewWork(groups: StageGroup[], unseen: (row: WorktreeRow) => boolean): { groups: StageGroup[]; notListed: NotListed[] } {
+  const listed: StageGroup[] = []
+  const notListed: NotListed[] = []
+  for (const { stage, rows } of groups) {
+    const shown = LISTED_STAGES.includes(stage) ? rows : rows.filter(unseen)
+    if (shown.length) listed.push({ stage, rows: shown })
+    if (rows.length > shown.length) notListed.push({ stage, count: rows.length - shown.length })
+  }
+  return { groups: listed, notListed }
+}
+
+const NOT_LISTED_WORDS: Partial<Record<Stage, string>> = { working: 'working', waiting: 'waiting', cleanup: 'to clean up' }
+
+/** "3 waiting", "2 working", "1 to clean up" */
+export const notListedLabel = ({ stage, count }: NotListed) => `${count} ${NOT_LISTED_WORDS[stage] ?? stage}`
+
+// ---- Since when ----
+
+/**
+ * When "new" counts from: the earliest last look among the items that changed (a worktree's last open or "mark
+ * seen", else when the app first saw it; a review's last open, else when review requests were first tracked).
+ * Null when nothing is new.
+ */
+export function sinceTime(unseenRows: WorktreeRow[], unseenReviews: ReviewRequest[], seen: SeenState): number | null {
+  const looks = [
+    ...unseenRows.map((r) => {
+      const w = seen.worktrees[r.worktree.path]
+      return w ? (w.seenAt ?? w.firstSeenAt) : seen.since.worktrees
+    }),
+    ...unseenReviews.map((pr) => seen.reviews[pr.number]?.seenAt ?? seen.since.reviews),
+  ].filter((t): t is number => typeof t === 'number')
+  return looks.length ? Math.min(...looks) : null
+}
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** "9:12" today, "Mon 9:12" within the last 6 days, else "Nov 28" (local time) */
+export function sinceLabel(at: number, now: number): string {
+  const d = new Date(at)
+  const today = new Date(now)
+  const hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
+  const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
+  if (at >= midnight) return hm
+  if (at >= midnight - 6 * 86_400_000) return `${DAYS[d.getDay()]} ${hm}`
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}`
+}

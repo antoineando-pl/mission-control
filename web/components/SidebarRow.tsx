@@ -18,7 +18,7 @@ export function WrappedName({ name }: { name: string }) {
 }
 
 /**
- * An entry of the sidebar next to an open terminal: stage glyph, name (2 lines at most, semibold with the unseen
+ * A worktree in the sidebar's "Your work": stage glyph, name (2 lines at most, semibold with the unseen
  * dot while something is new), then the state line in short form (what changed, else where it stands) and its
  * age. A button: Tab reaches it, Enter / Space open it. Branch, path and every change are in the tooltip. A clean-up
  * entry with nothing new is one faint line ("Merged 2d").
@@ -31,6 +31,7 @@ export function SidebarRow({
   now,
   prsLoaded,
   selected,
+  moved = false,
   onClick,
   onContextMenu,
 }: {
@@ -42,6 +43,8 @@ export function SidebarRow({
   /** PRs were loaded: before, a row without one isn't "No PR" */
   prsLoaded: boolean
   selected: boolean
+  /** It just moved to this group: it fades in */
+  moved?: boolean
   onClick: () => void
   onContextMenu?: (e: MouseEvent) => void
 }) {
@@ -60,8 +63,8 @@ export function SidebarRow({
     <li>
       <button
         type="button"
-        className={`side-row stage-${stage} ${selected ? 'selected' : ''} ${unseen ? 'unseen' : ''} ${oneLine ? 'one-line' : ''}`}
-        aria-current={selected ? 'true' : undefined}
+        className={`side-row stage-${stage} ${selected ? 'selected' : ''} ${unseen ? 'unseen' : ''} ${oneLine ? 'one-line' : ''} ${moved ? 'moved' : ''}`}
+        aria-current={selected ? 'page' : undefined}
         onClick={onClick}
         onContextMenu={onContextMenu}
         title={title}

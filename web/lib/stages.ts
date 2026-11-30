@@ -2,7 +2,7 @@ import { CHANGE_TONES, changeLabel, hasFailedCi, isReady, STAGES, type Change, t
 import type { Session, WorktreeRow } from '../../shared/types.ts'
 import { ago, capitalize } from './format.ts'
 
-// How the dashboard, the sidebar (and PR C's overview) show a worktree's stage and what changed: grouping, the
+// How the sidebar and the overview show a worktree's stage and what changed: grouping, the
 // state line, the latest session. Pure: the components only render what these return.
 
 // ---- Groups ----
@@ -113,7 +113,7 @@ export const latestSession = (sessions: Session[]): Session | null =>
   sessions.reduce<Session | null>((a, s) => (!a || recency(s) > recency(a) ? s : a), null)
 const recency = (s: Session) => Math.max(s.statusUpdatedAt, s.lastActivityAt ?? 0)
 
-/** Sessions in the order the dashboard lists them: the latest first */
+/** Sessions in the order the overview lists them: the latest first */
 export const sessionsByRecency = (sessions: Session[]) => [...sessions].sort((a, b) => recency(b) - recency(a))
 
 /**

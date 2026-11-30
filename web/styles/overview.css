@@ -1,0 +1,816 @@
+/* The overview ("Since you last looked", v20; v19's dashboard): your reviews and your work as item lists, the
+   stage groups' headers, and the pieces every list shares (stage glyphs, the unseen dot, tones, change lines,
+   sessions, badges, avatars), also used by the sidebar, the review cards and the PR tab */
+.simple,
+.ov-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* A stage group's header in the sidebar: "Your turn 3", a fold toggle (Waiting, Clean up); compact in sidebar.css */
+.stage-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 28px;
+  padding: 0 var(--sp-3) var(--sp-1) 0;
+  border-bottom: 1px solid var(--border);
+}
+.stage-title {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.group-static,
+.stage-title button.group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  /* The caret's room, so labels line up whether the group folds or not */
+  padding: 0 var(--sp-1) 0 18px;
+}
+.stage-title button.group-toggle {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding-left: 2px;
+  border-radius: var(--r-sm);
+}
+.stage-title button.group-toggle:hover {
+  background: none;
+  color: var(--text);
+}
+.group-toggle .caret {
+  width: var(--icon-xs);
+  margin: 0 var(--sp-0-5);
+  color: var(--text-3);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.group-toggle .caret.folded {
+  transform: rotate(-90deg);
+}
+.group-count {
+  margin-left: var(--sp-1);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  font-weight: var(--fw-semibold);
+  color: var(--text-2);
+  background: var(--hover);
+  border-radius: var(--r-pill);
+  padding: 0 6px;
+}
+/* "Your turn" is the one group whose count is in the accent */
+.sg-your-turn .group-count {
+  color: var(--accent-text);
+  background: var(--accent-subtle);
+}
+
+/* Stage glyphs (StageGlyph): the shape carries the stage, colour only backs it up */
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--icon-md);
+  height: var(--lh-base);
+}
+.glyph svg,
+.glyph .ic {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.g-your-turn,
+.g-working {
+  color: var(--accent);
+}
+.g-working .arc {
+  transform-origin: 8px 8px;
+  animation: spin var(--spin-live) linear infinite;
+}
+.g-changed {
+  color: var(--amber-solid);
+}
+.g-ready {
+  color: var(--green-solid);
+}
+.g-waiting,
+.g-cleanup {
+  color: var(--text-3);
+}
+/* The "!" and the check drawn on the filled circle */
+.glyph .on-solid {
+  stroke: var(--text-on-solid);
+}
+.glyph .on-solid-fill {
+  fill: var(--text-on-solid);
+}
+/* Something changed since you last looked: blue for your work (violet on review cards, reviews.css) */
+.unseen-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Tones of a change (CHANGE_TONES) and of the sidebar's state line; always with words, never colour alone */
+.tone-accent {
+  color: var(--accent-text);
+}
+.tone-bad {
+  color: var(--red);
+}
+.tone-warn {
+  color: var(--amber);
+}
+.tone-good {
+  color: var(--green);
+}
+.tone-neutral {
+  color: var(--text-2);
+}
+.tone-review {
+  color: var(--review-text);
+}
+/* What changed since you last looked (ChangeLine): the first change, its age, "+2 more" (all in the tooltip) */
+.change-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: var(--fw-medium);
+}
+.change-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.change-age,
+.change-more {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-weight: var(--fw-regular);
+  color: var(--text-3);
+}
+.change-more {
+  font-size: var(--fs-sm);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+.more-sessions {
+  font-size: var(--fs-sm);
+}
+
+
+.branch {
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.git-dirty {
+  color: var(--amber);
+}
+.git-ahead {
+  color: var(--accent-text);
+}
+.git-behind {
+  color: var(--red);
+}
+
+.session + .session {
+  margin-top: 6px;
+}
+.session-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+/* Busy (or any state but idle) reads as working, in the accent; idle is quiet */
+.state {
+  font-size: var(--fs-xs);
+  color: var(--accent-text);
+}
+.state-idle {
+  color: var(--text-3);
+}
+.session-title {
+  font-weight: var(--fw-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-context {
+  color: var(--text-2);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+}
+.pr-link {
+  color: var(--accent-text);
+}
+.pr-link.muted {
+  color: var(--text-2);
+}
+/* Tinted with their tone's subtle colour instead of outlined: quieter, still colour-coded, and each has an icon
+   or a word so the tone is never the only cue */
+.badge {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  padding: 0 6px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  background: var(--hover);
+  white-space: nowrap;
+}
+.badge > .ic,
+.approval > .ic {
+  margin-right: 3px;
+}
+.badge.good {
+  color: var(--green);
+  background: var(--green-subtle);
+}
+.badge.bad {
+  color: var(--red);
+  background: var(--red-subtle);
+}
+.badge.warn {
+  color: var(--amber);
+  background: var(--amber-subtle);
+}
+.badge.muted {
+  color: var(--text-2);
+}
+.badge.faint {
+  color: var(--text-3);
+}
+/* Merged / closed: neutral grey (violet only ever means reviews) */
+.badge.closed {
+  color: var(--text-2);
+}
+.badge.strong {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.copy {
+  font-size: var(--fs-xs);
+  padding: 0 6px;
+}
+
+.simple li {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--divider);
+}
+.orphan-title {
+  min-width: 240px;
+}
+.simple .session {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Clickable rows (app mode) */
+.clickable {
+  cursor: pointer;
+}
+.simple li {
+  transition: background-color var(--dur-instant) var(--ease-out);
+}
+/* If a list item gets focus itself, the ring sits inside it */
+.simple li:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Approval: the migration's bottleneck, so it reads apart from the prerequisite badges after it. Filled once
+   decided (fully approved, or changes requested); outlined while it still needs approval. */
+.approval {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.approval.approved {
+  background: var(--green-solid);
+  color: var(--text-on-solid);
+}
+.approval.changes {
+  background: var(--red);
+  color: var(--text-on-solid);
+}
+.approval.pending {
+  color: var(--amber);
+  background: var(--amber-subtle);
+  border: 1px dashed var(--amber-solid);
+}
+.approval-partial {
+  font-weight: normal;
+  opacity: 0.8;
+}
+/* Between the approval pill and the prerequisites */
+.badge-sep {
+  align-self: stretch;
+  width: 1px;
+  margin: var(--sp-0-5);
+  background: var(--border);
+}
+
+/* Local git state as badges (GitState): uncommitted, not pushed, behind master */
+.badge.git-dirty {
+  color: var(--amber);
+  background: var(--amber-subtle);
+}
+.badge.git-ahead {
+  color: var(--accent-text);
+  background: var(--accent-subtle);
+}
+.badge.git-behind {
+  color: var(--red);
+  background: var(--red-subtle);
+}
+
+/* A PR author's avatar (Avatar): initials on a tint from their login, Claude's review state as a badge */
+.avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 9px;
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.02em;
+  color: var(--text-on-solid);
+  user-select: none;
+}
+.av-sm .avatar {
+  width: 18px;
+  height: 18px;
+  font-size: 8px;
+}
+.av-lg .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+.av-tint-0 {
+  background: var(--avatar-0);
+}
+.av-tint-1 {
+  background: var(--avatar-1);
+}
+.av-tint-2 {
+  background: var(--avatar-2);
+}
+.av-tint-3 {
+  background: var(--avatar-3);
+}
+.av-tint-4 {
+  background: var(--avatar-4);
+}
+.av-tint-5 {
+  background: var(--avatar-5);
+}
+.av-tint-6 {
+  background: var(--avatar-6);
+}
+.av-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.av-badge svg {
+  width: 10px;
+  height: 10px;
+}
+.av-badge-reviewing {
+  color: var(--claude);
+}
+.av-badge-reviewing .arc {
+  transform-origin: 8px 8px;
+  animation: spin var(--spin-live) linear infinite;
+}
+.av-md .av-badge,
+.av-lg .av-badge {
+  width: 14px;
+  height: 14px;
+  right: -7px;
+  bottom: -5px;
+}
+.av-md .av-badge svg,
+.av-lg .av-badge svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* A row that just moved to another stage group fades in where it lands (opacity only; off under reduced motion) */
+.moved {
+  animation: fade-in var(--dur-base) var(--ease-out);
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- The main pane's bar (overview, All reviews): its h1, a subline, actions ---- */
+.pane-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 52px;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-6);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.bar-sub {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+/* ---- Overview ---- */
+.overview {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.overview > .pane-scroll {
+  container-type: inline-size;
+}
+/* Laptop: stacked, reviews first, the pane's full width */
+.ov-areas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  padding: var(--sp-5) var(--sp-6) 48px;
+}
+/* Wide pane: two columns, reviews the narrower; "elsewhere" goes under the reviews, which are usually shorter */
+@container (min-width: 1700px) {
+  .ov-areas {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'reviews work'
+      'elsewhere work';
+    align-items: start;
+    gap: var(--sp-8) 40px;
+    padding: var(--sp-6) var(--sp-8) 48px;
+  }
+  .area-review,
+  .ov-empty {
+    grid-area: reviews;
+  }
+  .area-work {
+    grid-area: work;
+  }
+  .ov-elsewhere {
+    grid-area: elsewhere;
+  }
+}
+.ov-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.area-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 32px;
+  margin: 0;
+}
+.area-head h2 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: -0.005em;
+}
+.area-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-md);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.area-count {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  line-height: 18px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+/* Reviews' violet, as accents only: the area's icon tile and count */
+.area-review .area-ic,
+.area-review .area-count {
+  background: var(--review-subtle);
+  color: var(--review-text);
+}
+.area-review .area-ic .ic {
+  color: var(--review);
+}
+.ib-sub {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.ov-group {
+  display: flex;
+  flex-direction: column;
+}
+.ov-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.ov-group-head .group-count {
+  margin-left: 0;
+}
+.ov-list {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background: var(--surface);
+}
+/* An item: its leading mark (stage glyph or avatar) in a 24 px column, so names line up across both areas */
+.ov-item {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 10px 14px 10px 12px;
+  border-top: 1px solid var(--divider);
+  transition: background-color var(--dur-instant) var(--ease-out);
+}
+.ov-item:first-child {
+  border-top: 0;
+}
+.ov-item:hover {
+  background: var(--surface-subtle);
+}
+/* The name is the item's button (Tab, Enter / Space open it); the ring goes around the whole item */
+.ov-item:has(.ov-open:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.ov-lead {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+.ov-review {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.ov-review .ov-lead {
+  padding-top: 2px;
+}
+.ov-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ov-review .ov-body {
+  gap: 1px;
+}
+.ov-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: 20px;
+}
+.ov-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--fw-medium);
+}
+.ov-head button.ov-open,
+.ov-head button.ov-open:hover,
+.ov-head button.ov-open:active {
+  font: inherit;
+  font-weight: var(--fw-medium);
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+.ov-head button.ov-open:focus-visible {
+  outline: none;
+}
+.ov-item.unseen .ov-head .ov-name {
+  font-weight: var(--fw-semibold);
+}
+.ov-ctx {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.ov-ctx a:hover {
+  color: var(--text);
+}
+.ov-age {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.ov-review .unseen-dot {
+  background: var(--review);
+}
+.ov-item .session-context,
+.ov-item .session-head {
+  max-width: 76ch;
+}
+.ov-none {
+  font-size: var(--fs-sm);
+}
+.ov-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 22px;
+  margin-top: 3px;
+}
+/* PrBadges' own wrapper: its badges join the foot's row */
+.ov-foot > .badges {
+  display: contents;
+}
+.ov-foot .more-sessions {
+  margin: 0;
+  color: var(--text-3);
+}
+.ov-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
+  min-height: 24px;
+  font-size: var(--fs-sm);
+}
+.ov-line .change-line {
+  flex: 0 1 auto;
+  font-size: var(--fs-base);
+}
+.ov-line > .muted {
+  font-size: var(--fs-base);
+}
+.dotsep {
+  color: var(--text-3);
+}
+/* Claude's own colour for what Claude is doing */
+.ov-claude {
+  color: var(--claude-text);
+}
+/* One action per review, shown where the pointer or the focus is (not a column of identical buttons) */
+.ov-action {
+  flex-shrink: 0;
+  visibility: hidden;
+}
+.ov-item:hover .ov-action,
+.ov-item:focus-within .ov-action {
+  visibility: visible;
+}
+.ov-action button {
+  font-size: var(--fs-sm);
+  padding: 1px 8px;
+}
+.ov-quiet {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.ov-not-listed {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: -4px 0 0 4px;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.ov-not-listed button.link,
+.ov-empty button.link {
+  margin: 0;
+  font-size: inherit;
+  color: var(--text-2);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+.ov-empty {
+  padding: var(--sp-6) 0 var(--sp-2);
+}
+.ov-empty .ov-empty-title {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.ov-empty p {
+  margin: 0;
+  max-width: 76ch;
+}
+/* What runs elsewhere: open PRs without a worktree, sessions and terminals outside the repo, compact */
+.ov-elsewhere {
+  min-width: 0;
+}
+.ov-elsewhere section + section {
+  margin-top: var(--sp-5);
+}
+.ov-elsewhere h2 {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  color: var(--text-2);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.ov-elsewhere .simple {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.ov-elsewhere .simple li {
+  padding: 6px 12px;
+  font-size: var(--fs-sm);
+}
+.ov-elsewhere .simple li:last-child {
+  border-bottom: 0;
+}
+.ov-elsewhere .simple li:hover {
+  background: var(--surface-subtle);
+}
+.ov-elsewhere .orphan-title {
+  min-width: 0;
+  flex: 0 1 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-elsewhere .branch {
+  flex: 0 1 280px;
+}
+/* The item's age is the lead change's: the change line doesn't repeat it */
+.ov-item .change-line .change-age {
+  display: none;
+}
