@@ -49,7 +49,9 @@ The terminal daemon and everything about embedded terminals.
 
 ## Verified
 
-- `npm run smoke` drives the real app with Playwright: starts a shell, quits and relaunches the app, finds the terminal
+- `npm run smoke` drives the real app with Playwright (in the background since v30: `MC_INACTIVE` makes the app an
+  accessory app, no Dock icon and never activated, its window shown with `showInactive`, so it no longer steals the
+  focus each time it launches; `SMOKE_FOREGROUND=1` to watch it): starts a shell, quits and relaunches the app, finds the terminal
   with its output and keeps typing; checks `claude` renders in the embedded terminal.
 - A test confirms output produced while no app is connected is kept and replayed: Claude keeps working while the app
   is closed or rebuilt; only a daemon restart, reboot or logout stops it.

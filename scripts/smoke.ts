@@ -45,7 +45,15 @@ mkdirSync(scratch)
 // Claude reviews' transcripts are read from a temp dir too (MC_REVIEW_CLAUDE_DIR): the synthetic one of step 3l is
 // never written to the real ~/.claude
 const reviewClaudeDir = join(home, 'claude')
-const env = { ...process.env, MC_HOME: home, MC_USER_DATA: join(home, 'electron-profile'), MC_REVIEW_CLAUDE_DIR: reviewClaudeDir } as Record<string, string>
+// The app runs in the background (MC_INACTIVE): its window never takes the focus from what the user is doing.
+// SMOKE_FOREGROUND=1 lets it activate, to watch a run
+const env = {
+  ...process.env,
+  MC_HOME: home,
+  MC_USER_DATA: join(home, 'electron-profile'),
+  MC_REVIEW_CLAUDE_DIR: reviewClaudeDir,
+  ...(process.env.SMOKE_FOREGROUND ? {} : { MC_INACTIVE: '1' }),
+} as Record<string, string>
 const WORKTREE = process.env.SMOKE_WORKTREE ?? 'chromatik'
 
 const step = (msg: string) => console.log(`• ${msg}`)

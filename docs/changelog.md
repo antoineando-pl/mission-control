@@ -105,3 +105,5 @@ One line per version; details live in the topic files.
   only closes the window from the overview; ⇧⌘W closes the window. → [UI](ui.md)
 - **v29** (2026-12-01): `npm run ptyd:login install` starts the terminal daemon at login with a launchd agent
   (optional; `uninstall` and status too). It never stops the running daemon. → [terminals](terminals.md)
+- **v30** (2026-12-01): `npm run smoke` runs in the background: its window never takes the focus (`MC_INACTIVE`;
+  `SMOKE_FOREGROUND=1` to watch it). → [terminals](terminals.md)

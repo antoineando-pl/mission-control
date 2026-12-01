@@ -12,6 +12,9 @@ import { PtydConnection } from './ptyd.ts'
 const devUrl = process.env.MC_DEV_URL
 // The smoke test runs with its own profile so it never touches the user's localStorage (seen state, layout…)
 if (process.env.MC_USER_DATA) app.setPath('userData', process.env.MC_USER_DATA)
+// The smoke test's app stays in the background (MC_INACTIVE): no Dock icon, never activated, its window shown
+// without taking the focus, so the user keeps typing elsewhere while it runs
+const inactive = Boolean(process.env.MC_INACTIVE)
 let win: BrowserWindow | null = null
 
 function createWindow() {
@@ -19,6 +22,8 @@ function createWindow() {
     width: 1600,
     height: 1000,
     title: 'Mission Control',
+    // show() activates the app: shown inactive once ready instead
+    show: !inactive,
     backgroundColor: '#f5f6f8', // --surface-sidebar (base.css): no flash before the page paints
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
@@ -37,12 +42,14 @@ function createWindow() {
   })
   if (devUrl) void win.loadURL(devUrl)
   else void win.loadFile(join(app.getAppPath(), 'dist/index.html'))
+  if (inactive) win.once('ready-to-show', () => win?.showInactive())
   win.on('closed', () => (win = null))
 }
 
 app.setName('Mission Control')
 
 void app.whenReady().then(async () => {
+  if (inactive) app.setActivationPolicy('accessory')
   const sources = await startSources(config)
   const ptyd = new PtydConnection((e) => win?.webContents.send('pty:event', e))
   void ptyd.connect()

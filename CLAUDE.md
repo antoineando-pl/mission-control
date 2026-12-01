@@ -19,6 +19,7 @@ npm run web        # sidebar + overview only, in a browser at http://127.0.0.1:4
 npm test           # vitest: unit tests + a ptyd integration test (real daemon in a temp dir)
 npm run typecheck  # tsc --noEmit
 npm run smoke      # end-to-end: drives the real app with Playwright, isolated daemon and Electron profile, screenshots in /tmp/mc-*.png
+                   # its window never takes the focus (MC_INACTIVE, v30); SMOKE_FOREGROUND=1 to watch it
 npm run probe [sessions|worktrees|prs|reviews|artifacts]   # raw collector output with timings: start here when data looks wrong
 npm run ptyd       # runs the terminal daemon in the foreground (debugging)
 npm run ptyd:login [install|uninstall]  # optional launchd agent starting ptyd at login (v29); no argument: status
