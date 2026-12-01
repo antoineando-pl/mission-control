@@ -5,7 +5,8 @@
 //   3. start `claude` in a scratch folder and check its UI renders (no prompt is sent)
 //   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
 //       all issues" is clicked; a conflicting PR does fetch origin to list its files); Esc goes back to the overview
-//   3a. the sidebar's stage groups (Waiting and Clean up fold), the A–Z list; the overview's groups and items
+//   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout then the oldest first,
+//       they fold), then its Claude status groups (stages: Waiting and Clean up fold); the overview's groups and items
 //   3c. open "All reviews" and check every card has "Open" and "Claude review" (the latter not clicked: it would
 //       review a real PR); open the first PR's review view: Overview, Files (its diff, computed after a fetch of
 //       origin) and Submit, whose buttons are only checked, never clicked (they would post a real review)
@@ -32,6 +33,8 @@ import { projectDir } from '../server/collectors/transcript.ts'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
 import { PtydClient } from '../ptyd/client.ts'
 import { processesIn } from '../server/actions/removeWorktree.ts'
+import { DEV_STATUS_LABELS, DEV_STATUSES, devStatusOf } from '../shared/devStatus.ts'
+import { groupByDevStatus } from '../web/lib/stages.ts'
 import { socketPath } from '../ptyd/paths.ts'
 
 const shots = process.argv[2] ?? '/tmp'
@@ -89,9 +92,9 @@ async function launch(launchEnv = env, { keepRoute = false } = {}): Promise<{ ap
 /** Waits for the sidebar's worktree entries, unfolding the groups that are folded (remembered in the profile) */
 async function showAllRows(page: Page) {
   await page.waitForSelector('.sidebar .side-row', { timeout: 30_000 })
-  if (await page.locator('.sidebar .toggle.mini button.on', { hasText: 'A–Z' }).count())
-    await page.getByRole('group', { name: 'Sort' }).getByRole('button', { name: 'By stage' }).click()
-  for (const toggle of await page.locator('.sidebar .group-toggle[aria-expanded="false"]').all()) await toggle.click()
+  // One at a time: the locator filters on aria-expanded, so each click shifts the ones after it
+  const folded = page.locator('.sidebar .group-toggle[aria-expanded="false"]')
+  for (let i = 0; i < 10 && (await folded.count()); i++) await folded.first().click()
 }
 
 /** Back to the overview from wherever the main pane is */
@@ -141,6 +144,11 @@ try {
   // The eyebrow says whose this is; the focus moved to the pane's heading (or a terminal took it)
   await page.waitForSelector('.panel-header .eyebrow.eb-work:has-text("Your work")')
   await page.waitForFunction(() => !!document.activeElement?.closest('.pane-heading, .terminal-view'), undefined, { timeout: 2_000 })
+  // v23: PR | Claude | Files; without a PR the PR tab is there but disabled, and the worktree opens on Claude
+  const tabs = (await page.locator('.view-tabs button').allInnerTexts()).map((t) => t.trim().split(/\s/)[0])
+  if (tabs.join(' ') !== 'PR Claude Files') throw new Error(`worktree tabs: ${JSON.stringify(tabs)}`)
+  if (!(await page.locator('.view-tabs button').first().isDisabled())) throw new Error('PR tab enabled without a PR')
+  await page.waitForSelector('.view-tabs button.on:has-text("Claude")', { timeout: 2_000 })
   await page.getByRole('button', { name: 'Shell', exact: true }).click()
   await page.waitForSelector('.terminal-view .xterm')
   await page.waitForTimeout(1_500) // login shell startup
@@ -186,9 +194,15 @@ try {
     if (!withPr) await page.waitForTimeout(1_000)
   }
   if (!withPr) throw new Error('no worktree with a PR')
-  await page.locator('.side-row', { hasText: withPr }).first().click()
-  await page.locator('.view-tabs button', { hasText: 'PR #' }).click()
+  // The UI polls every 3 s: wait until its entry shows the PR ("#185931 · …"), else it would open on Claude
+  const prRow = page.locator('.side-row', { hasText: withPr }).filter({ hasText: /#\d+/ }).first()
+  await prRow.waitFor({ timeout: 10_000 })
+  await prRow.click()
+  // v23: a worktree with a PR opens on its PR tab
+  await page.waitForSelector('.view-tabs button.on:has-text("PR #")', { timeout: 2_000 })
   await page.waitForSelector('.pr-summary', { timeout: 30_000 })
+  // The heading is the title, then the number
+  if (!/#\d+$/.test((await page.locator('.pr-header h2').innerText()).trim())) throw new Error('PR heading does not end with its number')
   // Threads and checks are folded below the summary card
   await page.locator('.pr-fold > summary', { hasText: 'Checks' }).waitFor()
   const queueButton = page.getByRole('button', { name: /add to merge queue|remove from queue/i })
@@ -223,7 +237,33 @@ try {
   await page.waitForSelector('.overview .pane-heading', { timeout: 2_000 })
   await page.waitForFunction(() => document.activeElement?.classList.contains('pane-heading'), undefined, { timeout: 2_000 })
 
-  step('sidebar stage groups in STAGES order; Waiting and Clean up fold, remembered')
+  step('sidebar: Dev status by default, groups in DEV_STATUSES order, the main checkout then the oldest worktree first')
+  const sortGroup = page.getByRole('group', { name: 'Sort' })
+  if ((await sortGroup.locator('button.on').innerText()).trim() !== 'Dev') throw new Error('the sidebar does not default to Dev status')
+  await showAllRows(page)
+  const devOrder = DEV_STATUSES.map((d) => DEV_STATUS_LABELS[d])
+  const devHeads = (await page.locator('.sidebar .stage-head .group-label').allInnerTexts()).map((t) => t.trim())
+  if (devHeads.some((h, i) => i > 0 && devOrder.indexOf(h) <= devOrder.indexOf(devHeads[i - 1]!)) || devHeads.some((h) => !devOrder.includes(h)))
+    throw new Error(`dev status headers out of order: ${JSON.stringify(devHeads)}`)
+  // The same groups and order as the rule computes from the snapshot (the UI polls every 3 s: retry a few times)
+  for (let i = 0; ; i++) {
+    const snap = await page.evaluate(() => window.mc!.snapshot())
+    const expected = groupByDevStatus(snap.rows, devStatusOf).flatMap((g) => g.rows.map((r) => r.worktree.name))
+    const shown = (await page.locator('.sidebar .side-row .side-name').allInnerTexts()).map((t) => t.replace(/\s+/g, ''))
+    if (JSON.stringify(shown) === JSON.stringify(expected)) break
+    if (i === 5) throw new Error(`dev status rows: ${JSON.stringify(shown)}, expected ${JSON.stringify(expected)}`)
+    await page.waitForTimeout(1_000)
+  }
+  for (const r of await page.locator('.sidebar .side-row').all())
+    if (!(await r.locator('.glyph[aria-label], .glyph [aria-label]').count())) throw new Error('a dev status entry has no stage glyph')
+  step(`dev status groups: ${devHeads.join(', ')}`)
+  await page.screenshot({ path: join(shots, 'mc-3c-dev-status.png') })
+  if ((await page.locator('.sidebar .group-toggle').count()) !== devHeads.length) throw new Error('a dev status group does not fold')
+
+  step('Claude status: sidebar stage groups in STAGES order; Waiting and Clean up fold, remembered')
+  await sortGroup.getByRole('button', { name: 'By Claude status' }).click()
+  await page.waitForSelector('.sidebar .toggle.mini button.on:has-text("Claude")')
+  await showAllRows(page)
   const order = ['Your turn', 'Working', 'Changed', 'Ready to merge', 'Waiting', 'Clean up']
   const heads = (await page.locator('.sidebar .stage-head .group-label').allInnerTexts()).map((t) => t.trim())
   if (heads.some((h, i) => i > 0 && order.indexOf(h) <= order.indexOf(heads[i - 1]!)) || heads.some((h) => !order.includes(h)))
@@ -238,26 +278,18 @@ try {
     if (!(await list.isVisible())) throw new Error('group did not unfold')
   }
   for (const r of await page.locator('.sidebar .side-row').all())
-    if (!(await r.locator('.glyph[aria-label]').count())) throw new Error('a sidebar entry has no stage glyph')
+    if (!(await r.locator('.glyph[aria-label], .glyph [aria-label]').count())) throw new Error('a sidebar entry has no stage glyph')
   step('overview: your reviews, then your work in stage order; worktrees lead with a glyph, reviews with an avatar')
   const ovHeads = (await page.locator('.overview .ov-group-head').allInnerTexts()).map((t) => t.replace(/\s*\d+$/, '').trim())
   if (ovHeads.some((h, i) => i > 0 && order.indexOf(h) <= order.indexOf(ovHeads[i - 1]!)) || ovHeads.some((h) => !order.includes(h)))
     throw new Error(`overview groups out of order: ${JSON.stringify(ovHeads)}`)
   for (const item of await page.locator('.overview .area-work .ov-item').all())
-    if (!(await item.locator('.ov-lead .glyph[aria-label]').count())) throw new Error('an overview worktree has no stage glyph')
+    if (!(await item.locator('.ov-lead .glyph[aria-label], .ov-lead .glyph [aria-label]').count())) throw new Error('an overview worktree has no stage glyph')
   for (const item of await page.locator('.overview .ov-review').all())
     if (!(await item.locator('.ov-lead .avatar').count())) throw new Error('an overview review has no avatar')
   step(`overview: ${await page.locator('.overview .ov-review').count()} review(s), ${await page.locator('.overview .area-work .ov-item').count()} worktree(s); ${ovHeads.join(', ') || 'no group'}`)
   await page.screenshot({ path: join(shots, 'mc-3c-stages.png') })
-  step('A–Z: one flat list in the sidebar, stage glyphs still shown')
-  await page.getByRole('group', { name: 'Sort' }).getByRole('button', { name: 'A–Z' }).click()
-  await page.waitForSelector('.sidebar .toggle.mini button.on:has-text("A–Z")')
-  if (await page.locator('.sidebar .stage-head').count()) throw new Error('A–Z still shows group headers')
-  if ((await page.locator('.sidebar .side-row .glyph').count()) !== (await page.locator('.sidebar .side-row').count()))
-    throw new Error('A–Z entries without a stage glyph')
-  await page.screenshot({ path: join(shots, 'mc-3c-a-z.png') })
-  await page.getByRole('group', { name: 'Sort' }).getByRole('button', { name: 'By stage' }).click()
-  await showAllRows(page)
+  // The later steps (the open row pinned under "Your turn") read the stage groups: Claude status stays on
   if (await page.getByRole('group', { name: 'Layout' }).count()) throw new Error('the cards layout toggle is back')
 
   step('only the lists scroll: the sidebar keeps its top, the overview its bar')
@@ -313,6 +345,15 @@ try {
     if (!(await page.locator('.review-detail-header .avatar').count())) throw new Error('review view without the author avatar')
     if (await page.getByRole('button', { name: /back to reviews/i }).count()) throw new Error('"← Reviews" is back')
     await page.screenshot({ path: join(shots, 'mc-3g-review-overview.png') })
+    // The conversation: the box to comment first, then the comments newest first
+    const conversation = page.locator('.pr-section', { has: page.locator('h3', { hasText: /^Conversation/ }) })
+    const order = await conversation.evaluate((s) => [...s.children].map((e) => e.className))
+    if (order.indexOf('comment-box') !== 1) throw new Error(`conversation box is not first: ${order.join(', ')}`)
+    const dates = await conversation.locator(':scope > .pr-comment').evaluateAll((cs) => cs.map((c) => Date.parse(c.getAttribute('data-created-at') ?? '')))
+    if (dates.some((d, i) => Number.isNaN(d) || (i > 0 && d > dates[i - 1]))) throw new Error('conversation is not newest first')
+    step(`conversation: box first, ${dates.length} comment(s) newest first`)
+    await conversation.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: join(shots, 'mc-3g-review-conversation.png') })
     await page.locator('.review-tabs button', { hasText: /^Files/ }).click()
     // Fetching a large repo takes a while the first time
     await page.waitForSelector('.diff-main, .diff-view .banner, .diff-view > p.faint', { timeout: 240_000 })

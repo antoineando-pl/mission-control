@@ -86,3 +86,14 @@ One line per version; details live in the topic files.
   only). An opened worktree shows "Since 9:12 · Claude finished 12m ago · 3 files saved in QA 2nd round · …" under its
   header, its Files tab "3 new" (the new tiles tagged), its Claude tab "Working" / "Waiting for you". The sidebar lists
   6 reviews, not 8; GitHub markdown headings are scaled down. → [UI](ui.md), [data sources](data-sources.md)
+- **v22** (2026-11-30): images in PR comments: paste or drop an image in any comment box of the review view or the PR
+  tab (replies, conversation, line comments, review body) and it uploads to GitHub like on github.com, as
+  `![image](https://github.com/user-attachments/…)` at the cursor. The first paste opens a github.com sign-in window
+  (cookies kept in the app's own session). → [actions](actions.md), [UI](ui.md)
+- **v23** (2026-11-30): a worktree's tabs are PR | Claude | Files and it opens on its PR (on Claude, with the PR tab
+  disabled, while the branch has none); the PR tab's heading is the title, bigger, followed by its number. → [UI](ui.md)
+- **v24** (2026-11-30): the sidebar groups your work by **Dev status** by default (WIP, Waiting for QA, Waiting for
+  review, Approved, In queue, Merged / closed; oldest worktree first) or by **Claude status** (the stages, as before);
+  A–Z is gone. Rows keep their stage glyph. → [UI](ui.md), [data sources](data-sources.md)
+- **v25** (2026-11-30): a PR's conversation (PR tab and review view) lists the newest comment first, under the box to
+  comment. → [UI](ui.md)

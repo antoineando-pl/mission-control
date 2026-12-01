@@ -27,11 +27,15 @@ export function useAppActions(reload: () => Promise<void>) {
   const [deleting, setDeleting] = useState<Row | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  /** Opens a worktree: its running claude terminal if any, else its first terminal, else the empty panel. */
+  /**
+   * Opens a worktree on its PR tab, or on its Claude tab while the branch has no PR (v23). The Claude tab shows its
+   * running claude terminal if any, else its first terminal, else the empty panel.
+   */
   const open = (row: Row) => {
     const live = row.terminals.filter((t) => !t.exited)
     const withClaude = live.find((t) => row.sessions.some((s) => s.terminalId === t.id))
-    setRoute(terminalRoute(row.worktree.path, (withClaude ?? live[0] ?? row.terminals[0])?.id ?? null))
+    const terminalId = (withClaude ?? live[0] ?? row.terminals[0])?.id ?? null
+    setRoute({ kind: 'worktree', path: row.worktree.path, view: row.pr || row.closedPr ? 'pr' : 'claude', terminalId })
   }
 
   /** Opens a directory's panel on one of its terminals (the overview's other sessions and terminals). */

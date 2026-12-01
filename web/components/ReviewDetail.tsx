@@ -23,6 +23,7 @@ import { Avatar } from './Avatar.tsx'
 import { Banner } from './Banner.tsx'
 import { DiffView } from './DiffView.tsx'
 import { Icon } from './Icon.tsx'
+import { ImageUploadPr } from './MarkdownTextarea.tsx'
 import { Checks } from './PrChecks.tsx'
 import { ConversationSection, DescriptionSection, ThreadsSection } from './PrSections.tsx'
 import { ReviewSubmit } from './ReviewSubmit.tsx'
@@ -222,146 +223,148 @@ export function ReviewDetail({
   const findings = request?.claudeReview.state === 'findings' ? request.claudeReview.findings : null
 
   return (
-    <div className="review-detail">
-      <header className="review-detail-header pane-head">
-        <div className="review-detail-title">
-          {eyebrow}
-          <div className="title-line">
-            <Avatar login={author} size="lg" badge={request ? claudeBadge(request) : liveReview ? 'reviewing' : null} />
-            <h1 className="pane-heading" tabIndex={-1}>
-              <a href={pr.url} target="_blank" rel="noreferrer" title="Open on GitHub">
-                #{pr.number}
-              </a>{' '}
-              {pr.title}
-            </h1>
+    <ImageUploadPr.Provider value={pr.number}>
+      <div className="review-detail">
+        <header className="review-detail-header pane-head">
+          <div className="review-detail-title">
+            {eyebrow}
+            <div className="title-line">
+              <Avatar login={author} size="lg" badge={request ? claudeBadge(request) : liveReview ? 'reviewing' : null} />
+              <h1 className="pane-heading" tabIndex={-1}>
+                <a href={pr.url} target="_blank" rel="noreferrer" title="Open on GitHub">
+                  #{pr.number}
+                </a>{' '}
+                {pr.title}
+              </h1>
+            </div>
+            <div className="muted review-meta">
+              by {pr.author} · <span className="branch" title={pr.headRefName}>{pr.headRefName}</span> → {pr.baseRefName} ·{' '}
+              <span className="good-text">+{pr.additions}</span> <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} files ·
+              opened {ago(Date.parse(pr.createdAt), now)} ago
+              {pr.labels.map((l) => (
+                <span key={l.name} className="label" style={{ borderColor: `#${l.color}` }}>
+                  {l.name}
+                </span>
+              ))}
+            </div>
           </div>
-          <div className="muted review-meta">
-            by {pr.author} · <span className="branch" title={pr.headRefName}>{pr.headRefName}</span> → {pr.baseRefName} ·{' '}
-            <span className="good-text">+{pr.additions}</span> <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} files ·
-            opened {ago(Date.parse(pr.createdAt), now)} ago
-            {pr.labels.map((l) => (
-              <span key={l.name} className="label" style={{ borderColor: `#${l.color}` }}>
-                {l.name}
+          <div className="spacer" />
+          <span className="faint" title={new Date(pr.fetchedAt).toLocaleString()}>
+            {loading ? 'Refreshing…' : `${ago(pr.fetchedAt)} ago`}
+          </span>
+          <RefreshButton onClick={() => void load()} disabled={loading} loading={loading} />
+          {hasTerminals && (
+            <ClaudeButton
+              onClick={claude}
+              title={
+                liveReview
+                  ? 'Show the Claude review running for this PR'
+                  : 'Start Claude reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub.'
+              }
+            >
+              {liveReview ? 'Open Claude review' : 'Claude review'}
+            </ClaudeButton>
+          )}
+          <button type="button" onClick={() => window.open(pr.url)} title="Open the PR in the browser">
+            GitHub
+            <Icon of={ArrowSquareOutIcon} size="xs" className="after" />
+          </button>
+        </header>
+        {error && (
+          <Banner>
+            {error} — showing data from {ago(pr.fetchedAt)} ago
+          </Banner>
+        )}
+        {posted && (
+          <div className="notice">
+            Review posted.{' '}
+            {posted.url && (
+              <a href={posted.url} target="_blank" rel="noreferrer">
+                See it on GitHub <Icon of={ArrowSquareOutIcon} size="xs" />
+              </a>
+            )}
+          </div>
+        )}
+
+        <div className="summary-status review-status">
+          {pr.state === 'OPEN' ? (
+            <ApprovalPill approval={approval} requested={pr.requestedReviewers} />
+          ) : (
+            <span className="badge closed">{pr.state.toLowerCase()}</span>
+          )}
+          <span className="badge-sep" />
+          {pr.isDraft && <span className="badge faint">Draft</span>}
+          <span className={`badge ${failing || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? 'bad' : pr.ci === 'SUCCESS' ? 'good' : 'warn'}`}>
+            <Icon of={failing || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? XCircleIcon : pr.ci === 'SUCCESS' ? CheckCircleIcon : ClockIcon} size="xs" />
+            CI {failing ? `${failing} failing` : pr.ci === 'SUCCESS' ? 'passed' : pending ? `${pending} pending` : pr.ci === 'PENDING' || pr.ci === 'EXPECTED' ? 'running' : '…'}
+          </span>
+          {pr.mergeable === 'CONFLICTING' && (
+            <span className="badge bad">
+              <Icon of={WarningIcon} size="xs" />
+              Conflicts
+            </span>
+          )}
+          {unresolved > 0 && (
+            <span className="badge warn">
+              <Icon of={ChatCircleIcon} size="xs" />
+              {unresolved} unresolved
+            </span>
+          )}
+          {last && (
+            <span className={`badge ${last.commitOid && last.commitOid !== pr.headRefOid ? 'warn' : 'muted'}`}>
+              you {STATE_TEXT[last.state] ?? last.state.toLowerCase()}
+              {last.submittedAt ? ` ${ago(Date.parse(last.submittedAt), now)} ago` : ''}
+              {last.commitOid && last.commitOid !== pr.headRefOid ? ' · new commits since' : ''}
+            </span>
+          )}
+          {pr.pendingReview && <span className="badge warn">Pending review on github.com</span>}
+          {humans
+            .filter((r) => r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED')
+            .map((r) => (
+              <span key={r.author} className={`badge ${r.state === 'APPROVED' ? 'good' : 'bad'}`}>
+                <Icon of={r.state === 'APPROVED' ? CheckIcon : XIcon} size="xs" label={r.state === 'APPROVED' ? 'approved:' : 'changes requested:'} />
+                {r.author}
               </span>
             ))}
-          </div>
         </div>
-        <div className="spacer" />
-        <span className="faint" title={new Date(pr.fetchedAt).toLocaleString()}>
-          {loading ? 'Refreshing…' : `${ago(pr.fetchedAt)} ago`}
-        </span>
-        <RefreshButton onClick={() => void load()} disabled={loading} loading={loading} />
-        {hasTerminals && (
-          <ClaudeButton
-            onClick={claude}
-            title={
-              liveReview
-                ? 'Show the Claude review running for this PR'
-                : 'Start Claude reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub.'
-            }
-          >
-            {liveReview ? 'Open Claude review' : 'Claude review'}
-          </ClaudeButton>
-        )}
-        <button type="button" onClick={() => window.open(pr.url)} title="Open the PR in the browser">
-          GitHub
-          <Icon of={ArrowSquareOutIcon} size="xs" className="after" />
-        </button>
-      </header>
-      {error && (
-        <Banner>
-          {error} — showing data from {ago(pr.fetchedAt)} ago
-        </Banner>
-      )}
-      {posted && (
-        <div className="notice">
-          Review posted.{' '}
-          {posted.url && (
-            <a href={posted.url} target="_blank" rel="noreferrer">
-              See it on GitHub <Icon of={ArrowSquareOutIcon} size="xs" />
-            </a>
-          )}
-        </div>
-      )}
 
-      <div className="summary-status review-status">
-        {pr.state === 'OPEN' ? (
-          <ApprovalPill approval={approval} requested={pr.requestedReviewers} />
-        ) : (
-          <span className="badge closed">{pr.state.toLowerCase()}</span>
+        <nav className="review-tabs" role="tablist">
+          {tab('overview', 'Overview')}
+          {tab('files', `Files ${pr.changedFiles}`)}
+          {tab('submit', drafted ? `Submit review · ${draft.comments.length} comment${draft.comments.length === 1 ? '' : 's'}` : 'Submit review')}
+          {tab('claude', 'Claude', reviewClaudeTabState(request?.claudeReview ?? null, !!liveReview, claudeStatus))}
+        </nav>
+
+        {view === 'overview' && (
+          <>
+            <DescriptionSection pr={pr} open />
+            <ThreadsSection pr={pr} onChanged={load} open />
+            <Checks checks={pr.checks} />
+            <ConversationSection pr={pr} onChanged={load} />
+          </>
         )}
-        <span className="badge-sep" />
-        {pr.isDraft && <span className="badge faint">Draft</span>}
-        <span className={`badge ${failing || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? 'bad' : pr.ci === 'SUCCESS' ? 'good' : 'warn'}`}>
-          <Icon of={failing || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? XCircleIcon : pr.ci === 'SUCCESS' ? CheckCircleIcon : ClockIcon} size="xs" />
-          CI {failing ? `${failing} failing` : pr.ci === 'SUCCESS' ? 'passed' : pending ? `${pending} pending` : pr.ci === 'PENDING' || pr.ci === 'EXPECTED' ? 'running' : '…'}
-        </span>
-        {pr.mergeable === 'CONFLICTING' && (
-          <span className="badge bad">
-            <Icon of={WarningIcon} size="xs" />
-            Conflicts
-          </span>
+        {view === 'claude' && (
+          <ClaudeTab terminal={claudeReview} status={claudeStatus} starting={claudeStarting} onStart={claude} />
         )}
-        {unresolved > 0 && (
-          <span className="badge warn">
-            <Icon of={ChatCircleIcon} size="xs" />
-            {unresolved} unresolved
-          </span>
+        {view === 'files' && <DiffView pr={pr} draft={draft} onDraft={onDraft} onChanged={load} file={file} onFile={setFile} />}
+        {view === 'submit' && (
+          <ReviewSubmit
+            pr={pr}
+            draft={draft}
+            onDraft={onDraft}
+            findingsAt={findings ? (findings.at ?? 0) : null}
+            onShowComment={(path) => {
+              setFile(path)
+              setView('files')
+            }}
+            onSubmitted={async (url) => {
+              setPosted({ url })
+              setView('overview')
+              await load()
+            }}
+          />
         )}
-        {last && (
-          <span className={`badge ${last.commitOid && last.commitOid !== pr.headRefOid ? 'warn' : 'muted'}`}>
-            you {STATE_TEXT[last.state] ?? last.state.toLowerCase()}
-            {last.submittedAt ? ` ${ago(Date.parse(last.submittedAt), now)} ago` : ''}
-            {last.commitOid && last.commitOid !== pr.headRefOid ? ' · new commits since' : ''}
-          </span>
-        )}
-        {pr.pendingReview && <span className="badge warn">Pending review on github.com</span>}
-        {humans
-          .filter((r) => r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED')
-          .map((r) => (
-            <span key={r.author} className={`badge ${r.state === 'APPROVED' ? 'good' : 'bad'}`}>
-              <Icon of={r.state === 'APPROVED' ? CheckIcon : XIcon} size="xs" label={r.state === 'APPROVED' ? 'approved:' : 'changes requested:'} />
-              {r.author}
-            </span>
-          ))}
       </div>
-
-      <nav className="review-tabs" role="tablist">
-        {tab('overview', 'Overview')}
-        {tab('files', `Files ${pr.changedFiles}`)}
-        {tab('submit', drafted ? `Submit review · ${draft.comments.length} comment${draft.comments.length === 1 ? '' : 's'}` : 'Submit review')}
-        {tab('claude', 'Claude', reviewClaudeTabState(request?.claudeReview ?? null, !!liveReview, claudeStatus))}
-      </nav>
-
-      {view === 'overview' && (
-        <>
-          <DescriptionSection pr={pr} open />
-          <ThreadsSection pr={pr} onChanged={load} open />
-          <Checks checks={pr.checks} />
-          <ConversationSection pr={pr} onChanged={load} />
-        </>
-      )}
-      {view === 'claude' && (
-        <ClaudeTab terminal={claudeReview} status={claudeStatus} starting={claudeStarting} onStart={claude} />
-      )}
-      {view === 'files' && <DiffView pr={pr} draft={draft} onDraft={onDraft} onChanged={load} file={file} onFile={setFile} />}
-      {view === 'submit' && (
-        <ReviewSubmit
-          pr={pr}
-          draft={draft}
-          onDraft={onDraft}
-          findingsAt={findings ? (findings.at ?? 0) : null}
-          onShowComment={(path) => {
-            setFile(path)
-            setView('files')
-          }}
-          onSubmitted={async (url) => {
-            setPosted({ url })
-            setView('overview')
-            await load()
-          }}
-        />
-      )}
-    </div>
+    </ImageUploadPr.Provider>
   )
 }

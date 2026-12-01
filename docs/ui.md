@@ -115,8 +115,9 @@ labels, the overview's area titles, the panes' eyebrows).
   (violet label, "N to do", "All N ›" for the full list, a thin violet rail beside the list): the reviews to do
   (below), at most ~~8~~ 6 (v21: leaves room for the work list on the laptop) then "+N more to do", each its author's avatar (Claude's state as a badge), the title on one
   line (number, author, size and every change in the tooltip), the violet unseen dot and its age; **Your work** ("N
-  worktrees" and a compact **Stage | A–Z** sort, moved from v19's header): v19's stage groups (`SidebarRow`, folded
-  Waiting and Clean up, pins); then the **sync footer** (`SyncStatus`): "Synced 3s ago" (the latest refresh) or which
+  worktrees" and a compact ~~**Stage | A–Z**~~ **Dev | Claude** sort (v24, below), moved from v19's
+  header): ~~v19's stage groups~~ the dev status groups by default, v19's stage groups as Claude status (`SidebarRow`,
+  folded Waiting and Clean up, pins); then the **sync footer** (`SyncStatus`): "Synced 3s ago" (the latest refresh) or which
   sources fail, in words, every source's age in the tooltip and, on click, in a list above it, and refresh. Errors
   still get their banner. Only the work list scrolls (at 1512×945 with 10 reviews to do and 12 worktrees, the rest
   stays put).
@@ -138,6 +139,28 @@ labels, the overview's area titles, the panes' eyebrows).
   moves the focus to the pane's h1 (`.pane-heading`, `tabIndex=-1`), **except when a terminal took it while
   opening**: opening a worktree is for typing into Claude at once, as in v19. Esc in the main pane (not in a
   terminal, a text field, a dialog or the lightbox, which own their Esc) returns to the overview.
+- **Your work's groupings (v24)**: **Dev status** (the default) or **Claude status**, a compact toggle that reads
+  "Dev | Claude" (the full names are its accessible names and tooltips; longer words pushed out the worktree count) (`mc.sort`:
+  `'dev'` | `'claude'`; every value stored before v24, `'stage'`, `'name'`, `'attention'`, reads as Dev status once).
+  - **Dev status** says where the PR stands on its way to main (`devStatusOf`, `shared/devStatus.ts`, from the PR
+    alone: no seen state, no sessions), first match wins: **Merged / closed** (no open PR, the latest one merged or
+    closed), **In queue** (the open PR has a merge queue entry; checked before Approved, a queued PR is approved too),
+    **Waiting for QA** (a draft, approved or not), **Approved** (the approval is complete, `approvalOf`: the Approval
+    badge's rule, so one of two required approvals isn't; whatever CI, conflicts or open threads say), **Waiting for
+    review** (any other open PR, changes requested included), **WIP** (no PR yet). Groups in that order: WIP, Waiting
+    for QA, Waiting for review, Approved, In queue, Merged / closed; empty ones left out.
+  - Inside a group, the main checkout first, then the **oldest worktree first** (`Worktree.createdAt`, see
+    [data-sources.md](data-sources.md); unknown dates last), then by name. Nothing the user does moves a row, so no
+    pins here: a row moves only when its PR does.
+  - Every dev status group folds; **Merged / closed** is folded by default (`mc.devCollapsed`, apart from the stage
+    groups' `mc.collapsed`); a folded group still shows the open worktree.
+  - An entry is the same `SidebarRow` as under Claude status: its **stage glyph** (what Claude is doing, or whether
+    it's your turn), the unseen dot and the state line. Only the grouping and the order differ.
+  - **Claude status** is v19's stage grouping, unchanged (most recent activity first, pins). The overview's links
+    to a stage ("N to clean up"…) switch the sidebar to Claude status to show that group. The overview itself is
+    unchanged.
+  - Why: the work is followed through the PR's life (QA, review, queue); what Claude is doing is on each row's glyph
+    anyway. Creation order keeps a row in place for days, where activity order reshuffled the list all the time.
 - **Motion**: a worktree whose stage changes fades in where it lands (opacity, `--dur-base` 200 ms), in the sidebar and
   the overview; nothing under reduced motion. Detected in a layout effect, so it never shows a frame at full opacity
   first.
@@ -204,8 +227,9 @@ keyboard rules still hold there.
   times, the PR's last update: nothing the seen state changes, so opening a row doesn't reorder its group).
   **Waiting** and **Clean up** fold (a button with `aria-expanded`), folded by default, remembered in localStorage
   (`mc.collapsed`, shared with the sidebar). The header's sort toggle is **By stage | A–Z** (`mc.sort`; a stored
-  "attention" reads as By stage; v20: in the sidebar, "Stage | A–Z"): A–Z is one flat list, the main checkout first,
-  glyphs still shown. "Mark all seen" stays (v20: in the overview, and "Mark seen" per area instead of per group).
+  "attention" reads as By stage; v20: in the sidebar, "Stage | A–Z"): ~~A–Z is one flat list, the main checkout first,
+  glyphs still shown.~~ Superseded (v24): the toggle is Dev status | Claude status (Layout, above); A–Z is gone,
+  the dev status groups' creation order replaces it as the stable order. "Mark all seen" stays (v20: in the overview, and "Mark seen" per area instead of per group).
   The header counts "N new" (rows with something unseen) instead of "N need you" (v20: the sidebar's count and the
   overview's "N new", worktrees and reviews together).
 - **A row**: the **stage glyph** in its own column (the mockup's shapes, so the shape carries the stage: your turn =
@@ -354,17 +378,31 @@ last review (and "new commits since"), a pending github.com review, the approver
   GitHub before that click, and it survives reloads. It remembers the head it was written on; if the PR moved, Submit
   warns that lines may have shifted, with "keep them for this commit".
 - **Threads everywhere** (v11, also in the worktree PR tab): reply (posted at once), resolve / unresolve, as far as
-  GitHub allows (`viewerCanReply/Resolve/Unresolve`); a comment box under the conversation. ⌘↵ posts.
+  GitHub allows (`viewerCanReply/Resolve/Unresolve`); a comment box above the conversation, which lists the newest
+  first (v25: you read and answer the latest without scrolling past the history). ⌘↵ posts.
+- **Images in comments** (v22): pasting or dropping an image in any comment box of a PR (reply, conversation, line
+  comment, review body; `MarkdownTextarea`, with the PR from the `ImageUploadPr` context of the review view and the
+  PR tab) does what github.com does: `![Uploading image (3)…]()` on a line of its own at the cursor, replaced by
+  `![image](https://github.com/user-attachments/assets/…)` once uploaded, or removed with the error under the box.
+  Placeholders are numbered (every pasted screenshot is "image.png"); the box keeps taking typing meanwhile, and
+  posting / saving / submitting is disabled while one is left ("an image is still uploading"). The first paste
+  opens a github.com sign-in window ([actions.md](actions.md)). Text pastes, and image pastes in browser mode, are
+  left to the browser.
 
 ## Open worktree
 
 ~~Sidebar with the worktree rows, and a panel~~ (v20: the main pane next to the persistent sidebar) with three tabs:
-**Claude | Files | PR**. Its header (v20): the eyebrow "Your work · FRO-1880 · Your turn" ("Terminal · outside the
+~~**Claude | Files | PR**~~ (v23: **PR | Claude | Files**). Opening a worktree (sidebar, overview, its context menu)
+lands on its PR tab when the branch has a PR (open, or its latest merged / closed one), since the PR's state is what
+I open a worktree to check; without one the PR tab stays in place, disabled ("No PR for this branch yet"), and the
+worktree opens on Claude. Starting a terminal or sending something to Claude still shows the Claude tab, and the
+"Since" strip's links their own tab. Another directory (outside the repo's worktrees) has no PR tab at all. Its header (v20): the eyebrow "Your work · FRO-1880 · Your turn" ("Terminal · outside the
 repo's worktrees" for another directory), the stage glyph, the name, the branch (monospace, truncated, full in its
 tooltip), and at the right GitHub ↗, the Linear ticket ↗ and copy PR link, always in that place; the tabs below it,
 with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; terminals keep running as before.
 
-- **The sidebar (v19)**: the same stage groups as the dashboard, ~~always by stage~~ (v20: by stage or A–Z), with compact 22 px headers (Waiting
+- **The sidebar (v19)**: the same stage groups as the dashboard, ~~always by stage~~ ~~(v20: by stage or A–Z)~~ (v24: by dev status
+  or Claude status, Layout above), with compact 22 px headers (Waiting
   and Clean up fold, the same remembered state; a folded group still shows the open worktree). An entry: stage
   glyph, the name on up to 2 lines, breaking only after `-` and `_` (`<wbr>`) instead of being cut, semibold
   with the unseen dot while something is new; line 2 the state line in short form, its age right-aligned: what
@@ -429,9 +467,11 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     remembered) with v7's viewer pane next to it. I read code in my editor; what I need in the app is what Claude
     made for me, which the explorer buried among thousands of files (and in `/tmp`, outside the worktree, it
     couldn't show at all).
-- **PR** (v3, only when the branch has one): loads on demand and refreshes every 30 s: status, reviews (bots shown
+- **PR** (v3, ~~only when the branch has one~~ v23: the first tab, disabled without one): loads on demand and refreshes every 30 s: status, reviews (bots shown
   apart), unresolved threads with their code context, all checks (about 140 per PR, paginated, failing and required
   first), the conversation and the description, and the merge queue button ([actions.md](actions.md)).
+  - **Its heading** (v23): the PR's title at the pane heading's size (`--fs-lg`, was 16 px), then its number, a
+    regular-weight link to github.com (~~"#185931 title"~~: the title is what I read, the number only a handle).
   - **Summary card** (v8), for checking the status at a glance: badges (CI with the failing or pending count, review
     decision, number of conflicting files, unresolved threads, queue entry), reviewers, then only when they apply the
     failing checks (each opens its run in the browser; 8 shown, then "show more") and the files conflicting with the

@@ -38,6 +38,11 @@ export interface Worktree {
   branch: string | null
   head: string
   isMain: boolean
+  /**
+   * When it was created (epoch ms): birth time of git's admin dir for it (`.git/worktrees/<name>`, made by
+   * `git worktree add`), of `.git` for the main checkout; null when unreadable. Git records no creation date.
+   */
+  createdAt: number | null
   /** Filled by the slow background status pass; null until the first pass ran. */
   git: WorktreeGitStatus | null
 }
@@ -91,6 +96,8 @@ export interface PullRequest {
   reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null
   /** GitHub mergeStateStatus: CLEAN, DIRTY (conflicts), BLOCKED, BEHIND, UNSTABLE, ... */
   mergeStateStatus: string | null
+  /** It has a merge queue entry (queued, awaiting checks, mergeable…) */
+  inMergeQueue: boolean
   ci: CiState
   /**
    * When CI reached its current state (ISO), as far as the first 100 checks tell: the newest failing check's

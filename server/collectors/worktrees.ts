@@ -1,4 +1,5 @@
-import { basename } from 'node:path'
+import { readFile, stat } from 'node:fs/promises'
+import { basename, isAbsolute, join, resolve } from 'node:path'
 import type { Worktree, WorktreeGitStatus } from '../../shared/types.ts'
 import type { Config } from '../config.ts'
 import { mapLimit, run } from '../lib/exec.ts'
@@ -40,19 +41,47 @@ export function displayName(path: string, mainPath: string): string {
   return name.startsWith(`${repoName}.`) ? name.slice(repoName.length + 1) : name
 }
 
+/** The admin dir a linked worktree's `.git` file points to ("gitdir: /repo/.git/worktrees/feat"), absolute */
+export function parseGitdirFile(content: string, worktreePath: string): string | null {
+  const m = content.match(/^gitdir:\s*(.+?)\s*$/m)
+  if (!m) return null
+  return isAbsolute(m[1]!) ? m[1]! : resolve(worktreePath, m[1]!)
+}
+
+/**
+ * When the worktree was created: git records no date, so the birth time of what `git worktree add` (or the
+ * clone) made: the admin dir `.git/worktrees/<name>` of a linked worktree, `.git` of the main checkout.
+ * Untouched by later git commands (only files inside it change). Null when unreadable.
+ */
+export async function worktreeCreatedAt(path: string): Promise<number | null> {
+  try {
+    const dotGit = join(path, '.git')
+    const info = await stat(dotGit)
+    const target = info.isFile() ? parseGitdirFile(await readFile(dotGit, 'utf8'), path) : dotGit
+    if (!target) return null
+    const born = (await stat(target)).birthtimeMs
+    return born > 0 ? Math.round(born) : null
+  } catch {
+    return null
+  }
+}
+
 export async function listWorktrees(config: Config): Promise<Worktree[]> {
   const raw = parseWorktreeList(await run('git', ['-C', config.repoPath, 'worktree', 'list', '--porcelain']))
   const mainPath = raw[0]?.path ?? config.repoPath
-  return raw
-    .filter((w) => !w.bare && !w.prunable)
-    .map((w, i) => ({
-      path: w.path,
-      name: displayName(w.path, mainPath),
-      branch: w.branch,
-      head: w.head,
-      isMain: i === 0,
-      git: null,
-    }))
+  return Promise.all(
+    raw
+      .filter((w) => !w.bare && !w.prunable)
+      .map(async (w, i) => ({
+        path: w.path,
+        name: displayName(w.path, mainPath),
+        branch: w.branch,
+        head: w.head,
+        isMain: i === 0,
+        createdAt: await worktreeCreatedAt(w.path),
+        git: null,
+      })),
+  )
 }
 
 export async function defaultBranch(repoPath: string): Promise<string> {

@@ -6,9 +6,11 @@ import type { DiffFile, DiffLine, DiffSide, PrDetail, PrDiff, PrThread } from '.
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { ago } from '../lib/format.ts'
 import { highlightLines, langFor } from '../lib/highlight.ts'
+import { hasPendingUpload } from '../lib/imagePaste.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { newId, type DraftItem, type ReviewDraft } from '../lib/reviewDraft.ts'
 import { Icon } from './Icon.tsx'
+import { MarkdownTextarea } from './MarkdownTextarea.tsx'
 import { Thread } from './PrComments.tsx'
 
 // The Reviews tab's "Files" view: the PR's changed files, then one file's diff, highlighted, with the review
@@ -100,31 +102,38 @@ function DraftEditor({
         <div className="draft-body">{item.body}</div>
       </div>
     )
+  const uploading = hasPendingUpload(body)
   const save = () => {
-    if (!body.trim()) return
+    if (!body.trim() || uploading) return
     onSave(body)
     setEditing(false)
   }
   return (
     <div className="draft-comment comment-box">
       <div className="faint">Comment on {range} · added to your review, posted when you submit it</div>
-      <textarea
+      <MarkdownTextarea
         autoFocus
         rows={4}
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onValueChange={setBody}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save()
           if (e.key === 'Escape') item.body ? setEditing(false) : onDelete()
         }}
       />
       <div className="comment-box-actions">
-        <span className="faint">markdown · ⌘↵ to save</span>
+        <span className="faint">markdown · paste or drop images · ⌘↵ to save</span>
         <div className="spacer" />
         <button type="button" onClick={() => (item.body ? setEditing(false) : onDelete())}>
           Cancel
         </button>
-        <button type="button" className="primary" disabled={!body.trim()} onClick={save}>
+        <button
+          type="button"
+          className="primary"
+          disabled={!body.trim() || uploading}
+          title={uploading ? 'An image is still uploading' : undefined}
+          onClick={save}
+        >
           {item.body ? 'Save' : 'Add to review'}
         </button>
       </div>

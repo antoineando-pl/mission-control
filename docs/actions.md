@@ -130,6 +130,33 @@ variable is an object), so bodies are never parsed as flags.
   own PR and closed PR are all refused without a mutation); the smoke test opens the review view and only checks the
   three buttons exist.
 
+## Images in comments (v22)
+
+`server/actions/imageUpload.ts` (the steps, with `fetch` injected) and `electron/githubWeb.ts` (the session, the
+sign-in window, the token), on an image pasted or dropped in a comment box ([ui.md](ui.md)).
+
+- **Why through github.com's web flow**: GitHub has no API to attach a file to a comment, and `gh`'s token is refused
+  by the upload endpoint, which wants a signed-in browser session. The other ways were worse: committing images to a
+  branch writes to the company repo, and an image host sends screenshots outside GitHub. So the app replays what
+  github.com's page does: `POST /upload/policies/assets` (name, size, type, repository id from GraphQL
+  `databaseId`, the upload token of the PR page's `js-data-upload-policy-url-csrf` input), then the file to the
+  storage URL of the returned policy with its form fields, then `PUT` of the policy's asset URL. The result is the
+  same `https://github.com/user-attachments/assets/…` URL, with the same access rules (only people who can see the
+  repo see the image). It is undocumented: if GitHub changes the page or the endpoint, the error under the box says
+  which step failed with GitHub's status.
+- **Signing in**: github.com cookies live in their own persistent Electron session (`persist:github`, in the app's
+  profile; the smoke test's `MC_USER_DATA` gets an empty one), never in the main window, which loads no remote page.
+  The PR page is read with them; if it has no upload token (signed out: a private repo's page is a 404; or the org's
+  SSO wants confirming), a plain window (no preload, no Node) opens on github.com's login, or on the PR for SSO, and
+  closes on its own once a github.com page shows the token. Closing it cancels the upload. The token is kept in
+  memory; on a 401 / 403 / 422 the page is read again once (signing in again if needed).
+- **What it changes on GitHub**: an uploaded image is stored but linked nowhere until the user posts the comment that
+  holds its markdown, which still takes the usual click ([Posting to a PR](#posting-to-a-pr-v11)). Uploading
+  happens on the paste itself, as on github.com. Only `image/*` up to 10 MB (GitHub's limit) is sent, and only a
+  `https://github.com/…` URL from the policy is inserted.
+- Never sent from a test: `test/image-upload.test.ts` mocks `fetch` (the three requests and their fields, a refusal
+  stopping before the upload, a non-image sending nothing); the smoke test doesn't paste images.
+
 ## Merge queue (v3)
 
 - jeancaisse uses GitHub's merge queue (squash into master). "Add to merge queue" is user-confirmed and sends

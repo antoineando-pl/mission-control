@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { changesSince, emptySeen, recordFirstSight, stageOf, type Change, type Stage } from '../shared/attention.ts'
+import type { DevStatus } from '../shared/devStatus.ts'
 import type { WorktreeRow } from '../shared/types.ts'
 import {
   activityOf,
   changeLine,
+  groupByDevStatus,
   groupByStage,
   latestSession,
   nameBreaks,
   parseCollapsed,
+  parseDevCollapsed,
   parseSortMode,
   pinnedStage,
   shortChange,
-  sortByName,
   steadyLine,
 } from '../web/lib/stages.ts'
 import { pr, row, session, worktree } from './fixtures.ts'
@@ -22,10 +24,14 @@ const named = (name: string, over: Partial<WorktreeRow> = {}) => row({ worktree:
 const names = (rows: WorktreeRow[]) => rows.map((r) => r.worktree.name)
 
 describe('stored settings', () => {
-  it('reads the old "needs me" sort as the stage grouping', () => {
-    expect(parseSortMode('attention')).toBe('stage')
-    expect(parseSortMode('name')).toBe('name')
-    expect(parseSortMode(undefined)).toBe('stage')
+  it('defaults to Dev status, every older stored sort included; Claude status once chosen', () => {
+    for (const old of ['attention', 'stage', 'name', undefined]) expect(parseSortMode(old)).toBe('dev')
+    expect(parseSortMode('claude')).toBe('claude')
+  })
+  it('folds Merged / closed by default; any dev status group folds', () => {
+    expect(parseDevCollapsed(null)).toEqual({ merged: true })
+    expect(parseDevCollapsed({ merged: false, wip: true, bogus: true })).toMatchObject({ merged: false, wip: true })
+    expect(parseDevCollapsed({ merged: false, wip: true, bogus: true })).not.toHaveProperty('bogus')
   })
   it('folds Waiting and Clean up by default, and only those', () => {
     expect(parseCollapsed(null)).toEqual({ waiting: true, cleanup: true })
@@ -57,9 +63,16 @@ describe('groups', () => {
     )
   })
 
-  it('A–Z puts the main checkout first', () => {
-    const rows = [named('b'), named('z', { worktree: worktree({ path: '/z', name: 'z', isMain: true }) }), named('a')]
-    expect(names(sortByName(rows))).toEqual(['z', 'a', 'b'])
+  it('dev status groups in DEV_STATUSES order, the main checkout first, then the oldest worktree first', () => {
+    const at = (name: string, createdAt: number | null, isMain = false) =>
+      row({ worktree: worktree({ path: `/r/${name}`, name, createdAt, isMain }) })
+    const rows = [at('new', 300), at('old', 100), at('unknown', null), at('main', 999, true), at('mid', 200), at('merged', 50)]
+    const status = (r: WorktreeRow): DevStatus => (r.worktree.name === 'merged' ? 'merged' : r.worktree.name === 'mid' ? 'review' : 'wip')
+    expect(groupByDevStatus(rows, status).map((g) => [g.status, names(g.rows)])).toEqual([
+      ['wip', ['main', 'old', 'new', 'unknown']],
+      ['review', ['mid']],
+      ['merged', ['merged']],
+    ])
   })
 
   it('a pinned row stays in the group it was in, whatever its stage is now', () => {

@@ -6,7 +6,8 @@ state), an embedded terminal per worktree to run `claude` and shells, the files 
 (screenshots, reports, HTML in `tmp/artifacts/<intent>/`, Files tab), plus a Reviews tab of the PRs asking for my
 review, each opened in-app (description, threads, diff, line comments, approve / request changes / comment) and
 optionally reviewed locally by Claude first. macOS only. No hosting, no auth, nothing sent
-anywhere except the `gh` calls the user already makes.
+anywhere except the `gh` calls the user already makes, and (v22) the images the user pastes into a comment, uploaded
+to github.com like its own page does.
 
 ## Run and test
 
@@ -52,6 +53,8 @@ shared/types.ts          Snapshot shape: the contract between collectors and UI.
 shared/attention.ts      Seen state (v2, `mc.seen`), what changed since you looked (`changesSince`), stages
                          (`stageOf`). Pure, unit-tested.
 shared/approval.ts       Approval state (complete / changes requested / needs approval), shown apart from other badges.
+shared/devStatus.ts      Dev status (v24: WIP / QA / review / approved / queue / merged, `devStatusOf`): the sidebar's
+                         default grouping, from the PR alone. Pure, unit-tested.
 shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to Claude.
 shared/review.ts         Reviews tab's "Claude review": the local review prompt, the `claude` command, its denied
                          tools, `parseFindings` (the findings block Claude ends its reply with), and
@@ -63,7 +66,8 @@ server/config.ts         Every user/machine-specific value (repo path, GitHub re
 server/collectors/       One file per data source; parsing functions are exported and tested.
   sessions.ts            ~/.claude/sessions/<pid>.json -> live sessions (PID + start-time check, parent PID)
   transcript.ts          tail of ~/.claude/projects/<cwd>/<sessionId>.jsonl -> title, last prompt, recap, PR links
-  worktrees.ts           git worktree list (fast) + git status/rev-list per worktree (slow, background)
+  worktrees.ts           git worktree list (fast, + each worktree's creation date) + git status/rev-list per
+                         worktree (slow, background)
   prs.ts                 one GraphQL query via `gh api graphql`
   reviews.ts             open PRs asking for my review (`review-requested:@me`: by name or through a team)
   prDetail.ts            the PR tab's data, one PR on demand (`pr:detail`)
@@ -88,6 +92,8 @@ ptyd/                    Terminal daemon + its client (client.ts, used by Electr
 electron/main.ts         Window and startup; ptyd.ts keeps the daemon connection (reconnects, terminal list).
 electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty), registered in ipc/index.ts.
 electron/menu.ts         popupMenu: native context menus that resolve with the item picked (or null).
+electron/githubWeb.ts    github.com signed in (v22, own `persist:github` session + sign-in window): images pasted in
+                         comments, uploaded by server/actions/imageUpload.ts (`pr:uploadImage`).
 web/                     React UI (Vite). App.tsx: one layout (v20), the persistent Sidebar and the main pane, which
                          shows the route (lib/route.ts: overview | worktree | review | all reviews, `mc.route`);
                          hooks/useSnapshot.ts polls the snapshot every 3 s; hooks/useAppActions.ts holds the route
@@ -144,6 +150,9 @@ them): a new change kind also needs its icon in `CHANGE_ICONS` (`web/components/
 `.tone-<tone>` class is in `web/styles/overview.css`); a new stage its glyph in `StageGlyph`, a `.g-<stage>`
 colour (overview.css), `COLLAPSIBLE` in `web/lib/stages.ts` if it folds, and `LISTED_STAGES` in
 `web/lib/overview.ts` if the overview always lists it.
+A dev status rule (v24, the sidebar's default grouping) is `devStatusOf` in `shared/devStatus.ts` (`DEV_STATUSES` is
+the display order, `DEV_STATUS_LABELS` the words), its rule in `docs/ui.md` ("Your work's groupings"), a test in
+`test/devStatus.test.ts`.
 Grouping, the state line and the sidebar's short form live in `web/lib/stages.ts`, tested in
 `test/stages.test.ts`. Which group a row shows in can be pinned by the UI (`pinnedStage`: the open row, a row
 just clicked); never by changing `stageOf`.
@@ -191,6 +200,11 @@ the `.pane-head` class (room for the sidebar's show button); Esc in it goes back
   the viewer's pending github.com review isn't the one shown), replying to and resolving threads, and conversation
   comments. Drafts (body + line comments) stay in localStorage until submitted. Never call these on a real PR from a
   test: `test/review-actions.test.ts` mocks `ghGraphql`, the smoke test only checks the buttons exist.
+- **Images in comments** (v22, `MarkdownTextarea`): an image pasted or dropped in a PR's comment box uploads at once
+  through github.com's web upload flow (no API exists; `gh`'s token is refused), with the cookies of a github.com
+  sign-in kept in the `persist:github` session, never the main window's. It is linked nowhere until the user posts
+  the comment. Only `image/*` ≤ 10 MB, only a `https://github.com/` URL is inserted. Never upload from a test:
+  `test/image-upload.test.ts` mocks `fetch`, the smoke test doesn't paste.
 - **Copy nudge only copies** (v21, PR tab): the message to a slow reviewer goes to the clipboard for the user to paste
   in Slack. Nothing is sent anywhere and nothing changes on GitHub (no re-request, no comment). The smoke test doesn't
   click it (it would overwrite the user's clipboard).

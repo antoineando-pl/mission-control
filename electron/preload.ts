@@ -17,6 +17,7 @@ const bridge: MissionControlBridge = {
     replyToThread: (id, body) => ipcRenderer.invoke('pr:replyToThread', id, body),
     resolveThread: (id, resolved) => ipcRenderer.invoke('pr:resolveThread', id, resolved),
     comment: (prId, body) => ipcRenderer.invoke('pr:comment', prId, body),
+    uploadImage: (n, image) => ipcRenderer.invoke('pr:uploadImage', n, image),
     findings: (n) => ipcRenderer.invoke('pr:findings', n),
     reviewDir: (n) => ipcRenderer.invoke('pr:reviewDir', n),
   },

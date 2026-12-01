@@ -3,6 +3,7 @@ import { useCallback } from 'react'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { ago } from '../lib/format.ts'
 import { Banner } from './Banner.tsx'
+import { ImageUploadPr } from './MarkdownTextarea.tsx'
 import { Checks } from './PrChecks.tsx'
 import { ConversationSection, DescriptionSection, ThreadsSection } from './PrSections.tsx'
 import type { ClaudeTarget } from '../lib/selection.ts'
@@ -53,62 +54,64 @@ export function PrView({
   if (!pr) return <div className="pr-view muted">{error ? <div className="banner">{error}</div> : `Loading #${number}…`}</div>
 
   return (
-    <div className="pr-view">
-      <header className="pr-header">
-        <div>
-          <h2>
-            <a href={pr.url} target="_blank" rel="noreferrer">
-              #{pr.number}
-            </a>{' '}
-            {pr.title}
-          </h2>
-          <div className="muted">
-            {pr.author} · {pr.headRefName} → {pr.baseRefName} · <span className="good-text">+{pr.additions}</span>{' '}
-            <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} files · opened {ago(Date.parse(pr.createdAt))} ago
-            {pr.labels.map((l) => (
-              <span key={l.name} className="label" style={{ borderColor: `#${l.color}` }}>
-                {l.name}
-              </span>
-            ))}
+    <ImageUploadPr.Provider value={pr.number}>
+      <div className="pr-view">
+        <header className="pr-header">
+          <div>
+            <h2>
+              {pr.title}{' '}
+              <a href={pr.url} target="_blank" rel="noreferrer" title="Open the PR on GitHub">
+                #{pr.number}
+              </a>
+            </h2>
+            <div className="muted">
+              {pr.author} · {pr.headRefName} → {pr.baseRefName} · <span className="good-text">+{pr.additions}</span>{' '}
+              <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} files · opened {ago(Date.parse(pr.createdAt))} ago
+              {pr.labels.map((l) => (
+                <span key={l.name} className="label" style={{ borderColor: `#${l.color}` }}>
+                  {l.name}
+                </span>
+              ))}
+            </div>
           </div>
-        </div>
-        <div className="spacer" />
-        <span className="faint" title={new Date(pr.fetchedAt).toLocaleString()}>
-          {loading ? 'Refreshing…' : `${ago(pr.fetchedAt)} ago`}
-        </span>
-        <RefreshButton
-          onClick={() => {
-            void load()
-            void conflicts.refresh()
-          }}
-          disabled={loading}
-          loading={loading}
+          <div className="spacer" />
+          <span className="faint" title={new Date(pr.fetchedAt).toLocaleString()}>
+            {loading ? 'Refreshing…' : `${ago(pr.fetchedAt)} ago`}
+          </span>
+          <RefreshButton
+            onClick={() => {
+              void load()
+              void conflicts.refresh()
+            }}
+            disabled={loading}
+            loading={loading}
+          />
+        </header>
+        {error && (
+          <Banner>
+            {error} — showing data from {ago(pr.fetchedAt)} ago
+          </Banner>
+        )}
+
+        <PrSummary
+          pr={pr}
+          conflicts={conflicts}
+          claude={claude}
+          claudeElsewhere={claudeElsewhere}
+          onSendToClaude={onSendToClaude}
+          onChanged={load}
+          nudgeTemplate={nudgeTemplate}
         />
-      </header>
-      {error && (
-        <Banner>
-          {error} — showing data from {ago(pr.fetchedAt)} ago
-        </Banner>
-      )}
 
-      <PrSummary
-        pr={pr}
-        conflicts={conflicts}
-        claude={claude}
-        claudeElsewhere={claudeElsewhere}
-        onSendToClaude={onSendToClaude}
-        onChanged={load}
-        nudgeTemplate={nudgeTemplate}
-      />
+        {/* Folded: the summary already counts them, and they make the tab long when all you want is the status */}
+        <ThreadsSection pr={pr} onChanged={load} />
 
-      {/* Folded: the summary already counts them, and they make the tab long when all you want is the status */}
-      <ThreadsSection pr={pr} onChanged={load} />
+        <Checks checks={pr.checks} />
 
-      <Checks checks={pr.checks} />
+        <ConversationSection pr={pr} onChanged={load} />
 
-      <ConversationSection pr={pr} onChanged={load} />
-
-      <DescriptionSection pr={pr} />
-    </div>
+        <DescriptionSection pr={pr} />
+      </div>
+    </ImageUploadPr.Provider>
   )
 }

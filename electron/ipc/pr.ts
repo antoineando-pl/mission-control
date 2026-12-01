@@ -1,5 +1,5 @@
 import { clipboard, ipcMain, shell } from 'electron'
-import type { PrMenuAction } from '../../shared/bridge.ts'
+import type { PastedImage, PrMenuAction } from '../../shared/bridge.ts'
 import type { SubmitReview } from '../../shared/types.ts'
 import { dequeuePr, enqueuePr } from '../../server/actions/pr.ts'
 import { commentOnPr, replyToThread, setThreadResolved, submitReview } from '../../server/actions/review.ts'
@@ -10,6 +10,7 @@ import { findReviewFindings } from '../../server/collectors/reviewFindings.ts'
 import { reviewDirOf } from '../../shared/review.ts'
 import { mkdir } from 'node:fs/promises'
 import { config } from '../../server/config.ts'
+import { attachImage } from '../githubWeb.ts'
 import { popupMenu } from '../menu.ts'
 import type { IpcContext } from './context.ts'
 
@@ -56,6 +57,8 @@ export function registerPrHandlers({ sources }: IpcContext): void {
     void sources.refresh()
   })
   ipcMain.handle('pr:comment', (_, prId: string, body: string) => commentOnPr(prId, body))
+  // An image pasted or dropped into a comment box: uploaded at once, like on github.com (shown nowhere until posted)
+  ipcMain.handle('pr:uploadImage', (_, n: number, image: PastedImage) => attachImage(config, n, image))
   ipcMain.handle('pr:reviewContextMenu', (event, number: number) => {
     const pr = sources.snapshot().reviewRequests.find((p) => p.number === number)
     if (!pr) return null

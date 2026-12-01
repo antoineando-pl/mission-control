@@ -31,6 +31,11 @@ Where each piece of data comes from, how it is joined, and the known limits.
 - **Worktrees**: `git worktree list` (fast), plus `git status` and `rev-list` vs origin/master in the background (about
   3 s per worktree). `wt list` is not used: about 25 s per call. `git status` runs with `--no-optional-locks` (v6):
   otherwise it takes `index.lock` while it runs and the user's own `git commit` in that worktree fails.
+- **Creation date** (v24, `Worktree.createdAt`, for the sidebar's dev status order): git records none, so the birth
+  time of what `git worktree add` made, the admin dir `.git/worktrees/<name>` (found through the worktree's `.git`
+  file), or `.git` for the main checkout. Later git commands change files inside it, never its birth time. Read in
+  the fast `git worktree list` pass (one `stat` each, about 1 ms); null when unreadable (sorted last). Not the
+  directory's own birth time: `wt` hooks or a re-checkout could recreate it.
 - After creating or removing a worktree, the list is re-read with a run that starts after the change (v6): joining
   a run already in flight returned the old list.
 - **PR detail** (PR tab): loaded on demand, see [ui.md](ui.md).

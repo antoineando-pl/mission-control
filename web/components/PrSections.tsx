@@ -33,18 +33,15 @@ export function ThreadsSection({ pr, onChanged, open }: { pr: PrDetail; onChange
   )
 }
 
-/** Conversation comments and review summaries, oldest first, then a box to comment (Electron only). */
+/** A box to comment (Electron only), then conversation comments and review summaries, newest first. */
 export function ConversationSection({ pr, onChanged }: { pr: PrDetail; onChanged: () => Promise<void> }) {
-  const conversation = [...pr.comments, ...pr.reviewBodies].sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''))
+  const conversation = [...pr.comments, ...pr.reviewBodies].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
   if (conversation.length === 0 && !hasTerminals) return null
   return (
     <section className="pr-section">
       <h3>
         Conversation <span className="muted">{conversation.length}</span>
       </h3>
-      {conversation.map((c, i) => (
-        <Comment key={i} c={c} />
-      ))}
       {hasTerminals && pr.state === 'OPEN' && (
         <CommentBox
           placeholder="Comment on the PR…"
@@ -55,6 +52,9 @@ export function ConversationSection({ pr, onChanged }: { pr: PrDetail; onChanged
           }}
         />
       )}
+      {conversation.map((c) => (
+        <Comment key={c.url} c={c} />
+      ))}
     </section>
   )
 }

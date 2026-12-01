@@ -117,7 +117,7 @@ button.side-nav:focus-visible {
   color: var(--text-on-solid);
   background: var(--text-2);
 }
-/* A territory: its label line ("Your reviews 6 to do  All 12 ›", "Your work 13 worktrees  By stage | A–Z") */
+/* A territory: its label line ("Your reviews 6 to do  All 12 ›", "Your work 13 worktrees  Dev | Claude") */
 .side-territory {
   margin-top: 10px;
 }

@@ -9,7 +9,7 @@ import { FAILED, isBotAuthor, requestedReviewerNames, type ReviewAuthor } from '
 
 const PR_FIELDS = `
   number title url headRefName headRefOid isDraft state createdAt closedAt updatedAt
-  reviewDecision mergeStateStatus
+  reviewDecision mergeStateStatus mergeQueueEntry { state }
   reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } ... on Team { name } ... on Bot { login } } } }
   latestOpinionatedReviews(first: 20) { nodes { state submittedAt author { __typename login } } }
   reviewThreads(first: 100) { nodes { id isResolved } }
@@ -84,6 +84,7 @@ export function mapPullRequest(n: any, botReviewers: string[]): PullRequest {
     closedAt: n.closedAt ?? null,
     reviewDecision: n.reviewDecision ?? null,
     mergeStateStatus: n.mergeStateStatus ?? null,
+    inMergeQueue: !!n.mergeQueueEntry,
     ci: (rollup?.state ?? null) as CiState,
     ciAt: ciReachedAt(rollup?.state ?? null, rollup?.contexts?.nodes ?? []),
     failingChecks,

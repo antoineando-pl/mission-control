@@ -35,6 +35,14 @@ export interface NewWorktree {
   folder?: string
 }
 
+/** An image pasted or dropped into a comment box, sent to the main process to upload */
+export interface PastedImage {
+  name: string
+  /** MIME type, `image/*` */
+  type: string
+  data: ArrayBuffer
+}
+
 export type WorktreeMenuAction = 'open' | 'copy-path' | 'copy-branch' | 'delete'
 /** Right-click menu of an open PR without a worktree; copying and opening on GitHub happen in the menu itself */
 export type PrMenuAction = 'create-worktree'
@@ -68,6 +76,11 @@ export interface MissionControlBridge {
     resolveThread(threadId: string, resolved: boolean): Promise<void>
     /** Comments on the PR's conversation; `prId` is PrDetail.id */
     comment(prId: string, body: string): Promise<void>
+    /**
+     * Uploads an image to GitHub like pasting it on github.com does, read from PR `number`'s page; resolves with its
+     * https://github.com/user-attachments/… URL. Opens a github.com sign-in window first if needed (once).
+     */
+    uploadImage(number: number, image: PastedImage): Promise<string>
     /** Creates (if needed) and returns the empty directory PR `number`'s Claude review runs in */
     reviewDir(number: number): Promise<string>
     /** The findings Claude's local review of the PR reported last, read from its transcript; null if none */

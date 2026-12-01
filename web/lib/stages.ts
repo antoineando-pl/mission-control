@@ -1,4 +1,5 @@
 import { CHANGE_TONES, changeLabel, hasFailedCi, isReady, STAGES, type Change, type ChangeKind, type ChangeTone, type Stage } from '../../shared/attention.ts'
+import { DEV_STATUSES, type DevStatus } from '../../shared/devStatus.ts'
 import type { Session, WorktreeRow } from '../../shared/types.ts'
 import { ago, capitalize } from './format.ts'
 
@@ -7,12 +8,15 @@ import { ago, capitalize } from './format.ts'
 
 // ---- Groups ----
 
-/** Sort modes: grouped by stage (STAGES order), or one flat list by name */
-export type SortMode = 'stage' | 'name'
-/** `mc.sort` before v19 held 'attention' (the "needs me" sort): it reads as the stage grouping */
-export const parseSortMode = (stored: unknown): SortMode => (stored === 'name' ? 'name' : 'stage')
+/**
+ * The sidebar's two groupings (v24): by dev status (`DEV_STATUSES`, the default) or by Claude status (the stage,
+ * `STAGES` order). v19–v23 stored 'stage' (By stage) or 'name' (A–Z, gone), before them 'attention': all read as
+ * the new default, Dev status, once; choosing Claude status stores 'claude'.
+ */
+export type SortMode = 'dev' | 'claude'
+export const parseSortMode = (stored: unknown): SortMode => (stored === 'claude' ? 'claude' : 'dev')
 
-/** Groups that fold: nothing to do there, and they are the longest */
+/** Stage groups that fold: nothing to do there, and they are the longest */
 export const COLLAPSIBLE: readonly Stage[] = ['waiting', 'cleanup']
 export type Collapsed = Partial<Record<Stage, boolean>>
 export const defaultCollapsed: Collapsed = { waiting: true, cleanup: true }
@@ -46,11 +50,8 @@ export const activityOf = (row: WorktreeRow) =>
     time(row.closedPr?.closedAt),
   )
 
-const byName = (a: WorktreeRow, b: WorktreeRow) =>
-  Number(b.worktree.isMain) - Number(a.worktree.isMain) || a.worktree.name.localeCompare(b.worktree.name)
-
-/** A–Z, the main checkout first */
-export const sortByName = (rows: WorktreeRow[]) => [...rows].sort(byName)
+const mainFirst = (a: WorktreeRow, b: WorktreeRow) => Number(b.worktree.isMain) - Number(a.worktree.isMain)
+const byName = (a: WorktreeRow, b: WorktreeRow) => mainFirst(a, b) || a.worktree.name.localeCompare(b.worktree.name)
 
 export interface StageGroup {
   stage: Stage
@@ -61,6 +62,30 @@ export interface StageGroup {
 export function groupByStage(rows: WorktreeRow[], stageFor: (row: WorktreeRow) => Stage): StageGroup[] {
   const sorted = [...rows].sort((a, b) => activityOf(b) - activityOf(a) || byName(a, b))
   return STAGES.map((stage) => ({ stage, rows: sorted.filter((r) => stageFor(r) === stage) })).filter((g) => g.rows.length > 0)
+}
+
+/** Every dev status group folds; Merged / closed is folded by default (`mc.devCollapsed`) */
+export type DevCollapsed = Partial<Record<DevStatus, boolean>>
+export const defaultDevCollapsed: DevCollapsed = { merged: true }
+export function parseDevCollapsed(stored: unknown): DevCollapsed {
+  if (!stored || typeof stored !== 'object') return defaultDevCollapsed
+  const s = stored as Record<string, unknown>
+  return Object.fromEntries(DEV_STATUSES.map((k) => [k, s[k] === true]))
+}
+
+export interface DevGroup {
+  status: DevStatus
+  rows: WorktreeRow[]
+}
+
+/**
+ * Non-empty groups in `DEV_STATUSES` order; inside one, the main checkout first, then the oldest worktree first
+ * (`createdAt`; unknown ones last), then by name. Stable: neither the seen state nor activity moves a row.
+ */
+export function groupByDevStatus(rows: WorktreeRow[], statusFor: (row: WorktreeRow) => DevStatus): DevGroup[] {
+  const created = (r: WorktreeRow) => r.worktree.createdAt ?? Infinity
+  const sorted = [...rows].sort((a, b) => mainFirst(a, b) || created(a) - created(b) || byName(a, b))
+  return DEV_STATUSES.map((status) => ({ status, rows: sorted.filter((r) => statusFor(r) === status) })).filter((g) => g.rows.length > 0)
 }
 
 // ---- The state line ----

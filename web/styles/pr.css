@@ -12,14 +12,17 @@
 }
 .pr-header h2 {
   margin: 0 0 4px;
-  font-size: 16px;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
   font-weight: var(--fw-semibold);
   color: var(--text);
   text-transform: none;
   letter-spacing: 0;
 }
+/* The number after the title (v23), a step quieter than it */
 .pr-header h2 a {
   color: var(--accent-text);
+  font-weight: var(--fw-regular);
 }
 .pr-header > .faint {
   white-space: nowrap;

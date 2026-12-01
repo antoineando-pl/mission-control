@@ -5,11 +5,12 @@ import { SidebarSimpleIcon } from '@phosphor-icons/react/SidebarSimple'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
 import { TrayIcon } from '@phosphor-icons/react/Tray'
 import type { ReactNode } from 'react'
-import type { Stage } from '../../shared/attention.ts'
+import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
+import { DEV_STATUS_LABELS, type DevStatus } from '../../shared/devStatus.ts'
 import type { SourceName, SourceStatus, WorktreeRow } from '../../shared/types.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import type { ReviewItem } from '../lib/overview.ts'
-import type { SortMode, StageGroup } from '../lib/stages.ts'
+import type { DevGroup, SortMode, StageGroup } from '../lib/stages.ts'
 import { SyncStatus } from './Freshness.tsx'
 import { Icon } from './Icon.tsx'
 import { StageGroupHeader } from './StageGroupHeader.tsx'
@@ -23,7 +24,7 @@ export const SIDEBAR_REVIEWS = 6
 /**
  * The persistent sidebar (v20): app name, New worktree, hide; "Since you last looked" (the overview) with the count
  * of items that have a dot; "Your reviews" (violet: the reviews to do, "All N ›" for the full list) and "Your work"
- * (the stage groups, or A–Z); the sync state at the bottom. Only the work list scrolls.
+ * (v24: grouped by dev status, or by Claude status, i.e. the stage); the sync state at the bottom. Only the work list scrolls.
  */
 export function Sidebar({
   unseen,
@@ -36,11 +37,13 @@ export function Sidebar({
   onAllReviews,
   renderReview,
   groups,
-  rows,
+  devGroups,
   sort,
   onSort,
   isCollapsed,
   onToggle,
+  isDevCollapsed,
+  onDevToggle,
   selectedPath,
   renderRow,
   sources,
@@ -58,14 +61,18 @@ export function Sidebar({
   allReviewsSelected: boolean
   onAllReviews: () => void
   renderReview: (item: ReviewItem) => ReactNode
+  /** By Claude status (shown when `sort` is 'claude') */
   groups: StageGroup[]
-  /** Every worktree, A–Z (shown when `sort` is 'name') */
-  rows: WorktreeRow[]
+  /** By dev status (shown when `sort` is 'dev') */
+  devGroups: DevGroup[]
   sort: SortMode
   onSort: (sort: SortMode) => void
   isCollapsed: (stage: Stage) => boolean
-  /** Folds or unfolds a group; undefined for the groups that don't fold */
+  /** Folds or unfolds a stage group; undefined for the groups that don't fold */
   onToggle: (stage: Stage) => (() => void) | undefined
+  isDevCollapsed: (status: DevStatus) => boolean
+  /** Folds or unfolds a dev status group (they all fold) */
+  onDevToggle: (status: DevStatus) => () => void
   selectedPath: string | null
   renderRow: (row: WorktreeRow, stage: Stage | null) => ReactNode
   sources: Record<SourceName, SourceStatus>
@@ -75,7 +82,9 @@ export function Sidebar({
   onHide: () => void
 }) {
   const shownReviews = reviews.slice(0, SIDEBAR_REVIEWS)
-  const worktrees = rows.length
+  const worktrees = devGroups.reduce((n, g) => n + g.rows.length, 0)
+  // A folded group still shows the open worktree
+  const shownIn = (rows: WorktreeRow[], folded: boolean) => (folded ? rows.filter((r) => r.worktree.path === selectedPath) : rows)
   return (
     <aside className="sidebar" aria-label="Your reviews and your work">
       <div className="side-top">
@@ -145,8 +154,8 @@ export function Sidebar({
           <div className="toggle mini" role="group" aria-label="Sort">
             {(
               [
-                ['stage', 'Stage', 'By stage', 'Grouped by stage'],
-                ['name', 'A–Z', 'A–Z', 'One list, by name'],
+                ['dev', 'Dev', 'By dev status', 'Grouped by where the PR stands: WIP, QA, review, approved, queue, merged; oldest worktree first'],
+                ['claude', 'Claude', 'By Claude status', 'Grouped by stage: your turn, working, changed…; latest activity first'],
               ] as const
             ).map(([v, text, name, title]) => (
               <button
@@ -164,29 +173,39 @@ export function Sidebar({
           </div>
         </div>
         <div className="side-rows">
-          {sort === 'name' ? (
-            <ul className="side-list">{rows.map((row) => renderRow(row, null))}</ul>
-          ) : (
-            groups.map(({ stage, rows }) => {
-              // A folded group still shows the open worktree
-              const shown = isCollapsed(stage) ? rows.filter((r) => r.worktree.path === selectedPath) : rows
-              return (
+          {sort === 'dev'
+            ? devGroups.map(({ status, rows }) => (
+                <section key={status} className="side-group" id={`side-dev-${status}`}>
+                  <StageGroupHeader
+                    compact
+                    label={DEV_STATUS_LABELS[status]}
+                    group={`dg-${status}`}
+                    count={rows.length}
+                    listId={`side-dev-list-${status}`}
+                    collapsed={isDevCollapsed(status)}
+                    onToggle={onDevToggle(status)}
+                  />
+                  <ul id={`side-dev-list-${status}`} className="side-list">
+                    {shownIn(rows, isDevCollapsed(status)).map((row) => renderRow(row, null))}
+                  </ul>
+                </section>
+              ))
+            : groups.map(({ stage, rows }) => (
                 <section key={stage} className="side-group" id={`side-group-${stage}`}>
                   <StageGroupHeader
                     compact
-                    stage={stage}
+                    label={STAGE_LABELS[stage]}
+                    group={`sg-${stage}`}
                     count={rows.length}
                     listId={`side-${stage}`}
                     collapsed={isCollapsed(stage)}
                     onToggle={onToggle(stage)}
                   />
                   <ul id={`side-${stage}`} className="side-list">
-                    {shown.map((row) => renderRow(row, stage))}
+                    {shownIn(rows, isCollapsed(stage)).map((row) => renderRow(row, stage))}
                   </ul>
                 </section>
-              )
-            })
-          )}
+              ))}
         </div>
       </section>
       <SyncStatus sources={sources} now={now} onRefresh={onRefresh} />

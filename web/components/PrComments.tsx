@@ -1,7 +1,9 @@
 import { useState, type MouseEvent } from 'react'
 import type { PrComment, PrThread } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
+import { hasPendingUpload } from '../lib/imagePaste.ts'
 import { hasTerminals } from '../lib/mode.ts'
+import { MarkdownTextarea } from './MarkdownTextarea.tsx'
 
 /** GitHub-rendered (sanitized) HTML. Links open in the browser instead of navigating the app. */
 export function GhHtml({ html }: { html: string }) {
@@ -17,7 +19,7 @@ export function GhHtml({ html }: { html: string }) {
 
 export function Comment({ c }: { c: PrComment }) {
   return (
-    <div className="pr-comment">
+    <div className="pr-comment" data-created-at={c.createdAt}>
       <div className="pr-comment-head">
         <b>{c.author}</b>
         <a className="faint" href={c.url} target="_blank" rel="noreferrer" title={new Date(c.createdAt).toLocaleString()}>
@@ -63,6 +65,8 @@ export function CommentBox({
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const uploading = hasPendingUpload(body)
+  const canPost = !!body.trim() && !uploading
   const post = async () => {
     setBusy(true)
     setError(null)
@@ -77,28 +81,34 @@ export function CommentBox({
   }
   return (
     <div className="comment-box">
-      <textarea
+      <MarkdownTextarea
         value={body}
         placeholder={placeholder}
         rows={3}
         autoFocus={autoFocus}
         disabled={busy}
-        onChange={(e) => setBody(e.target.value)}
+        onValueChange={setBody}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && body.trim()) void post()
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && canPost) void post()
           if (e.key === 'Escape') onCancel?.()
         }}
       />
       {error && <div className="bad">{error}</div>}
       <div className="comment-box-actions">
-        <span className="faint">markdown · ⌘↵ to post</span>
+        <span className="faint">markdown · paste or drop images · ⌘↵ to post</span>
         <div className="spacer" />
         {onCancel && (
           <button type="button" onClick={onCancel} disabled={busy}>
             Cancel
           </button>
         )}
-        <button type="button" className="primary" disabled={busy || !body.trim()} onClick={() => void post()}>
+        <button
+          type="button"
+          className="primary"
+          disabled={busy || !canPost}
+          title={uploading ? 'An image is still uploading' : undefined}
+          onClick={() => void post()}
+        >
           {busy ? 'Posting…' : submitLabel}
         </button>
       </div>

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PrDetail, ReviewEvent, ReviewFindings } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
+import { hasPendingUpload } from '../lib/imagePaste.ts'
 import { emptyDraft, mergeFindings, type ReviewDraft } from '../lib/reviewDraft.ts'
+import { MarkdownTextarea } from './MarkdownTextarea.tsx'
 import { Modal } from './Modal.tsx'
 
 // The Reviews tab's "Submit" view: the review body, the draft line comments (written in Files), Claude's findings
@@ -43,6 +45,7 @@ export function ReviewSubmit({
   const blocked = (event: ReviewEvent): string | null => {
     if (!open) return `the PR is ${pr.state.toLowerCase()}`
     if (pr.viewerDidAuthor && event !== 'COMMENT') return 'you opened this PR: GitHub only lets you comment'
+    if (hasPendingUpload(draft.body)) return 'an image is still uploading'
     if (event === 'REQUEST_CHANGES' && emptyBody) return 'say what to change in the body'
     if (event === 'COMMENT' && emptyBody && draft.comments.length === 0 && !pending?.comments) return 'nothing to post yet'
     return null
@@ -192,14 +195,11 @@ export function ReviewSubmit({
       <section className="pr-section">
         <h3>Review</h3>
         <div className="comment-box">
-          <textarea
+          <MarkdownTextarea
             rows={8}
-            placeholder="Leave a review summary (markdown)…"
+            placeholder="Leave a review summary (markdown, paste or drop images)…"
             value={draft.body}
-            onChange={(e) => {
-              const body = e.target.value
-              onDraft((d) => ({ ...d, body, headOid: d.headOid ?? pr.headRefOid }))
-            }}
+            onValueChange={(update) => onDraft((d) => ({ ...d, body: update(d.body), headOid: d.headOid ?? pr.headRefOid }))}
           />
         </div>
         {error && <div className="banner">{error}</div>}

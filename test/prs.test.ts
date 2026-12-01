@@ -97,7 +97,12 @@ describe('mapResponse', () => {
 
   it('tolerates missing fields', () => {
     const p = mapPullRequest({ number: 1, title: 't', updatedAt: 'u' }, [])
-    expect(p).toMatchObject({ headRefOid: '', headCommittedAt: null, createdAt: 'u', ciAt: null, reviews: [], unresolvedThreadIds: [] })
+    expect(p).toMatchObject({ headRefOid: '', headCommittedAt: null, createdAt: 'u', ciAt: null, reviews: [], unresolvedThreadIds: [], inMergeQueue: false })
+  })
+
+  it('reads a merge queue entry as in the queue', () => {
+    expect(result.open[0]!.inMergeQueue).toBe(false)
+    expect(mapPullRequest(node({ mergeQueueEntry: { state: 'QUEUED' } }), []).inMergeQueue).toBe(true)
   })
 
   it('lists failing checks of both kinds', () => {

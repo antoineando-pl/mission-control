@@ -32,8 +32,9 @@ const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.
 
 /**
  * The main pane for one worktree (or another directory with terminals). Header (v20): the eyebrow "Your work ·
- * FRO-1880 · Your turn", the name and branch, GitHub / Linear / copy PR link at the right. Tabs: Claude (its terminals), Files (what Claude saved for
- * the user in the worktree's artifacts directory) and, when the branch has one, PR (status, threads, checks, merge queue).
+ * FRO-1880 · Your turn", the name and branch, GitHub / Linear / copy PR link at the right. Tabs (v23: PR first, the one a worktree opens on): PR (status,
+ * threads, checks, merge queue; disabled while the branch has none, absent outside the repo's worktrees), Claude (its
+ * terminals) and Files (what Claude saved for the user in the worktree's artifacts directory).
  */
 export function TerminalPanel({
   name,
@@ -164,6 +165,28 @@ export function TerminalPanel({
           )}
         </div>
         <nav className="view-tabs" role="tablist" aria-label="Worktree views">
+          {pr ? (
+            <button type="button" {...tab('pr')} title={pr.title}>
+              <Icon of={GitPullRequestIcon} />
+              PR #{pr.number}
+              {pr.state !== 'OPEN' && <span className="faint"> {pr.state.toLowerCase()}</span>}
+              {hasFailedCi(pr) && <Icon of={XCircleIcon} className="bad" label="CI failed" />}
+              {pr.mergeStateStatus === 'DIRTY' && <Icon of={WarningIcon} className="bad" label="Conflicts" />}
+              {pr.unresolvedThreads > 0 && (
+                <span className="warn-text with-icon">
+                  <Icon of={ChatCircleIcon} label="Unresolved threads:" />
+                  {pr.unresolvedThreads}
+                </span>
+              )}
+            </button>
+          ) : (
+            row && (
+              <button type="button" role="tab" aria-selected={false} disabled title="No PR for this branch yet">
+                <Icon of={GitPullRequestIcon} />
+                PR
+              </button>
+            )
+          )}
           <button type="button" {...tab('claude')}>
             <Icon of={TerminalWindowIcon} />
             Claude{live > 1 ? <span className="faint"> {live}</span> : null}
@@ -180,21 +203,6 @@ export function TerminalPanel({
               <span className="faint">{row.artifacts.count}</span>
             ) : null}
           </button>
-          {pr && (
-            <button type="button" {...tab('pr')} title={pr.title}>
-              <Icon of={GitPullRequestIcon} />
-              PR #{pr.number}
-              {pr.state !== 'OPEN' && <span className="faint"> {pr.state.toLowerCase()}</span>}
-              {hasFailedCi(pr) && <Icon of={XCircleIcon} className="bad" label="CI failed" />}
-              {pr.mergeStateStatus === 'DIRTY' && <Icon of={WarningIcon} className="bad" label="Conflicts" />}
-              {pr.unresolvedThreads > 0 && (
-                <span className="warn-text with-icon">
-                  <Icon of={ChatCircleIcon} label="Unresolved threads:" />
-                  {pr.unresolvedThreads}
-                </span>
-              )}
-            </button>
-          )}
         </nav>
       </header>
 

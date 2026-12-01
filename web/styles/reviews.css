@@ -194,6 +194,7 @@
 }
 .pr-section > .comment-box {
   padding: 0;
+  margin-bottom: var(--sp-3);
 }
 .comment-box textarea {
   font: inherit;

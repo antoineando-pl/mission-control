@@ -27,6 +27,7 @@ export const worktree = (over: Partial<Worktree> = {}): Worktree => ({
   branch: 'me/fro-12-feat',
   head: 'abc',
   isMain: false,
+  createdAt: null,
   git: null,
   ...over,
 })
@@ -44,6 +45,7 @@ export const pr = (over: Partial<PullRequest> = {}): PullRequest => ({
   closedAt: null,
   reviewDecision: 'REVIEW_REQUIRED',
   mergeStateStatus: 'BLOCKED',
+  inMergeQueue: false,
   ci: 'SUCCESS',
   ciAt: '2026-11-25T09:30:00Z',
   failingChecks: [],

@@ -12,6 +12,7 @@ import {
   type SeenState,
   type Stage,
 } from '../shared/attention.ts'
+import { devStatusOf, type DevStatus } from '../shared/devStatus.ts'
 import { isReviewDir, isReviewOf, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
 import type { ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
 import { AppBanners } from './components/AppBanners.tsx'
@@ -39,13 +40,16 @@ import {
   changeLine,
   COLLAPSIBLE,
   defaultCollapsed,
+  defaultDevCollapsed,
+  groupByDevStatus,
   groupByStage,
   parseCollapsed,
+  parseDevCollapsed,
   parseSortMode,
   pinnedStage,
-  sortByName,
   type ChangeLine,
   type Collapsed,
+  type DevCollapsed,
   type Pins,
   type SortMode,
 } from './lib/stages.ts'
@@ -61,9 +65,11 @@ const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="t
 export function App() {
   const { snapshot, error, refresh, reload } = useSnapshot()
   const [seen, setSeen] = useLocalStorage<SeenState>('mc.seen', emptySeen, migrateSeen)
-  const [sort, setSort] = useLocalStorage<SortMode>('mc.sort', 'stage', parseSortMode)
-  // Folded sidebar groups (Waiting, Clean up)
+  // The sidebar's grouping: by dev status (the default, v24) or by Claude status (the stage)
+  const [sort, setSort] = useLocalStorage<SortMode>('mc.sort', 'dev', parseSortMode)
+  // Folded sidebar groups: stages (Waiting, Clean up) and dev statuses (Merged / closed by default)
   const [collapsed, setCollapsed] = useLocalStorage<Collapsed>('mc.collapsed', defaultCollapsed, parseCollapsed)
+  const [devCollapsed, setDevCollapsed] = useLocalStorage<DevCollapsed>('mc.devCollapsed', defaultDevCollapsed, parseDevCollapsed)
   const [sidebarOpen, setSidebarOpen] = useLocalStorage<boolean>('mc.sidebar', true, (v) => v !== false)
   // PR whose Claude review is being started, until its terminal is in the snapshot (no second start meanwhile)
   const [startingReview, setStartingReview] = useState<number | null>(null)
@@ -253,6 +259,9 @@ export function App() {
   const groups = groupByStage(snapshot.rows, (r) => infoOf(r).stage)
   const isCollapsed = (stage: Stage) => COLLAPSIBLE.includes(stage) && !!collapsed[stage]
   const toggle = (stage: Stage) => (COLLAPSIBLE.includes(stage) ? () => setCollapsed({ ...collapsed, [stage]: !collapsed[stage] }) : undefined)
+  const devGroups = groupByDevStatus(snapshot.rows, devStatusOf)
+  const isDevCollapsed = (status: DevStatus) => !!devCollapsed[status]
+  const devToggle = (status: DevStatus) => () => setDevCollapsed({ ...devCollapsed, [status]: !devCollapsed[status] })
 
   // The reviews to do and the work that needs you: the same items and counts in the sidebar and the overview
   const reviewItems = listedReviews(snapshot.reviewRequests, seen, now, route.kind === 'review' ? route.number : null)
@@ -264,7 +273,7 @@ export function App() {
   /** Shows a stage's group in the sidebar: opens the sidebar, unfolds the group, scrolls to its header */
   const reveal = (stage: Stage) => {
     setSidebarOpen(true)
-    setSort('stage')
+    setSort('claude')
     if (COLLAPSIBLE.includes(stage)) setCollapsed((c) => ({ ...c, [stage]: false }))
     requestAnimationFrame(() => {
       const group = document.getElementById(`side-group-${stage}`)
@@ -479,11 +488,13 @@ export function App() {
             />
           )}
           groups={groups}
-          rows={sortByName(snapshot.rows)}
+          devGroups={devGroups}
           sort={sort}
           onSort={setSort}
           isCollapsed={isCollapsed}
           onToggle={toggle}
+          isDevCollapsed={isDevCollapsed}
+          onDevToggle={devToggle}
           selectedPath={selectedPath}
           renderRow={sidebarRow}
           sources={snapshot.sources}

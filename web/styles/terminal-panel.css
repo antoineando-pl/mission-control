@@ -112,6 +112,13 @@
   color: var(--text);
   border-bottom-color: var(--accent);
 }
+/* The PR tab while the branch has no PR (v23): in place, greyed out */
+.view-tabs button:disabled,
+.view-tabs button:disabled:hover {
+  color: var(--text-disabled);
+  background: transparent;
+  border-bottom-color: transparent;
+}
 .view-tabs button > .ic {
   margin: 0;
 }

@@ -19,7 +19,7 @@ import { Icon } from './Icon.tsx'
 /**
  * The stage glyph: your turn = ring with a dot, working = a turning arc (static under reduced motion), changed =
  * amber "!", ready = green check, waiting = dashed ring, clean up = grey merge icon. Named for its stage (an
- * image with a tooltip): in the A–Z list nothing else says it.
+ * image with a tooltip): under Dev status (v24) nothing else says it.
  */
 export function StageGlyph({ stage }: { stage: Stage }) {
   const label = STAGE_LABELS[stage]

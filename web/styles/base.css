@@ -457,7 +457,7 @@ button.danger-solid:disabled {
   background: var(--surface);
   box-shadow: var(--shadow-1), 0 0 0 1px var(--border);
 }
-/* A small segmented control (the sidebar's By stage | A–Z) */
+/* A small segmented control (the sidebar's Dev | Claude) */
 .toggle.mini {
   padding: 1px;
   gap: 1px;
