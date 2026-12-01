@@ -5,10 +5,19 @@ import type { MissionControlBridge, PtyEvent } from '../shared/bridge.ts'
 const bridge: MissionControlBridge = {
   snapshot: () => ipcRenderer.invoke('mc:snapshot'),
   refresh: () => ipcRenderer.invoke('mc:refresh'),
+  app: {
+    onCloseRequest: (listener) => {
+      const handler = () => listener()
+      ipcRenderer.on('app:close', handler)
+      return () => ipcRenderer.off('app:close', handler)
+    },
+    closeWindow: () => ipcRenderer.send('app:closeWindow'),
+  },
   pr: {
     detail: (n) => ipcRenderer.invoke('pr:detail', n),
     enqueue: (n, head) => ipcRenderer.invoke('pr:enqueue', n, head),
     dequeue: (n) => ipcRenderer.invoke('pr:dequeue', n),
+    markReady: (n) => ipcRenderer.invoke('pr:markReady', n),
     conflicts: (n, base, head) => ipcRenderer.invoke('pr:conflicts', n, base, head),
     contextMenu: (n) => ipcRenderer.invoke('pr:contextMenu', n),
     reviewContextMenu: (n) => ipcRenderer.invoke('pr:reviewContextMenu', n),

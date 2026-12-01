@@ -39,6 +39,10 @@ Where each piece of data comes from, how it is joined, and the known limits.
 - After creating or removing a worktree, the list is re-read with a run that starts after the change (v6): joining
   a run already in flight returned the old list.
 - **PR detail** (PR tab): loaded on demand, see [ui.md](ui.md).
+- **Review app** (v27): jeancaisse's `deploy_review_app` job writes the PR's review app in its body, between
+  `<!--- start of review_app -->` and `<!--- end of review_app -->` ("🔗 [Preview](https://pr187215.pennylane-staging.com)").
+  GitHub has no field for it (no deployment on the PR, no check with that URL), so the PR detail query reads `body`
+  and `reviewAppLinks` takes that block's https markdown links (`config.reviewAppBlock`). No block, no link.
   - **Reviewers** (v21, in the same query, so on demand and every 30 s while the tab is open, not in the 90 s
     `prs` poll): `reviewRequests` (users, teams, bots, with a user's `name`), `latestReviews` (comments included,
     pending left out) and the last 50 `ReviewRequestedEvent`s of the timeline, merged by `mapReviewers` into

@@ -8,6 +8,7 @@ import { Checks } from './PrChecks.tsx'
 import { ConversationSection, DescriptionSection, ThreadsSection } from './PrSections.tsx'
 import type { ClaudeTarget } from '../lib/selection.ts'
 import { PrSummary } from './PrSummary.tsx'
+import { ReviewAppLinks } from './ReviewAppLinks.tsx'
 
 const REFRESH_MS = 30_000
 
@@ -67,6 +68,7 @@ export function PrView({
             <div className="muted">
               {pr.author} · {pr.headRefName} → {pr.baseRefName} · <span className="good-text">+{pr.additions}</span>{' '}
               <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} files · opened {ago(Date.parse(pr.createdAt))} ago
+              <ReviewAppLinks links={pr.reviewApp} />
               {pr.labels.map((l) => (
                 <span key={l.name} className="label" style={{ borderColor: `#${l.color}` }}>
                   {l.name}

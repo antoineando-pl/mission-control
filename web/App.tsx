@@ -213,6 +213,19 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [setRoute, setSidebarOpen])
 
+  // ⌘W (v28, the app menu's Close) closes what the main pane shows, back to the overview, even from a terminal;
+  // from the overview it closes the window. Nothing while a dialog or the lightbox is open: Esc closes those
+  const onOverview = route.kind === 'overview'
+  useEffect(
+    () =>
+      window.mc?.app.onCloseRequest(() => {
+        if (document.querySelector('.modal-backdrop, .yarl__root')) return
+        if (onOverview) window.mc!.app.closeWindow()
+        else setRoute(OVERVIEW)
+      }),
+    [onOverview, setRoute],
+  )
+
   if (!snapshot) return <div className="loading">{error ?? 'Loading…'}</div>
 
   const now = snapshot.generatedAt

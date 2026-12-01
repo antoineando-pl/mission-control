@@ -361,3 +361,10 @@ button.link:hover {
   padding: 2px 8px;
   font-size: var(--fs-sm);
 }
+/* The review app's links in a PR's meta line (v27) */
+.review-app-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { checkStatus, mapPrDetail, requiredApprovals, sortChecks } from '../server/collectors/prDetail.ts'
+import { checkStatus, mapPrDetail, requiredApprovals, sortChecks, reviewAppLinks } from '../server/collectors/prDetail.ts'
 import { queueBlockers } from '../shared/merge.ts'
 import type { PrDetail } from '../shared/types.ts'
 
@@ -186,6 +186,7 @@ vi.mock('../server/collectors/prs.ts', () => ({
   ghGraphql: async (query: string, vars: object) => {
     gh.calls.push({ query, vars })
     if (query.includes('enqueuePullRequest')) return { enqueuePullRequest: { mergeQueueEntry: { position: 5, state: 'QUEUED' } } }
+    if (query.includes('markPullRequestReadyForReview')) return { markPullRequestReadyForReview: { pullRequest: { isDraft: false } } }
     return { repository: { pullRequest: gh.pr } }
   },
 }))
@@ -212,5 +213,65 @@ describe('enqueuePr', async () => {
     gh.pr = raw({ commits: { nodes: [] }, isDraft: true })
     await expect(enqueuePr(config, 7, 'abc123')).rejects.toThrow('draft')
     expect(mutations()).toEqual([])
+  })
+})
+
+// Draft to ready: only sent for a PR that is still an open draft when re-read
+describe('markPrReady', async () => {
+  const { markPrReady } = await import('../server/actions/pr.ts')
+  const config = { githubRepo: 'o/r', botReviewers: [] } as never
+  const mutations = () => gh.calls.filter((c) => c.query.includes('mutation'))
+  beforeEach(() => {
+    gh.calls = []
+  })
+
+  it('marks an open draft ready', async () => {
+    gh.pr = raw({ commits: { nodes: [] }, isDraft: true })
+    await markPrReady(config, 7)
+    expect(mutations().map((m) => m.vars)).toEqual([{ id: 'PR_1' }])
+  })
+  it('refuses a PR that is no longer a draft', async () => {
+    gh.pr = raw({ commits: { nodes: [] }, isDraft: false })
+    await expect(markPrReady(config, 7)).rejects.toThrow('already ready')
+    expect(mutations()).toEqual([])
+  })
+  it('refuses a closed PR', async () => {
+    gh.pr = raw({ commits: { nodes: [] }, isDraft: true, state: 'CLOSED' })
+    await expect(markPrReady(config, 7)).rejects.toThrow('closed')
+    expect(mutations()).toEqual([])
+  })
+})
+
+// The review app link a CI job writes in the PR body, between two HTML comments
+describe('reviewAppLinks', () => {
+  const body = [
+    '<!--- start of bundle_size_badge -->',
+    '![badge](https://img.shields.io/static/v1?label=bundle)',
+    '<!--- end of bundle_size_badge -->',
+    '<!--- start of review_app -->',
+    '🔗 [Preview](https://pr42.example-staging.com) · [Storybook](https://pr42.storybook.example.com/)',
+    '---',
+    '<!--- end of review_app -->',
+    '## Why do we need this?',
+    'See [the doc](https://example.com/doc).',
+  ].join('\n')
+
+  it('reads the links of the block, in order', () => {
+    expect(reviewAppLinks(body, 'review_app')).toEqual([
+      { label: 'Preview', url: 'https://pr42.example-staging.com' },
+      { label: 'Storybook', url: 'https://pr42.storybook.example.com/' },
+    ])
+  })
+  it('ignores links outside the block, other blocks, and non-https links', () => {
+    expect(reviewAppLinks(body.replace('https://pr42.example-staging.com', 'javascript:alert(1)'), 'review_app')).toEqual([
+      { label: 'Storybook', url: 'https://pr42.storybook.example.com/' },
+    ])
+    expect(reviewAppLinks('## Why\nSee [the doc](https://example.com/doc).', 'review_app')).toEqual([])
+  })
+  it('reads nothing without a body or a block name', () => {
+    expect(reviewAppLinks(null, 'review_app')).toEqual([])
+    expect(reviewAppLinks(body, null)).toEqual([])
+    expect(mapPrDetail(raw({ body }), [], [], 0).reviewApp).toEqual([])
+    expect(mapPrDetail(raw({ body }), [], [], 0, 'review_app').reviewApp).toHaveLength(2)
   })
 })

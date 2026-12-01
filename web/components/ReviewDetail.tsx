@@ -26,6 +26,7 @@ import { Icon } from './Icon.tsx'
 import { ImageUploadPr } from './MarkdownTextarea.tsx'
 import { Checks } from './PrChecks.tsx'
 import { ConversationSection, DescriptionSection, ThreadsSection } from './PrSections.tsx'
+import { ReviewAppLinks } from './ReviewAppLinks.tsx'
 import { ReviewSubmit } from './ReviewSubmit.tsx'
 import { TerminalView } from './TerminalView.tsx'
 
@@ -241,6 +242,7 @@ export function ReviewDetail({
               by {pr.author} · <span className="branch" title={pr.headRefName}>{pr.headRefName}</span> → {pr.baseRefName} ·{' '}
               <span className="good-text">+{pr.additions}</span> <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} files ·
               opened {ago(Date.parse(pr.createdAt), now)} ago
+              <ReviewAppLinks links={pr.reviewApp} />
               {pr.labels.map((l) => (
                 <span key={l.name} className="label" style={{ borderColor: `#${l.color}` }}>
                   {l.name}

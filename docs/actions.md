@@ -166,3 +166,12 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
   can queue unseen code.
 - No "jump to front". Tests mock GitHub; nothing is ever queued from a test (the smoke test only checks the button
   exists).
+
+## Ready for review (v26)
+
+- A draft PR's summary card offers "Ready for review" in place of the queue button (a draft can't be queued, and
+  its next step is review; before, only the browser could do it). User-confirmed: GitHub then asks the code owners
+  for a review, which notifies people.
+- The backend re-reads the PR and sends `markPullRequestReadyForReview` only if it is still an open draft
+  (`markPrReady`, `server/actions/pr.ts`). No way back to draft from here: that stays rare enough for github.com.
+- Tests mock GitHub (`test/pr-detail.test.ts`); the smoke test never clicks it.

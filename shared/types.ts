@@ -355,6 +355,11 @@ export interface PrDetail {
    * doesn't say (not readable, or no rule)
    */
   requiredApprovals: number | null
+  /**
+   * Links of the review app a CI job wrote in the PR body (v27, `config.reviewAppBlock`): https only, in the block's
+   * order; empty when the PR has none
+   */
+  reviewApp: { label: string; url: string }[]
   /** Review summaries that have a body */
   reviewBodies: (PrComment & { state: string })[]
   threads: PrThread[]

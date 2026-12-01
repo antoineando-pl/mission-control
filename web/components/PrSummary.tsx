@@ -88,6 +88,10 @@ export function PrSummary({
   const dequeue = () => {
     if (confirm(`Remove #${pr.number} from the merge queue?`)) void run(() => window.mc!.pr.dequeue(pr.number))
   }
+  const markReady = () => {
+    const ok = confirm(`Mark #${pr.number} "${pr.title}" ready for review?\n\nGitHub will ask its code owners for a review.`)
+    if (ok) void run(() => window.mc!.pr.markReady(pr.number))
+  }
 
   // No confirmation: one click hands it over (queued if Claude is busy)
   const fixAll = () => onSendToClaude(fixPrompt(issues))
@@ -149,9 +153,14 @@ export function PrSummary({
             Address all issues
           </ClaudeButton>
         )}
+        {/* A draft can't be queued: its next step is review, so that button takes the queue button's place */}
         {entry ? (
           <button type="button" className="danger" disabled={busy} onClick={dequeue}>
             {busy ? '…' : 'Remove from queue'}
+          </button>
+        ) : open && pr.isDraft ? (
+          <button type="button" className="primary" disabled={busy} onClick={markReady} title="Take the PR out of draft">
+            {busy ? 'Marking…' : 'Ready for review'}
           </button>
         ) : (
           open && (

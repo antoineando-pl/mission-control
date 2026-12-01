@@ -24,7 +24,7 @@ const REQUEST_EVENTS = 50
 export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      id number title url state isDraft bodyHTML createdAt
+      id number title url state isDraft body bodyHTML createdAt
       author { login }
       baseRefName headRefName headRefOid additions deletions changedFiles
       labels(first: 20) { nodes { name color } }
@@ -162,6 +162,22 @@ export function mapReviewers(pr: Raw, botReviewers: string[]): PrReviewer[] {
   return [...byKey.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || activity(b).localeCompare(activity(a)) || a.login.localeCompare(b.login))
 }
 
+/**
+ * The links of the PR body's `block` (the review app a CI job writes there): what sits between
+ * `<!--- start of <block> -->` and `<!--- end of <block> -->` (any number of dashes), as markdown links. Only https
+ * links, so the tab never opens anything else.
+ */
+export function reviewAppLinks(body: string | null | undefined, block: string | null): PrDetail['reviewApp'] {
+  if (!body || !block) return []
+  const name = block.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const m = new RegExp(`<!--+\\s*start of ${name}\\s*-+->([\\s\\S]*?)<!--+\\s*end of ${name}\\s*-+->`, 'i').exec(body)
+  if (!m) return []
+  const links: PrDetail['reviewApp'] = []
+  for (const [, label, url] of m[1]!.matchAll(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g))
+    links.push({ label: label!.trim(), url: url! })
+  return links
+}
+
 /** The approvals the base branch needs: the highest of its rulesets' pull request rules and its branch protection */
 export function requiredApprovals(baseRef: Raw): number | null {
   const counts = [
@@ -171,7 +187,8 @@ export function requiredApprovals(baseRef: Raw): number | null {
   return counts.length ? Math.max(...counts) : null
 }
 
-export function mapPrDetail(pr: Raw, extraChecks: Raw[], botReviewers: string[], now: number): PrDetail {
+/** `reviewAppBlock`: `config.reviewAppBlock`, null to read no review app links */
+export function mapPrDetail(pr: Raw, extraChecks: Raw[], botReviewers: string[], now: number, reviewAppBlock: string | null = null): PrDetail {
   const rollup = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup
   const rawChecks = [...(rollup?.contexts?.nodes ?? []), ...extraChecks]
   const entry = pr.mergeQueueEntry
@@ -184,6 +201,7 @@ export function mapPrDetail(pr: Raw, extraChecks: Raw[], botReviewers: string[],
     state: pr.state,
     isDraft: pr.isDraft,
     bodyHTML: pr.bodyHTML ?? '',
+    reviewApp: reviewAppLinks(pr.body, reviewAppBlock),
     author: pr.author?.login ?? 'ghost',
     createdAt: pr.createdAt,
     baseRefName: pr.baseRefName,
@@ -258,5 +276,5 @@ export async function fetchPrDetail(config: Config, number: number): Promise<PrD
     extra.push(...(contexts?.nodes ?? []))
     page = contexts?.pageInfo
   }
-  return mapPrDetail(pr, extra, config.botReviewers, Date.now())
+  return mapPrDetail(pr, extra, config.botReviewers, Date.now(), config.reviewAppBlock)
 }

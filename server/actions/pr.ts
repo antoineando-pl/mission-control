@@ -4,7 +4,7 @@ import { fetchPrDetail } from '../collectors/prDetail.ts'
 import { ghGraphql } from '../collectors/prs.ts'
 import type { Config } from '../config.ts'
 
-// Merge queue actions. They only run on an explicit user click (with a confirmation in the UI).
+// Merge queue and draft actions. They only run on an explicit user click (with a confirmation in the UI).
 
 const ENQUEUE = `mutation($id: ID!, $head: GitObjectID!) {
   enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) {
@@ -37,4 +37,19 @@ export async function dequeuePr(config: Config, number: number): Promise<void> {
   const pr = await fetchPrDetail(config, number)
   if (!pr.mergeQueue.entry) throw new Error(`#${number} is not in the merge queue`)
   await ghGraphql(DEQUEUE, { id: pr.id })
+}
+
+const MARK_READY = `mutation($id: ID!) {
+  markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { isDraft } }
+}`
+
+/**
+ * Marks a draft PR ready for review (GitHub then requests its code owners' reviews). Re-reads the PR first: only an
+ * open draft can be marked, so a stale tab can't act on a PR that changed since.
+ */
+export async function markPrReady(config: Config, number: number): Promise<void> {
+  const pr = await fetchPrDetail(config, number)
+  if (pr.state !== 'OPEN') throw new Error(`#${number} is ${pr.state.toLowerCase()}`)
+  if (!pr.isDraft) throw new Error(`#${number} is already ready for review`)
+  await ghGraphql(MARK_READY, { id: pr.id })
 }

@@ -21,6 +21,7 @@ npm run typecheck  # tsc --noEmit
 npm run smoke      # end-to-end: drives the real app with Playwright, isolated daemon and Electron profile, screenshots in /tmp/mc-*.png
 npm run probe [sessions|worktrees|prs|reviews|artifacts]   # raw collector output with timings: start here when data looks wrong
 npm run ptyd       # runs the terminal daemon in the foreground (debugging)
+npm run ptyd:login [install|uninstall]  # optional launchd agent starting ptyd at login (v29); no argument: status
 ```
 
 Check UI changes in the real app before calling them done: `npm run smoke` (builds are needed first: `npm start` or
@@ -45,8 +46,9 @@ by esbuild (`scripts/build-electron.ts`) into `dist-electron/`.
             └────────────────────────────────────────────────────────┘
 ```
 
-The app starts ptyd when its socket does not answer (detached: it outlives the app). Quitting the app only detaches;
-terminals and the Claude sessions in them keep running.
+The app starts ptyd when its socket does not answer (detached: it outlives the app), unless the optional launchd agent
+(`npm run ptyd:login install`, v29) already started it at login. Quitting the app only detaches; terminals and the
+Claude sessions in them keep running.
 
 ```
 shared/types.ts          Snapshot shape: the contract between collectors and UI. Start here.
@@ -87,7 +89,7 @@ server/sources.ts        Starts all collectors (Source<T>: periodic refresh, kee
 server/snapshot.ts       Pure join of sources + terminals into rows. A Claude session belongs to a terminal when
                          its parent PID is the terminal's shell.
 server/index.ts          Browser mode HTTP server (GET /api/snapshot).
-server/lib/              exec (`run`), Source, userEnv, paths (`isInside`).
+server/lib/              exec (`run`), Source, userEnv, paths (`isInside`), launchAgent (login agent, v29).
 ptyd/                    Terminal daemon + its client (client.ts, used by Electron, tests and smoke).
 electron/main.ts         Window and startup; ptyd.ts keeps the daemon connection (reconnects, terminal list).
 electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty), registered in ipc/index.ts.
@@ -230,7 +232,8 @@ the `.pane-head` class (room for the sidebar's show button); Esc in it goes back
   PR tab, and the backend re-reads the PR and checks `queueBlockers` (`shared/merge.ts`) before sending the
   mutation, so neither a moved branch nor stale UI state can queue something the user didn't see. Never use `jump`.
   Never click or call enqueue/dequeue on a real PR from a test: `test/pr-detail.test.ts` mocks `ghGraphql`, and the
-  smoke test only checks the button exists.
+  smoke test only checks the button exists. A draft's "Ready for review" (v26, `markPrReady`) works the same way:
+  confirmed, re-read, sent only for an open draft, mocked in tests, never clicked by the smoke test.
 - **Match worktrees by git's paths.** Other tools can report the same directory through a symlink (`wt` says
   `/private/var/…` where git says `/var/…`); after creating a worktree, look it up by branch in the worktree list.
 - **Test actions against scratch data**: `MC_REPO_PATH=<scratch git repo>` points the whole app at another repo

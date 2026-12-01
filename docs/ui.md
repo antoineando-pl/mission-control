@@ -139,6 +139,9 @@ labels, the overview's area titles, the panes' eyebrows).
   moves the focus to the pane's h1 (`.pane-heading`, `tabIndex=-1`), **except when a terminal took it while
   opening**: opening a worktree is for typing into Claude at once, as in v19. Esc in the main pane (not in a
   terminal, a text field, a dialog or the lightbox, which own their Esc) returns to the overview.
+  **⌘W** (v28, the app menu's File › Close) does the same from anywhere, terminals included (the menu catches it
+  before the page): it closes the worktree or review shown, and only closes the window from the overview, where it
+  used to quit the app from any view. Not while a dialog or the lightbox is open; ⇧⌘W still closes the window.
 - **Your work's groupings (v24)**: **Dev status** (the default) or **Claude status**, a compact toggle that reads
   "Dev | Claude" (the full names are its accessible names and tooltips; longer words pushed out the worktree count) (`mc.sort`:
   `'dev'` | `'claude'`; every value stored before v24, `'stage'`, `'name'`, `'attention'`, reads as Dev status once).
@@ -472,12 +475,16 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   first), the conversation and the description, and the merge queue button ([actions.md](actions.md)).
   - **Its heading** (v23): the PR's title at the pane heading's size (`--fs-lg`, was 16 px), then its number, a
     regular-weight link to github.com (~~"#185931 title"~~: the title is what I read, the number only a handle).
+  - **Review app** (v27): its links ("Preview", from the PR body, [data-sources.md](data-sources.md)) end the meta
+    line under the heading, in the PR tab and the review view alike: QA starts there, and the link was buried in the
+    folded description.
   - **Summary card** (v8), for checking the status at a glance: badges (CI with the failing or pending count, review
     decision, number of conflicting files, unresolved threads, queue entry), reviewers, then only when they apply the
     failing checks (each opens its run in the browser; 8 shown, then "show more") and the files conflicting with the
     base, fetched for it ([data-sources.md](data-sources.md)). Buttons: "address all issues"
-    ([actions.md](actions.md)) and the merge queue. The "Not queueable yet: …" line is gone: the badges already say
-    it, and the disabled queue button's tooltip lists the reasons.
+    ([actions.md](actions.md)) and the merge queue, or "Ready for review" in its place on a draft (v26). The "Not
+    queueable yet: …" line is gone: the badges already say it, and the disabled queue button's tooltip lists the
+    reasons.
   - **Approval apart** (v9): approval is the migration's bottleneck, while CI, conflicts and threads are quick to fix,
     so it comes first, before a divider, as a pill (`shared/approval.ts`, `ApprovalPill`) on dashboard rows
     and the summary card: filled green "✓ approved" only once the approval is complete (review decision

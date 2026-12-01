@@ -19,6 +19,26 @@ The terminal daemon and everything about embedded terminals.
   `MC_DEV_URL` from `npm run dev`, no `npm_*` from `npm start` (`server/lib/env.ts`). Since every terminal inherits
   the daemon's env for as long as it lives, `npm start` from a Mission Control terminal used to load the dev URL. The
   same cleaning applies to `wt` and the project hooks it runs.
+- **Started at login** (v29, optional): `npm run ptyd:login install` adds a launchd agent
+  (`~/Library/LaunchAgents/com.mission-control.ptyd.plist`, `server/lib/launchAgent.ts`, `scripts/ptyd-login.ts`) so
+  the daemon runs from login, before the app is opened; `uninstall` removes it, no argument shows the agent, launchd's
+  job and the daemon answering. Without it nothing changes: the app starts the daemon when its socket doesn't answer.
+  No change to ptyd itself, which already exits when another daemon answers, so loading the agent while one runs is a
+  no-op (checked against an isolated daemon). Choices:
+  - **RunAtLoad only, no KeepAlive**: launchd starts it once per login; a daemon that died is restarted by the app as
+    before, not by launchd behind its back.
+  - **node runs directly**, its absolute path taken at install (launchd's PATH has no version manager), with SHELL,
+    PATH and LANG captured then (launchd sets no LANG; terminals need UTF-8). Not through `$SHELL -l -c`: macOS
+    refuses ~/Documents to a /bin/zsh launchd starts (`.zprofile`'s `source` of a jeancaisse file failed), while
+    node holds that access and its terminals read and run git in ~/Documents fine. Terminals are login shells, so the
+    profile still sets the rest, as for an app opened from the Dock.
+  - **Never stops the running daemon**: `launchctl bootout` SIGTERMs a running job, i.e. every terminal. A reinstall
+    rewrites the plist for the next login without reloading; an uninstall removes the plist and only unloads a job
+    that runs nothing (if launchd started the running daemon, it stays loaded until logout). `Interactive` process
+    type, so a terminal host isn't throttled; `AbandonProcessGroup`; output in `ptyd.log`. An isolated `MC_HOME`
+    gets its own label, so tests never touch the user's agent.
+  - **A script, not an app setting**: installing is a one-off on this machine, and an app toggle would have to find
+    node from Electron. Run it from the checkout the app runs from: the agent points at its `ptyd/index.ts`.
 - **Coexisting with herdr**: sessions still running in herdr/iTerm show as "external" (no embedded terminal). To move
   one, quit it there, then run `claude --continue` in Mission Control. That button is hidden while an outside session
   runs in the worktree, so two processes never write the same transcript.

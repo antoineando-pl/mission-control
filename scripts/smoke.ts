@@ -408,6 +408,8 @@ try {
     await item.hover()
     await page.locator('.overview .pane-scroll').evaluate((el) => el.scrollTo(0, 0))
     await page.screenshot({ path: join(shots, 'mc-10-findings-overview.png') })
+    // Its buttons show on hover: the scroll above moved an item low in the list away from the pointer
+    await item.hover()
     await item.getByRole('button', { name: 'Read findings' }).click()
     await page.waitForSelector('.review-tabs button.on:has-text("Submit review")', { timeout: 30_000 })
     // They load on their own (pr:findings reads the same temp dir); "Add to my review" is not clicked
@@ -572,24 +574,62 @@ try {
   if (!(await page.locator('.terminal-panel').count())) throw new Error("the lightbox's Esc also left the worktree")
   await page.locator('.view-tabs button', { hasText: 'Claude' }).click()
 
+  step('⌘W (File › Close) closes the worktree, not the window: back to the overview')
+  // The menu item ⌘W triggers (Playwright's key presses never reach the native menu)
+  const closePane = () =>
+    app.evaluate(({ BrowserWindow, Menu }) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById('close-pane')
+      if (!item) throw new Error('no File › Close menu item')
+      item.click(undefined, BrowserWindow.getAllWindows()[0])
+    })
+  await closePane()
+  await page.waitForSelector('.overview .pane-heading', { timeout: 5_000 })
+  if ((await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) !== 1) throw new Error('⌘W closed the window')
+  await page.locator('.side-row', { hasText: 'fro-1-smoke' }).click()
+
   step('reopened after an older look: the "Since …" strip and Files "3 new"')
   await toOverview(page)
   const seededPath = await page.evaluate(async () => {
     const snap = await window.mc!.snapshot()
-    const path = snap.rows.find((r) => r.worktree.branch === 'me/fro-1-smoke')?.worktree.path
+    return snap.rows.find((r) => r.worktree.branch === 'me/fro-1-smoke')?.worktree.path ?? null
+  })
+  if (!seededPath) throw new Error('the new worktree is not in the snapshot')
+  // The `artifacts` source polls every 15 s: the files saved a few seconds ago must be in the snapshot first
+  await page.evaluate(async (path) => {
+    await window.mc!.refresh()
+    for (let i = 0; i < 60; i++) {
+      const row = (await window.mc!.snapshot()).rows.find((r) => r.worktree.path === path)
+      if ((row?.artifacts?.count ?? 0) >= 3) return
+      await new Promise((r) => setTimeout(r, 500))
+    }
+    throw new Error('the saved files never reached the snapshot')
+  }, seededPath)
+  // The page saves its seen state on every snapshot (3 s): once seeded, this page may not save it again, or it would
+  // overwrite the seed before the reload (the page can't reload itself: will-navigate blocks that)
+  const reseeded = await page.evaluate((path) => {
     const seen = JSON.parse(localStorage.getItem('mc.seen') ?? 'null')
-    if (!path || !seen?.worktrees?.[path]) return null
+    if (!seen?.worktrees?.[path]) return false
     // Last looked at an hour ago, before any of its files were saved
     seen.worktrees[path] = { ...seen.worktrees[path], seenAt: Date.now() - 3_600_000, artifactsAt: 0 }
     localStorage.setItem('mc.seen', JSON.stringify(seen))
-    return path
-  })
-  if (!seededPath) throw new Error('the new worktree is not in the seen state')
+    const setItem = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key !== 'mc.seen') setItem.call(this, key, value)
+    }
+    return true
+  }, seededPath)
+  if (!reseeded) throw new Error('the new worktree is not in the seen state')
   await page.reload()
   await showAllRows(page)
   await page.locator('.side-row', { hasText: 'fro-1-smoke' }).click()
   const sinceStrip = page.locator('.since-strip')
-  await sinceStrip.waitFor({ timeout: 10_000 })
+  await sinceStrip.waitFor({ timeout: 10_000 }).catch(async (e) => {
+    const state = await page.evaluate(async (path) => {
+      const row = (await window.mc!.snapshot()).rows.find((r) => r.worktree.path === path)
+      return { seen: JSON.parse(localStorage.getItem('mc.seen') ?? 'null')?.worktrees?.[path], artifacts: row?.artifacts ?? null }
+    }, seededPath)
+    throw new Error(`${e}\nits seen entry and artifacts: ${JSON.stringify(state)}`)
+  })
   const stripText = (await sinceStrip.innerText()).replace(/\s+/g, ' ').trim()
   if (!/^Since \d/.test(stripText) || !stripText.includes('3 files saved')) throw new Error(`strip: "${stripText}"`)
   const filesTab = page.locator('.view-tabs button', { hasText: 'Files' })

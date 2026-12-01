@@ -1,7 +1,7 @@
 import { clipboard, ipcMain, shell } from 'electron'
 import type { PastedImage, PrMenuAction } from '../../shared/bridge.ts'
 import type { SubmitReview } from '../../shared/types.ts'
-import { dequeuePr, enqueuePr } from '../../server/actions/pr.ts'
+import { dequeuePr, enqueuePr, markPrReady } from '../../server/actions/pr.ts'
 import { commentOnPr, replyToThread, setThreadResolved, submitReview } from '../../server/actions/review.ts'
 import { fetchConflicts } from '../../server/collectors/conflicts.ts'
 import { fetchPrDetail } from '../../server/collectors/prDetail.ts'
@@ -27,6 +27,11 @@ export function registerPrHandlers({ sources }: IpcContext): void {
   })
   ipcMain.handle('pr:dequeue', async (_, n: number) => {
     await dequeuePr(config, n)
+    void sources.refresh()
+  })
+  // Draft to ready for review: user-confirmed in the UI
+  ipcMain.handle('pr:markReady', async (_, n: number) => {
+    await markPrReady(config, n)
     void sources.refresh()
   })
   // Reviews tab. Reads: the diff (fetches origin like pr:conflicts), Claude's findings (local transcripts)

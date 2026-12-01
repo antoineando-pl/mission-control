@@ -52,12 +52,22 @@ export type FileMenuAction = 'open' | 'open-in-editor' | 'send-to-claude'
 export interface MissionControlBridge {
   snapshot(): Promise<Snapshot>
   refresh(): Promise<void>
+  app: {
+    /**
+     * ⌘W (the app menu's Close): the page closes what its main pane shows, or the window from the overview
+     * (`closeWindow`). Returns the unsubscribe function
+     */
+    onCloseRequest(listener: () => void): () => void
+    closeWindow(): void
+  }
   pr: {
     /** Full PR data for the PR tab (checks, reviews, threads, comments, merge queue) */
     detail(number: number): Promise<PrDetail>
     /** Adds the PR to the merge queue, only if its head is still `expectedHeadOid` */
     enqueue(number: number, expectedHeadOid: string): Promise<MergeQueueEntry | null>
     dequeue(number: number): Promise<void>
+    /** Marks a draft PR ready for review (refused unless it is still an open draft) */
+    markReady(number: number): Promise<void>
     /** Fetches the base branch and the PR head, then lists the files they conflict on (`git merge-tree`) */
     conflicts(number: number, base: string, headOid: string): Promise<PrConflicts>
     /** Native context menu for an open PR without a worktree; resolves with the chosen action */

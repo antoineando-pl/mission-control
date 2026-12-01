@@ -97,3 +97,11 @@ One line per version; details live in the topic files.
   A–Z is gone. Rows keep their stage glyph. → [UI](ui.md), [data sources](data-sources.md)
 - **v25** (2026-11-30): a PR's conversation (PR tab and review view) lists the newest comment first, under the box to
   comment. → [UI](ui.md)
+- **v26** (2026-12-01): "Ready for review" on a draft PR's summary card, in place of the merge queue button
+  (confirmed; re-checked before it is sent). → [actions](actions.md), [UI](ui.md)
+- **v27** (2026-12-01): the PR's review app ("Preview", read from the PR body) is linked in the PR tab's and the review
+  view's header. → [UI](ui.md), [data sources](data-sources.md)
+- **v28** (2026-12-01): ⌘W closes the worktree or review shown, back to the overview (from a terminal too), and
+  only closes the window from the overview; ⇧⌘W closes the window. → [UI](ui.md)
+- **v29** (2026-12-01): `npm run ptyd:login install` starts the terminal daemon at login with a launchd agent
+  (optional; `uninstall` and status too). It never stops the running daemon. → [terminals](terminals.md)

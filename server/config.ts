@@ -16,6 +16,12 @@ export const config = {
   linearKeyPattern: /\b(fro)-(\d+)\b/i,
   /** Review authors counted as bots (in addition to GitHub Bot accounts) */
   botReviewers: ['pl-jeanclaude'],
+  /**
+   * The PR body's block a CI job fills with the PR's review app (v27): links between `<!--- start of review_app -->`
+   * and `<!--- end of review_app -->`, e.g. "🔗 [Preview](https://pr187215.pennylane-staging.com)". Shown in the PR
+   * tab's header
+   */
+  reviewAppBlock: 'review_app',
   claudeDir: process.env.CLAUDE_CONFIG_DIR ?? join(home, '.claude'),
   /**
    * Claude config directory whose transcripts tell Claude reviews' status and findings (`claudeReviews` source,

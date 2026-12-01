@@ -5,6 +5,7 @@ import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 import { config } from '../server/config.ts'
 import { startSources } from '../server/sources.ts'
+import { setAppMenu } from './appMenu.ts'
 import { registerIpcHandlers } from './ipc/index.ts'
 import { PtydConnection } from './ptyd.ts'
 
@@ -46,6 +47,7 @@ void app.whenReady().then(async () => {
   const ptyd = new PtydConnection((e) => win?.webContents.send('pty:event', e))
   void ptyd.connect()
   registerIpcHandlers({ sources, ptyd })
+  setAppMenu()
 
   createWindow()
   app.on('activate', () => {

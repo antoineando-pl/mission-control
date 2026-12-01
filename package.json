@@ -10,6 +10,7 @@
     "postinstall": "node scripts/postinstall.ts",
     "web": "vite build && node server/index.ts",
     "ptyd": "node ptyd/index.ts",
+    "ptyd:login": "node scripts/ptyd-login.ts",
     "smoke": "node scripts/smoke.ts"
   },
   "type": "module",
