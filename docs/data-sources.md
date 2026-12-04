@@ -9,6 +9,16 @@ Where each piece of data comes from, how it is joined, and the known limits.
   reuse. Statuses seen: idle, busy, shell (non-idle = active).
 - **Session context**: the tail of the transcript `~/.claude/projects/<cwd>/<sessionId>.jsonl`, for the AI title, last
   prompt, Claude's away summary and pr-link entries.
+  - v35, for the Stuck stage ([ui.md](ui.md)): the main conversation's tool call still waiting for its result
+    (`pendingTool`: a `tool_use` with no `tool_result` for its id yet; a round of calls ends at the next message or
+    prompt after a result, so a call a crash left without a result isn't shown forever; subagents' calls left out),
+    and, for active sessions only, the newest mtime among `<project>/<sessionId>/subagents/*.jsonl`
+    (`subagentActivityAt`): while a subagent works, the main transcript stays quiet on its Agent call. Claude Code
+    writes no progress entries while a tool or hook runs (checked on 40 recent transcripts: tool_use, then the
+    PreToolUse `hook_success` attachment, then nothing until the result), so silence is the only signal: an active
+    session is stuck once its transcript, its subagents and its status have all been quiet for `config.stuckAfterMs`
+    (10 min, `MC_STUCK_AFTER_MS`), computed in `buildSnapshot` (`stuckSince`), which knows the time. A permission
+    prompt left unanswered for 10 min reads as stuck too, if Claude Code keeps the session busy meanwhile.
 - **PRs**: one GraphQL query through `gh api graphql`, using search for open PRs plus a per-branch lookup for
   merged/closed PRs. `gh pr list --author @me` returns HTTP 502 on jeancaisse. `gh` exits 1 whenever the response
   has `errors`, even next to usable data: partial data is kept (v6), so one failing branch lookup doesn't fail them all.
@@ -20,6 +30,8 @@ Where each piece of data comes from, how it is joined, and the known limits.
     connections the query already reads: the GraphQL cost stays at **6 points** (measured with `rateLimit { cost }`,
     12 worktree branches), the response grows from ~430 to ~520 kB, the call still takes 6.5–9 s. A thread's latest
     comment (`comments(last: 1)`) was tried and dropped: it took the cost to 118.
+  - v32, for review worktrees ([ui.md](ui.md)): each PR's `author { login }` and the query's `viewer { login }`
+    (`PrData.viewer`). Plain fields: ~0.4 kB more, same time.
 - **Review requests** (v10, Reviews tab): one search, `repo:<repo> is:pr is:open review-requested:@me`, every 2 min.
   It matches requests to me by name *and* to any team I am in (`user-review-requested:` would drop the team ones);
   `direct` says which, from a `User` request with the viewer's login among the first 100 requested reviewers
@@ -43,6 +55,11 @@ Where each piece of data comes from, how it is joined, and the known limits.
   `<!--- start of review_app -->` and `<!--- end of review_app -->` ("🔗 [Preview](https://pr187215.pennylane-staging.com)").
   GitHub has no field for it (no deployment on the PR, no check with that URL), so the PR detail query reads `body`
   and `reviewAppLinks` takes that block's https markdown links (`config.reviewAppBlock`). No block, no link.
+  - **Up to date?** (v31): the body keeps the link of an earlier deploy, so it says nothing about the commit.
+    `reviewAppStatus` reads the deploy job's check runs on the head commit, already in the PR detail's checks
+    (`config.reviewAppCheck`, `deploy_review_app`: its runs are named `deploy_review_app / Create Kubernetes Review
+    App`, `… / Update PR Body`…). A failure makes it `failed`, then a running job `deploying`, then a success
+    `current`; no run, or all skipped, `outdated` (nothing deployed this commit).
   - **Reviewers** (v21, in the same query, so on demand and every 30 s while the tab is open, not in the 90 s
     `prs` poll): `reviewRequests` (users, teams, bots, with a user's `name`), `latestReviews` (comments included,
     pending left out) and the last 50 `ReviewRequestedEvent`s of the timeline, merged by `mapReviewers` into
@@ -126,6 +143,22 @@ Where each piece of data comes from, how it is joined, and the known limits.
 ## Joins
 
 - Session cwd → deepest worktree containing it → branch → PR head branch.
+- **No PR on the default branch** (v33): a worktree on `repo.defaultBranch` (the main checkout on `master`) gets no
+  PR, open or closed. A PR whose head is named `master` comes from someone's fork, never from work there: the main
+  checkout matched a 2023 closed PR, read "Closed 1133d" and sat in Clean up.
+- **Review worktrees** (v32, `WorktreeRow.reviewing`, `buildSnapshot`): a worktree is a review, not my work, when a
+  review request's head is its branch, or when its branch's PR is someone else's (author ≠ viewer): open, or merged /
+  closed only while the worktree's HEAD is still that PR's last commit. The branch lookup goes by name, and an old PR
+  by someone else can share a new branch's name (the main checkout's `master` matches a 2023 closed PR), so a name alone
+  isn't enough for a closed PR; the main checkout is never one. By the author, a reviewed PR stays a review once GitHub
+  no longer asks me. Unknown while the PRs haven't loaded (no viewer): only the review request's head counts then.
+  **Never once I committed to it** (v34, `Worktree.mine`): a branch with a commit of mine not on the default
+  branch is my work, whoever opened the PR or asked for my review (building on a colleague's branch,
+  `aa-ecosystem-facts` on floriangomes-pl's PR). Mine = authored with the repo's `git config user.email`
+  (`git rev-list --count --fixed-strings --author=<email> origin/<default>..HEAD`, `commitsBy`: ~40 ms, local,
+  unpushed commits count), read with the worktree list (every 10 s), not the slow git pass: placed right from the
+  first snapshot instead of moving out of "Your reviews" a minute after launch. Considered: the PR's commit authors
+  from GitHub (more data in the PR query, and it misses what isn't pushed yet).
 - A Claude session belongs to a Mission Control terminal when its parent PID is the terminal's shell
   ([terminals.md](terminals.md)).
 - Worktrees are matched by git's paths: `wt` can report the same directory through a symlink (`/private/var/…` vs

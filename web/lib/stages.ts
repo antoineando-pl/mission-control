@@ -1,6 +1,6 @@
 import { CHANGE_TONES, changeLabel, hasFailedCi, isReady, STAGES, type Change, type ChangeKind, type ChangeTone, type Stage } from '../../shared/attention.ts'
 import { DEV_STATUSES, type DevStatus } from '../../shared/devStatus.ts'
-import type { Session, WorktreeRow } from '../../shared/types.ts'
+import type { PendingTool, Session, WorktreeRow } from '../../shared/types.ts'
 import { ago, capitalize } from './format.ts'
 
 // How the sidebar and the overview show a worktree's stage and what changed: grouping, the
@@ -49,6 +49,15 @@ export const activityOf = (row: WorktreeRow) =>
     time(row.pr?.updatedAt),
     time(row.closedPr?.closedAt),
   )
+
+/**
+ * The sidebar's "Your work" (v33): the main checkout pinned above the groups, the rest grouped. The main checkout is
+ * where you work on the default branch, not a piece of work on its way to main: no dev status, no stage group, not
+ * counted as a worktree. The overview still lists it by stage (Claude finishing there is your turn).
+ */
+export function splitMain(rows: WorktreeRow[]): { main: WorktreeRow | null; rest: WorktreeRow[] } {
+  return { main: rows.find((r) => r.worktree.isMain) ?? null, rest: rows.filter((r) => !r.worktree.isMain) }
+}
 
 const mainFirst = (a: WorktreeRow, b: WorktreeRow) => Number(b.worktree.isMain) - Number(a.worktree.isMain)
 const byName = (a: WorktreeRow, b: WorktreeRow) => mainFirst(a, b) || a.worktree.name.localeCompare(b.worktree.name)
@@ -141,20 +150,30 @@ const recency = (s: Session) => Math.max(s.statusUpdatedAt, s.lastActivityAt ?? 
 /** Sessions in the order the overview lists them: the latest first */
 export const sessionsByRecency = (sessions: Session[]) => [...sessions].sort((a, b) => recency(b) - recency(a))
 
+/** A tool call in words: "Bash: npm test", "Agent" */
+export const toolLabel = (t: PendingTool) => `${t.name}${t.detail ? `: ${t.detail}` : ''}`
+
+/** "Stuck on Bash: npm test", or "Stuck" when no tool call is open (a Stop hook, a reply that doesn't come) */
+export const stuckOn = (s: Session) => (s.pendingTool ? `Stuck on ${toolLabel(s.pendingTool)}` : 'Stuck')
+
 /**
  * Where the worktree stands when nothing changed, in the sidebar's short form:
+ * - stuck (v35): what the quiet session is on ("#186012 · Stuck on Bash: npm test"), aged from its last sign of life;
  * - working: what Claude is on ("#186012 draft · Reproducing the flaky spec");
  * - clean up: "Merged" / "Closed", aged from then;
  * - with an open PR: its number and what holds it ("CI failed", "Conflicts", "Changes requested", "2 threads"), else
  *   "Ready to merge", "Approved" or "Needs approval";
  * - without a PR: the latest session's title (or "Idle"; "No session"), "No PR" (once PRs were loaded: before, a
- *   missing PR says nothing); the main checkout says so.
+ *   missing PR says nothing); the main checkout (pinned, v33) leads with its branch instead, and never says "No PR".
  */
 export function steadyLine(row: WorktreeRow, stage: Stage, prsLoaded = true): ShortLine {
   const { pr, closedPr, worktree } = row
   const session = latestSession(row.sessions)
   const active = row.sessions.find((s) => s.status !== 'idle')
   const prTag = pr ? `#${pr.number}${pr.isDraft ? ' draft' : ''}` : null
+  const stuck = row.sessions.find((s) => s.stuckSince != null)
+  if (stage === 'stuck' && stuck)
+    return { text: [prTag, stuckOn(stuck)].filter(Boolean).join(' · '), tone: 'warn', at: stuck.stuckSince ?? undefined }
   if (stage === 'working' && active)
     return { text: [prTag, active.title ?? capitalize(active.status)].filter(Boolean).join(' · '), tone: 'neutral', at: active.statusUpdatedAt }
   if (!pr && closedPr)
@@ -175,9 +194,9 @@ export function steadyLine(row: WorktreeRow, stage: Stage, prsLoaded = true): Sh
     return { text: `${prTag} · ${pr.reviewDecision === 'APPROVED' ? 'Approved' : 'Needs approval'}`, tone: 'neutral', at }
   }
   const parts = [
-    worktree.isMain ? 'Main checkout' : null,
+    worktree.isMain ? (worktree.branch ?? 'Detached') : null,
     session ? (session.title ?? capitalize(session.status)) : 'No session',
-    prsLoaded ? 'No PR' : null,
+    prsLoaded && !worktree.isMain ? 'No PR' : null,
   ]
   return { text: parts.filter(Boolean).join(' · '), tone: 'neutral', at: session?.statusUpdatedAt }
 }

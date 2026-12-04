@@ -14,6 +14,7 @@ import {
   parseSortMode,
   pinnedStage,
   shortChange,
+  splitMain,
   steadyLine,
 } from '../web/lib/stages.ts'
 import { pr, row, session, worktree } from './fixtures.ts'
@@ -75,6 +76,14 @@ describe('groups', () => {
     ])
   })
 
+  it('the sidebar pins the main checkout above the groups and groups the rest', () => {
+    const main = row({ worktree: worktree({ path: '/r/main', name: 'main', isMain: true }) })
+    const { main: pinned, rest } = splitMain([named('a'), main, named('b')])
+    expect(pinned).toBe(main)
+    expect(names(rest)).toEqual(['a', 'b'])
+    expect(splitMain([named('a')]).main).toBeNull()
+  })
+
   it('a pinned row stays in the group it was in, whatever its stage is now', () => {
     const finished = named('f', { sessions: [session({ statusUpdatedAt: 200 })] })
     const before = { ...recordFirstSight(emptySeen, [finished], 0), sessions: { s1: 100 } }
@@ -114,6 +123,12 @@ describe('state line', () => {
 })
 
 describe('steady line', () => {
+  it('stuck (v35): the tool call it is on, aged from its last sign of life', () => {
+    const tool = { name: 'Bash', detail: 'npm test', at: 3 }
+    const r = row({ pr: pr({ number: 7 }), sessions: [session({ status: 'busy', stuckSince: 3, pendingTool: tool })] })
+    expect(steadyLine(r, 'stuck')).toEqual({ text: '#7 · Stuck on Bash: npm test', tone: 'warn', at: 3 })
+    expect(steadyLine(row({ sessions: [session({ status: 'busy', stuckSince: 3 })] }), 'stuck').text).toBe('Stuck')
+  })
   it('working: what Claude is on, after the PR', () => {
     const r = row({ pr: pr({ number: 7, isDraft: true }), sessions: [session({ status: 'busy', title: 'Reproducing the flaky spec', statusUpdatedAt: 9 })] })
     expect(steadyLine(r, 'working')).toEqual({ text: '#7 draft · Reproducing the flaky spec', tone: 'neutral', at: 9 })
@@ -134,9 +149,10 @@ describe('steady line', () => {
       at: Date.parse('2026-11-25T10:00:00Z'),
     })
   })
-  it('without a PR: the latest session, and the main checkout says so', () => {
-    const main = row({ worktree: worktree({ isMain: true }) })
-    expect(steadyLine(main, 'waiting').text).toBe('Main checkout · No session · No PR')
+  it('without a PR: the latest session; the main checkout leads with its branch and never says "No PR"', () => {
+    const main = row({ worktree: worktree({ isMain: true, branch: 'master' }) })
+    expect(steadyLine(main, 'waiting').text).toBe('master · No session')
+    expect(steadyLine(row({ worktree: worktree({ isMain: true, branch: null }) }), 'waiting').text).toBe('Detached · No session')
     expect(steadyLine(row({ sessions: [session({ title: null })] }), 'waiting').text).toBe('Idle · No PR')
     expect(steadyLine(row({ sessions: [session()] }), 'waiting', false).text).toBe('Feature work')
   })

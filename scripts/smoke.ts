@@ -5,7 +5,7 @@
 //   3. start `claude` in a scratch folder and check its UI renders (no prompt is sent)
 //   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
 //       all issues" is clicked; a conflicting PR does fetch origin to list its files); Esc goes back to the overview
-//   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout then the oldest first,
+//   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout pinned above them, then the oldest first,
 //       they fold), then its Claude status groups (stages: Waiting and Clean up fold); the overview's groups and items
 //   3c. open "All reviews" and check every card has "Open" and "Claude review" (the latter not clicked: it would
 //       review a real PR); open the first PR's review view: Overview, Files (its diff, computed after a fetch of
@@ -16,6 +16,9 @@
 //   3l. a synthetic Claude review transcript (temp MC_REVIEW_CLAUDE_DIR) for a PR to review: its avatar's spark, the
 //       overview's "Claude review ready · 2 findings" and "Read findings", which opens Submit review with them loaded
 //       ("Add to my review" and the submit buttons are not clicked); the Claude tab says "Findings ready"
+//   3m. a worktree on someone else's PR (v32), if there is one: not under "Your work", its entry under "Your reviews"
+//       opens it, "Reviewing" eyebrow, its "Review #N" tab is the review (Overview | Changes | Submit review; the
+//       submit buttons are only checked)
 //   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check claude opens in it
 //   4b. save artifacts in it: the Files tab groups them by folder, a click opens the lightbox, ←/→ and Esc work
 //   4c. seed an older look at it: reopened, the "Since …" strip says the files saved since, Files says "3 new", its
@@ -34,7 +37,7 @@ import { _electron as electron, type ElectronApplication, type Page } from 'play
 import { PtydClient } from '../ptyd/client.ts'
 import { processesIn } from '../server/actions/removeWorktree.ts'
 import { DEV_STATUS_LABELS, DEV_STATUSES, devStatusOf } from '../shared/devStatus.ts'
-import { groupByDevStatus } from '../web/lib/stages.ts'
+import { groupByDevStatus, splitMain } from '../web/lib/stages.ts'
 import { socketPath } from '../ptyd/paths.ts'
 
 const shots = process.argv[2] ?? '/tmp'
@@ -136,8 +139,8 @@ try {
   if (await page.getByRole('group', { name: 'View' }).count()) throw new Error('the worktrees | reviews toggle is back')
   await page.screenshot({ path: join(shots, 'mc-1-overview.png') })
   // v21: at most 6 reviews in the sidebar, then "+N more to do"
-  await page.locator('.sidebar .side-reviews > li').first().waitFor({ timeout: 30_000 }).catch(() => undefined)
-  const sideReviews = await page.locator('.sidebar .side-reviews > li').count()
+  await page.locator('.sidebar .side-reviews:not(.side-review-worktrees) > li').first().waitFor({ timeout: 30_000 }).catch(() => undefined)
+  const sideReviews = await page.locator('.sidebar .side-reviews:not(.side-review-worktrees) > li').count()
   if (sideReviews > 6) throw new Error(`${sideReviews} reviews in the sidebar, at most 6`)
   step(`${sideReviews} review(s) in the sidebar${(await page.locator('.sidebar .side-more').count()) ? `, then "${await page.locator('.sidebar .side-more').innerText()}"` : ''}`)
 
@@ -164,6 +167,13 @@ try {
   await page.keyboard.type('echo mc-smoke-$((6*7))')
   await page.keyboard.press('Enter')
   await waitForText(page, 'mc-smoke-42')
+  // Shift+Enter is a line break for Claude Code: ESC CR reaches the pty, not a bare CR (the tty turns CR into NL,
+  // ending `read` with just the ESC)
+  await page.keyboard.type(`read -r k; echo "shift-enter-$(printf %s "$k" | od -An -tx1 | tr -d ' ')"`)
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Shift+Enter')
+  await waitForText(page, 'shift-enter-1b')
   // Block mosaics (sextants) must be drawn by the renderer, not taken from the font (which lacks them)
   await page.keyboard.type(`node ${join(import.meta.dirname, 'fixtures/sextants.mjs')}`)
   await page.keyboard.press('Enter')
@@ -197,7 +207,9 @@ try {
   for (let i = 0; i < 60 && !withPr; i++) {
     withPr = await page.evaluate(async () => {
       const snap = await window.mc!.snapshot()
-      return snap.rows.find((r) => r.pr && r.pr.unresolvedThreads > 0)?.worktree.name ?? snap.rows.find((r) => r.pr)?.worktree.name ?? null
+      // Your own work: a review worktree's PR tab is the review (checked in its own step)
+      const mine = snap.rows.filter((r) => !r.reviewing)
+      return mine.find((r) => r.pr && r.pr.unresolvedThreads > 0)?.worktree.name ?? mine.find((r) => r.pr)?.worktree.name ?? null
     })
     if (!withPr) await page.waitForTimeout(1_000)
   }
@@ -211,6 +223,14 @@ try {
   await page.waitForSelector('.pr-summary', { timeout: 30_000 })
   // The heading is the title, then the number
   if (!/#\d+$/.test((await page.locator('.pr-header h2').innerText()).trim())) throw new Error('PR heading does not end with its number')
+  // v33: the age and refresh share one row (refresh used to centre on the whole two-line header, lower)
+  const middle = (selector: string) =>
+    page.locator(selector).first().evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return r.top + r.height / 2
+    })
+  const offBy = Math.abs((await middle('.pr-header-actions > .faint')) - (await middle('.pr-header-actions > .icon-button')))
+  if (offBy > 1.5) throw new Error(`the PR header's age and refresh are ${offBy}px apart vertically`)
   // Threads and checks are folded below the summary card
   await page.locator('.pr-fold > summary', { hasText: 'Checks' }).waitFor()
   const queueButton = page.getByRole('button', { name: /add to merge queue|remove from queue/i })
@@ -245,7 +265,7 @@ try {
   await page.waitForSelector('.overview .pane-heading', { timeout: 2_000 })
   await page.waitForFunction(() => document.activeElement?.classList.contains('pane-heading'), undefined, { timeout: 2_000 })
 
-  step('sidebar: Dev status by default, groups in DEV_STATUSES order, the main checkout then the oldest worktree first')
+  step('sidebar: Dev status by default, groups in DEV_STATUSES order, the main checkout pinned above them, then the oldest worktree first')
   const sortGroup = page.getByRole('group', { name: 'Sort' })
   if ((await sortGroup.locator('button.on').innerText()).trim() !== 'Dev') throw new Error('the sidebar does not default to Dev status')
   await showAllRows(page)
@@ -256,7 +276,9 @@ try {
   // The same groups and order as the rule computes from the snapshot (the UI polls every 3 s: retry a few times)
   for (let i = 0; ; i++) {
     const snap = await page.evaluate(() => window.mc!.snapshot())
-    const expected = groupByDevStatus(snap.rows, devStatusOf).flatMap((g) => g.rows.map((r) => r.worktree.name))
+    // v33: the main checkout pinned above the groups, then the groups without it
+    const { main, rest } = splitMain(snap.rows.filter((r) => !r.reviewing))
+    const expected = [...(main ? [main] : []), ...groupByDevStatus(rest, devStatusOf).flatMap((g) => g.rows)].map((r) => r.worktree.name)
     const shown = (await page.locator('.sidebar .side-row .side-name').allInnerTexts()).map((t) => t.replace(/\s+/g, ''))
     if (JSON.stringify(shown) === JSON.stringify(expected)) break
     if (i === 5) throw new Error(`dev status rows: ${JSON.stringify(shown)}, expected ${JSON.stringify(expected)}`)
@@ -264,6 +286,8 @@ try {
   }
   for (const r of await page.locator('.sidebar .side-row').all())
     if (!(await r.locator('.glyph[aria-label], .glyph [aria-label]').count())) throw new Error('a dev status entry has no stage glyph')
+  if ((await page.locator('.sidebar .side-pinned .side-row').count()) !== 1) throw new Error('the main checkout is not pinned above the groups')
+  if (await page.locator('.sidebar .side-rows .side-row .side-home').count()) throw new Error('the main checkout is also in a group')
   step(`dev status groups: ${devHeads.join(', ')}`)
   await page.screenshot({ path: join(shots, 'mc-3c-dev-status.png') })
   if ((await page.locator('.sidebar .group-toggle').count()) !== devHeads.length) throw new Error('a dev status group does not fold')
@@ -389,6 +413,38 @@ try {
     await allReviews.click()
     await page.waitForSelector('.review-card')
   } else step('no review request: the review view is not checked')
+
+  // v32: a worktree on someone else's PR is a review: under "Your reviews", never in "Your work"; its PR tab is the review
+  const reviewWorktree = await page.evaluate(async () => {
+    const snap = await window.mc!.snapshot()
+    const row = snap.rows.find((r) => r.reviewing && (r.pr ?? r.closedPr))
+    return row ? { name: row.worktree.name, path: row.worktree.path, number: (row.pr ?? row.closedPr)!.number } : null
+  })
+  if (reviewWorktree) {
+    step(`review worktree ${reviewWorktree.name}: under "Your reviews", its PR tab is the review (nothing posted)`)
+    const names = (await page.locator('.sidebar .side-row .side-name').allInnerTexts()).map((t) => t.replace(/\s+/g, ''))
+    if (names.includes(reviewWorktree.name)) throw new Error(`${reviewWorktree.name} is still under "Your work"`)
+    // Its review's entry when GitHub still asks you, else its own entry after the reviews
+    const entry = page.locator(`.sidebar .side-reviews button[title*="#${reviewWorktree.number} "]`).first()
+    await entry.click()
+    await page.waitForSelector('.terminal-panel .eyebrow.eb-review:has-text("Reviewing")')
+    if ((await page.locator('.sidebar .side-reviews button.selected').count()) !== 1) throw new Error('its sidebar entry is not selected')
+    const prTab = page.locator('.terminal-panel .view-tabs button', { hasText: /^Review #\d+/ })
+    if (!(await prTab.count())) throw new Error('no "Review #N" tab')
+    await prTab.click()
+    await page.waitForSelector('.review-detail.review-embedded .review-tabs', { timeout: 60_000 })
+    const sub = (await page.locator('.review-embedded .review-tabs button').allInnerTexts()).map((t) => t.trim().split(/\s/)[0])
+    if (JSON.stringify(sub) !== JSON.stringify(['Overview', 'Changes', 'Submit'])) throw new Error(`review tabs: ${JSON.stringify(sub)}`)
+    if (await page.locator('.terminal-panel h1').count() !== 1) throw new Error('the review worktree panel has more than one h1')
+    await page.screenshot({ path: join(shots, 'mc-3m-review-worktree.png') })
+    await page.locator('.review-embedded .review-tabs button', { hasText: /^Changes/ }).click()
+    await page.waitForSelector('.diff-main, .diff-view .banner, .diff-view > p.faint', { timeout: 240_000 })
+    await page.screenshot({ path: join(shots, 'mc-3m-review-worktree-changes.png') })
+    await page.locator('.review-embedded .review-tabs button', { hasText: /^Submit review/ }).click()
+    for (const name of ['Comment', 'Approve', 'Request changes'])
+      if (!(await page.locator('.review-buttons button', { hasText: new RegExp(`^${name}$`) }).count())) throw new Error(`no ${name} button`)
+    await page.screenshot({ path: join(shots, 'mc-3m-review-worktree-submit.png') })
+  } else step('no worktree on someone else\'s PR: the review worktree is not checked')
   await toOverview(page)
   await showAllRows(page)
 
@@ -469,7 +525,11 @@ try {
   step(`${count} new ("${sub}"): ${await page.locator('.overview .ov-item.unseen').count()} unseen item(s), ${await page.locator('.overview .change-line').count()} change line(s), ${await page.locator('.sidebar .unseen-dot').count()} dot(s) in the sidebar`)
   await page.locator('.overview .pane-scroll').evaluate((el) => el.scrollTo(0, 0))
   await page.screenshot({ path: join(shots, 'mc-7-unseen-overview.png') })
-  const yourTurn = page.locator('.overview .ov-group.sg-your-turn .ov-item')
+  // v33: the main checkout is pinned above the sidebar's groups, so it has no "Your turn" group to stay in
+  const mainName = await page.evaluate(async () => (await window.mc!.snapshot()).rows.find((r) => r.worktree.isMain)?.worktree.name ?? null)
+  const yourTurn = page
+    .locator('.overview .ov-group.sg-your-turn .ov-item')
+    .filter({ hasNot: page.locator('.ov-name', { hasText: new RegExp(`^${mainName ?? '\\0'}$`) }) })
   if (await yourTurn.count()) {
     const name = (await yourTurn.first().locator('.ov-name').innerText()).trim()
     await yourTurn.first().locator('.ov-name').click()

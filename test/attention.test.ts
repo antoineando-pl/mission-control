@@ -339,7 +339,12 @@ describe('stageOf', () => {
   const stage = (over: Partial<WorktreeRow>) => stageOf(row(over), seen)
   const failing = pr({ ci: 'FAILURE' })
 
-  it('your turn: a session finished since seen, first', () => {
+  it('stuck (v35): a session quiet for 10 min while active, first', () => {
+    const stuck = session({ sessionId: 's2', status: 'busy', stuckSince: 50 })
+    expect(stage({ sessions: [session({ statusUpdatedAt: 200 }), stuck], pr: failing })).toBe('stuck')
+    expect(stage({ sessions: [session({ status: 'busy', statusUpdatedAt: 200 })] })).toBe('working')
+  })
+  it('your turn: a session finished since seen', () => {
     expect(stage({ sessions: [session({ statusUpdatedAt: 200 })], pr: failing })).toBe('your-turn')
   })
   it('working: a session is active', () => {

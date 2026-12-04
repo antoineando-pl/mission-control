@@ -17,9 +17,10 @@ import { Icon } from './Icon.tsx'
 // The shape carries the meaning, colour only backs it up.
 
 /**
- * The stage glyph: your turn = ring with a dot, working = a turning arc (static under reduced motion), changed =
- * amber "!", ready = green check, waiting = dashed ring, clean up = grey merge icon. Named for its stage (an
- * image with a tooltip): under Dev status (v24) nothing else says it.
+ * The stage glyph: stuck = amber "!" (v35: the one glyph that asks you to step in), your turn = ring with a dot,
+ * working = a turning arc (static under reduced motion), changed = amber ring (v35: quiet, the row's line already
+ * says CI failed or N threads), ready = green check, waiting = dashed ring, clean up = grey merge icon. Named for its
+ * stage (an image with a tooltip): under Dev status (v24) nothing else says it.
  */
 export function StageGlyph({ stage }: { stage: Stage }) {
   const label = STAGE_LABELS[stage]
@@ -44,13 +45,14 @@ export function StageGlyph({ stage }: { stage: Stage }) {
             <path className="arc" d="M8 1.75a6.25 6.25 0 0 1 6.25 6.25" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </>
         )}
-        {stage === 'changed' && (
+        {stage === 'stuck' && (
           <>
             <circle cx="8" cy="8" r="7" fill="currentColor" />
             <path className="on-solid" d="M8 4.6v4" strokeWidth="1.6" strokeLinecap="round" />
             <circle className="on-solid-fill" cx="8" cy="11.2" r="0.95" />
           </>
         )}
+        {stage === 'changed' && <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" />}
         {stage === 'ready' && (
           <>
             <circle cx="8" cy="8" r="7" fill="currentColor" />

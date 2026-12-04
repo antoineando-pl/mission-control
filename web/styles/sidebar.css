@@ -262,6 +262,13 @@ button.side-more {
   margin: 0 var(--sp-2);
   padding: 0 0 0 var(--sp-2);
 }
+/* The main checkout (v33): pinned above the groups, out of the scroll, a hairline between it and them */
+.side-list.side-pinned {
+  flex-shrink: 0;
+  margin: 0 var(--sp-2);
+  padding: 2px 0 var(--sp-1);
+  border-bottom: 1px solid var(--border);
+}
 .side-rows {
   flex: 1;
   min-height: 0;
@@ -439,8 +446,9 @@ button.sync > .ic {
   gap: 6px;
   height: 18px;
 }
-/* Has Mission Control terminals */
-.side-term {
+/* Has Mission Control terminals; the main checkout's house (v33) */
+.side-term,
+.side-home {
   color: var(--text-3);
   font-size: var(--fs-xs);
 }

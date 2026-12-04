@@ -94,6 +94,7 @@
   transform-origin: 8px 8px;
   animation: spin var(--spin-live) linear infinite;
 }
+.g-stuck,
 .g-changed {
   color: var(--amber-solid);
 }
@@ -203,6 +204,16 @@
 }
 .state-idle {
   color: var(--text-3);
+}
+/* v35: a session quiet for 10 min while active, and what it is stuck on */
+.state-stuck,
+.session-stuck {
+  color: var(--amber);
+}
+.session-stuck {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .session-title {
   font-weight: var(--fw-medium);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSnapshot, linearFor, worktreeFor } from '../server/snapshot.ts'
+import { buildSnapshot, linearFor, stuckSince, worktreeFor } from '../server/snapshot.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { ReviewTranscript } from '../shared/review.ts'
 import type { ArtifactSummary, PullRequest, ReviewRequest, SourceStatus } from '../shared/types.ts'
@@ -20,19 +20,23 @@ const build = (over: {
   artifacts?: Map<string, ArtifactSummary>
   reviewRequests?: ReviewRequest[]
   claudeReviews?: Map<number, ReviewTranscript>
+  viewer?: string | null
+  /** Your commits on feat's branch (v34) */
+  mine?: number
 }) =>
   buildSnapshot({
     repo: { path: '/r/repo', github: 'o/repo', defaultBranch: 'main' },
     linear: { workspace: 'ws', pattern: /\b(fro)-(\d+)\b/i },
-    worktrees: [main, feat, nested],
+    worktrees: [main, { ...feat, mine: over.mine ?? 0 }, nested],
     gitStatus: new Map([['/r/repo.feat', { dirty: true, aheadOfBase: 1, behindBase: 2, unpushed: 0, checkedAt: 1 }]]),
     sessions: over.sessions ?? [],
-    prs: { open: over.open ?? [], byBranch: over.byBranch ?? new Map() },
+    prs: { viewer: over.viewer === undefined ? 'me' : over.viewer, open: over.open ?? [], byBranch: over.byBranch ?? new Map() },
     reviewRequests: over.reviewRequests ?? [],
     artifacts: over.artifacts ?? new Map(),
     claudeReviews: over.claudeReviews ?? new Map(),
     reviewsDir: '/tmp/mc/reviews',
     nudgeTemplate: 'Hi {first}',
+    stuckAfterMs: 600_000,
     terminals: over.terminals === undefined ? null : over.terminals,
     sources,
     now: 5,
@@ -101,6 +105,40 @@ describe('buildSnapshot', () => {
     expect(both.closedPr).toBeNull()
   })
 
+  it('gives a worktree on the default branch no PR: one headed "main" comes from a fork', () => {
+    const fork = pr({ number: 7, state: 'CLOSED', headRefName: 'main' })
+    const snap = build({ open: [{ ...fork, state: 'OPEN' }], byBranch: new Map([['main', fork]]) })
+    expect(snap.rows[0]!.worktree.isMain).toBe(true)
+    expect(snap.rows[0]!.pr).toBeNull()
+    expect(snap.rows[0]!.closedPr).toBeNull()
+  })
+
+  it("marks a worktree on someone else's PR as a review, not your work", () => {
+    const theirs = pr({ number: 7, author: 'alice' })
+    const reviewing = (snap: ReturnType<typeof build>) => snap.rows.map((r) => r.reviewing)
+    // By the PR's author, open or already merged
+    expect(reviewing(build({ byBranch: new Map([['me/fro-12-feat', theirs]]) }))).toEqual([false, true, false])
+    // Merged: only while the worktree is on its last commit (a new branch can reuse an old PR's name)
+    const merged = { ...theirs, state: 'MERGED' as const }
+    expect(reviewing(build({ byBranch: new Map([['me/fro-12-feat', { ...merged, headRefOid: feat.head }]]) }))).toEqual([false, true, false])
+    expect(reviewing(build({ byBranch: new Map([['me/fro-12-feat', { ...merged, headRefOid: 'other' }]]) }))).toEqual([false, false, false])
+    // Your own PR, or your login not known yet
+    expect(reviewing(build({ open: [pr()] }))).toEqual([false, false, false])
+    expect(reviewing(build({ byBranch: new Map([['me/fro-12-feat', theirs]]), viewer: null }))).toEqual([false, false, false])
+    // By a review request's head, before the PRs are loaded; never the main checkout
+    expect(reviewing(build({ reviewRequests: [review({ headRefName: 'me/fro-12-feat' })] }))).toEqual([false, true, false])
+    expect(reviewing(build({ reviewRequests: [review({ headRefName: 'main' })] }))).toEqual([false, false, false])
+  })
+
+  it('keeps a worktree on someone else\'s PR in your work once you committed to it', () => {
+    const theirs = pr({ number: 7, author: 'alice' })
+    const reviewing = (snap: ReturnType<typeof build>) => snap.rows.map((r) => r.reviewing)
+    expect(reviewing(build({ byBranch: new Map([['me/fro-12-feat', theirs]]), mine: 3 }))).toEqual([false, false, false])
+    // Asked to review it too: still yours
+    expect(reviewing(build({ reviewRequests: [review({ headRefName: 'me/fro-12-feat' })], mine: 1 }))).toEqual([false, false, false])
+    expect(reviewing(build({ byBranch: new Map([['me/fro-12-feat', theirs]]), mine: 0 }))).toEqual([false, true, false])
+  })
+
   it('lists open PRs without a worktree as orphans', () => {
     const snap = build({ open: [pr(), pr({ number: 7, headRefName: 'me/elsewhere' })] })
     expect(snap.orphanPrs.map((p) => p.number)).toEqual([7])
@@ -130,5 +168,31 @@ describe('sessionsElsewhere', () => {
     const here = session({ sessionId: 'b', terminalId: 't1' })
     const cdHere = session({ sessionId: 'c', terminalId: 't9' }) // terminal opened elsewhere, then `cd` here
     expect(sessionsElsewhere([outside, here, cdHere], [term('t1')]).map((s) => s.sessionId)).toEqual(['a', 'c'])
+  })
+})
+
+describe('stuckSince (v35)', () => {
+  const MIN = 60_000
+  const after = 10 * MIN
+  const busy = (over: Parameters<typeof session>[0] = {}) =>
+    session({ status: 'busy', statusUpdatedAt: 0, lastActivityAt: 0, subagentActivityAt: null, ...over })
+
+  it('an active session that wrote nothing for 10 min, since its last sign of life', () => {
+    expect(stuckSince(busy({ lastActivityAt: 5 * MIN }), 15 * MIN, after)).toBe(5 * MIN)
+    expect(stuckSince(busy({ lastActivityAt: 5 * MIN }), 14 * MIN, after)).toBeNull()
+  })
+  it('long work writes all along: never stuck, however long', () => {
+    expect(stuckSince(busy({ lastActivityAt: 119 * MIN }), 120 * MIN, after)).toBeNull()
+  })
+  it('a working subagent, or a status change, is a sign of life', () => {
+    expect(stuckSince(busy({ subagentActivityAt: 12 * MIN }), 15 * MIN, after)).toBeNull()
+    expect(stuckSince(busy({ statusUpdatedAt: 12 * MIN, lastActivityAt: null }), 15 * MIN, after)).toBeNull()
+  })
+  it('an idle session is never stuck', () => {
+    expect(stuckSince(busy({ status: 'idle' }), 60 * MIN, after)).toBeNull()
+  })
+  it('is set on the sessions of the snapshot', () => {
+    const s = build({ sessions: [busy({ statusUpdatedAt: 1, lastActivityAt: 1 })] })
+    expect(s.rows.find((r) => r.worktree.path === '/r/repo.feat')!.sessions[0]!.stuckSince).toBeNull() // now = 5
   })
 })

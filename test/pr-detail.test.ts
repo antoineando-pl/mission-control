@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { checkStatus, mapPrDetail, requiredApprovals, sortChecks, reviewAppLinks } from '../server/collectors/prDetail.ts'
+import { checkStatus, mapPrDetail, requiredApprovals, sortChecks, reviewAppLinks, reviewAppStatus } from '../server/collectors/prDetail.ts'
 import { queueBlockers } from '../shared/merge.ts'
-import type { PrDetail } from '../shared/types.ts'
+import type { CheckStatus, PrCheck, PrDetail } from '../shared/types.ts'
 
 // Synthetic GraphQL payload (no real data)
 const raw = (over: object = {}) => ({
@@ -273,5 +273,39 @@ describe('reviewAppLinks', () => {
     expect(reviewAppLinks(body, null)).toEqual([])
     expect(mapPrDetail(raw({ body }), [], [], 0).reviewApp).toEqual([])
     expect(mapPrDetail(raw({ body }), [], [], 0, 'review_app').reviewApp).toHaveLength(2)
+  })
+})
+
+// Whether the review app runs the head commit, from its deploy job's checks on that commit
+describe('reviewAppStatus', () => {
+  const check = (name: string, status: CheckStatus): PrCheck => ({ name, workflow: 'Review app', status, required: false, url: null })
+  const deployed = [
+    check('deploy_review_app / Setup Review App Deployment', 'success'),
+    check('deploy_review_app / Create Kubernetes Review App', 'success'),
+    check('deploy_review_app / Build Storybook', 'skipped'),
+    check('Remove Kubernetes Review App', 'skipped'),
+    check('tests', 'failure'),
+  ]
+
+  it('is current once a deploy job succeeded and none runs or failed (other checks ignored)', () => {
+    expect(reviewAppStatus(deployed, 'deploy_review_app')).toBe('current')
+  })
+  it('is deploying while one of its jobs runs', () => {
+    expect(reviewAppStatus([...deployed, check('deploy_review_app / Notify Engineer', 'pending')], 'deploy_review_app')).toBe('deploying')
+  })
+  it('is failed when one of its jobs failed, even with others still running', () => {
+    const checks = [check('deploy_review_app / Create Kubernetes Review App', 'failure'), check('deploy_review_app / Notify Engineer', 'pending')]
+    expect(reviewAppStatus(checks, 'deploy_review_app')).toBe('failed')
+  })
+  it('is outdated when nothing deployed this commit: no deploy job, or all skipped', () => {
+    expect(reviewAppStatus([check('tests', 'success')], 'deploy_review_app')).toBe('outdated')
+    expect(reviewAppStatus([check('deploy_review_app / Create Kubernetes Review App', 'skipped')], 'deploy_review_app')).toBe('outdated')
+    // A job whose name only starts the same isn't it
+    expect(reviewAppStatus([check('deploy_review_app_v2 / Create', 'success')], 'deploy_review_app')).toBe('outdated')
+  })
+  it('is null without a configured job', () => {
+    expect(reviewAppStatus(deployed, null)).toBeNull()
+    expect(mapPrDetail(raw(), [], [], 0).reviewAppStatus).toBeNull()
+    expect(mapPrDetail(raw(), [], [], 0, 'review_app', 'deploy_review_app').reviewAppStatus).toBe('outdated')
   })
 })

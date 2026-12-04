@@ -11,10 +11,12 @@ import {
   listedReviews,
   notListedLabel,
   overviewWork,
+  reviewWorktreeOf,
+  unlistedReviewWorktrees,
   sinceLabel,
   sinceTime,
 } from '../web/lib/overview.ts'
-import { review, row, worktree } from './fixtures.ts'
+import { pr, review, row, worktree } from './fixtures.ts'
 
 const NOW = Date.parse('2026-11-26T12:00:00Z')
 const H = 3_600_000
@@ -177,5 +179,23 @@ describe('avatars', () => {
     // Spread over several tints, not all the same
     expect(tints.size).toBeGreaterThan(3)
     expect(avatarTint(null)).toBe(0)
+  })
+})
+
+describe('review worktrees', () => {
+  const byNumber = row({ worktree: worktree({ path: '/r/a', branch: 'alice/x' }), pr: pr({ number: 1, author: 'alice' }), reviewing: true })
+  const byBranch = row({ worktree: worktree({ path: '/r/b', branch: 'bob/y' }), reviewing: true })
+  const mine = row({ worktree: worktree({ path: '/r/c', branch: 'me/z' }), pr: pr({ number: 3 }) })
+  const rows = [byNumber, byBranch, mine]
+
+  it("finds a review's worktree by its PR, else by branch, never your own work", () => {
+    expect(reviewWorktreeOf(rows, review({ number: 1, headRefName: 'other' }))).toBe(byNumber)
+    expect(reviewWorktreeOf(rows, review({ number: 2, headRefName: 'bob/y' }))).toBe(byBranch)
+    expect(reviewWorktreeOf(rows, review({ number: 3, headRefName: 'me/z' }))).toBeNull()
+  })
+
+  it('lists the review worktrees no shown review stands for', () => {
+    expect(unlistedReviewWorktrees(rows, [review({ number: 1, headRefName: 'alice/x' })])).toEqual([byBranch])
+    expect(unlistedReviewWorktrees(rows, [])).toEqual([byNumber, byBranch])
   })
 })

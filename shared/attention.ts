@@ -459,10 +459,11 @@ export const isReviewUnseen = (review: ReviewRequest, seen: SeenState) => review
 // ---- Stages ----
 
 /** Display order. `stageOf` decides in its own order (first match wins). */
-export const STAGES = ['your-turn', 'working', 'changed', 'ready', 'waiting', 'cleanup'] as const
+export const STAGES = ['stuck', 'your-turn', 'working', 'changed', 'ready', 'waiting', 'cleanup'] as const
 export type Stage = (typeof STAGES)[number]
 
 export const STAGE_LABELS: Record<Stage, string> = {
+  stuck: 'Stuck',
   'your-turn': 'Your turn',
   working: 'Working',
   changed: 'Changed',
@@ -473,6 +474,8 @@ export const STAGE_LABELS: Record<Stage, string> = {
 
 /**
  * Where a worktree is, first match wins:
+ * - stuck (v35): a session has been quiet for 10 min while active (`Session.stuckSince`): one command or hook that
+ *   doesn't end, for you to step in;
  * - your turn: a session finished since the user looked, or it is a new worktree never opened;
  * - working: a session is active (busy, or any status but idle);
  * - changed: the open PR needs action (failing CI, conflicts, changes requested, unresolved threads), seen or not,
@@ -482,6 +485,7 @@ export const STAGE_LABELS: Record<Stage, string> = {
  * - waiting: the rest (an open PR waiting on others, or idle without a PR).
  */
 export function stageOf(row: WorktreeRow, seen: SeenState): Stage {
+  if (row.sessions.some((s) => s.stuckSince != null)) return 'stuck'
   if (finishedSessions(row, seen).length || isNewWorktree(row, seen)) return 'your-turn'
   if (row.sessions.some((s) => s.status !== 'idle')) return 'working'
   if (row.pr && needsAction(row.pr)) return 'changed'

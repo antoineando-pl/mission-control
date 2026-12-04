@@ -82,7 +82,7 @@ export function claudeReviewText(pr: Pick<ReviewRequest, 'claudeReview' | 'headR
 // ---- Work ----
 
 /** Stage groups the overview always lists: they need you. The others only for their rows with something new */
-export const LISTED_STAGES: readonly Stage[] = ['your-turn', 'changed', 'ready']
+export const LISTED_STAGES: readonly Stage[] = ['stuck', 'your-turn', 'changed', 'ready']
 
 export interface NotListed {
   stage: Stage
@@ -90,7 +90,7 @@ export interface NotListed {
 }
 
 /**
- * The overview's work: Your turn, Changed and Ready to merge in full, then the rows of the other groups (Working,
+ * The overview's work: Stuck, Your turn, Changed and Ready to merge in full, then the rows of the other groups (Working,
  * Waiting, Clean up) that have something new; the rest is counted in "Not listed".
  */
 export function overviewWork(groups: StageGroup[], unseen: (row: WorktreeRow) => boolean): { groups: StageGroup[]; notListed: NotListed[] } {
@@ -139,4 +139,25 @@ export function sinceLabel(at: number, now: number): string {
   if (at >= midnight) return hm
   if (at >= midnight - 6 * 86_400_000) return `${DAYS[d.getDay()]} ${hm}`
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`
+}
+
+// ---- Review worktrees (v32) ----
+
+/** The review worktree (`reviewing`) checked out on this PR: by its PR's number, else by branch */
+export function reviewWorktreeOf(rows: WorktreeRow[], pr: Pick<ReviewRequest, 'number' | 'headRefName'>): WorktreeRow | null {
+  const reviews = rows.filter((r) => r.reviewing)
+  return (
+    reviews.find((r) => (r.pr ?? r.closedPr)?.number === pr.number) ??
+    reviews.find((r) => r.worktree.branch === pr.headRefName) ??
+    null
+  )
+}
+
+/**
+ * The review worktrees none of `listed` (the reviews the sidebar shows) stands for: their PR no longer asks you (you
+ * reviewed it), or its review isn't among the first ones shown. Listed after the reviews, so each stays reachable.
+ */
+export function unlistedReviewWorktrees(rows: WorktreeRow[], listed: Pick<ReviewRequest, 'number' | 'headRefName'>[]): WorktreeRow[] {
+  const taken = new Set(listed.map((pr) => reviewWorktreeOf(rows, pr)?.worktree.path))
+  return rows.filter((r) => r.reviewing && !taken.has(r.worktree.path))
 }

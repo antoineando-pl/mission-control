@@ -66,7 +66,30 @@ export async function worktreeCreatedAt(path: string): Promise<number | null> {
   }
 }
 
-export async function listWorktrees(config: Config): Promise<Worktree[]> {
+/** Your git identity in the repo (`user.email`), whose commits make a worktree yours (v34); null when unset */
+export async function gitUserEmail(repoPath: string): Promise<string | null> {
+  try {
+    return (await run('git', ['-C', repoPath, 'config', 'user.email'])).trim() || null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Commits on HEAD not on `origin/<base>` authored by `email` (v34). `--fixed-strings`: the email is matched as text
+ * (its dots aren't wildcards), between `<>` so another address ending the same way doesn't match. 0 on failure.
+ */
+export async function commitsBy(path: string, base: string, email: string | null): Promise<number> {
+  if (!email) return 0
+  try {
+    const out = await run('git', ['-C', path, 'rev-list', '--count', '--fixed-strings', `--author=<${email}>`, `origin/${base}..HEAD`])
+    return Number(out.trim()) || 0
+  } catch {
+    return 0
+  }
+}
+
+export async function listWorktrees(config: Config, base: string, email: string | null): Promise<Worktree[]> {
   const raw = parseWorktreeList(await run('git', ['-C', config.repoPath, 'worktree', 'list', '--porcelain']))
   const mainPath = raw[0]?.path ?? config.repoPath
   return Promise.all(
@@ -79,6 +102,7 @@ export async function listWorktrees(config: Config): Promise<Worktree[]> {
         head: w.head,
         isMain: i === 0,
         createdAt: await worktreeCreatedAt(w.path),
+        mine: await commitsBy(w.path, base, email),
         git: null,
       })),
   )

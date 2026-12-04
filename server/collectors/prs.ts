@@ -9,6 +9,7 @@ import { FAILED, isBotAuthor, requestedReviewerNames, type ReviewAuthor } from '
 
 const PR_FIELDS = `
   number title url headRefName headRefOid isDraft state createdAt closedAt updatedAt
+  author { login }
   reviewDecision mergeStateStatus mergeQueueEntry { state }
   reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } ... on Team { name } ... on Bot { login } } } }
   latestOpinionatedReviews(first: 20) { nodes { state submittedAt author { __typename login } } }
@@ -32,6 +33,7 @@ export function buildQuery(githubRepo: string, branches: string[]): string {
     )
     .join('\n')
   return `query {
+  viewer { login }
   open: search(query: ${JSON.stringify(`repo:${githubRepo} is:pr is:open author:@me`)}, type: ISSUE, first: 100) {
     nodes { ... on PullRequest { ${PR_FIELDS} } }
   }
@@ -75,6 +77,7 @@ export function mapPullRequest(n: any, botReviewers: string[]): PullRequest {
     number: n.number,
     title: n.title,
     url: n.url,
+    author: n.author?.login ?? null,
     headRefName: n.headRefName,
     headRefOid: n.headRefOid ?? '',
     headCommittedAt: commit?.committedDate ?? null,
@@ -106,6 +109,8 @@ export function mapPullRequest(n: any, botReviewers: string[]): PullRequest {
 }
 
 export interface PrData {
+  /** Your GitHub login; null until known */
+  viewer: string | null
   open: PullRequest[]
   /** Latest PR (any state) per worktree branch */
   byBranch: Map<string, PullRequest>
@@ -118,7 +123,7 @@ export function mapResponse(data: any, branches: string[], botReviewers: string[
     const node = data.repo?.[`b${i}`]?.nodes?.[0]
     if (node) byBranch.set(b, mapPullRequest(node, botReviewers))
   })
-  return { open: open.map((n: unknown) => mapPullRequest(n, botReviewers)), byBranch }
+  return { viewer: data.viewer?.login ?? null, open: open.map((n: unknown) => mapPullRequest(n, botReviewers)), byBranch }
 }
 
 /** Whether `out` is a GraphQL response carrying data (possibly with errors next to it). */

@@ -1,4 +1,4 @@
-import type { CheckStatus, PrCheck, PrComment, PrDetail, PrReviewer, YourReview } from '../../shared/types.ts'
+import type { CheckStatus, PrCheck, PrComment, PrDetail, PrReviewer, ReviewAppStatus, YourReview } from '../../shared/types.ts'
 import type { Config } from '../config.ts'
 import { FAILED, isBotAuthor, requestedReviewerNames } from './github.ts'
 import { ghGraphql } from './prs.ts'
@@ -178,6 +178,19 @@ export function reviewAppLinks(body: string | null | undefined, block: string | 
   return links
 }
 
+/**
+ * Whether the review app runs the head commit, from the check runs of its deploy `job` on that commit (`job`, or
+ * `job / <step>` for the jobs of a reusable workflow): a failure wins, then a job still running; deployed once one
+ * succeeded. None, or all skipped: nothing deployed this commit, so the app shows an older one (if any).
+ */
+export function reviewAppStatus(checks: PrCheck[], job: string | null): ReviewAppStatus | null {
+  if (!job) return null
+  const deploy = checks.filter((c) => c.name === job || c.name.startsWith(`${job} / `))
+  if (deploy.some((c) => c.status === 'failure')) return 'failed'
+  if (deploy.some((c) => c.status === 'pending')) return 'deploying'
+  return deploy.some((c) => c.status === 'success') ? 'current' : 'outdated'
+}
+
 /** The approvals the base branch needs: the highest of its rulesets' pull request rules and its branch protection */
 export function requiredApprovals(baseRef: Raw): number | null {
   const counts = [
@@ -187,10 +200,21 @@ export function requiredApprovals(baseRef: Raw): number | null {
   return counts.length ? Math.max(...counts) : null
 }
 
-/** `reviewAppBlock`: `config.reviewAppBlock`, null to read no review app links */
-export function mapPrDetail(pr: Raw, extraChecks: Raw[], botReviewers: string[], now: number, reviewAppBlock: string | null = null): PrDetail {
+/**
+ * `reviewAppBlock`: `config.reviewAppBlock`, null to read no review app links; `reviewAppCheck`:
+ * `config.reviewAppCheck`, null for no review app status
+ */
+export function mapPrDetail(
+  pr: Raw,
+  extraChecks: Raw[],
+  botReviewers: string[],
+  now: number,
+  reviewAppBlock: string | null = null,
+  reviewAppCheck: string | null = null,
+): PrDetail {
   const rollup = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup
   const rawChecks = [...(rollup?.contexts?.nodes ?? []), ...extraChecks]
+  const checks = sortChecks(rawChecks.map(mapCheck))
   const entry = pr.mergeQueueEntry
   const pending = pr.pendingReviews?.nodes?.[0]
   return {
@@ -202,6 +226,7 @@ export function mapPrDetail(pr: Raw, extraChecks: Raw[], botReviewers: string[],
     isDraft: pr.isDraft,
     bodyHTML: pr.bodyHTML ?? '',
     reviewApp: reviewAppLinks(pr.body, reviewAppBlock),
+    reviewAppStatus: reviewAppStatus(checks, reviewAppCheck),
     author: pr.author?.login ?? 'ghost',
     createdAt: pr.createdAt,
     baseRefName: pr.baseRefName,
@@ -215,7 +240,7 @@ export function mapPrDetail(pr: Raw, extraChecks: Raw[], botReviewers: string[],
     mergeStateStatus: pr.mergeStateStatus ?? null,
     reviewDecision: pr.reviewDecision ?? null,
     ci: rollup?.state ?? null,
-    checks: sortChecks(rawChecks.map(mapCheck)),
+    checks,
     reviews: (pr.latestOpinionatedReviews?.nodes ?? []).map((r: Raw) => ({
       author: r.author?.login ?? 'ghost',
       state: r.state,
@@ -276,5 +301,5 @@ export async function fetchPrDetail(config: Config, number: number): Promise<PrD
     extra.push(...(contexts?.nodes ?? []))
     page = contexts?.pageInfo
   }
-  return mapPrDetail(pr, extra, config.botReviewers, Date.now(), config.reviewAppBlock)
+  return mapPrDetail(pr, extra, config.botReviewers, Date.now(), config.reviewAppBlock, config.reviewAppCheck)
 }

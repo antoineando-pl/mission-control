@@ -60,7 +60,8 @@ describe('buildQuery', () => {
 
 describe('mapResponse', () => {
   const data = {
-    open: { nodes: [node(), {}] }, // search can return non-PR nodes as {}
+    viewer: { login: 'me' },
+    open: { nodes: [node({ author: { login: 'me' } }), {}] }, // search can return non-PR nodes as {}
     repo: { b0: { nodes: [node({ number: 90, state: 'MERGED', headRefName: 'old' })] }, b1: { nodes: [] } },
   }
   const result = mapResponse(data, ['old', 'none'], ['pl-jeanclaude'])
@@ -68,6 +69,9 @@ describe('mapResponse', () => {
   it('maps open PRs, separating human and bot approvals', () => {
     expect(result.open).toHaveLength(1)
     const p = result.open[0]!
+    expect(result.viewer).toBe('me')
+    expect(p.author).toBe('me')
+    expect(result.byBranch.get('old')!.author).toBeNull() // deleted account
     expect(p.humanApprovals).toEqual(['bob'])
     expect(p.botApprovals).toEqual(['pl-jeanclaude', 'some-app'])
     expect(p.changesRequestedBy).toEqual(['carol'])

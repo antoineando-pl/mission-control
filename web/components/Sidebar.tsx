@@ -23,8 +23,10 @@ export const SIDEBAR_REVIEWS = 6
 
 /**
  * The persistent sidebar (v20): app name, New worktree, hide; "Since you last looked" (the overview) with the count
- * of items that have a dot; "Your reviews" (violet: the reviews to do, "All N ›" for the full list) and "Your work"
- * (v24: grouped by dev status, or by Claude status, i.e. the stage); the sync state at the bottom. Only the work list scrolls.
+ * of items that have a dot; "Your reviews" (violet: the reviews to do, "All N ›" for the full list, then the review
+ * worktrees no review shown stands for, v32) and "Your work" (the main checkout pinned first, v33, then
+ * v24's groups: by dev status, or by Claude status, i.e. the stage); the sync state at the bottom. Only the work
+ * groups scroll.
  */
 export function Sidebar({
   unseen,
@@ -36,6 +38,9 @@ export function Sidebar({
   allReviewsSelected,
   onAllReviews,
   renderReview,
+  reviewWorktrees,
+  renderReviewWorktree,
+  mainRow,
   groups,
   devGroups,
   sort,
@@ -61,6 +66,11 @@ export function Sidebar({
   allReviewsSelected: boolean
   onAllReviews: () => void
   renderReview: (item: ReviewItem) => ReactNode
+  /** Worktrees on someone else's PR that none of the reviews shown stands for */
+  reviewWorktrees: WorktreeRow[]
+  renderReviewWorktree: (row: WorktreeRow) => ReactNode
+  /** The main checkout, pinned above the groups (v33); not in `groups`, `devGroups` nor the count */
+  mainRow: WorktreeRow | null
   /** By Claude status (shown when `sort` is 'claude') */
   groups: StageGroup[]
   /** By dev status (shown when `sort` is 'dev') */
@@ -140,7 +150,8 @@ export function Sidebar({
               +{reviews.length - shownReviews.length} more to do
             </button>
           )}
-          {reviewsSource.updatedAt && reviews.length === 0 && <p className="side-empty">Nothing to review</p>}
+          {reviewWorktrees.length > 0 && <ul className="side-list side-reviews side-review-worktrees">{reviewWorktrees.map(renderReviewWorktree)}</ul>}
+          {reviewsSource.updatedAt && reviews.length === 0 && reviewWorktrees.length === 0 && <p className="side-empty">Nothing to review</p>}
         </section>
       </nav>
       <section className="side-territory terr-work" aria-labelledby="side-work">
@@ -155,7 +166,7 @@ export function Sidebar({
             {(
               [
                 ['dev', 'Dev', 'By dev status', 'Grouped by where the PR stands: WIP, QA, review, approved, queue, merged; oldest worktree first'],
-                ['claude', 'Claude', 'By Claude status', 'Grouped by stage: your turn, working, changed…; latest activity first'],
+                ['claude', 'Claude', 'By Claude status', 'Grouped by stage: stuck, your turn, working, changed…; latest activity first'],
               ] as const
             ).map(([v, text, name, title]) => (
               <button
@@ -172,6 +183,11 @@ export function Sidebar({
             ))}
           </div>
         </div>
+        {mainRow && (
+          <ul className="side-list side-pinned" aria-label="Main checkout">
+            {renderRow(mainRow, null)}
+          </ul>
+        )}
         <div className="side-rows">
           {sort === 'dev'
             ? devGroups.map(({ status, rows }) => (

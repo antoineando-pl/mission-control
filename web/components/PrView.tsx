@@ -68,7 +68,6 @@ export function PrView({
             <div className="muted">
               {pr.author} · {pr.headRefName} → {pr.baseRefName} · <span className="good-text">+{pr.additions}</span>{' '}
               <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} files · opened {ago(Date.parse(pr.createdAt))} ago
-              <ReviewAppLinks links={pr.reviewApp} />
               {pr.labels.map((l) => (
                 <span key={l.name} className="label" style={{ borderColor: `#${l.color}` }}>
                   {l.name}
@@ -77,17 +76,21 @@ export function PrView({
             </div>
           </div>
           <div className="spacer" />
-          <span className="faint" title={new Date(pr.fetchedAt).toLocaleString()}>
-            {loading ? 'Refreshing…' : `${ago(pr.fetchedAt)} ago`}
-          </span>
-          <RefreshButton
-            onClick={() => {
-              void load()
-              void conflicts.refresh()
-            }}
-            disabled={loading}
-            loading={loading}
-          />
+          {/* One row, centred on each other: the age, refresh and the review app's buttons differ in height */}
+          <div className="pr-header-actions">
+            <span className="faint" title={new Date(pr.fetchedAt).toLocaleString()}>
+              {loading ? 'Refreshing…' : `${ago(pr.fetchedAt)} ago`}
+            </span>
+            <RefreshButton
+              onClick={() => {
+                void load()
+                void conflicts.refresh()
+              }}
+              disabled={loading}
+              loading={loading}
+            />
+            <ReviewAppLinks links={pr.reviewApp} status={pr.reviewAppStatus} />
+          </div>
         </header>
         {error && (
           <Banner>

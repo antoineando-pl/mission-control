@@ -5,7 +5,7 @@ import { collectClaudeReviews } from '../server/collectors/claudeReviews.ts'
 import { collectPrs } from '../server/collectors/prs.ts'
 import { collectReviewRequests } from '../server/collectors/reviews.ts'
 import { collectSessions } from '../server/collectors/sessions.ts'
-import { collectGitStatus, defaultBranch, listWorktrees } from '../server/collectors/worktrees.ts'
+import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from '../server/collectors/worktrees.ts'
 import { config } from '../server/config.ts'
 
 const only = process.argv[2]
@@ -16,9 +16,9 @@ const timed = async <T>(label: string, fn: () => Promise<T>): Promise<T> => {
   return result
 }
 
-const worktrees = await timed('worktrees', () => listWorktrees(config))
+const [base, email] = await Promise.all([defaultBranch(config.repoPath), gitUserEmail(config.repoPath)])
+const worktrees = await timed('worktrees', () => listWorktrees(config, base, email))
 if (!only || only === 'worktrees') {
-  const base = await defaultBranch(config.repoPath)
   const status = await timed('git status', () => collectGitStatus(worktrees, base, config.gitStatusConcurrency))
   console.log(JSON.stringify(worktrees.map((w) => ({ ...w, git: status.get(w.path) ?? null })), null, 2))
 }

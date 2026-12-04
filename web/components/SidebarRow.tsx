@@ -1,3 +1,4 @@
+import { HouseSimpleIcon } from '@phosphor-icons/react/HouseSimple'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
 import { Fragment, type MouseEvent } from 'react'
 import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
@@ -21,7 +22,8 @@ export function WrappedName({ name }: { name: string }) {
  * A worktree in the sidebar's "Your work": stage glyph, name (2 lines at most, semibold with the unseen
  * dot while something is new), then the state line in short form (what changed, else where it stands) and its
  * age. A button: Tab reaches it, Enter / Space open it. Branch, path and every change are in the tooltip. A clean-up
- * entry with nothing new is one faint line ("Merged 2d").
+ * entry with nothing new is one faint line ("Merged 2d"). The main checkout (pinned above the groups, v33) has a
+ * house icon and leads its line with its branch.
  */
 export function SidebarRow({
   row,
@@ -49,10 +51,11 @@ export function SidebarRow({
   onContextMenu?: (e: MouseEvent) => void
 }) {
   const { worktree, terminals } = row
-  const line = changes ? shortChange(changes, row) : steadyLine(row, stage, prsLoaded)
-  const oneLine = stage === 'cleanup' && !changes
+  // Stuck (v35) leads over what changed: it is the one thing to step in for
+  const line = changes && stage !== 'stuck' ? shortChange(changes, row) : steadyLine(row, stage, prsLoaded)
+  const oneLine = stage === 'cleanup' && !changes && !worktree.isMain
   const title = [
-    worktree.name,
+    worktree.isMain ? `${worktree.name} (main checkout)` : worktree.name,
     worktree.branch ?? '(detached)',
     worktree.path,
     `${STAGE_LABELS[stage]}: ${line.text}`,
@@ -74,6 +77,11 @@ export function SidebarRow({
           <WrappedName name={worktree.name} />
         </span>
         <span className="side-meta">
+          {worktree.isMain && (
+            <span className="side-home" title="Main checkout">
+              <Icon of={HouseSimpleIcon} size="xs" label="Main checkout" />
+            </span>
+          )}
           {terminals.some((t) => !t.exited) && (
             <span className="side-term" title="Has Mission Control terminals">
               <Icon of={TerminalWindowIcon} size="xs" label="Has Mission Control terminals" />

@@ -46,6 +46,11 @@ The terminal daemon and everything about embedded terminals.
   Computing", so the UI uses xterm.js's WebGL renderer, which draws them itself like iTerm2. Only the 6.1 beta supports
   sextants, so it's pinned exactly. The daemon keeps the stable headless xterm, since it doesn't draw. With WebGL there
   is no DOM text: tests read the buffer through `mcText()`.
+- **Shift+Enter is a line break** (v36): xterm.js sends a bare `\r` for Shift, Ctrl and Cmd+Enter, so Claude Code
+  took them as Enter and sent the message. `TerminalView` sends ESC CR for them instead: what Option+Enter sends
+  already (`macOptionIsMeta`) and what Claude Code's `/terminal-setup` binds Shift+Enter to in terminals lacking it.
+  A shell's line editor reads it as Meta+Return. Done in the UI, not in ptyd. The smoke test checks that the pty
+  receives ESC.
 
 ## Verified
 

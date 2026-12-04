@@ -1,9 +1,9 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Session } from '../../shared/types.ts'
 import type { Config } from '../config.ts'
 import { run } from '../lib/exec.ts'
-import { readTranscript, transcriptPath } from './transcript.ts'
+import { projectDir, readTranscript, transcriptPath } from './transcript.ts'
 
 // Live sessions come from ~/.claude/sessions/<pid>.json, which Claude Code writes for every running
 // session and updates on each status change. A file can outlive its process (crash) and a PID can
@@ -62,6 +62,20 @@ export function isLive(file: SessionFile, procs: Map<number, ProcessInfo>): bool
   return !file.procStart || normalizeSpaces(file.procStart) === actual.start
 }
 
+/**
+ * Newest write to a session's subagent transcripts (`<project>/<sessionId>/subagents/*.jsonl`, Claude Code's layout),
+ * null without any: while a subagent works, the main transcript stays quiet on its Agent call
+ */
+export async function subagentActivity(claudeDir: string, cwd: string, sessionId: string): Promise<number | null> {
+  const dir = join(projectDir(claudeDir, cwd), sessionId, 'subagents')
+  const names = await readdir(dir).catch(() => [] as string[])
+  const times = await Promise.all(
+    names.filter((n) => n.endsWith('.jsonl')).map((n) => stat(join(dir, n)).then((s) => s.mtimeMs, () => 0)),
+  )
+  const newest = Math.max(0, ...times)
+  return newest || null
+}
+
 export async function collectSessions(config: Config): Promise<Session[]> {
   const dir = join(config.claudeDir, 'sessions')
   const names = (await readdir(dir)).filter((n) => /^\d+\.json$/.test(n))
@@ -75,6 +89,8 @@ export async function collectSessions(config: Config): Promise<Session[]> {
   return Promise.all(
     live.map(async (f): Promise<Session> => {
       const t = await readTranscript(transcriptPath(config.claudeDir, f.cwd, f.sessionId), config.transcriptTailBytes)
+      // Only an active session can be stuck: idle ones skip the readdir
+      const active = (f.status ?? 'unknown') !== 'idle'
       return {
         pid: f.pid,
         sessionId: f.sessionId,
@@ -88,6 +104,8 @@ export async function collectSessions(config: Config): Promise<Session[]> {
         ppid: procs.get(f.pid)?.ppid ?? null,
         terminalId: null, // linked to a terminal in buildSnapshot
         ...t,
+        subagentActivityAt: active ? await subagentActivity(config.claudeDir, f.cwd, f.sessionId) : null,
+        stuckSince: null, // set by buildSnapshot, which knows the time
       }
     }),
   )

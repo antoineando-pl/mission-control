@@ -116,8 +116,8 @@ labels, the overview's area titles, the panes' eyebrows).
   (below), at most ~~8~~ 6 (v21: leaves room for the work list on the laptop) then "+N more to do", each its author's avatar (Claude's state as a badge), the title on one
   line (number, author, size and every change in the tooltip), the violet unseen dot and its age; **Your work** ("N
   worktrees" and a compact ~~**Stage | A–Z**~~ **Dev | Claude** sort (v24, below), moved from v19's
-  header): ~~v19's stage groups~~ the dev status groups by default, v19's stage groups as Claude status (`SidebarRow`,
-  folded Waiting and Clean up, pins); then the **sync footer** (`SyncStatus`): "Synced 3s ago" (the latest refresh) or which
+  header): the **main checkout pinned first** (v33, below), then ~~v19's stage groups~~ the dev status groups by
+  default, v19's stage groups as Claude status (`SidebarRow`, folded Waiting and Clean up, pins); then the **sync footer** (`SyncStatus`): "Synced 3s ago" (the latest refresh) or which
   sources fail, in words, every source's age in the tooltip and, on click, in a list above it, and refresh. Errors
   still get their banner. Only the work list scrolls (at 1512×945 with 10 reviews to do and 12 worktrees, the rest
   stays put).
@@ -132,6 +132,26 @@ labels, the overview's area titles, the panes' eyebrows).
   runs), none otherwise. ~~The spark ("findings ready") is the badge's other variant, left for PR C2 to set.~~ (v21)
   The spark once Claude's findings are ready, from the snapshot's Claude review status (`claudeBadge`), in the
   sidebar, the overview, the review cards and the review view's header; the arc while it reviews.
+- **Review worktrees (v32)**: a worktree checked out on someone else's PR (`wt switch pr:N` from a review's menu, or
+  any other way; the rule is in [data-sources.md](data-sources.md), "Joins") was a "Your work" row whose PR tab was
+  your own PR's (merge queue, address all issues), with no way to approve. It is a review now (v34: unless you
+  committed to its branch, then it is your work again, PR tab and all):
+  - Never under "Your work" (sidebar groups, the overview's work, the counts and "N new"). Under **Your reviews**:
+    the review's entry gets a branch icon ("Checked out in a worktree", the worktree in the tooltip) and **opens the
+    worktree**; one entry per PR, so the selected one is never ambiguous (selected while its worktree is open). A
+    review worktree no shown review stands for (GitHub no longer asks you once you reviewed, or past the first 6) gets
+    its own entry after them (`SidebarReviewWorktreeRow`: avatar, PR title, branch icon; its menu deletes the
+    worktree). The overview's review cards open the worktree the same way; "Watch" and "Read findings" still open the
+    review view, where Claude's local review lives.
+  - The worktree panel stays (its Claude and Files tabs are the point of checking it out), dressed as a review: the
+    eyebrow "**Reviewing** · alice's PR" (violet, no stage), the author's avatar instead of the stage glyph, and the
+    PR tab named "**Review #N**", which is the review view (`ReviewDetail embedded`): its status, then **Overview |
+    Changes N | Submit review**. Embedded, it has no h1 (an h2: the panel's name is the page's heading), no eyebrow
+    and no GitHub button (the panel has them), no Claude review button or tab (the panel's Claude tab is the worktree's
+    Claude; two "Claude" tabs would read the same), and "Files N" says "Changes N" next to the panel's Files
+    (artifacts). Drafts are the same as the review view's (`draftKey(N)`), so a draft started in either shows in both.
+  - Considered: a "Worktree" tab in the review view (one view per PR). Antoine chose to keep the worktree panel,
+    which already holds the terminals and files.
 - **Pane headers with eyebrows**: the worktree panel says "**Your work** · FRO-1880 · Your turn" above its name (the
   stage repeats the sidebar group, so the open worktree is placed without looking left); a review says
   "**Reviewing** · nina-m's PR · asked of you 3d ago" (`requestedAt`; "asked of <team>" through a team).
@@ -152,7 +172,13 @@ labels, the overview's area titles, the panes' eyebrows).
     badge's rule, so one of two required approvals isn't; whatever CI, conflicts or open threads say), **Waiting for
     review** (any other open PR, changes requested included), **WIP** (no PR yet). Groups in that order: WIP, Waiting
     for QA, Waiting for review, Approved, In queue, Merged / closed; empty ones left out.
-  - Inside a group, the main checkout first, then the **oldest worktree first** (`Worktree.createdAt`, see
+  - **The main checkout (v33)** is not in a group: it is where you work on the default branch, not a piece of work
+    on its way to main, so it read as a WIP worktree with "No PR" forever. It sits alone above the groups, in both
+    groupings, out of the scroll (always in reach) with a hairline under it (`splitMain`, `web/lib/stages.ts`): its
+    stage glyph (Claude's state there still matters), its name, a house icon ("Main checkout"), then its branch and
+    its latest session ("master · Fixing the seed"; never "No PR"). Not counted in "N worktrees". The overview still
+    lists it by stage: Claude finishing there is your turn like anywhere else.
+  - Inside a group, ~~the main checkout first~~ (v33: pinned above them), the **oldest worktree first** (`Worktree.createdAt`, see
     [data-sources.md](data-sources.md); unknown dates last), then by name. Nothing the user does moves a row, so no
     pins here: a row moves only when its PR does.
   - Every dev status group folds; **Merged / closed** is folded by default (`mc.devCollapsed`, apart from the stage
@@ -192,7 +218,7 @@ and **Mark all seen** (every worktree and review request).
   change of their own, `claude-findings` (first in `CHANGE_KINDS`, Claude's tone): "Claude review ready · 4 findings",
   or "Claude reviewed an older commit" when they name another commit than the head. The review gets its dot; opening
   it (or findings arriving while it is open) marks them seen. Findings older than the last look flag nothing.
-- **Your work N** ("· 6 new", Mark seen): the groups Your turn, Changed and Ready to merge in full (`stageOf`, v19's
+- **Your work N** ("· 6 new", Mark seen): the groups Stuck (v35), Your turn, Changed and Ready to merge in full (`stageOf`, v19's
   grouping and pins), then the rows of Working, Waiting and Clean up that have something new (`overviewWork`), each
   group under a subheading. An item (`OverviewWorkItem`, v19's row content): the stage glyph, the name, Linear id ·
   #PR (or "No PR", "Main checkout"), the dot and its age; the change line (its age not repeated); the latest session
@@ -299,11 +325,21 @@ persistent sidebar and the overview.
   `CHANGE_TONES`, rendered since v19. Times ahead of this machine's clock read as now.
 - **Unseen** (`isUnseen`, `isReviewUnseen`): something changed. It is the row's dot, separate from its stage.
 - **Stage** (`stageOf(row, seen)`, `STAGES` in display order, `STAGE_LABELS`), first match wins:
+  0. **Stuck** (v35): a session is active but has written nothing for 10 min (`Session.stuckSince`, set by
+     `stuckSince` in `server/snapshot.ts`, `config.stuckAfterMs`; [data-sources.md](data-sources.md)). Working, Claude
+     writes to its transcript every few seconds (each tool call, its result, each hook, each reply), however long the
+     task: an hour-long migration never trips it, one command or hook that doesn't end does (the case: a hook that
+     never returns). A subagent's writes and a status change count as signs of life. First, since it is the one
+     state that asks you to step in. Its glyph is the amber "!", which until v35 was Changed's: Changed's badges
+     already say CI failed or N threads, so the loud glyph there said nothing new. The state line and the overview's
+     session say what it is on ("Stuck on Bash: npm test", aged from the last sign of life; "Stuck" alone when no
+     tool call is open: a Stop hook, a reply that doesn't come), and lead over what changed in the sidebar. The
+     overview always lists it.
   1. **Your turn**: a session finished since seen, or a new worktree never opened.
   2. **Working**: a session is active (any status but idle).
   3. **Changed**: the open PR needs action (CI failing, conflicts, changes requested, unresolved threads), **seen or
      not**: a failing CI must not hide in the quiet Waiting group after one glance (Antoine keeps PRs green); the
-     unseen dot says whether it is new.
+     unseen dot says whether it is new. Glyph (v35): a plain amber ring (it was the amber "!", now Stuck's).
   4. **Ready to merge**: `isReady` (approved, clean, not a draft).
   5. **Clean up**: its PR was merged or closed and none is open.
   6. **Waiting**: the rest (an open PR waiting on others, or idle without a PR, like the main checkout), so every
@@ -411,7 +447,8 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   with the unseen dot while something is new; line 2 the state line in short form, its age right-aligned: what
   changed ("#185931 · CI failed · 3 checks +1", the PR number first for PR changes), else where it stands
   (`steadyLine`: Claude's session title while working, "#N · CI failed · 2 threads" or "#N · Needs approval" with
-  an open PR, "Main checkout · Idle · No PR" without one). A clean-up entry with nothing new is one faint line
+  an open PR, "Idle · No PR" without one; ~~"Main checkout · Idle · No PR"~~ "master · Idle" for the main checkout,
+  v33). A clean-up entry with nothing new is one faint line
   ("Merged 2d"). Branch, path and every change are in the tooltip. Entries are buttons (Tab, Enter / Space).
 - **The open worktree doesn't move**: opening it marks it seen, which can change its stage (a finished session is no
   longer "your turn"); it stays in the group it was in when opened, and moves when another one is opened or the
@@ -475,9 +512,17 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   first), the conversation and the description, and the merge queue button ([actions.md](actions.md)).
   - **Its heading** (v23): the PR's title at the pane heading's size (`--fs-lg`, was 16 px), then its number, a
     regular-weight link to github.com (~~"#185931 title"~~: the title is what I read, the number only a handle).
-  - **Review app** (v27): its links ("Preview", from the PR body, [data-sources.md](data-sources.md)) end the meta
-    line under the heading, in the PR tab and the review view alike: QA starts there, and the link was buried in the
-    folded description.
+  - **Review app** (v27): its links ("Preview", from the PR body, [data-sources.md](data-sources.md)), in the PR tab
+    and the review view alike: QA starts there, and the link was buried in the folded description.
+    ~~They end the meta line under the heading~~ Superseded (v31): a faint link among the meta line's words was still
+    missed. They are buttons among the header's actions (after refresh in the PR tab, before "GitHub" in the review
+    view), outlined in the accent colour. In the PR tab, the age, refresh and these buttons are one row centred on
+    itself (`.pr-header-actions`, v33): loose in the header, refresh centred on the whole two-line header and sat
+    lower than the others. Each says whether the review app runs the head commit (from its deploy
+    job's checks): a globe when it does; a spinner, an amber tint and "· deploying" while a deploy job runs; a warning,
+    amber and "· older commit" when nothing deployed this commit; a warning, red and "· deploy failed" when a job
+    failed. The tooltip says why. Always clickable: an older version is often enough to start QA, and the deploy
+    may be done before the next refresh.
   - **Summary card** (v8), for checking the status at a glance: badges (CI with the failing or pending count, review
     decision, number of conflicting files, unresolved threads, queue entry), reviewers, then only when they apply the
     failing checks (each opens its run in the browser; 8 shown, then "show more") and the files conflicting with the

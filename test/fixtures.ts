@@ -18,6 +18,9 @@ export const session = (over: Partial<Session> = {}): Session => ({
   prNumbers: [],
   ppid: null,
   terminalId: null,
+  pendingTool: null,
+  subagentActivityAt: null,
+  stuckSince: null,
   ...over,
 })
 
@@ -28,6 +31,7 @@ export const worktree = (over: Partial<Worktree> = {}): Worktree => ({
   head: 'abc',
   isMain: false,
   createdAt: null,
+  mine: 0,
   git: null,
   ...over,
 })
@@ -36,6 +40,7 @@ export const pr = (over: Partial<PullRequest> = {}): PullRequest => ({
   number: 100,
   title: '[FRO-12] Feature',
   url: 'https://github.com/o/r/pull/100',
+  author: 'me',
   headRefName: 'me/fro-12-feat',
   headRefOid: 'h1',
   headCommittedAt: '2026-11-25T09:00:00Z',
@@ -72,6 +77,7 @@ export const row = (over: Partial<WorktreeRow> = {}): WorktreeRow => ({
   linear: null,
   terminals: [],
   artifacts: null,
+  reviewing: false,
   ...over,
 })
 

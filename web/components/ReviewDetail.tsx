@@ -135,6 +135,7 @@ export function ReviewDetail({
   claudeStatus,
   claudeStarting,
   onStartClaudeReview,
+  embedded = false,
 }: {
   number: number
   now: number
@@ -149,6 +150,12 @@ export function ReviewDetail({
   claudeStarting: boolean
   /** Starts a new Claude review of the PR */
   onStartClaudeReview: (pr: PrDetail) => void
+  /**
+   * Shown as the PR tab of a worktree checked out on the PR (v32): the panel has the heading, the eyebrow and Claude,
+   * so no h1 (an h2), no eyebrow, no GitHub button, no Claude review (button and tab), and the diff tab says "Changes"
+   * (the panel's Files tab is the artifacts)
+   */
+  embedded?: boolean
 }) {
   const setView = onView
   const [file, setFile] = useState<string | null>(null)
@@ -177,6 +184,8 @@ export function ReviewDetail({
       {asked && <span>· {asked}</span>}
     </div>
   )
+  if (!pr && embedded)
+    return <p className="muted review-loading review-embedded">{error ? <span className="bad">{error}</span> : `Loading #${number}…`}</p>
   if (!pr)
     return (
       <div className="review-detail">
@@ -222,27 +231,35 @@ export function ReviewDetail({
     </button>
   )
   const findings = request?.claudeReview.state === 'findings' ? request.claudeReview.findings : null
+  const title = (
+    <>
+      <a href={pr.url} target="_blank" rel="noreferrer" title="Open on GitHub">
+        #{pr.number}
+      </a>{' '}
+      {pr.title}
+    </>
+  )
 
   return (
     <ImageUploadPr.Provider value={pr.number}>
-      <div className="review-detail">
-        <header className="review-detail-header pane-head">
+      <div className={`review-detail ${embedded ? 'review-embedded' : ''}`}>
+        <header className={`review-detail-header ${embedded ? '' : 'pane-head'}`}>
           <div className="review-detail-title">
-            {eyebrow}
+            {!embedded && eyebrow}
             <div className="title-line">
               <Avatar login={author} size="lg" badge={request ? claudeBadge(request) : liveReview ? 'reviewing' : null} />
-              <h1 className="pane-heading" tabIndex={-1}>
-                <a href={pr.url} target="_blank" rel="noreferrer" title="Open on GitHub">
-                  #{pr.number}
-                </a>{' '}
-                {pr.title}
-              </h1>
+              {embedded ? (
+                <h2 className="review-title">{title}</h2>
+              ) : (
+                <h1 className="pane-heading" tabIndex={-1}>
+                  {title}
+                </h1>
+              )}
             </div>
             <div className="muted review-meta">
               by {pr.author} · <span className="branch" title={pr.headRefName}>{pr.headRefName}</span> → {pr.baseRefName} ·{' '}
               <span className="good-text">+{pr.additions}</span> <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} files ·
               opened {ago(Date.parse(pr.createdAt), now)} ago
-              <ReviewAppLinks links={pr.reviewApp} />
               {pr.labels.map((l) => (
                 <span key={l.name} className="label" style={{ borderColor: `#${l.color}` }}>
                   {l.name}
@@ -255,7 +272,7 @@ export function ReviewDetail({
             {loading ? 'Refreshing…' : `${ago(pr.fetchedAt)} ago`}
           </span>
           <RefreshButton onClick={() => void load()} disabled={loading} loading={loading} />
-          {hasTerminals && (
+          {hasTerminals && !embedded && (
             <ClaudeButton
               onClick={claude}
               title={
@@ -267,10 +284,14 @@ export function ReviewDetail({
               {liveReview ? 'Open Claude review' : 'Claude review'}
             </ClaudeButton>
           )}
-          <button type="button" onClick={() => window.open(pr.url)} title="Open the PR in the browser">
-            GitHub
-            <Icon of={ArrowSquareOutIcon} size="xs" className="after" />
-          </button>
+          <ReviewAppLinks links={pr.reviewApp} status={pr.reviewAppStatus} />
+          {/* Embedded, the panel's header has the GitHub link */}
+          {!embedded && (
+            <button type="button" onClick={() => window.open(pr.url)} title="Open the PR in the browser">
+              GitHub
+              <Icon of={ArrowSquareOutIcon} size="xs" className="after" />
+            </button>
+          )}
         </header>
         {error && (
           <Banner>
@@ -332,9 +353,9 @@ export function ReviewDetail({
 
         <nav className="review-tabs" role="tablist">
           {tab('overview', 'Overview')}
-          {tab('files', `Files ${pr.changedFiles}`)}
+          {tab('files', `${embedded ? 'Changes' : 'Files'} ${pr.changedFiles}`)}
           {tab('submit', drafted ? `Submit review · ${draft.comments.length} comment${draft.comments.length === 1 ? '' : 's'}` : 'Submit review')}
-          {tab('claude', 'Claude', reviewClaudeTabState(request?.claudeReview ?? null, !!liveReview, claudeStatus))}
+          {!embedded && tab('claude', 'Claude', reviewClaudeTabState(request?.claudeReview ?? null, !!liveReview, claudeStatus))}
         </nav>
 
         {view === 'overview' && (
@@ -345,7 +366,7 @@ export function ReviewDetail({
             <ConversationSection pr={pr} onChanged={load} />
           </>
         )}
-        {view === 'claude' && (
+        {view === 'claude' && !embedded && (
           <ClaudeTab terminal={claudeReview} status={claudeStatus} starting={claudeStarting} onStart={claude} />
         )}
         {view === 'files' && <DiffView pr={pr} draft={draft} onDraft={onDraft} onChanged={load} file={file} onFile={setFile} />}

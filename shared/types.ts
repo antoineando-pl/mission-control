@@ -29,6 +29,22 @@ export interface Session {
   ppid: number | null
   /** Mission Control terminal hosting this session (its shell is the parent), null if started elsewhere */
   terminalId: string | null
+  /** The tool call still waiting for its result, from the transcript tail (v35) */
+  pendingTool: PendingTool | null
+  /** ms since epoch of the newest write to the session's subagent transcripts; read only while it is active */
+  subagentActivityAt: number | null
+  /**
+   * v35: since when an active session wrote nothing (transcript, subagents, status) once that lasted
+   * `config.stuckAfterMs`: one command or hook that doesn't end, not long work. Null otherwise. Set by buildSnapshot
+   */
+  stuckSince: number | null
+}
+
+/** A tool call Claude started: its name ("Bash"), what it is about ("npm test"), when */
+export interface PendingTool {
+  name: string
+  detail: string | null
+  at: number | null
 }
 
 export interface Worktree {
@@ -43,6 +59,12 @@ export interface Worktree {
    * `git worktree add`), of `.git` for the main checkout; null when unreadable. Git records no creation date.
    */
   createdAt: number | null
+  /**
+   * Commits on HEAD not on the default branch that you authored (git's `user.email` in the repo), unpushed ones
+   * included (v34): a worktree on someone else's PR you committed to is your work, not a review. Read with the
+   * worktree list (fast, ~40 ms), so it is known from the first snapshot; 0 when no email is set.
+   */
+  mine: number
   /** Filled by the slow background status pass; null until the first pass ran. */
   git: WorktreeGitStatus | null
 }
@@ -80,6 +102,8 @@ export interface PullRequest {
   number: number
   title: string
   url: string
+  /** Its author's login; null for a deleted account */
+  author: string | null
   headRefName: string
   /** Head commit: a change of it is "new commits" */
   headRefOid: string
@@ -225,6 +249,11 @@ export interface WorktreeRow {
   terminals: TerminalInfo[]
   /** Files Claude saved in its artifacts directory; null until the artifacts source has looked */
   artifacts: ArtifactSummary | null
+  /**
+   * A review, not your work (v32): its branch's PR is someone else's, or a PR asking for your review has it as its
+   * head. Listed under "Your reviews", its PR tab is the review (diff, line comments, approve)
+   */
+  reviewing: boolean
 }
 
 export interface Snapshot {
@@ -322,6 +351,13 @@ export interface MergeQueueEntry {
   estimatedTimeToMerge: number | null
 }
 
+/**
+ * The review app against the PR's head commit (v31): `current` (deployed), `deploying` (a deploy job still runs),
+ * `failed` (a deploy job failed: it shows an older commit, or nothing), `outdated` (no deploy ran for this commit, or
+ * all its jobs were skipped: it shows an older commit)
+ */
+export type ReviewAppStatus = 'current' | 'deploying' | 'failed' | 'outdated'
+
 export interface PrDetail {
   /** GraphQL node id, needed for mutations */
   id: string
@@ -360,6 +396,8 @@ export interface PrDetail {
    * order; empty when the PR has none
    */
   reviewApp: { label: string; url: string }[]
+  /** Whether the review app runs the head commit (v31, from `config.reviewAppCheck`'s checks); null: not configured */
+  reviewAppStatus: ReviewAppStatus | null
   /** Review summaries that have a body */
   reviewBodies: (PrComment & { state: string })[]
   threads: PrThread[]

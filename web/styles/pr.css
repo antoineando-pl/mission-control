@@ -24,7 +24,15 @@
   color: var(--accent-text);
   font-weight: var(--fw-regular);
 }
-.pr-header > .faint {
+/* Age, refresh and the review app (v33): one row centred on itself, at the top right. Loose in the header, the
+   refresh button centred on the whole two-line header (`button.icon-button`'s own align-self) and sat lower */
+.pr-header-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pr-header-actions > .faint {
   white-space: nowrap;
 }
 .label {
@@ -361,10 +369,65 @@ button.link:hover {
   padding: 2px 8px;
   font-size: var(--fs-sm);
 }
-/* The review app's links in a PR's meta line (v27) */
-.review-app-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
+/* The review app's buttons among a PR header's actions (v31; v27: faint links in the meta line). Accent outline when
+   it runs the head commit, amber while deploying or on an older commit, red when the deploy failed: always clickable */
+button.review-app {
   white-space: nowrap;
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+button.review-app > .ic {
+  color: var(--accent-text);
+}
+button.review-app:hover {
+  background: var(--accent-subtle);
+  border-color: var(--accent-hover);
+}
+button.review-app:active {
+  background: var(--selected-hover);
+}
+button.review-app-deploying,
+button.review-app-outdated {
+  color: var(--amber);
+  background: var(--amber-subtle);
+  border-color: var(--amber-border);
+}
+button.review-app-deploying > .ic,
+button.review-app-outdated > .ic {
+  color: var(--amber);
+}
+button.review-app-deploying:hover,
+button.review-app-outdated:hover {
+  background: var(--amber-subtle);
+  border-color: var(--amber-solid);
+}
+button.review-app-deploying:active,
+button.review-app-outdated:active {
+  background: var(--amber-border);
+}
+button.review-app-failed {
+  color: var(--red);
+  background: var(--red-subtle);
+  border-color: var(--red-border);
+}
+button.review-app-failed > .ic {
+  color: var(--red);
+}
+button.review-app-failed:hover {
+  background: var(--red-subtle);
+  border-color: var(--red);
+}
+button.review-app-failed:active {
+  background: var(--red-press);
+}
+/* "deploying", "older commit", "deploy failed": the state in words, a step quieter than the label */
+.review-app-state {
+  margin-left: var(--sp-1);
+  font-size: var(--fs-xs);
+}
+.review-app-state::before {
+  content: '· ';
+}
+button.review-app > .review-app-spin {
+  animation: spin var(--spin-live) linear infinite;
 }

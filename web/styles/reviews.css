@@ -137,8 +137,24 @@
   min-width: 0;
 }
 /* Reviews' violet, as accents only: the PR number and the active tab */
-.review-detail-title h1 a {
+.review-detail-title h1 a,
+.review-detail-title h2 a {
   color: var(--review-text);
+}
+/* In a review worktree's PR tab (v32): the panel above has the heading, so the PR title is an h2 that reads like the
+   review view's h1, not like the small uppercase section headings */
+.review-detail-title h2.review-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+p.review-embedded {
+  padding: 0 var(--sp-6);
 }
 .review-status {
   margin: 10px 0 12px 32px;

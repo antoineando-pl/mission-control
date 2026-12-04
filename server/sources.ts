@@ -6,7 +6,7 @@ import { collectClaudeReviews } from './collectors/claudeReviews.ts'
 import { collectPrs, type PrData } from './collectors/prs.ts'
 import { collectReviewRequests } from './collectors/reviews.ts'
 import { collectSessions } from './collectors/sessions.ts'
-import { collectGitStatus, defaultBranch, listWorktrees } from './collectors/worktrees.ts'
+import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from './collectors/worktrees.ts'
 import type { Config } from './config.ts'
 import { Source } from './lib/source.ts'
 import { buildSnapshot } from './snapshot.ts'
@@ -16,9 +16,9 @@ import { buildSnapshot } from './snapshot.ts'
  * `snapshot()` only joins cached values, so it is cheap to call often.
  */
 export async function startSources(config: Config) {
-  const base = await defaultBranch(config.repoPath)
+  const [base, email] = await Promise.all([defaultBranch(config.repoPath), gitUserEmail(config.repoPath)])
 
-  const worktrees = new Source<Worktree[]>('worktrees', [], () => listWorktrees(config), config.intervals.worktrees)
+  const worktrees = new Source<Worktree[]>('worktrees', [], () => listWorktrees(config, base, email), config.intervals.worktrees)
   const sessions = new Source<Session[]>('sessions', [], () => collectSessions(config), config.intervals.sessions)
   const gitStatus: Source<Map<string, WorktreeGitStatus>> = new Source(
     'gitStatus',
@@ -33,7 +33,7 @@ export async function startSources(config: Config) {
   )
   const prs = new Source<PrData>(
     'prs',
-    { open: [], byBranch: new Map() },
+    { viewer: null, open: [], byBranch: new Map() },
     async () => {
       if (!worktrees.status.updatedAt) await worktrees.refresh()
       const branches = worktrees.value.map((w) => w.branch).filter((b): b is string => b !== null)
@@ -76,6 +76,7 @@ export async function startSources(config: Config) {
         claudeReviews: claudeReviews.value,
         reviewsDir: config.reviewsDir,
         nudgeTemplate: config.nudgeTemplate,
+        stuckAfterMs: config.stuckAfterMs,
         terminals,
         sources: {
           sessions: sessions.status,

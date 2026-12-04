@@ -107,3 +107,21 @@ One line per version; details live in the topic files.
   (optional; `uninstall` and status too). It never stops the running daemon. → [terminals](terminals.md)
 - **v30** (2026-12-01): `npm run smoke` runs in the background: its window never takes the focus (`MC_INACTIVE`;
   `SMOKE_FOREGROUND=1` to watch it). → [terminals](terminals.md)
+- **v31** (2026-12-01): the review app's "Preview" is a button among the PR header's actions, in the PR tab and the
+  review view, and says when the review app doesn't run the latest commit yet (deploying, older commit, deploy
+  failed: from the `deploy_review_app` checks). Still clickable then. → [UI](ui.md), [data sources](data-sources.md)
+- **v32** (2026-12-01): a worktree on someone else's PR is a review, not your work: listed under "Your reviews" (the
+  review's entry opens it), "Reviewing · alice's PR", and its "Review #N" tab is the review (diff, line comments,
+  approve). From each PR's author and your login. → [UI](ui.md), [data sources](data-sources.md)
+- **v33** (2026-12-02): the main checkout is pinned above "Your work"'s groups, in both groupings (a house icon, its
+  branch then its session; no dev status, not counted as a worktree, never "No PR"), and a worktree on the default
+  branch gets no PR (it matched a fork's 2023 PR, "Closed 1133d"); the PR tab's age, refresh and Preview sit on one
+  row. → [UI](ui.md), [data sources](data-sources.md)
+- **v34** (2026-12-02): a worktree on someone else's PR you committed to (your `git config user.email`, unpushed
+  commits too) stays under "Your work" instead of "Your reviews". → [data sources](data-sources.md), [UI](ui.md)
+- **v35** (2026-12-03): the amber "!" now means **Stuck**: a Claude session active but silent for 10 min (no
+  transcript entry, subagent write or status change), i.e. one command or hook that doesn't end, not long work. A new
+  first stage, always listed in the overview, saying what it is on ("Stuck on Bash: npm test"). Changed (CI failing,
+  threads…) keeps its group with a quiet amber ring. → [UI](ui.md), [data sources](data-sources.md)
+- **v36** (2026-12-03): Shift+Enter (also Ctrl+Enter and Cmd+Enter) breaks the line in an embedded Claude instead of
+  sending the message. → [terminals](terminals.md)

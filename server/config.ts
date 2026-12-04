@@ -22,6 +22,11 @@ export const config = {
    * tab's header
    */
   reviewAppBlock: 'review_app',
+  /**
+   * The CI job that deploys that review app (v31): its check runs on the PR's head commit ("deploy_review_app / Create
+   * Kubernetes Review App"…) tell whether the review app runs the commit shown. null: links only, no status
+   */
+  reviewAppCheck: 'deploy_review_app',
   claudeDir: process.env.CLAUDE_CONFIG_DIR ?? join(home, '.claude'),
   /**
    * Claude config directory whose transcripts tell Claude reviews' status and findings (`claudeReviews` source,
@@ -64,6 +69,11 @@ export const config = {
   gitStatusConcurrency: 3,
   /** Bytes read from the end of each transcript */
   transcriptTailBytes: 512 * 1024,
+  /**
+   * v35: an active Claude session that wrote nothing for this long is stuck (one command or hook that doesn't end).
+   * Working, it writes every few seconds: each tool call, result, hook and reply. `MC_STUCK_AFTER_MS` to see it sooner
+   */
+  stuckAfterMs: Number(process.env.MC_STUCK_AFTER_MS) || 10 * 60_000,
 }
 
 export type Config = typeof config

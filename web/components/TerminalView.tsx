@@ -90,6 +90,17 @@ export function TerminalView({ terminalId }: { terminalId: string }) {
     })
     void mc.pty.attach(terminalId)
     const input = term.onData((data) => mc.pty.input(terminalId, data))
+    // Shift/Ctrl/Cmd+Enter: a line break, not a submit. xterm.js sends a bare \r for all of them, so Claude
+    // Code can't tell them from Enter; send ESC CR instead (what Option+Enter sends with macOptionIsMeta, and
+    // what Claude Code's /terminal-setup binds Shift+Enter to). A shell's line editor reads it as Meta+Return.
+    term.attachCustomKeyEventHandler((ev) => {
+      if (ev.key !== 'Enter' || ev.altKey || !(ev.shiftKey || ev.ctrlKey || ev.metaKey)) return true
+      if (ev.type === 'keydown') {
+        ev.preventDefault()
+        mc.pty.input(terminalId, '\x1b\r')
+      }
+      return false
+    })
     const observer = new ResizeObserver(() => syncSize())
     observer.observe(el)
     term.focus()

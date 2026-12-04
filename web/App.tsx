@@ -23,8 +23,9 @@ import { OverviewReviewItem } from './components/OverviewReviewItem.tsx'
 import { OverviewWorkItem } from './components/OverviewWorkItem.tsx'
 import { ReviewDetail, type ReviewView } from './components/ReviewDetail.tsx'
 import { ReviewsView } from './components/ReviewsView.tsx'
-import { Sidebar } from './components/Sidebar.tsx'
+import { Sidebar, SIDEBAR_REVIEWS } from './components/Sidebar.tsx'
 import { SidebarReviewRow } from './components/SidebarReviewRow.tsx'
+import { SidebarReviewWorktreeRow } from './components/SidebarReviewWorktreeRow.tsx'
 import { SidebarRow } from './components/SidebarRow.tsx'
 import { TerminalPanel } from './components/TerminalPanel.tsx'
 import { WorktreeDialogs } from './components/WorktreeDialogs.tsx'
@@ -32,7 +33,7 @@ import { useAppActions } from './hooks/useAppActions.ts'
 import { useLocalStorage } from './hooks/useLocalStorage.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
 import { hasTerminals } from './lib/mode.ts'
-import { claudeBadge, listedReviews, overviewWork, sinceTime } from './lib/overview.ts'
+import { claudeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
 import { OVERVIEW, routeKey, shownRoute } from './lib/route.ts'
 import { selectedTarget } from './lib/selection.ts'
 import { claudeTabState, newFilesSince, sinceStrip } from './lib/since.ts'
@@ -43,6 +44,7 @@ import {
   defaultDevCollapsed,
   groupByDevStatus,
   groupByStage,
+  splitMain,
   parseCollapsed,
   parseDevCollapsed,
   parseSortMode,
@@ -130,7 +132,9 @@ export function App() {
   }, [openRow, prsLoaded, setSeen])
 
   // The open review view is being looked at: its request and head count as seen (again when its head moves)
-  const viewedReview = route.kind === 'review' ? (snapshot?.reviewRequests.find((r) => r.number === route.number) ?? null) : null
+  // The open review worktree's PR tab is the review too (v32)
+  const reviewNumber = route.kind === 'review' ? route.number : openRow?.reviewing ? (target?.pr?.number ?? null) : null
+  const viewedReview = reviewNumber !== null ? (snapshot?.reviewRequests.find((r) => r.number === reviewNumber) ?? null) : null
   // Primitives, so it re-runs on another PR or a new head, not on every snapshot
   const viewedNumber = viewedReview?.number ?? null
   const viewedHead = viewedReview?.headRefOid ?? null
@@ -251,9 +255,17 @@ export function App() {
     setStartingReview(pr.number)
     void actions.startReview(pr, reviewCtx).finally(() => setStartingReview(null))
   }
-  /** A review's view (in browser mode, which has none, the PR on GitHub) */
+  // Worktrees on someone else's PR are reviews, not your work (v32): listed under "Your reviews", never in the work
+  const workRows = snapshot.rows.filter((r) => !r.reviewing)
+  const worktreeOf = (pr: ReviewRequest) => reviewWorktreeOf(snapshot.rows, pr)
+  /**
+   * A review's view (in browser mode, which has none, the PR on GitHub). Checked out in a worktree, the review opens
+   * there (its PR tab is the review), except to watch Claude's review or read its findings, which live in the view
+   */
   const openReview = (pr: ReviewRequest, view: ReviewView = 'overview') => {
-    if (hasTerminals) setRoute({ kind: 'review', number: pr.number, view })
+    const worktree = view === 'overview' ? worktreeOf(pr) : null
+    if (hasTerminals && worktree) actions.open(worktree)
+    else if (hasTerminals) setRoute({ kind: 'review', number: pr.number, view })
     else window.open(pr.url, '_blank', 'noreferrer')
   }
   /** "Claude review": starts it unless one runs, then opens the PR's view on its Claude tab */
@@ -269,16 +281,20 @@ export function App() {
   const markSeen = (rows: Row[]) => setSeen((prev) => markRowsSeen(prev, rows, Date.now(), loaded))
   const markReviewsSeen = (prs: ReviewRequest[]) =>
     setSeen((prev) => prs.reduce((s, pr) => markReviewSeen(s, pr, Date.now()), prev))
-  const groups = groupByStage(snapshot.rows, (r) => infoOf(r).stage)
+  // The overview's work, by stage: the main checkout included (Claude finishing there is your turn)
+  const groups = groupByStage(workRows, (r) => infoOf(r).stage)
+  // The sidebar's: the main checkout pinned above the groups (v33), not in them
+  const side = splitMain(workRows)
+  const sideGroups = groupByStage(side.rest, (r) => infoOf(r).stage)
   const isCollapsed = (stage: Stage) => COLLAPSIBLE.includes(stage) && !!collapsed[stage]
   const toggle = (stage: Stage) => (COLLAPSIBLE.includes(stage) ? () => setCollapsed({ ...collapsed, [stage]: !collapsed[stage] }) : undefined)
-  const devGroups = groupByDevStatus(snapshot.rows, devStatusOf)
+  const devGroups = groupByDevStatus(side.rest, devStatusOf)
   const isDevCollapsed = (status: DevStatus) => !!devCollapsed[status]
   const devToggle = (status: DevStatus) => () => setDevCollapsed({ ...devCollapsed, [status]: !devCollapsed[status] })
 
   // The reviews to do and the work that needs you: the same items and counts in the sidebar and the overview
   const reviewItems = listedReviews(snapshot.reviewRequests, seen, now, route.kind === 'review' ? route.number : null)
-  const unseenRows = snapshot.rows.filter((r) => infoOf(r).changes)
+  const unseenRows = workRows.filter((r) => infoOf(r).changes)
   const unseenReviews = reviewItems.filter((i) => i.changes).map((i) => i.pr)
   const unseen = unseenRows.length + unseenReviews.length
   const work = overviewWork(groups, (r) => !!infoOf(r).changes)
@@ -389,6 +405,7 @@ export function App() {
         now={now}
         onDismissSince={() => setBaseline((b) => ({ ...b, dismissed: true }))}
         nudgeTemplate={snapshot.nudgeTemplate}
+        review={viewedReview}
       />
     )
   } else if (route.kind === 'review') {
@@ -495,12 +512,27 @@ export function App() {
               item={item}
               now={now}
               badge={claudeBadge(item.pr)}
-              selected={route.kind === 'review' && route.number === item.pr.number}
+              worktree={worktreeOf(item.pr)?.worktree.name ?? null}
+              selected={
+                (route.kind === 'review' && route.number === item.pr.number) ||
+                (!!selectedPath && worktreeOf(item.pr)?.worktree.path === selectedPath)
+              }
               onClick={() => openReview(item.pr)}
               onContextMenu={actions.reviewContextMenu(item.pr)}
             />
           )}
-          groups={groups}
+          reviewWorktrees={unlistedReviewWorktrees(snapshot.rows, reviewItems.slice(0, SIDEBAR_REVIEWS).map((i) => i.pr))}
+          renderReviewWorktree={(row) => (
+            <SidebarReviewWorktreeRow
+              key={row.worktree.path}
+              row={row}
+              selected={row.worktree.path === selectedPath}
+              onClick={() => row.worktree.path !== selectedPath && actions.open(row)}
+              onContextMenu={actions.rowContextMenu(row)}
+            />
+          )}
+          mainRow={side.main}
+          groups={sideGroups}
           devGroups={devGroups}
           sort={sort}
           onSort={setSort}

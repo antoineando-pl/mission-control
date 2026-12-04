@@ -11,10 +11,11 @@ import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
 import { ImageSquareIcon } from '@phosphor-icons/react/ImageSquare'
 import { LinkSimpleIcon } from '@phosphor-icons/react/LinkSimple'
 import { useState } from 'react'
+import { Avatar } from './Avatar.tsx'
 import { ClaudeButton } from './Buttons.tsx'
 import { hasFailedCi, STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
-import type { PullRequest, Session, WorktreeRow } from '../../shared/types.ts'
+import type { PullRequest, ReviewRequest, Session, WorktreeRow } from '../../shared/types.ts'
 import { shortenHome } from '../lib/format.ts'
 import type { ClaudeTarget } from '../lib/selection.ts'
 import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
@@ -22,6 +23,7 @@ import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { FilesView } from './FilesView.tsx'
 import { Icon } from './Icon.tsx'
 import { PrView } from './PrView.tsx'
+import { ReviewDetail, type ReviewView } from './ReviewDetail.tsx'
 import { SinceStrip } from './SinceStrip.tsx'
 import { StageGlyph } from './StageGlyph.tsx'
 import { TerminalView } from './TerminalView.tsx'
@@ -34,7 +36,9 @@ const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.
  * The main pane for one worktree (or another directory with terminals). Header (v20): the eyebrow "Your work ·
  * FRO-1880 · Your turn", the name and branch, GitHub / Linear / copy PR link at the right. Tabs (v23: PR first, the one a worktree opens on): PR (status,
  * threads, checks, merge queue; disabled while the branch has none, absent outside the repo's worktrees), Claude (its
- * terminals) and Files (what Claude saved for the user in the worktree's artifacts directory).
+ * terminals) and Files (what Claude saved for the user in the worktree's artifacts directory). A worktree on someone
+ * else's PR (v32, `row.reviewing`) is a review: the eyebrow says "Reviewing · alice's PR" and its PR tab ("Review #N")
+ * is the review view (description, diff with line comments, Submit review), not your own PR's.
  */
 export function TerminalPanel({
   name,
@@ -57,6 +61,7 @@ export function TerminalPanel({
   now,
   onDismissSince,
   nudgeTemplate,
+  review,
 }: {
   name: string
   path: string
@@ -90,6 +95,8 @@ export function TerminalPanel({
   onDismissSince: () => void
   /** "Copy nudge"'s message (PR tab) */
   nudgeTemplate: string
+  /** A review worktree's request in the snapshot (when you were asked); null once it no longer asks you */
+  review: ReviewRequest | null
 }) {
   const [copied, setCopied] = useState(false)
   // The Files tab scrolls to this folder when a strip link opens it (`n` tells two clicks on the same folder apart)
@@ -106,18 +113,21 @@ export function TerminalPanel({
   const live = terminals.filter((t) => !t.exited).length
 
   const linkTitle = pr ? `Copy the link to PR #${pr.number}` : ''
+  const reviewing = !!row?.reviewing
+  const author = pr?.author ?? review?.author ?? null
   return (
     <section className="terminal-panel">
       <header className="panel-header pane-head">
         <div className="panel-title">
-          <div className={`eyebrow ${row ? 'eb-work' : ''}`}>
-            <span className="eb-terr">{row ? 'Your work' : 'Terminal'}</span>
+          <div className={`eyebrow ${reviewing ? 'eb-review' : row ? 'eb-work' : ''}`}>
+            <span className="eb-terr">{reviewing ? 'Reviewing' : row ? 'Your work' : 'Terminal'}</span>
+            {reviewing && <span>· {author ? `${author}'s PR` : 'a PR'}</span>}
             {row?.linear && <span>· {row.linear.id}</span>}
-            {stage && <span>· {STAGE_LABELS[stage]}</span>}
+            {stage && !reviewing && <span>· {STAGE_LABELS[stage]}</span>}
             {!row && <span>· outside the repo's worktrees</span>}
           </div>
           <div className="title-line">
-            {stage && <StageGlyph stage={stage} />}
+            {reviewing ? <Avatar login={author} size="sm" /> : stage && <StageGlyph stage={stage} />}
             <h1 className="pane-heading terminal-name" tabIndex={-1} title={path}>
               {name}
             </h1>
@@ -168,7 +178,7 @@ export function TerminalPanel({
           {pr ? (
             <button type="button" {...tab('pr')} title={pr.title}>
               <Icon of={GitPullRequestIcon} />
-              PR #{pr.number}
+              {reviewing ? 'Review' : 'PR'} #{pr.number}
               {pr.state !== 'OPEN' && <span className="faint"> {pr.state.toLowerCase()}</span>}
               {hasFailedCi(pr) && <Icon of={XCircleIcon} className="bad" label="CI failed" />}
               {pr.mergeStateStatus === 'DIRTY' && <Icon of={WarningIcon} className="bad" label="Conflicts" />}
@@ -209,7 +219,9 @@ export function TerminalPanel({
       {since.strip && <SinceStrip strip={since.strip} now={now} onGo={go} onDismiss={onDismissSince} />}
 
       <ErrorBoundary key={`${path}:${current}`}>
-        {current === 'pr' && pr ? (
+        {current === 'pr' && pr && reviewing ? (
+          <EmbeddedReview key={pr.number} number={pr.number} request={review} now={now} />
+        ) : current === 'pr' && pr ? (
           <PrView
             key={pr.number}
             number={pr.number}
@@ -240,6 +252,27 @@ export function TerminalPanel({
         )}
       </ErrorBoundary>
     </section>
+  )
+}
+
+/** A review worktree's PR tab: the review view without what the panel has already (heading, eyebrow, Claude) */
+function EmbeddedReview({ number, request, now }: { number: number; request: ReviewRequest | null; now: number }) {
+  const [view, setView] = useState<ReviewView>('overview')
+  return (
+    <div className="pane-scroll review-pane">
+      <ReviewDetail
+        number={number}
+        now={now}
+        request={request}
+        view={view}
+        onView={setView}
+        claudeReview={null}
+        claudeStatus={null}
+        claudeStarting={false}
+        onStartClaudeReview={() => {}}
+        embedded
+      />
+    </div>
   )
 }
 

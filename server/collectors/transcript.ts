@@ -1,5 +1,6 @@
 import { open, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { PendingTool } from '../../shared/types.ts'
 
 // Reads the end of a Claude Code transcript (~/.claude/projects/<encoded cwd>/<sessionId>.jsonl).
 // The format is internal to Claude Code and undocumented: keep all knowledge of it in this file.
@@ -11,6 +12,8 @@ export interface TranscriptInfo {
   lastActivityAt: number | null
   gitBranch: string | null
   prNumbers: number[]
+  /** The main conversation's latest tool call still without its result (subagents' left out) */
+  pendingTool: PendingTool | null
 }
 
 export const emptyTranscript: TranscriptInfo = {
@@ -20,6 +23,23 @@ export const emptyTranscript: TranscriptInfo = {
   lastActivityAt: null,
   gitBranch: null,
   prNumbers: [],
+  pendingTool: null,
+}
+
+const DETAIL_KEYS = ['command', 'description', 'file_path', 'path', 'pattern', 'url', 'skill', 'query'] as const
+
+/** What a tool call is about, on one short line: a Bash command, a file path, a skill… */
+export function toolDetail(input: unknown): string | null {
+  if (!input || typeof input !== 'object') return null
+  const rec = input as Record<string, unknown>
+  for (const k of DETAIL_KEYS) {
+    const v = rec[k]
+    if (typeof v === 'string' && v.trim()) {
+      const line = v.trim().split('\n')[0]!.replace(/\s+/g, ' ')
+      return line.length > 120 ? `${line.slice(0, 119)}…` : line
+    }
+  }
+  return null
 }
 
 /** Claude Code stores transcripts under the cwd with every non-alphanumeric character replaced by "-". */
@@ -35,6 +55,11 @@ export function parseTranscriptTail(text: string): TranscriptInfo {
   let aiTitle: string | null = null
   // An away summary is only current if no prompt was sent after it.
   let summary: string | null = null
+  // The model's latest round of tool calls (several when parallel), each removed once its result is written. The
+  // model only goes on once every result is in, so a new message or prompt after a result starts a new round: a
+  // call left without a result (a crash) is dropped there, not shown as running forever
+  let pending = new Map<string, PendingTool>()
+  let resultSeen = false
 
   for (const line of text.split('\n')) {
     if (!line.startsWith('{')) continue
@@ -63,6 +88,28 @@ export function parseTranscriptTail(text: string): TranscriptInfo {
       case 'system':
         if (entry.subtype === 'away_summary' && typeof entry.content === 'string') summary = entry.content
         break
+      case 'assistant':
+      case 'user': {
+        if (entry.isSidechain) break
+        const content = (entry.message as { content?: unknown } | undefined)?.content
+        const parts = Array.isArray(content) ? (content as Record<string, unknown>[]) : []
+        const results = parts.filter((c) => c?.type === 'tool_result')
+        if (!results.length && resultSeen && !entry.isMeta) {
+          pending = new Map()
+          resultSeen = false
+        }
+        for (const c of parts) {
+          if (c?.type === 'tool_use' && typeof c.id === 'string' && typeof c.name === 'string') {
+            const at = typeof entry.timestamp === 'string' ? Date.parse(entry.timestamp) : NaN
+            pending.set(c.id, { name: c.name, detail: toolDetail(c.input), at: Number.isNaN(at) ? null : at })
+          }
+        }
+        for (const c of results) {
+          if (typeof c.tool_use_id === 'string') pending.delete(c.tool_use_id)
+          resultSeen = true
+        }
+        break
+      }
     }
     if (typeof entry.timestamp === 'string') {
       const t = Date.parse(entry.timestamp)
@@ -74,6 +121,7 @@ export function parseTranscriptTail(text: string): TranscriptInfo {
   info.title = customTitle ?? aiTitle
   info.awaySummary = summary
   info.prNumbers = [...prs]
+  info.pendingTool = [...pending.values()].at(-1) ?? null
   return info
 }
 
