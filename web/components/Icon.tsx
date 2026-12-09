@@ -1,8 +1,8 @@
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 
 // Every icon of the UI is a Phosphor icon (MIT, regular weight), imported one by one from
-// `@phosphor-icons/react` and drawn through this component, sized by the --icon-* tokens. Claude's spark stays
-// the app's own (ClaudeIcon in Buttons.tsx).
+// `@phosphor-icons/react` and drawn through this component, sized by the --icon-* tokens. OpenCode's mark
+// (OpenCodeIcon in Buttons.tsx) is one too, in OpenCode's colour.
 
 export type IconSize = 'xs' | 'sm' | 'md' | 'lg'
 

@@ -2,30 +2,30 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react
 import type { ArtifactFile, Artifacts } from '../../shared/types.ts'
 import { usePolling } from '../hooks/usePolling.ts'
 import { errorMessage, promptPath } from '../lib/format.ts'
-import type { ClaudeTarget } from '../lib/selection.ts'
+import type { OpenCodeTarget } from '../lib/selection.ts'
 import { ArtifactLightbox } from './ArtifactLightbox.tsx'
 import { ArtifactTile } from './ArtifactTile.tsx'
 import { Banner } from './Banner.tsx'
 
-/** The artifacts directory is re-listed this often while the tab is open, so Claude's new files show up. */
+/** The artifacts directory is re-listed this often while the tab is open, so OpenCode's new files show up. */
 const REFRESH_MS = 3_000
 
 /**
- * Files tab: what Claude saved for the user in the worktree's artifacts directory (tmp/artifacts), as a grid of
+ * Files tab: what OpenCode saved for the user in the worktree's artifacts directory (tmp/artifacts), as a grid of
  * thumbnails with one section per subfolder (its intent: "QA 1st round"), newest first. A click opens the file
- * in a lightbox; right-click for Quick Look, the editor, Finder, copy, and sending its path to Claude.
+ * in a lightbox; right-click for Quick Look, the editor, Finder, copy, and sending its path to OpenCode.
  */
 export function FilesView({
   root,
-  claude,
-  onPrefillClaude,
+  opencode,
+  onPrefillOpenCode,
   newAfter = null,
   focus = null,
 }: {
   root: string
-  /** The worktree's running Claude, where "send to Claude" types the path; null: none */
-  claude: ClaudeTarget | null
-  onPrefillClaude: (terminalId: string, text: string) => void
+  /** The worktree's running OpenCode, where "send to OpenCode" types the path; null: none */
+  opencode: OpenCodeTarget | null
+  onPrefillOpenCode: (terminalId: string, text: string) => void
   /** Files modified after this (ms) are new since the worktree was opened (v21): their tile says so; null: none */
   newAfter?: number | null
   /** Scroll to this folder (a strip link: "3 files saved in QA 2nd round"); `n` changes on each click */
@@ -54,20 +54,20 @@ export function FilesView({
   usePolling(load, REFRESH_MS)
 
   const report = (p: Promise<unknown>) => p.catch((e: unknown) => setError(errorMessage(e)))
-  const sendToClaude = (file: ArtifactFile) => {
-    if (!claude) return
+  const sendToOpenCode = (file: ArtifactFile) => {
+    if (!opencode) return
     setOpen(null)
-    onPrefillClaude(claude.terminalId, promptPath(file.path))
+    onPrefillOpenCode(opencode.terminalId, promptPath(file.path))
   }
   const openInEditor = (file: ArtifactFile) => void report(window.mc!.files.openInEditor(root, file.path))
   const quickLook = (file: ArtifactFile) => void report(window.mc!.files.quickLook(root, file.path))
   const contextMenu = (file: ArtifactFile) => (e: MouseEvent) => {
     e.preventDefault()
     void report(
-      window.mc!.files.contextMenu(root, file.path, claude !== null).then((action) => {
+      window.mc!.files.contextMenu(root, file.path, opencode !== null).then((action) => {
         if (action === 'open') setOpen(file.path)
         if (action === 'open-in-editor') openInEditor(file)
-        if (action === 'send-to-claude') sendToClaude(file)
+        if (action === 'send-to-opencode') sendToOpenCode(file)
       }),
     )
   }
@@ -94,7 +94,7 @@ export function FilesView({
         <div className="files-empty">
           <p>Nothing saved here yet.</p>
           <p className="muted">
-            Files Claude saves in <code>{artifacts.dir}/</code> show here: screenshots, reports, HTML pages… One
+            Files OpenCode saves in <code>{artifacts.dir}/</code> show here: screenshots, reports, HTML pages… One
             section per subfolder, named for what it is (<code>{artifacts.dir}/QA 1st round/</code>).
           </p>
         </div>
@@ -134,10 +134,10 @@ export function FilesView({
           root={root}
           files={files}
           index={openIndex}
-          canSendToClaude={claude !== null}
+          canSendToOpenCode={opencode !== null}
           onIndex={(i) => setOpen(files[i]?.path ?? null)}
           onClose={() => setOpen(null)}
-          onSendToClaude={sendToClaude}
+          onSendToOpenCode={sendToOpenCode}
           onQuickLook={quickLook}
           onOpenInEditor={openInEditor}
         />

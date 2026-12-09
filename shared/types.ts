@@ -4,43 +4,83 @@ import type { TerminalInfo } from './ptyd-protocol.ts'
 
 export type SessionStatus = 'idle' | 'busy' | (string & {})
 
+/**
+ * A live OpenCode session (server/collectors/sessions.ts): an `opencode` TUI running on this machine and the session
+ * it shows in opencode's service, or a session the service works on with no TUI open.
+ */
 export interface Session {
-  pid: number
+  /** The TUI's process; null for a session only the service runs (no TUI shows it) */
+  pid: number | null
+  /** opencode's session ID; `new-<pid>` for a TUI that shows no session yet */
   sessionId: string
   name: string
+  /** The TUI's directory, else the session's */
   cwd: string
+  /** busy while the service works on it, else idle */
   status: SessionStatus
-  /** ms since epoch */
+  /** ms since epoch of its last busy/idle switch */
   statusUpdatedAt: number
   startedAt: number
+  /** 'tui' or 'service' */
   kind: string
+  /** opencode's version (its service's) */
   version: string
-  /** From the transcript tail; null when the transcript could not be read. */
+  /** The session's title; null before opencode named it */
   title: string | null
   lastPrompt: string | null
-  /** Claude's own recap, only kept when it is newer than the last prompt. */
-  awaySummary: string | null
-  /** ms since epoch of the last transcript entry */
+  /** ms since epoch of the newest message or update */
   lastActivityAt: number | null
-  gitBranch: string | null
-  /** PR numbers the session linked to (pr-link entries) */
+  /** PR numbers of the repo the session linked to (URLs in its messages and tool outputs) */
   prNumbers: number[]
-  /** Parent PID: the shell it was started from */
+  /** Parent PID of the TUI: the shell it was started from */
   ppid: number | null
   /** Mission Control terminal hosting this session (its shell is the parent), null if started elsewhere */
   terminalId: string | null
-  /** The tool call still waiting for its result, from the transcript tail (v35) */
+  /** The tool call still running, from its latest message (v35) */
   pendingTool: PendingTool | null
-  /** ms since epoch of the newest write to the session's subagent transcripts; read only while it is active */
+  /** ms since epoch of the newest update of the session's subagents (child sessions); read only while it is active */
   subagentActivityAt: number | null
   /**
-   * v35: since when an active session wrote nothing (transcript, subagents, status) once that lasted
-   * `config.stuckAfterMs`: one command or hook that doesn't end, not long work. Null otherwise. Set by buildSnapshot
+   * v45: how many of its subagents (child sessions, any depth) are active. They run in the background: the session
+   * itself can be idle (its turn ended) while they work, and it then still counts as working (`isWorking`)
+   */
+  subagentsRunning: number
+  /**
+   * v35: since when an active session wrote nothing (messages, subagents, status) once that lasted
+   * `config.stuckAfterMs`: one command that doesn't end, not long work. Null otherwise. Set by buildSnapshot
    */
   stuckSince: number | null
+  /**
+   * v39: what the active session (or one of its subagents) waits for you to answer: a question or a permission
+   * request. Null when idle or waiting for nothing
+   */
+  waiting: SessionWaiting | null
+  /** v39: how its latest run ended (opencode's `idle` message); null while none ended, or for a TUI with no session */
+  lastRun: SessionRun | null
 }
 
-/** A tool call Claude started: its name ("Bash"), what it is about ("npm test"), when */
+/** A question (opencode's form) or a permission request, pending in a session */
+export interface SessionWaiting {
+  kind: 'question' | 'permission'
+  /** opencode's form or permission request ID: a new one is a new question */
+  id: string
+  /** What it asks, on one short line: the first question, the command to approve */
+  text: string
+  /** How many questions the form holds (1 for a permission) */
+  count: number
+}
+
+/** The end of a session's run: it finished, failed on an error, or the user interrupted it */
+export interface SessionRun {
+  /** The `idle` message's ID: a new one is a new run's end */
+  id: string
+  outcome: 'succeeded' | 'failed' | 'interrupted' | (string & {})
+  /** The error a failed run stopped on */
+  error: string | null
+  at: number | null
+}
+
+/** A tool call OpenCode started: its name ("shell"), what it is about ("npm test"), when */
 export interface PendingTool {
   name: string
   detail: string | null
@@ -105,6 +145,13 @@ export interface PullRequest {
   /** Its author's login; null for a deleted account */
   author: string | null
   headRefName: string
+  /** The branch it merges into: the default branch, or (v47) the branch of the PR it is stacked on */
+  baseRefName: string
+  /**
+   * v47: its base before the latest change of it (GitHub's `BaseRefChangedEvent`), null when it never changed. GitHub
+   * moves a stacked PR's base to the default branch once the PR below it merged and its branch was deleted
+   */
+  previousBaseRefName: string | null
   /** Head commit: a change of it is "new commits" */
   headRefOid: string
   /**
@@ -142,6 +189,57 @@ export interface PullRequest {
   /** GraphQL ids of the unresolved threads among the first 100: a new id is a new thread */
   unresolvedThreadIds: string[]
   updatedAt: string
+  /**
+   * v46: the review app's URL, the first link the CI job wrote in the PR body (`config.reviewAppBlock`, as the PR
+   * tab's buttons); null while it wrote none (never deployed, or no review app)
+   */
+  reviewAppUrl: string | null
+}
+
+/**
+ * Where a review app's pods stand (v46, server/collectors/reviewApps.ts), read from Kubernetes, which is not traffic:
+ * an HTTP request would wake it. `awake`: its web pod is ready; `starting`: its web pod is being created or isn't
+ * ready yet; `asleep`: scaled to 0 (no traffic for an hour); `uninstalled`: no KEDA ScaledObject (never deployed,
+ * removed after 7 idle days or once its image expired; `/deploy` brings it back).
+ */
+export type ReviewAppPower = 'awake' | 'starting' | 'asleep' | 'uninstalled'
+
+export interface ReviewAppPods {
+  power: ReviewAppPower
+  /**
+   * When it goes to sleep if nothing reaches it (ms): KEDA's last traffic (or the web pod's start, if later) plus its
+   * cooldown. Only while awake; null when unknown
+   */
+  sleepsAt: number | null
+  /** When Kubernetes was read (ms) */
+  checkedAt: number
+}
+
+/**
+ * A wake you asked for (v46, server/actions/reviewApp.ts): one request to the review app, then one every
+ * `config.reviewAppWake.pollMs` until it no longer answers with its "Waking up your review app..." page. Kept in
+ * memory for an hour after it ended
+ */
+export interface ReviewAppWake {
+  startedAt: number
+  state: 'waking' | 'awake' | 'failed'
+  endedAt: number | null
+  /** Why it failed: the last status or network error */
+  error: string | null
+}
+
+/** A worktree's review app (v46): its URL, its pods and the wake you asked for */
+export interface ReviewApp {
+  url: string
+  /** Null until Kubernetes was read, when it can't be (kubectl failing: AWS session expired…), or read too long ago */
+  pods: ReviewAppPods | null
+  /** Why Kubernetes couldn't be read last time (kubectl's error, reworded); null when it was */
+  podsError: string | null
+  /** Kubernetes not read yet since the app started: its first read runs */
+  podsPending: boolean
+  wake: ReviewAppWake | null
+  /** v48: kept awake (the PR tab's "Keep awake" switch): requested every 20 min, woken if it falls asleep */
+  keepAwake: boolean
 }
 
 /** An open PR that asks for your review, by name or through one of your teams (Reviews tab). */
@@ -156,7 +254,7 @@ export interface ReviewRequest {
   updatedAt: string
   baseRefName: string
   headRefName: string
-  /** The head commit when listed: the review prompt names it, so Claude reviews what the card showed */
+  /** The head commit when listed: the review prompt names it, so OpenCode reviews what the card showed */
   headRefOid: string
   /** Committer date of the head commit (ISO), see `PullRequest.headCommittedAt` */
   headCommittedAt: string | null
@@ -177,25 +275,25 @@ export interface ReviewRequest {
   /** Your latest review, when you already reviewed it and were asked again */
   yourLastReview: YourReview | null
   /**
-   * Claude's latest local review of it (v21): joined in the snapshot from its review directory's transcripts, its
-   * sessions and terminals (`claudeReviewStatus`, shared/review.ts); 'none' as the collector returns it
+   * OpenCode's latest local review of it (v21): joined in the snapshot from its review directory's sessions, their
+   * sessions and terminals (`opencodeReviewStatus`, shared/review.ts); 'none' as the collector returns it
    */
-  claudeReview: ClaudeReviewStatus
+  opencodeReview: OpenCodeReviewStatus
 }
 
 /**
- * Claude's latest local review of a PR (v21): none, reviewing (its session is busy, or its terminal runs without
- * findings yet), findings ready (its latest transcript has a findings block), or ended without findings.
+ * OpenCode's latest local review of a PR (v21): none, reviewing (its session is busy, or its terminal runs without
+ * findings yet), findings ready (its latest session has a findings block), or ended without findings.
  */
-export interface ClaudeReviewStatus {
+export interface OpenCodeReviewStatus {
   state: 'none' | 'reviewing' | 'findings' | 'ended'
   /** The latest review's findings: always set when 'findings'; while 'reviewing', the ones it may be revising */
-  findings: ClaudeFindingsSummary | null
-  /** Last write to the latest review's transcript (ms), null without one */
+  findings: OpenCodeFindingsSummary | null
+  /** Last update of the latest review's session (ms), null without one */
   at: number | null
 }
 
-export interface ClaudeFindingsSummary {
+export interface OpenCodeFindingsSummary {
   /** Line comments */
   count: number
   /** Commit it reviewed, when it said */
@@ -220,7 +318,7 @@ export interface SourceStatus {
   running: boolean
 }
 
-export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews' | 'artifacts' | 'claudeReviews'
+export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews' | 'artifacts' | 'opencodeReviews' | 'reviewApps' | 'stacks'
 
 /** What a worktree's artifacts directory holds, for "N new files" (the Files tab lists them in full). */
 export interface ArtifactSummary {
@@ -247,27 +345,78 @@ export interface WorktreeRow {
   linear: Linear | null
   /** Mission Control terminals whose cwd is in this worktree */
   terminals: TerminalInfo[]
-  /** Files Claude saved in its artifacts directory; null until the artifacts source has looked */
+  /** Files OpenCode saved in its artifacts directory; null until the artifacts source has looked */
   artifacts: ArtifactSummary | null
   /**
    * A review, not your work (v32): its branch's PR is someone else's, or a PR asking for your review has it as its
    * head. Listed under "Your reviews", its PR tab is the review (diff, line comments, approve)
    */
   reviewing: boolean
+  /** Its open PR's review app (v46); null when the PR has no review app link, or without an open PR */
+  reviewApp: ReviewApp | null
+  /**
+   * v47: the stack its branch is in: its open PR is stacked on another of your open PRs, or another is stacked on it,
+   * or its branch (no PR yet) holds one of their heads. Null otherwise. Every worktree of a stack has the same one
+   */
+  stack: Stack | null
+  /**
+   * v47: not a worktree but a PR of its stack whose branch is checked out in no worktree, shown as an entry of its own
+   * (`stackRows`, shared/stack.ts): `worktree` is the worktree it opens in (its branch set to the PR's), `pr` that
+   * PR; no sessions, terminals, files or git state (they belong to the branch checked out there). Never in
+   * `Snapshot.rows`
+   */
+  offBranch?: boolean
+}
+
+/** v47: a PR merged into the default branch whose commits a stacked branch still carries (squash merge) */
+export interface MergedBase {
+  number: number
+  title: string
+  url: string
+  headRefName: string
+  /** Its last head commit before it was squashed */
+  headRefOid: string
+}
+
+/** v47: one PR of a stack */
+export interface StackEntry {
+  pr: PullRequest
+  /** How many PRs it sits on (0: based on the default branch) */
+  depth: number
+  /** The worktree that has its branch checked out; null: none */
+  worktreePath: string | null
+  /** That worktree's name */
+  worktreeName: string | null
+  /** Where it opens: its own worktree, else one of its stack's (the nearest branch above it, else below) */
+  hostPath: string | null
+  reviewApp: ReviewApp | null
+  /** Its Linear ticket, from its branch or title */
+  linear: Linear | null
+  /**
+   * The PR it was stacked on was squash-merged, GitHub moved its base to the default branch, and its branch still holds
+   * that PR's last commit: it needs rebasing on the default branch (local git, `merge-base --is-ancestor`)
+   */
+  restack: MergedBase | null
+}
+
+/** v47: your open PRs stacked on each other (base → head), possibly over several worktrees */
+export interface Stack {
+  /** The bottom first (based on the default branch), then by depth, then by number */
+  entries: StackEntry[]
+  /** Worktrees on a branch with no PR yet whose HEAD holds the stack's PRs (started on top of it) */
+  tips: { path: string; name: string; branch: string }[]
 }
 
 export interface Snapshot {
   generatedAt: number
   repo: { path: string; github: string; defaultBranch: string }
   rows: WorktreeRow[]
-  /** Open PRs whose branch is not checked out in any worktree */
+  /** Open PRs whose branch is not checked out in any worktree, nor (v47) in a stack one of them is on */
   orphanPrs: PullRequest[]
   /** Open PRs asking for your review (Reviews tab) */
   reviewRequests: ReviewRequest[]
-  /** Parent of the empty per-PR directories Claude reviews run in */
+  /** Parent of the empty per-PR directories OpenCode reviews run in */
   reviewsDir: string
-  /** "Copy nudge"'s message (`config.nudgeTemplate`, shared/nudge.ts): {first} {title} {url} {number} {age} */
-  nudgeTemplate: string
   /** Live sessions running outside the repo's worktrees */
   otherSessions: Session[]
   /** Terminals outside the repo's worktrees; null when terminals are unavailable (browser mode) */
@@ -291,14 +440,41 @@ export interface PrCheck {
 
 export interface PrComment {
   author: string
+  /** A GitHub app or a `config.botReviewers` login (v41: tagged "Bot" in the timeline) */
+  isBot: boolean
   /** GitHub-rendered, sanitized HTML */
   bodyHTML: string
   createdAt: string
+  url: string
+  /** Hidden on GitHub (v41): why, in GitHub's words lowercased ("outdated", "resolved", "off-topic"…); null: shown */
+  minimized: string | null
+}
+
+/** A submitted review (v41, the timeline): its verdict, its text, and the threads it opened (`PrThread.reviewId`) */
+export interface SubmittedReview extends PrComment {
+  /** GraphQL node id */
+  id: string
+  /** APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED */
+  state: string
+  /** The teams the reviewer reviewed for ("on behalf of Accounting - Frontend") */
+  onBehalfOf: string[]
+}
+
+/** A commit of the PR (v41, the timeline) */
+export interface PrCommit {
+  oid: string
+  shortOid: string
+  headline: string
+  /** The author's GitHub login, else their git name */
+  author: string
+  committedDate: string
   url: string
 }
 
 export interface PrThread {
   id: string
+  /** The review whose first comment opened it (v41: the timeline shows it inside that review); null: unknown */
+  reviewId: string | null
   path: string
   line: number | null
   /** First line of a multi-line comment */
@@ -306,6 +482,8 @@ export interface PrThread {
   /** Side of the diff the comment is on: LEFT (the base version) or RIGHT (the PR's version) */
   side: DiffSide | null
   isResolved: boolean
+  /** Who resolved it, when it is */
+  resolvedBy: string | null
   /** What GitHub lets you do on this thread */
   canReply: boolean
   canResolve: boolean
@@ -329,7 +507,7 @@ export interface PrReviewState {
 export interface PrReviewer {
   /** Login; a team's name */
   login: string
-  /** A user's display name ("Marie Fontaine"), for the nudge's first name */
+  /** A user's display name ("Marie Fontaine"), for their avatar's initials */
   name: string | null
   /** 'bot': a GitHub bot or a `config.botReviewers` login, never counted as an approver */
   kind: 'user' | 'team' | 'bot'
@@ -398,11 +576,18 @@ export interface PrDetail {
   reviewApp: { label: string; url: string }[]
   /** Whether the review app runs the head commit (v31, from `config.reviewAppCheck`'s checks); null: not configured */
   reviewAppStatus: ReviewAppStatus | null
-  /** Review summaries that have a body */
-  reviewBodies: (PrComment & { state: string })[]
+  /** Submitted reviews (v41: every one, with or without a body; was `reviewBodies`), oldest first */
+  submittedReviews: SubmittedReview[]
   threads: PrThread[]
   /** Conversation (issue) comments, oldest first */
   comments: PrComment[]
+  /** The latest commits (v41, the timeline), oldest first */
+  commits: PrCommit[]
+  /**
+   * The timeline is complete from this date on (ISO, v41): GitHub returned only the latest comments, reviews or
+   * commits, and the oldest of a cut list is here, so anything older may be missing. Null: nothing was cut.
+   */
+  timelineSince: string | null
   mergeQueue: { enabled: boolean; entry: MergeQueueEntry | null }
   /** You opened this PR (GitHub refuses your approval or change request on it) */
   viewerDidAuthor: boolean
@@ -479,13 +664,13 @@ export interface SubmitReview {
   comments: DraftComment[]
 }
 
-/** What Claude's local review reported, read from its transcript (shared/review.ts `parseFindings`) */
+/** What OpenCode's local review reported, read from its session's messages (shared/review.ts `parseFindings`) */
 export interface ReviewFindings {
-  /** Commit Claude reviewed, when it said */
+  /** Commit OpenCode reviewed, when it said */
   commit: string | null
   summary: string
   comments: { path: string; line: number; body: string }[]
-  /** ms since epoch of the transcript entry */
+  /** ms since epoch of the message */
   at: number | null
 }
 
@@ -526,7 +711,7 @@ export interface RemovalPlan {
   head: string
   /** Gitignored files and folders (build output, dependencies, local config…): deleted too */
   ignoredFiles: string[]
-  /** Processes whose working directory is inside the worktree (Claude sessions, shells, dev servers…) */
+  /** Processes whose working directory is inside the worktree (OpenCode sessions, shells, dev servers…) */
   processes: ProcessRef[]
   /** Mission Control terminals in the worktree */
   terminals: number
@@ -539,7 +724,7 @@ export interface RemovalResult {
 }
 
 /** One entry of a directory listing, for the Files tab. */
-/** A file Claude saved in a worktree's artifacts directory (Files tab). */
+/** A file OpenCode saved in a worktree's artifacts directory (Files tab). */
 export interface ArtifactFile {
   /** Relative to the worktree: tmp/artifacts/QA 1st round/settings.png */
   path: string
@@ -549,7 +734,7 @@ export interface ArtifactFile {
   mtimeMs: number
 }
 
-/** One section of the Files tab: a subfolder of the artifacts directory, named for its intent by Claude. */
+/** One section of the Files tab: a subfolder of the artifacts directory, named for its intent by OpenCode. */
 export interface ArtifactGroup {
   /** The folder's name ("QA 1st round"); null for files saved directly in the artifacts directory */
   name: string | null

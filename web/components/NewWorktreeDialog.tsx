@@ -36,7 +36,7 @@ export function commonPrefix(branches: (string | null)[]): string {
 }
 
 /**
- * Form to create a worktree with Worktrunk, then open claude (and setup) terminals in it. With `pr`, the
+ * Form to create a worktree with Worktrunk, then open opencode (and setup) terminals in it. With `pr`, the
  * worktree checks out that PR's existing branch: the branch is fixed and there is no base to pick.
  */
 export function NewWorktreeDialog({
@@ -134,13 +134,13 @@ export function NewWorktreeDialog({
           </label>
         )}
         <label>
-          Claude prompt <span className="faint">(optional)</span>
+          OpenCode prompt <span className="faint">(optional)</span>
           <textarea
             autoFocus={!!pr}
             value={form.prompt}
             onChange={(e) => setForm({ ...form, prompt: e.target.value })}
             rows={4}
-            placeholder="What should Claude start working on?"
+            placeholder="What should OpenCode start working on?"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault()

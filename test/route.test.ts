@@ -8,7 +8,9 @@ describe('stored route', () => {
     const routes: Route[] = [
       OVERVIEW,
       { kind: 'worktree', path: '/r/repo.feat', view: 'files', terminalId: 't1' },
-      { kind: 'worktree', path: '/r/repo.feat', view: 'claude', terminalId: null },
+      { kind: 'worktree', path: '/r/repo.feat', view: 'opencode', terminalId: null },
+      // v47: the stacked PR its PR tab shows
+      { kind: 'worktree', path: '/r/repo.feat', view: 'pr', terminalId: null, pr: 190850 },
       { kind: 'review', number: 186170, view: 'submit' },
       { kind: 'reviews' },
     ]
@@ -21,10 +23,10 @@ describe('stored route', () => {
     expect(parseRoute({ kind: 'worktree' })).toEqual(OVERVIEW)
     expect(parseRoute({ kind: 'review', number: -1 })).toEqual(OVERVIEW)
     expect(parseRoute({ kind: 'review', number: 1.5 })).toEqual(OVERVIEW)
-    expect(parseRoute({ kind: 'worktree', path: '/p', view: 'terminal', terminalId: 3 })).toEqual({
+    expect(parseRoute({ kind: 'worktree', path: '/p', view: 'terminal', terminalId: 3, pr: -2 })).toEqual({
       kind: 'worktree',
       path: '/p',
-      view: 'claude',
+      view: 'opencode',
       terminalId: null,
     })
     expect(parseRoute({ kind: 'review', number: 7, view: 'diff' })).toEqual({ kind: 'review', number: 7, view: 'overview' })
@@ -61,7 +63,7 @@ describe('what the pane shows', () => {
   })
   it('keys a route by what it shows, not by its tab or terminal', () => {
     expect(routeKey(wt)).toBe(routeKey({ ...wt, view: 'files', terminalId: 't2' }))
-    expect(routeKey({ kind: 'review', number: 1, view: 'files' })).toBe(routeKey({ kind: 'review', number: 1, view: 'claude' }))
+    expect(routeKey({ kind: 'review', number: 1, view: 'files' })).toBe(routeKey({ kind: 'review', number: 1, view: 'opencode' }))
     expect(new Set([routeKey(OVERVIEW), routeKey({ kind: 'reviews' }), routeKey(wt), routeKey({ kind: 'review', number: 1, view: 'files' })]).size).toBe(4)
   })
 })

@@ -1,4 +1,4 @@
-import { reviewChangesSince, type SeenState, type Stage } from '../../shared/attention.ts'
+import { lastLookAt, reviewChangesSince, type SeenState, type Stage } from '../../shared/attention.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { findingsOnOlderCommit } from '../../shared/review.ts'
 import type { ReviewRequest, WorktreeRow } from '../../shared/types.ts'
@@ -59,24 +59,24 @@ export function askedLine(pr: ReviewRequest, now: number): string {
   return `Asked ${ago(at, now)} ago${via}`
 }
 
-/** Claude's review of a PR as its avatar badge shows it: the arc while reviewing, the spark once findings are ready */
-export const claudeBadge = (pr: Pick<ReviewRequest, 'claudeReview'>): 'reviewing' | 'findings' | null =>
-  pr.claudeReview.state === 'reviewing' ? 'reviewing' : pr.claudeReview.state === 'findings' ? 'findings' : null
+/** OpenCode's review of a PR as its avatar badge shows it: the arc while reviewing, its mark once findings are ready */
+export const opencodeBadge = (pr: Pick<ReviewRequest, 'opencodeReview'>): 'reviewing' | 'findings' | null =>
+  pr.opencodeReview.state === 'reviewing' ? 'reviewing' : pr.opencodeReview.state === 'findings' ? 'findings' : null
 
 const findingsWords = (n: number) => `${n} finding${n === 1 ? '' : 's'}`
 
 /**
- * Claude's review in words, for the overview's review items (v21, from the snapshot's status): "Claude reviewing ·
- * 6m" (its terminal's age), "Claude review ready · 4 findings", "Claude reviewed an older commit · 4 findings",
- * "Claude review ended" (without findings), "Claude: not started".
+ * OpenCode's review in words, for the overview's review items (v21, from the snapshot's status): "OpenCode reviewing ·
+ * 6m" (its terminal's age), "OpenCode review ready · 4 findings", "OpenCode reviewed an older commit · 4 findings",
+ * "OpenCode review ended" (without findings), "OpenCode: not started".
  */
-export function claudeReviewText(pr: Pick<ReviewRequest, 'claudeReview' | 'headRefOid'>, terminal: TerminalInfo | null, now: number): string {
-  const { state, findings } = pr.claudeReview
-  if (state === 'reviewing') return terminal && !terminal.exited ? `Claude reviewing · ${ago(terminal.createdAt, now)}` : 'Claude reviewing'
+export function opencodeReviewText(pr: Pick<ReviewRequest, 'opencodeReview' | 'headRefOid'>, terminal: TerminalInfo | null, now: number): string {
+  const { state, findings } = pr.opencodeReview
+  if (state === 'reviewing') return terminal && !terminal.exited ? `OpenCode reviewing · ${ago(terminal.createdAt, now)}` : 'OpenCode reviewing'
   if (state === 'findings' && findings)
-    return `${findingsOnOlderCommit(findings, pr.headRefOid) ? 'Claude reviewed an older commit' : 'Claude review ready'} · ${findingsWords(findings.count)}`
-  if (state === 'ended') return 'Claude review ended'
-  return 'Claude: not started'
+    return `${findingsOnOlderCommit(findings, pr.headRefOid) ? 'OpenCode reviewed an older commit' : 'OpenCode review ready'} · ${findingsWords(findings.count)}`
+  if (state === 'ended') return 'OpenCode review ended'
+  return 'OpenCode: not started'
 }
 
 // ---- Work ----
@@ -118,10 +118,7 @@ export const notListedLabel = ({ stage, count }: NotListed) => `${count} ${NOT_L
  */
 export function sinceTime(unseenRows: WorktreeRow[], unseenReviews: ReviewRequest[], seen: SeenState): number | null {
   const looks = [
-    ...unseenRows.map((r) => {
-      const w = seen.worktrees[r.worktree.path]
-      return w ? (w.seenAt ?? w.firstSeenAt) : seen.since.worktrees
-    }),
+    ...unseenRows.map((r) => lastLookAt(r, seen)),
     ...unseenReviews.map((pr) => seen.reviews[pr.number]?.seenAt ?? seen.since.reviews),
   ].filter((t): t is number => typeof t === 'number')
   return looks.length ? Math.min(...looks) : null

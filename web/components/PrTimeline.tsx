@@ -1,0 +1,178 @@
+import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
+import { GitCommitIcon } from '@phosphor-icons/react/GitCommit'
+import { XCircleIcon } from '@phosphor-icons/react/XCircle'
+import { useState } from 'react'
+import type { PrCommit, PrDetail, SubmittedReview, PrThread } from '../../shared/types.ts'
+import { ago } from '../lib/format.ts'
+import { hasTerminals } from '../lib/mode.ts'
+import { buildTimeline, hiddenLabel, reviewVerb, unresolvedThreads, type TimelineItem } from '../lib/timeline.ts'
+import { Avatar } from './Avatar.tsx'
+import { Icon } from './Icon.tsx'
+import { Age, AuthorName, Comment, CommentBox, GhHtml, Thread } from './PrComments.tsx'
+
+// The PR's conversation as github.com's timeline (v41), in the PR tab and the review view: a box to comment, then
+// comments, reviews holding their threads, and commits, newest first; or only the unresolved threads.
+
+interface Shared {
+  prAuthor: string
+  onChanged: () => Promise<void>
+  onShowFile?: (path: string) => void
+}
+
+/** A review: who, its verdict, its text, then the threads it opened. Approvals without text are one line. */
+function ReviewItem({ review, threads, prAuthor, onChanged, onShowFile }: Shared & { review: SubmittedReview; threads: PrThread[] }) {
+  const [shown, setShown] = useState(false)
+  const folded = !!review.minimized && !shown
+  const text = review.bodyHTML.trim() !== ''
+  const tone = review.state === 'APPROVED' ? 'approved' : review.state === 'CHANGES_REQUESTED' ? 'changes' : ''
+  return (
+    <div className={`tl-card tl-review ${tone} ${folded || (!text && threads.length === 0) ? 'one-line' : ''}`} data-created-at={review.createdAt}>
+      <div className="tl-head">
+        <Avatar login={review.author} size="sm" />
+        <AuthorName login={review.author} isBot={review.isBot} prAuthor={prAuthor} />
+        {tone === 'approved' && <Icon of={CheckCircleIcon} className="good-text" />}
+        {tone === 'changes' && <Icon of={XCircleIcon} className="bad" />}
+        <span className="muted">{reviewVerb(review.state)}</span>
+        {review.onBehalfOf.length > 0 && <span className="faint">on behalf of {review.onBehalfOf.join(', ')}</span>}
+        <Age at={review.createdAt} url={review.url} />
+        {review.minimized && (
+          <>
+            <span className="faint">· {hiddenLabel(review.minimized)}</span>
+            <button type="button" className="ghost small" aria-expanded={shown} onClick={() => setShown(!shown)}>
+              {shown ? 'Hide' : 'Show'}
+            </button>
+          </>
+        )}
+      </div>
+      {!folded && text && (
+        <div className="tl-body">
+          <GhHtml html={review.bodyHTML} />
+        </div>
+      )}
+      {!folded && threads.length > 0 && (
+        <div className="tl-threads">
+          {threads.map((t) => (
+            <Thread key={t.id} t={t} onChanged={onChanged} prAuthor={prAuthor} onShowFile={onShowFile} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Commits pushed in a row: one line each, the oldest of a long run one click away */
+function CommitsItem({ commits }: { commits: PrCommit[] }) {
+  const [all, setAll] = useState(false)
+  const folds = commits.length > 4
+  const shown = all || !folds ? commits : commits.slice(0, 3)
+  return (
+    <div className="tl-commits">
+      {shown.map((c) => (
+        <div key={c.oid} className="tl-commit">
+          <span className="tl-commit-mark">
+            <Icon of={GitCommitIcon} />
+          </span>
+          <Avatar login={c.author} size="sm" />
+          <a className="tl-commit-title" href={c.url} target="_blank" rel="noreferrer" title={`${c.headline} · ${c.author}`}>
+            {c.headline}
+          </a>
+          <span className="faint tl-commit-age" title={new Date(c.committedDate).toLocaleString()}>
+            {ago(Date.parse(c.committedDate))} ago
+          </span>
+          <code className="tl-sha">{c.shortOid}</code>
+        </div>
+      ))}
+      {folds && !all && (
+        <button type="button" className="ghost small tl-more" onClick={() => setAll(true)}>
+          {commits.length - shown.length} more commits
+        </button>
+      )}
+    </div>
+  )
+}
+
+function Entry({ item, ...shared }: Shared & { item: TimelineItem }) {
+  if (item.kind === 'comment')
+    return (
+      <div className="tl-card">
+        <Comment c={item.comment} prAuthor={shared.prAuthor} verb="commented" />
+      </div>
+    )
+  if (item.kind === 'review') return <ReviewItem review={item.review} threads={item.threads} {...shared} />
+  if (item.kind === 'thread') return <Thread t={item.thread} {...shared} />
+  return <CommitsItem commits={item.commits} />
+}
+
+const itemKey = (i: TimelineItem) =>
+  i.kind === 'comment' ? i.comment.url : i.kind === 'review' ? i.review.id : i.kind === 'thread' ? i.thread.id : `c:${i.commits[0]!.oid}`
+
+/**
+ * The conversation: "All" (the box to comment, then the timeline, newest first, like github.com's new layout) or
+ * "Unresolved" (the open threads in code order, to address them one by one).
+ */
+export function TimelineSection({ pr, onChanged, onShowFile }: { pr: PrDetail; onChanged: () => Promise<void>; onShowFile?: (path: string) => void }) {
+  const [filter, setFilter] = useState<'all' | 'unresolved'>('all')
+  const { items, olderOnGitHub } = buildTimeline(pr)
+  const unresolved = unresolvedThreads(pr)
+  const shared: Shared = { prAuthor: pr.author, onChanged, onShowFile }
+  const canComment = hasTerminals && pr.state === 'OPEN'
+  return (
+    <section className="pr-section timeline-section">
+      <div className="timeline-head">
+        <h3>Conversation</h3>
+        <div className="toggle mini" role="group" aria-label="Show">
+          <button type="button" className={filter === 'all' ? 'on' : ''} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+            All
+          </button>
+          <button type="button" className={filter === 'unresolved' ? 'on' : ''} aria-pressed={filter === 'unresolved'} onClick={() => setFilter('unresolved')}>
+            Unresolved <span className={unresolved.length ? 'warn-text' : 'faint'}>{unresolved.length}</span>
+          </button>
+        </div>
+      </div>
+      {filter === 'unresolved' ? (
+        unresolved.length ? (
+          <div className="timeline-threads">
+            {unresolved.map((t) => (
+              <Thread key={t.id} t={t} {...shared} />
+            ))}
+          </div>
+        ) : (
+          <p className="faint">No unresolved threads.</p>
+        )
+      ) : (
+        <>
+          {canComment && (
+            <CommentBox
+              placeholder="Comment on the PR…"
+              submitLabel="Comment"
+              onPost={async (body) => {
+                await window.mc!.pr.comment(pr.id, body)
+                await onChanged()
+              }}
+            />
+          )}
+          {items.length === 0 && !olderOnGitHub ? (
+            <p className="faint">No comments, reviews or commits yet.</p>
+          ) : (
+            <ol className="timeline">
+              {items.map((item) => (
+                <li key={itemKey(item)} className={`tl-item tl-${item.kind}`} data-at={item.at}>
+                  <Entry item={item} {...shared} />
+                </li>
+              ))}
+            </ol>
+          )}
+          {olderOnGitHub && (
+            <p className="timeline-older faint">
+              Older activity is on{' '}
+              <a href={pr.url} target="_blank" rel="noreferrer">
+                GitHub
+              </a>
+              .
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  )
+}

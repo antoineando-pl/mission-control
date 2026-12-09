@@ -1,34 +1,52 @@
 import { RefreshButton } from './Buttons.tsx'
-import { useCallback } from 'react'
+import { useCallback, type ReactNode } from 'react'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { ago } from '../lib/format.ts'
 import { Banner } from './Banner.tsx'
 import { ImageUploadPr } from './MarkdownTextarea.tsx'
 import { Checks } from './PrChecks.tsx'
-import { ConversationSection, DescriptionSection, ThreadsSection } from './PrSections.tsx'
-import type { ClaudeTarget } from '../lib/selection.ts'
+import { DescriptionSection } from './PrSections.tsx'
+import { TimelineSection } from './PrTimeline.tsx'
+import type { OpenCodeTarget } from '../lib/selection.ts'
 import { PrSummary } from './PrSummary.tsx'
 import { ReviewAppLinks } from './ReviewAppLinks.tsx'
+import { ReviewAppPower } from './ReviewAppPower.tsx'
+import type { ReviewApp } from '../../shared/types.ts'
 
 const REFRESH_MS = 30_000
 
 /**
  * The PR tab: everything about one PR, refreshed while visible. A PR already opened in this session shows from
- * the cache at once while it refetches (useCachedQuery). The summary card comes first; threads, checks and the
- * rest are folded below it.
+ * the cache at once while it refetches (useCachedQuery). The summary card comes first; checks and the description
+ * are folded below it, then the conversation's timeline.
  */
 export function PrView({
   number,
-  claude,
-  claudeElsewhere,
-  onSendToClaude,
-  nudgeTemplate,
+  opencode,
+  opencodeElsewhere,
+  onSendToOpenCode,
+  reviewApp,
+  now,
+  onWakeReviewApp,
+  onKeepReviewAppAwake,
+  before,
+  wrapFixPrompt,
 }: {
   number: number
-  claude: ClaudeTarget | null
-  claudeElsewhere: boolean
-  onSendToClaude: (prompt: string) => void
-  nudgeTemplate: string
+  opencode: OpenCodeTarget | null
+  opencodeElsewhere: boolean
+  onSendToOpenCode: (prompt: string) => void
+  /** v46: the worktree's review app (from the snapshot), null without one */
+  reviewApp: ReviewApp | null
+  now: number
+  /** Wakes it; undefined in browser mode */
+  onWakeReviewApp?: () => Promise<void>
+  /** v48: keeps it awake, or stops; undefined in browser mode */
+  onKeepReviewAppAwake?: (on: boolean) => Promise<void>
+  /** v47: shown first, scrolling with the PR (the worktree's stack) */
+  before?: ReactNode
+  /** v47: "Address all issues"' prompt for a stacked PR (which branch, switching to it, the branches above) */
+  wrapFixPrompt?: (prompt: string) => string
 }) {
   const {
     data: pr,
@@ -52,11 +70,18 @@ export function PrView({
     null,
   )
 
-  if (!pr) return <div className="pr-view muted">{error ? <div className="banner">{error}</div> : `Loading #${number}…`}</div>
+  if (!pr)
+    return (
+      <div className="pr-view muted">
+        {before}
+        {error ? <div className="banner">{error}</div> : `Loading #${number}…`}
+      </div>
+    )
 
   return (
     <ImageUploadPr.Provider value={pr.number}>
       <div className="pr-view">
+        {before}
         <header className="pr-header">
           <div>
             <h2>
@@ -89,6 +114,9 @@ export function PrView({
               disabled={loading}
               loading={loading}
             />
+            {reviewApp && pr.state === 'OPEN' && (
+              <ReviewAppPower app={reviewApp} now={now} onWake={onWakeReviewApp} onKeepAwake={onKeepReviewAppAwake} />
+            )}
             <ReviewAppLinks links={pr.reviewApp} status={pr.reviewAppStatus} />
           </div>
         </header>
@@ -101,21 +129,19 @@ export function PrView({
         <PrSummary
           pr={pr}
           conflicts={conflicts}
-          claude={claude}
-          claudeElsewhere={claudeElsewhere}
-          onSendToClaude={onSendToClaude}
+          opencode={opencode}
+          opencodeElsewhere={opencodeElsewhere}
+          onSendToOpenCode={onSendToOpenCode}
+          wrapFixPrompt={wrapFixPrompt}
           onChanged={load}
-          nudgeTemplate={nudgeTemplate}
         />
 
-        {/* Folded: the summary already counts them, and they make the tab long when all you want is the status */}
-        <ThreadsSection pr={pr} onChanged={load} />
-
+        {/* Folded: the summary already says whether CI passes */}
         <Checks checks={pr.checks} />
 
-        <ConversationSection pr={pr} onChanged={load} />
-
         <DescriptionSection pr={pr} />
+
+        <TimelineSection pr={pr} onChanged={load} />
       </div>
     </ImageUploadPr.Provider>
   )

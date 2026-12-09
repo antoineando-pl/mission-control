@@ -1,14 +1,17 @@
 import { clipboard, ipcMain, shell } from 'electron'
 import type { PastedImage, PrMenuAction } from '../../shared/bridge.ts'
 import type { SubmitReview } from '../../shared/types.ts'
-import { dequeuePr, enqueuePr, markPrReady } from '../../server/actions/pr.ts'
+import { dequeuePr, enqueuePr, markPrReady, rerequestReview } from '../../server/actions/pr.ts'
 import { commentOnPr, replyToThread, setThreadResolved, submitReview } from '../../server/actions/review.ts'
 import { fetchConflicts } from '../../server/collectors/conflicts.ts'
 import { fetchPrDetail } from '../../server/collectors/prDetail.ts'
 import { fetchPrDiff } from '../../server/collectors/prDiff.ts'
 import { findReviewFindings } from '../../server/collectors/reviewFindings.ts'
-import { reviewDirOf } from '../../shared/review.ts'
-import { mkdir } from 'node:fs/promises'
+import { REVIEW_CONFIG_FILE, reviewConfig, reviewDirOf } from '../../shared/review.ts'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { serverOf } from '../../server/collectors/sessions.ts'
+import { canonical } from '../../server/collectors/opencode.ts'
 import { config } from '../../server/config.ts'
 import { attachImage } from '../githubWeb.ts'
 import { popupMenu } from '../menu.ts'
@@ -32,22 +35,40 @@ export function registerPrHandlers({ sources }: IpcContext): void {
   // Draft to ready for review: user-confirmed in the UI
   ipcMain.handle('pr:markReady', async (_, n: number) => {
     await markPrReady(config, n)
+    // v48: no longer a draft, so no longer kept awake (the PR list would tell within a few minutes)
+    sources.keepReviewAppAwake(n, false)
     void sources.refresh()
   })
-  // Reviews tab. Reads: the diff (fetches origin like pr:conflicts), Claude's findings (local transcripts)
+  // Re-request a review (v44): on the user's click, no confirmation (like github.com's)
+  ipcMain.handle('pr:rerequestReview', async (_, n: number, login: string) => {
+    await rerequestReview(config, n, login)
+    void sources.refresh()
+  })
+  // Wake review apps (v46): on the user's click, no confirmation (a request, like opening the app); only the URLs the
+  // PR bodies link to, looked up by the sources
+  ipcMain.handle('pr:wakeReviewApps', (_, numbers: number[]) => {
+    if (!Array.isArray(numbers) || !numbers.every((n) => Number.isInteger(n) && n > 0)) throw new Error('invalid PR numbers')
+    return sources.wakeReviewApps(numbers)
+  })
+  // Keep a review app awake (v48): the PR tab's switch, on the user's click; requests only the URL its PR body links to
+  ipcMain.handle('pr:keepReviewAppAwake', (_, n: number, on: boolean) => {
+    if (!Number.isInteger(n) || n <= 0) throw new Error(`invalid PR number ${n}`)
+    sources.keepReviewAppAwake(n, on === true)
+  })
+  // Reviews tab. Reads: the diff (fetches origin like pr:conflicts), OpenCode's findings (its review sessions, from opencode's service)
   ipcMain.handle('pr:diff', (_, n: number, base: string, head: string, since: string | null) =>
     fetchPrDiff(config, n, base, head, since),
   )
-  ipcMain.handle('pr:findings', (_, n: number) => {
-    // The review's own directory; the main checkout too, where reviews ran before v12
-    const main = sources.snapshot().rows.find((r) => r.worktree.isMain)?.worktree.path
-    return findReviewFindings(config.reviewClaudeDir, [reviewDirOf(config.reviewsDir, n), config.repoPath, ...(main ? [main] : [])], n)
-  })
-  // The empty directory a Claude review runs in, created on the user's click (in the app's own state directory)
+  ipcMain.handle('pr:findings', async (_, n: number) => findReviewFindings(await serverOf(config), [reviewDirOf(config.reviewsDir, n)], n))
+  // The empty directory an OpenCode review runs in, created on the user's click (in the app's own state directory),
+  // with the opencode.json that denies posting, writing and reading the checkout (rewritten each time: it is ours)
   ipcMain.handle('pr:reviewDir', async (_, n: number) => {
     if (!Number.isInteger(n) || n <= 0) throw new Error(`invalid PR number ${n}`)
     const dir = reviewDirOf(config.reviewsDir, n)
     await mkdir(dir, { recursive: true })
+    // opencode matches a read against the file's canonical path: the rule names the repo the same way
+    const repo = await canonical(config.repoPath)
+    await writeFile(join(dir, REVIEW_CONFIG_FILE), `${JSON.stringify(reviewConfig(repo), null, 2)}\n`)
     return dir
   })
   // Posting, each on the user's click (a review after a confirmation); lists refreshed so cards and badges follow
@@ -76,8 +97,12 @@ export function registerPrHandlers({ sources }: IpcContext): void {
     ])
   })
   ipcMain.handle('pr:contextMenu', (event, number: number) => {
-    // Looked up here rather than taken from the UI, so the menu only opens URLs GitHub gave us
-    const pr = sources.snapshot().orphanPrs.find((p) => p.number === number)
+    // Looked up here rather than taken from the UI, so the menu only opens URLs GitHub gave us. v47: also a stacked PR
+    // checked out in no worktree (a worktree of its own lets OpenCode work on it next to the others)
+    const snap = sources.snapshot()
+    const pr =
+      snap.orphanPrs.find((p) => p.number === number) ??
+      snap.rows.flatMap((r) => r.stack?.entries ?? []).find((e) => e.pr.number === number && !e.worktreePath)?.pr
     if (!pr) return null
     return popupMenu<PrMenuAction>(event, (pick) => [
       { label: 'Create worktree…', enabled: pr.state === 'OPEN', click: pick('create-worktree') },

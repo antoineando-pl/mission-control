@@ -5,7 +5,7 @@
 //   npm run ptyd:login install     writes ~/Library/LaunchAgents/com.mission-control.ptyd.plist and loads it
 //   npm run ptyd:login uninstall   removes it: no daemon at the next login, the running one keeps running
 //
-// Neither ever stops the running daemon (it hosts every terminal and the Claude sessions in them): loading the
+// Neither ever stops the running daemon (it hosts every terminal and the OpenCode sessions in them): loading the
 // agent while a daemon runs starts a ptyd that exits at once, and a loaded agent whose daemon runs is left loaded
 // (launchd forgets it at logout) since `launchctl bootout` would SIGTERM it. MC_HOME targets an isolated daemon,
 // under its own label.

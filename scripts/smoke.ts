@@ -2,24 +2,25 @@
 //   1. the overview; open a worktree from the sidebar with the keyboard, start a shell from the UI, type a command
 //   1b. open its Files tab: the artifacts grid or its empty state (nothing is written in that worktree)
 //   2. quit and relaunch the app: the remembered route reopens the worktree, its terminal and output still there
-//   3. start `claude` in a scratch folder and check its UI renders (no prompt is sent)
+//   3. start `opencode` in a scratch folder and check its UI renders (no prompt is sent; its data and state, its
+//      background service included, are in temp dirs, stopped at the end)
 //   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
 //       all issues" is clicked; a conflicting PR does fetch origin to list its files); Esc goes back to the overview
 //   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout pinned above them, then the oldest first,
-//       they fold), then its Claude status groups (stages: Waiting and Clean up fold); the overview's groups and items
-//   3c. open "All reviews" and check every card has "Open" and "Claude review" (the latter not clicked: it would
+//       they fold), then its OpenCode status groups (stages: Waiting and Clean up fold); the overview's groups and items
+//   3c. open "All reviews" and check every card has "Open" and "OpenCode review" (the latter not clicked: it would
 //       review a real PR); open the first PR's review view: Overview, Files (its diff, computed after a fetch of
 //       origin) and Submit, whose buttons are only checked, never clicked (they would post a real review)
 //   3k. seed an older "seen" baseline (sessions finished since, CI passing then, older heads, a review never seen):
 //       unseen dots and change lines in the overview, the sidebar and the review cards; the open row keeps its group;
 //       the sidebar hides and comes back; the overview at 2560×1440
-//   3l. a synthetic Claude review transcript (temp MC_REVIEW_CLAUDE_DIR) for a PR to review: its avatar's spark, the
-//       overview's "Claude review ready · 2 findings" and "Read findings", which opens Submit review with them loaded
-//       ("Add to my review" and the submit buttons are not clicked); the Claude tab says "Findings ready"
+//   3l. a synthetic OpenCode review session (on a fake opencode server, MC_OPENCODE_URL) for a PR to review: its avatar's badge, the
+//       overview's "OpenCode review ready · 2 findings" and "Read findings", which opens Submit review with them loaded
+//       ("Add to my review" and the submit buttons are not clicked); the OpenCode tab says "Findings ready"
 //   3m. a worktree on someone else's PR (v32), if there is one: not under "Your work", its entry under "Your reviews"
 //       opens it, "Reviewing" eyebrow, its "Review #N" tab is the review (Overview | Changes | Submit review; the
 //       submit buttons are only checked)
-//   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check claude opens in it
+//   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check opencode opens in it
 //   4b. save artifacts in it: the Files tab groups them by folder, a click opens the lightbox, ←/→ and Esc work
 //   4c. seed an older look at it: reopened, the "Since …" strip says the files saved since, Files says "3 new", its
 //       link opens Files on their folder, × hides the strip
@@ -28,33 +29,58 @@
 //
 // Usage: npm run smoke [-- <screenshot dir>]
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FINDINGS_TAG, reviewDirOf } from '../shared/review.ts'
-import { projectDir } from '../server/collectors/transcript.ts'
+import { ocSession, reply, startFakeOpencode } from '../test/fake-opencode.ts'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
 import { PtydClient } from '../ptyd/client.ts'
 import { processesIn } from '../server/actions/removeWorktree.ts'
 import { DEV_STATUS_LABELS, DEV_STATUSES, devStatusOf } from '../shared/devStatus.ts'
-import { groupByDevStatus, splitMain } from '../web/lib/stages.ts'
+import { stackRows } from '../shared/stack.ts'
+import { groupByDevStatus, rowName, splitMain } from '../web/lib/stages.ts'
 import { socketPath } from '../ptyd/paths.ts'
+
+/** A TCP port nothing listens on right now */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const srv = createServer()
+    srv.on('error', reject)
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address() as { port: number }
+      srv.close(() => resolve(port))
+    })
+  })
+}
 
 const shots = process.argv[2] ?? '/tmp'
 const home = mkdtempSync(join(tmpdir(), 'mc-smoke-'))
 const scratch = join(home, 'scratch')
 mkdirSync(scratch)
 // Own Electron profile too (kept across the restart step), so the user's localStorage is never read or migrated
-// Claude reviews' transcripts are read from a temp dir too (MC_REVIEW_CLAUDE_DIR): the synthetic one of step 3l is
-// never written to the real ~/.claude
-const reviewClaudeDir = join(home, 'claude')
+// Sessions are read from a fake opencode server (MC_OPENCODE_URL), never from the user's: it holds the synthetic review
+// of step 3l. The real `opencode` TUIs the test starts (steps 3 and 4) get their own data and state dirs, so their
+// background service and any session they make stay in the temp dir; that service is stopped at the end. It needs a
+// port of its own (`service.json` in OPENCODE_CONFIG_DIR): by default it takes the user's service's, and fails. Not
+// XDG_CONFIG_HOME: gh, git and wt read their config (gh's login) from there too
+const fakeOpencode = await startFakeOpencode({ sessions: [], messages: {}, active: [] })
+const opencodeEnv = {
+  OPENCODE_CONFIG_DIR: join(home, 'opencode-config'),
+  XDG_DATA_HOME: join(home, 'opencode-data'),
+  XDG_STATE_HOME: join(home, 'opencode-state'),
+}
+mkdirSync(opencodeEnv.OPENCODE_CONFIG_DIR, { recursive: true })
+writeFileSync(join(opencodeEnv.OPENCODE_CONFIG_DIR, 'service.json'), JSON.stringify({ port: await freePort() }))
 // The app runs in the background (MC_INACTIVE): its window never takes the focus from what the user is doing.
 // SMOKE_FOREGROUND=1 lets it activate, to watch a run
 const env = {
   ...process.env,
   MC_HOME: home,
   MC_USER_DATA: join(home, 'electron-profile'),
-  MC_REVIEW_CLAUDE_DIR: reviewClaudeDir,
+  MC_OPENCODE_URL: fakeOpencode.url,
+  ...opencodeEnv,
   ...(process.env.SMOKE_FOREGROUND ? {} : { MC_INACTIVE: '1' }),
 } as Record<string, string>
 const WORKTREE = process.env.SMOKE_WORKTREE ?? 'chromatik'
@@ -155,11 +181,11 @@ try {
   // The eyebrow says whose this is; the focus moved to the pane's heading (or a terminal took it)
   await page.waitForSelector('.panel-header .eyebrow.eb-work:has-text("Your work")')
   await page.waitForFunction(() => !!document.activeElement?.closest('.pane-heading, .terminal-view'), undefined, { timeout: 2_000 })
-  // v23: PR | Claude | Files; without a PR the PR tab is there but disabled, and the worktree opens on Claude
+  // v23: PR | OpenCode | Files; without a PR the PR tab is there but disabled, and the worktree opens on OpenCode
   const tabs = (await page.locator('.view-tabs button').allInnerTexts()).map((t) => t.trim().split(/\s/)[0])
-  if (tabs.join(' ') !== 'PR Claude Files') throw new Error(`worktree tabs: ${JSON.stringify(tabs)}`)
+  if (tabs.join(' ') !== 'PR OpenCode Files') throw new Error(`worktree tabs: ${JSON.stringify(tabs)}`)
   if (!(await page.locator('.view-tabs button').first().isDisabled())) throw new Error('PR tab enabled without a PR')
-  await page.waitForSelector('.view-tabs button.on:has-text("Claude")', { timeout: 2_000 })
+  await page.waitForSelector('.view-tabs button.on:has-text("OpenCode")', { timeout: 2_000 })
   await page.getByRole('button', { name: 'Shell', exact: true }).click()
   await page.waitForSelector('.terminal-view .xterm')
   await page.waitForTimeout(1_500) // login shell startup
@@ -167,7 +193,7 @@ try {
   await page.keyboard.type('echo mc-smoke-$((6*7))')
   await page.keyboard.press('Enter')
   await waitForText(page, 'mc-smoke-42')
-  // Shift+Enter is a line break for Claude Code: ESC CR reaches the pty, not a bare CR (the tty turns CR into NL,
+  // Shift+Enter is a line break for OpenCode: ESC CR reaches the pty, not a bare CR (the tty turns CR into NL,
   // ending `read` with just the ESC)
   await page.keyboard.type(`read -r k; echo "shift-enter-$(printf %s "$k" | od -An -tx1 | tr -d ' ')"`)
   await page.keyboard.press('Enter')
@@ -185,7 +211,7 @@ try {
   await page.locator('.view-tabs button', { hasText: 'Files' }).click()
   await page.waitForSelector('.files-view :is(.files-empty, .artifact-grid)', { timeout: 10_000 })
   await page.screenshot({ path: join(shots, 'mc-2b-files.png') })
-  await page.locator('.view-tabs button', { hasText: 'Claude' }).click()
+  await page.locator('.view-tabs button', { hasText: 'OpenCode' }).click()
 
   step('quit and relaunch the app')
   await app.close()
@@ -214,7 +240,7 @@ try {
     if (!withPr) await page.waitForTimeout(1_000)
   }
   if (!withPr) throw new Error('no worktree with a PR')
-  // The UI polls every 3 s: wait until its entry shows the PR ("#185931 · …"), else it would open on Claude
+  // The UI polls every 3 s: wait until its entry shows the PR ("#185931 · …"), else it would open on OpenCode
   const prRow = page.locator('.side-row', { hasText: withPr }).filter({ hasText: /#\d+/ }).first()
   await prRow.waitFor({ timeout: 10_000 })
   await prRow.click()
@@ -231,29 +257,36 @@ try {
     })
   const offBy = Math.abs((await middle('.pr-header-actions > .faint')) - (await middle('.pr-header-actions > .icon-button')))
   if (offBy > 1.5) throw new Error(`the PR header's age and refresh are ${offBy}px apart vertically`)
-  // Threads and checks are folded below the summary card
+  // Checks are folded below the summary card; the conversation's timeline follows (v41)
   await page.locator('.pr-fold > summary', { hasText: 'Checks' }).waitFor()
+  await page.locator('.timeline-section').waitFor()
   const queueButton = page.getByRole('button', { name: /add to merge queue|remove from queue/i })
   if ((await queueButton.count()) !== 1) throw new Error('merge queue button missing')
-  // Never clicked: it would send a real prompt to Claude in the user's worktree
+  // Never clicked: it would send a real prompt to OpenCode in the user's worktree
   const fixButton = await page.getByRole('button', { name: 'address all issues' }).count()
   step(`summary card ${fixButton ? 'offers' : 'has no'} "address all issues"`)
-  // Reviewers (v21): who was asked and since when; "Copy nudge" is not clicked (it would overwrite the clipboard)
+  // Reviewers (v21): who was asked and since when; "Re-request" (v44) is not clicked (it would notify a real reviewer)
   await page.locator('.pr-summary :is(.reviewers-block, .reviewers-none)').waitFor({ timeout: 10_000 })
-  const nudges = page.locator('.pr-summary button.nudge')
-  if ((await nudges.count()) && !(await nudges.first().getAttribute('title'))?.includes('could you take a look'))
-    throw new Error('"Copy nudge" does not carry the message')
+  if (await page.locator('.pr-summary button.nudge').count()) throw new Error('"Copy nudge" is still there')
+  const rerequests = page.locator('.pr-summary button.rerequest')
+  // Only on the lines of people who reviewed without approving
+  for (const r of await page.locator('.pr-summary .reviewer:has(button.rerequest)').all()) {
+    const state = (await r.locator('.reviewer-state').innerText()).trim()
+    if (!/^(Commented|Changes requested|Dismissed)$/.test(state)) throw new Error(`"Re-request" offered to a reviewer who is "${state}"`)
+  }
   for (const r of await page.locator('.pr-summary .reviewer').all())
     if (!(await r.locator('.reviewer-state').innerText()).trim()) throw new Error('a reviewer without a state in words')
   const reviewersHead = await page.locator('.pr-summary .reviewers-head').innerText().catch(() => 'none')
-  step(`reviewers: ${await page.locator('.pr-summary .reviewer').count()}, ${await nudges.count()} "Copy nudge"; "${reviewersHead.trim()}"`)
+  step(`reviewers: ${await page.locator('.pr-summary .reviewer').count()}, ${await rerequests.count()} "Re-request"; "${reviewersHead.trim()}"`)
   await page.screenshot({ path: join(shots, 'mc-3b-pr.png') })
-  const threads = page.locator('.pr-fold > summary', { hasText: 'Unresolved threads' })
-  if (await threads.count()) {
-    await threads.click()
-    await page.waitForSelector('.pr-fold[open] .pr-thread')
+  // "Unresolved": only the open threads, in code order (v41)
+  await page.locator('.timeline-head button', { hasText: 'Unresolved' }).click()
+  if (await page.locator('.timeline-threads .pr-thread').count()) {
+    if (await page.locator('.timeline-threads .pr-thread.resolved').count()) throw new Error('"Unresolved" lists a resolved thread')
+    await page.locator('.timeline-section').scrollIntoViewIfNeeded()
     await page.screenshot({ path: join(shots, 'mc-3b-pr-threads.png') })
   }
+  await page.locator('.timeline-head button', { hasText: 'All' }).click()
   step('back to the PR tab after another tab: shown from the cache at once, refetched in the background')
   await page.locator('.view-tabs button', { hasText: /^Files/ }).click()
   await page.locator('.view-tabs button', { hasText: 'PR #' }).click()
@@ -276,9 +309,11 @@ try {
   // The same groups and order as the rule computes from the snapshot (the UI polls every 3 s: retry a few times)
   for (let i = 0; ; i++) {
     const snap = await page.evaluate(() => window.mc!.snapshot())
-    // v33: the main checkout pinned above the groups, then the groups without it
-    const { main, rest } = splitMain(snap.rows.filter((r) => !r.reviewing))
-    const expected = [...(main ? [main] : []), ...groupByDevStatus(rest, devStatusOf).flatMap((g) => g.rows)].map((r) => r.worktree.name)
+    // v33: the main checkout pinned above the groups, then the groups without it; v47: a stack's PRs checked out
+    // nowhere have their own entries, named by their branch
+    const work = snap.rows.filter((r) => !r.reviewing)
+    const { main, rest } = splitMain([...work, ...stackRows(work)])
+    const expected = [...(main ? [main] : []), ...groupByDevStatus(rest, devStatusOf).flatMap((g) => g.rows)].map((r) => rowName(r).replace(/\s+/g, ''))
     const shown = (await page.locator('.sidebar .side-row .side-name').allInnerTexts()).map((t) => t.replace(/\s+/g, ''))
     if (JSON.stringify(shown) === JSON.stringify(expected)) break
     if (i === 5) throw new Error(`dev status rows: ${JSON.stringify(shown)}, expected ${JSON.stringify(expected)}`)
@@ -292,9 +327,26 @@ try {
   await page.screenshot({ path: join(shots, 'mc-3c-dev-status.png') })
   if ((await page.locator('.sidebar .group-toggle').count()) !== devHeads.length) throw new Error('a dev status group does not fold')
 
-  step('Claude status: sidebar stage groups in STAGES order; Waiting and Clean up fold, remembered')
-  await sortGroup.getByRole('button', { name: 'By Claude status' }).click()
-  await page.waitForSelector('.sidebar .toggle.mini button.on:has-text("Claude")')
+  // v47: a stacked PR checked out nowhere (only when the repo has one; never Restack nor Address all issues)
+  const live = await page.evaluate(() => window.mc!.snapshot())
+  const off = stackRows(live.rows.filter((r) => !r.reviewing))[0]
+  if (off?.pr) {
+    step(`stacked PR checked out nowhere: #${off.pr.number} opens ${off.worktree.name} on it, with its stack`)
+    await page.locator('.sidebar .side-row', { hasText: rowName(off) }).first().click()
+    await page.waitForSelector('.pr-stack .stack-item.selected', { timeout: 10_000 })
+    const picked = await page.locator('.pr-stack .stack-item.selected .stack-number').innerText()
+    if (picked.trim() !== `#${off.pr.number}`) throw new Error(`the stack shows ${picked} selected, not #${off.pr.number}`)
+    if ((await page.locator('.sidebar .side-row.selected').count()) !== 1) throw new Error('not exactly one sidebar entry selected')
+    await page.waitForSelector('.pr-view .pr-summary', { timeout: 30_000 })
+    await page.screenshot({ path: join(shots, 'mc-3d-stack.png') })
+    await page.locator('.pane .pane-heading').focus()
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('.overview .pane-heading', { timeout: 2_000 })
+  }
+
+  step('OpenCode status: sidebar stage groups in STAGES order; Waiting and Clean up fold, remembered')
+  await sortGroup.getByRole('button', { name: 'By OpenCode status' }).click()
+  await page.waitForSelector('.sidebar .toggle.mini button.on:has-text("OpenCode")')
   await showAllRows(page)
   const order = ['Your turn', 'Working', 'Changed', 'Ready to merge', 'Waiting', 'Clean up']
   const heads = (await page.locator('.sidebar .stage-head .group-label').allInnerTexts()).map((t) => t.trim())
@@ -321,7 +373,7 @@ try {
     if (!(await item.locator('.ov-lead .avatar').count())) throw new Error('an overview review has no avatar')
   step(`overview: ${await page.locator('.overview .ov-review').count()} review(s), ${await page.locator('.overview .area-work .ov-item').count()} worktree(s); ${ovHeads.join(', ') || 'no group'}`)
   await page.screenshot({ path: join(shots, 'mc-3c-stages.png') })
-  // The later steps (the open row pinned under "Your turn") read the stage groups: Claude status stays on
+  // The later steps (the open row pinned under "Your turn") read the stage groups: OpenCode status stays on
   if (await page.getByRole('group', { name: 'Layout' }).count()) throw new Error('the cards layout toggle is back')
 
   step('only the lists scroll: the sidebar keeps its top, the overview its bar')
@@ -354,8 +406,8 @@ try {
   } else step('no open PR without a worktree: its context menu is not checked')
   await page.mouse.wheel(0, -5_000)
 
-  // Read-only: "Claude review" is not clicked (it would start a real Claude review of a real PR)
-  step('all reviews: PRs asking for my review, each card with an avatar, "Open" and "Claude review"')
+  // Read-only: "OpenCode review" is not clicked (it would start a real OpenCode review of a real PR)
+  step('all reviews: PRs asking for my review, each card with an avatar, "Open" and "OpenCode review"')
   await page.locator('.sidebar .terr-link').waitFor({ timeout: 60_000 }).catch(() => undefined)
   const allReviews = page.locator('.sidebar .terr-link')
   if (await allReviews.count()) {
@@ -364,9 +416,9 @@ try {
   }
   const cards = await page.locator('.review-card').count()
   if ((await page.locator('.review-card .review-title .avatar').count()) !== cards) throw new Error('a review card has no avatar')
-  const buttons = await page.locator('.review-card .review-actions button', { hasText: /^(Open Claude review|Claude review)$/ }).count()
+  const buttons = await page.locator('.review-card .review-actions button', { hasText: /^(Open OpenCode review|OpenCode review)$/ }).count()
   const opens = await page.locator('.review-card .review-actions button', { hasText: /^Open$/ }).count()
-  if (buttons !== cards || opens !== cards) throw new Error(`${cards} review cards but ${buttons} Claude review and ${opens} Open buttons`)
+  if (buttons !== cards || opens !== cards) throw new Error(`${cards} review cards but ${buttons} OpenCode review and ${opens} Open buttons`)
   step(`${cards} review card(s)`)
   await page.screenshot({ path: join(shots, 'mc-3f-reviews.png') })
   if (cards > 0) {
@@ -377,13 +429,13 @@ try {
     if (!(await page.locator('.review-detail-header .avatar').count())) throw new Error('review view without the author avatar')
     if (await page.getByRole('button', { name: /back to reviews/i }).count()) throw new Error('"← Reviews" is back')
     await page.screenshot({ path: join(shots, 'mc-3g-review-overview.png') })
-    // The conversation: the box to comment first, then the comments newest first
-    const conversation = page.locator('.pr-section', { has: page.locator('h3', { hasText: /^Conversation/ }) })
+    // The conversation (v41: a timeline): the box to comment first, then comments, reviews and commits newest first
+    const conversation = page.locator('.review-detail .timeline-section')
     const order = await conversation.evaluate((s) => [...s.children].map((e) => e.className))
     if (order.indexOf('comment-box') !== 1) throw new Error(`conversation box is not first: ${order.join(', ')}`)
-    const dates = await conversation.locator(':scope > .pr-comment').evaluateAll((cs) => cs.map((c) => Date.parse(c.getAttribute('data-created-at') ?? '')))
+    const dates = await conversation.locator('.timeline > li').evaluateAll((cs) => cs.map((c) => Date.parse(c.getAttribute('data-at') ?? '')))
     if (dates.some((d, i) => Number.isNaN(d) || (i > 0 && d > dates[i - 1]))) throw new Error('conversation is not newest first')
-    step(`conversation: box first, ${dates.length} comment(s) newest first`)
+    step(`conversation: box first, ${dates.length} item(s) newest first`)
     await conversation.scrollIntoViewIfNeeded()
     await page.screenshot({ path: join(shots, 'mc-3g-review-conversation.png') })
     await page.locator('.review-tabs button', { hasText: /^Files/ }).click()
@@ -393,6 +445,23 @@ try {
     if (err) throw new Error(`diff failed: ${await page.locator('.diff-view .banner').textContent()}`)
     step(`${await page.locator('.diff-files li').count()} changed file(s), ${await page.locator('.diff-line').count()} diff line(s) shown`)
     await page.screenshot({ path: join(shots, 'mc-3h-review-files.png') })
+    // Every file in one scroll, like github.com: a list click scrolls to the file, and the list follows the scroll
+    const sections = await page.locator('.diff-main .diff-file').count()
+    if (sections !== (await page.locator('.diff-files li').count())) throw new Error(`${sections} file section(s) for the list's files`)
+    if (sections > 1) {
+      const lastPath = (await page.locator('.diff-file').last().getAttribute('data-path'))!
+      await page.locator('.diff-files li button').last().click()
+      await page.waitForFunction((p) => document.querySelector('.diff-files button.on')?.getAttribute('title') === p, lastPath, { timeout: 2000 })
+      const gap = await page.evaluate((p) => {
+        const s = [...document.querySelectorAll<HTMLElement>('.diff-file')].find((e) => e.dataset.path === p)!
+        const scroller = s.closest('.pane-scroll')!
+        const atEnd = Math.abs(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop) < 2
+        return atEnd ? 0 : s.getBoundingClientRect().top - document.querySelector('.diff-toolbar')!.getBoundingClientRect().bottom
+      }, lastPath)
+      if (Math.abs(gap) > 20) throw new Error(`the clicked file is ${gap}px from the toolbar`)
+      await page.screenshot({ path: join(shots, 'mc-3h-review-files-last.png') })
+      step(`${sections} files in one scroll: the list jumps to a file and follows the scroll`)
+    }
     // The diff and the PR come back from the cache: no fetch to wait for
     await page.locator('.review-tabs button', { hasText: /^Overview/ }).click()
     await page.locator('.review-tabs button', { hasText: /^Files/ }).click()
@@ -407,9 +476,9 @@ try {
       if (!(await page.locator('.review-buttons button', { hasText: new RegExp(`^${name}$`) }).count())) throw new Error(`no ${name} button`)
     await page.screenshot({ path: join(shots, 'mc-3i-review-submit.png') })
     // The isolated daemon runs no review: the tab offers to start one (not clicked: it would review a real PR)
-    await page.locator('.review-tabs button', { hasText: /^Claude/ }).click()
-    await page.getByRole('button', { name: 'start Claude review' }).waitFor({ timeout: 10_000 })
-    await page.screenshot({ path: join(shots, 'mc-3j-review-claude.png') })
+    await page.locator('.review-tabs button', { hasText: /^OpenCode/ }).click()
+    await page.getByRole('button', { name: 'start OpenCode review' }).waitFor({ timeout: 10_000 })
+    await page.screenshot({ path: join(shots, 'mc-3j-review-opencode.png') })
     await allReviews.click()
     await page.waitForSelector('.review-card')
   } else step('no review request: the review view is not checked')
@@ -448,27 +517,29 @@ try {
   await toOverview(page)
   await showAllRows(page)
 
-  step('a synthetic Claude review with findings: the spark, "Claude review ready", "Read findings"')
+  step('a synthetic OpenCode review with findings: its mark, "OpenCode review ready", "Read findings"')
   const toReview = await page.evaluate(async () => {
     const snap = await window.mc!.snapshot()
     const pr = snap.reviewRequests.find((r) => !r.yourLastReview || r.yourLastReview.commitOid !== r.headRefOid)
     return pr ? { number: pr.number, head: pr.headRefOid } : null
   })
   if (toReview) {
-    // Where the review session of that PR would write its transcript, in the temp Claude dir; synthetic findings
-    const dir = projectDir(reviewClaudeDir, reviewDirOf(join(home, 'reviews'), toReview.number))
-    mkdirSync(dir, { recursive: true })
+    // A review session of that PR in its review directory (named canonically, like opencode does), on the fake server
+    const reviewDir = reviewDirOf(join(home, 'reviews'), toReview.number)
+    mkdirSync(reviewDir, { recursive: true })
+    const dir = realpathSync(reviewDir)
     const block = { pr: toReview.number, commit: toReview.head, summary: 'Smoke test findings: not a real review.', comments: [
       { path: 'smoke/first.ts', line: 1, body: 'First synthetic finding.' },
       { path: 'smoke/second.ts', line: 2, body: 'Second synthetic finding.' },
     ] }
     const text = `Done.\n\n\`\`\`${FINDINGS_TAG}\n${JSON.stringify(block)}\n\`\`\``
-    writeFileSync(join(dir, 'smoke-review.jsonl'), `${JSON.stringify({ type: 'assistant', timestamp: new Date().toISOString(), message: { content: [{ type: 'text', text }] } })}\n`)
+    fakeOpencode.state.sessions.push(ocSession('ses_smoke_review', dir, Date.now(), { title: 'Smoke test review' }))
+    fakeOpencode.state.messages.ses_smoke_review = [reply(text, Date.now())]
     const item = page.locator('.overview .ov-review', { has: page.locator(`a:text-is("#${toReview.number}")`) })
     await item.locator('.av-badge-findings').waitFor({ timeout: 20_000 })
-    if (!(await item.innerText()).includes('Claude review ready · 2 findings')) throw new Error(`no "Claude review ready": ${await item.innerText()}`)
+    if (!(await item.innerText()).includes('OpenCode review ready · 2 findings')) throw new Error(`no "OpenCode review ready": ${await item.innerText()}`)
     // New since the reviews were last seen: the change line leads with it
-    if (!(await item.locator('.change-line.tone-claude').count())) throw new Error('the findings are not a change')
+    if (!(await item.locator('.change-line.tone-opencode').count())) throw new Error('the findings are not a change')
     await item.hover()
     await page.locator('.overview .pane-scroll').evaluate((el) => el.scrollTo(0, 0))
     await page.screenshot({ path: join(shots, 'mc-10-findings-overview.png') })
@@ -476,10 +547,10 @@ try {
     await item.hover()
     await item.getByRole('button', { name: 'Read findings' }).click()
     await page.waitForSelector('.review-tabs button.on:has-text("Submit review")', { timeout: 30_000 })
-    // They load on their own (pr:findings reads the same temp dir); "Add to my review" is not clicked
+    // They load on their own (pr:findings reads the same fake server); "Add to my review" is not clicked
     await page.waitForSelector('.review-submit .findings:has-text("2 findings")', { timeout: 15_000 })
-    if (!(await page.locator('.review-tabs button', { hasText: 'Findings ready' }).count())) throw new Error('Claude tab without "Findings ready"')
-    if (!(await page.locator('.review-detail-header .av-badge-findings').count())) throw new Error('review header without the spark')
+    if (!(await page.locator('.review-tabs button', { hasText: 'Findings ready' }).count())) throw new Error('OpenCode tab without "Findings ready"')
+    if (!(await page.locator('.review-detail-header .av-badge-findings').count())) throw new Error('review header without the OpenCode mark')
     await page.screenshot({ path: join(shots, 'mc-10b-findings-submit.png') })
     step(`#${toReview.number}: findings shown in the overview, the sidebar${(await page.locator('.sidebar .side-review .av-badge-findings').count()) ? '' : ' (not among its 6)'} and Submit review`)
     await toOverview(page)
@@ -570,14 +641,14 @@ try {
   await page.keyboard.press('Meta+Backslash')
   await page.waitForSelector('.sidebar')
 
-  step('start claude in a scratch folder')
-  await page.evaluate((cwd) => window.mc!.pty.create(cwd, 120, 40, 'claude'), scratch)
+  step('start opencode in a scratch folder')
+  await page.evaluate((cwd) => window.mc!.pty.create(cwd, 120, 40, 'opencode'), scratch)
   await page.waitForSelector('li.other-terminal', { timeout: 10_000 })
   await page.locator('li.other-terminal').first().click()
-  // A new folder makes Claude Code ask for trust first; either screen proves it renders
-  await waitForText(page, /trust|Claude Code|Welcome/i, 30_000)
+  // Its prompt box: the TUI runs, its private background service started (an error there prints a stack instead)
+  await waitForText(page, 'Ask anything', 45_000)
   await page.waitForTimeout(1_000)
-  await page.screenshot({ path: join(shots, 'mc-4-claude.png') })
+  await page.screenshot({ path: join(shots, 'mc-4-opencode.png') })
   await page.getByRole('button', { name: 'kill' }).click()
 
   step('the overview on a 2560×1440 monitor: two columns, reviews the narrower')
@@ -602,7 +673,7 @@ try {
   await page.getByLabel(/Run setup/).uncheck() // `wt setup` is a jeancaisse alias
   await page.getByRole('button', { name: 'create' }).click()
   await page.waitForSelector('.terminal-view .xterm', { timeout: 30_000 })
-  await waitForText(page, /trust|Claude Code|Welcome/i, 30_000)
+  await waitForText(page, 'Ask anything', 45_000)
   await page.waitForSelector('.side-row.selected:has-text("fro-1-smoke")', { timeout: 15_000 })
   const listed = execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' })
   if (!listed.includes('repo.fro-1-smoke')) throw new Error(`worktree not created:\n${listed}`)
@@ -628,8 +699,8 @@ try {
   await page.locator('.artifact-tile', { hasText: 'new-worktree.png' }).click()
   await page.waitForSelector('.artifact-slide .file-viewer-image img', { timeout: 10_000 })
   await page.waitForTimeout(400) // fade-in
-  const send = page.locator('.artifact-slide').getByRole('button', { name: 'Send to Claude' })
-  step(`"Send to Claude" is ${(await send.isEnabled()) ? 'enabled' : 'disabled (no Claude session detected yet)'}; not clicked`)
+  const send = page.locator('.artifact-slide').getByRole('button', { name: 'Send to OpenCode' })
+  step(`"Send to OpenCode" is ${(await send.isEnabled()) ? 'enabled' : 'disabled (no OpenCode session detected yet)'}; not clicked`)
   await page.screenshot({ path: join(shots, 'mc-5c-lightbox.png') })
   await page.keyboard.press('ArrowLeft')
   await page.waitForSelector('.artifact-slide .file-viewer .code .line', { timeout: 10_000 })
@@ -640,7 +711,7 @@ try {
   await page.waitForSelector('.artifact-slide', { state: 'detached', timeout: 5_000 })
   // That Esc was the lightbox's: the worktree stays open
   if (!(await page.locator('.terminal-panel').count())) throw new Error("the lightbox's Esc also left the worktree")
-  await page.locator('.view-tabs button', { hasText: 'Claude' }).click()
+  await page.locator('.view-tabs button', { hasText: 'OpenCode' }).click()
 
   step('⌘W (File › Close) closes the worktree, not the window: back to the overview')
   // The menu item ⌘W triggers (Playwright's key presses never reach the native menu)
@@ -713,7 +784,7 @@ try {
   if (!(await sinceStrip.count())) throw new Error('the strip went away while the worktree is open')
   await sinceStrip.getByRole('button', { name: 'Hide what changed' }).click()
   await sinceStrip.waitFor({ state: 'detached', timeout: 2_000 })
-  await page.locator('.view-tabs button', { hasText: 'Claude' }).click()
+  await page.locator('.view-tabs button', { hasText: 'OpenCode' }).click()
 
   step('delete it from the context menu')
   writeFileSync(join(wtPath, 'notes.md'), 'unsaved work\n')
@@ -760,6 +831,13 @@ try {
   } catch {
     // daemon never started
   }
+  // The isolated opencode service the test's TUIs started, if any (never the user's: other state dir)
+  try {
+    execFileSync('opencode', ['service', 'stop'], { env: { ...process.env, ...opencodeEnv }, stdio: 'ignore', timeout: 15_000 })
+  } catch {
+    // none started
+  }
+  await fakeOpencode.close()
   rmSync(home, { recursive: true, force: true })
   process.exit(ok ? 0 : 1)
 }

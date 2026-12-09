@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { buildSnapshot, linearFor, stuckSince, worktreeFor } from '../server/snapshot.ts'
+import type { StackGit } from '../server/collectors/stacks.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
-import type { ReviewTranscript } from '../shared/review.ts'
+import type { ReviewSession } from '../shared/review.ts'
 import type { ArtifactSummary, PullRequest, ReviewRequest, SourceStatus } from '../shared/types.ts'
 import { sessionsElsewhere } from '../web/lib/selection.ts'
 import { pr, review, session, worktree } from './fixtures.ts'
 
 const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
-const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, claudeReviews: ok }
+const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, opencodeReviews: ok, reviewApps: ok, stacks: ok }
 const main = worktree({ path: '/r/repo', name: 'repo', branch: 'main', isMain: true })
 const feat = worktree()
 const nested = worktree({ path: '/r/repo/.claude/worktrees/x', name: 'x', branch: 'me/x' })
@@ -19,10 +20,11 @@ const build = (over: {
   terminals?: TerminalInfo[] | null
   artifacts?: Map<string, ArtifactSummary>
   reviewRequests?: ReviewRequest[]
-  claudeReviews?: Map<number, ReviewTranscript>
+  opencodeReviews?: Map<number, ReviewSession>
   viewer?: string | null
   /** Your commits on feat's branch (v34) */
   mine?: number
+  stackGit?: StackGit
 }) =>
   buildSnapshot({
     repo: { path: '/r/repo', github: 'o/repo', defaultBranch: 'main' },
@@ -33,9 +35,9 @@ const build = (over: {
     prs: { viewer: over.viewer === undefined ? 'me' : over.viewer, open: over.open ?? [], byBranch: over.byBranch ?? new Map() },
     reviewRequests: over.reviewRequests ?? [],
     artifacts: over.artifacts ?? new Map(),
-    claudeReviews: over.claudeReviews ?? new Map(),
+    opencodeReviews: over.opencodeReviews ?? new Map(),
+    stackGit: over.stackGit,
     reviewsDir: '/tmp/mc/reviews',
-    nudgeTemplate: 'Hi {first}',
     stuckAfterMs: 600_000,
     terminals: over.terminals === undefined ? null : over.terminals,
     sources,
@@ -62,22 +64,21 @@ describe('linearFor', () => {
 })
 
 describe('buildSnapshot', () => {
-  it("joins each review request's Claude review: its transcript, its sessions and terminal", () => {
+  it("joins each review request's OpenCode review: its transcript, its sessions and terminal", () => {
     const term = (over: Partial<TerminalInfo>): TerminalInfo => ({
-      id: 't', pid: 50, cwd: '/tmp/mc/reviews/pr-1', command: 'claude x --name review-pr-1 --disallowed-tools y', title: '',
+      id: 't', pid: 50, cwd: '/tmp/mc/reviews/pr-1', command: "opencode --prompt 'Review pull request #1 \"x\" by a'", title: '',
       createdAt: 1, exited: false, exitCode: null, cols: 80, rows: 24, ...over,
     })
     const snap = build({
       reviewRequests: [review({ number: 1 }), review({ number: 2 }), review({ number: 3 })],
-      claudeReviews: new Map([[2, { sessionId: 's', mtimeMs: 9, findings: { count: 3, commit: 'r1', at: 8 } }]]),
+      opencodeReviews: new Map([[2, { sessionId: 's', updatedAt: 9, findings: { count: 3, commit: 'r1', at: 8 } }]]),
       sessions: [session({ sessionId: 'r', cwd: '/tmp/mc/reviews/pr-3', status: 'busy' })],
       terminals: [term({})],
     })
-    expect(snap.reviewRequests.map((r) => r.claudeReview.state)).toEqual(['reviewing', 'findings', 'reviewing'])
-    expect(snap.reviewRequests[1]!.claudeReview.findings).toEqual({ count: 3, commit: 'r1', at: 8 })
-    expect(snap.nudgeTemplate).toBe('Hi {first}')
+    expect(snap.reviewRequests.map((r) => r.opencodeReview.state)).toEqual(['reviewing', 'findings', 'reviewing'])
+    expect(snap.reviewRequests[1]!.opencodeReview.findings).toEqual({ count: 3, commit: 'r1', at: 8 })
     // Its terminal ended: nothing runs any more
-    expect(build({ reviewRequests: [review({ number: 1 })], terminals: [term({ exited: true })] }).reviewRequests[0]!.claudeReview.state).toBe('none')
+    expect(build({ reviewRequests: [review({ number: 1 })], terminals: [term({ exited: true })] }).reviewRequests[0]!.opencodeReview.state).toBe('none')
   })
 
   it('attaches sessions, git status, open PR and Linear ticket to worktrees', () => {
@@ -144,9 +145,36 @@ describe('buildSnapshot', () => {
     expect(snap.orphanPrs.map((p) => p.number)).toEqual([7])
   })
 
+  it('v47: puts the worktree on its stack, whose PRs checked out nowhere are no orphans', () => {
+    const bottom = pr({ number: 7, headRefName: 'me/bottom', baseRefName: 'main', title: '[FRO-7] Bottom' })
+    const top = pr({ baseRefName: 'me/bottom' })
+    const snap = build({ open: [bottom, top, pr({ number: 8, headRefName: 'me/elsewhere' })] })
+    const row = snap.rows.find((r) => r.worktree.path === '/r/repo.feat')!
+    expect(row.stack?.entries.map((e) => [e.pr.number, e.worktreePath, e.hostPath])).toEqual([
+      [7, null, '/r/repo.feat'],
+      [100, '/r/repo.feat', '/r/repo.feat'],
+    ])
+    expect(row.stack?.entries[0]!.linear?.id).toBe('FRO-7')
+    expect(snap.rows.filter((r) => r.stack).length).toBe(1)
+    expect(snap.orphanPrs.map((p) => p.number)).toEqual([8])
+    // Someone else's PR checked out for review is never on your stack
+    expect(build({ open: [bottom, top], reviewRequests: [review({ headRefName: 'me/fro-12-feat' })] }).rows[1]!.stack).toBeNull()
+  })
+
+  it('v47: a branch with no PR started on top of a PR joins it, and a PR to restack shows', () => {
+    const bottom = pr({ number: 7, headRefName: 'me/bottom', baseRefName: 'main' })
+    const merged = { number: 6, title: 'Base', url: 'u', headRefName: 'me/base', headRefOid: 'h6' }
+    const snap = build({ open: [bottom], stackGit: { joins: new Map([['/r/repo.feat', [7]]]), restacks: new Map([[7, merged]]) } })
+    const row = snap.rows[1]!
+    expect(row.pr).toBeNull()
+    expect(row.stack?.tips.map((t) => t.branch)).toEqual(['me/fro-12-feat'])
+    expect(row.stack?.entries[0]!.restack).toBe(merged)
+    expect(snap.orphanPrs).toEqual([])
+  })
+
   it('links sessions to the terminal whose shell is their parent, and groups terminals by worktree', () => {
     const term = (over: Partial<TerminalInfo>): TerminalInfo => ({
-      id: 't1', pid: 500, cwd: '/r/repo.feat', command: 'claude', title: '', createdAt: 1,
+      id: 't1', pid: 500, cwd: '/r/repo.feat', command: 'opencode', title: '', createdAt: 1,
       exited: false, exitCode: null, cols: 80, rows: 24, ...over,
     })
     const snap = build({
@@ -190,6 +218,9 @@ describe('stuckSince (v35)', () => {
   })
   it('an idle session is never stuck', () => {
     expect(stuckSince(busy({ status: 'idle' }), 60 * MIN, after)).toBeNull()
+  })
+  it('v45: an idle session whose subagents went quiet is', () => {
+    expect(stuckSince(busy({ status: 'idle', subagentsRunning: 1, subagentActivityAt: 5 * MIN }), 15 * MIN, after)).toBe(5 * MIN)
   })
   it('is set on the sessions of the snapshot', () => {
     const s = build({ sessions: [busy({ statusUpdatedAt: 1, lastActivityAt: 1 })] })

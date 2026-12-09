@@ -1,4 +1,4 @@
-// Files tab: what Claude saved for the user in a worktree's artifacts directory (`config.artifactsDir`,
+// Files tab: what OpenCode saved for the user in a worktree's artifacts directory (`config.artifactsDir`,
 // tmp/artifacts: screenshots, reports, HTML…), one group per subfolder (its intent: "QA 1st round"). Read-only.
 import type { Dirent } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'

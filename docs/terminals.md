@@ -4,17 +4,18 @@ The terminal daemon and everything about embedded terminals.
 
 ## Decisions
 
-- **Own terminal daemon (ptyd) rather than tmux**: tmux would sit between the keyboard and Claude (its own copy mode,
+- **Own terminal daemon (ptyd) rather than tmux**: tmux would sit between the keyboard and OpenCode (its own copy mode,
   no native scrollback, selection or links) and add a brew dependency. ptyd is about 300 lines of Node: one node-pty
   per terminal plus a headless xterm copy of the screen, so reattaching redraws screen and scrollback. Reached over a
   Unix socket at `~/.mission-control/ptyd.sock` (mode 0600). Lines are decoded across socket reads (v6): decoding
   each read on its own turned box-drawing characters split between two reads into `�`.
-- **Persistence**: the app can be quit or rebuilt freely; terminals and the Claude sessions in them keep running in
-  ptyd. Restarting ptyd kills them, so it is kept small and stable, and new features go in the app. Tasks test against
+- **Persistence**: the app can be quit or rebuilt freely; terminals and the OpenCode TUIs in them keep running in
+  ptyd (v37: their sessions live in opencode's own background service anyway, which outlives ptyd too). Restarting ptyd kills them, so it is kept small and stable, and new features go in the app. Tasks test against
   an isolated daemon (`MC_HOME`) and never restart the user's. Protocol changes stay backward compatible or bump
   `PROTOCOL_VERSION`.
-- **Session ↔ terminal link**: a Claude session belongs to a terminal when its parent PID is the terminal's shell.
-  Commands like `claude` run as `zsh -lic "claude; exec zsh -l"` with the full user environment.
+- **Session ↔ terminal link**: an OpenCode TUI belongs to a terminal when its parent PID is the terminal's shell, and
+  its session to the TUI by directory ([data-sources.md](data-sources.md)). Commands like `opencode` run as
+  `zsh -lic "opencode; exec zsh -l"` with the full user environment.
 - **Environment**: the app starts the daemon with the user's environment, not its own launch's (v6): no
   `MC_DEV_URL` from `npm run dev`, no `npm_*` from `npm start` (`server/lib/env.ts`). Since every terminal inherits
   the daemon's env for as long as it lives, `npm start` from a Mission Control terminal used to load the dev URL. The
@@ -39,16 +40,20 @@ The terminal daemon and everything about embedded terminals.
     gets its own label, so tests never touch the user's agent.
   - **A script, not an app setting**: installing is a one-off on this machine, and an app toggle would have to find
     node from Electron. Run it from the checkout the app runs from: the agent points at its `ptyd/index.ts`.
-- **Coexisting with herdr**: sessions still running in herdr/iTerm show as "external" (no embedded terminal). To move
-  one, quit it there, then run `claude --continue` in Mission Control. That button is hidden while an outside session
-  runs in the worktree, so two processes never write the same transcript.
-- **Block glyphs** (e.g. the blue-tit Claude Code mod drawn with sextants): the system fonts lack "Symbols for Legacy
+- **Coexisting with herdr**: sessions still running in herdr/iTerm show as "external" (no embedded terminal), and one
+  the service works on with no TUI open as "in the background". "Continue last conversation" (`opencode --continue`)
+  opens the latest one in Mission Control, even while another TUI shows it (v37): opencode's service owns the session
+  and every TUI is a client of it, so both show the same conversation.
+  - Superseded (v37): with Claude Code, two processes on one conversation wrote the same transcript, so the button was
+    hidden while an outside session ran in the worktree; the user quit it there first.
+- **Block glyphs** (e.g. the blue-tit Claude Code mod drawn with sextants, before v37; any TUI's pixel art): the system fonts lack "Symbols for Legacy
   Computing", so the UI uses xterm.js's WebGL renderer, which draws them itself like iTerm2. Only the 6.1 beta supports
   sextants, so it's pinned exactly. The daemon keeps the stable headless xterm, since it doesn't draw. With WebGL there
   is no DOM text: tests read the buffer through `mcText()`.
-- **Shift+Enter is a line break** (v36): xterm.js sends a bare `\r` for Shift, Ctrl and Cmd+Enter, so Claude Code
+- **Shift+Enter is a line break** (v36): xterm.js sends a bare `\r` for Shift, Ctrl and Cmd+Enter, so the TUI
   took them as Enter and sent the message. `TerminalView` sends ESC CR for them instead: what Option+Enter sends
-  already (`macOptionIsMeta`) and what Claude Code's `/terminal-setup` binds Shift+Enter to in terminals lacking it.
+  already (`macOptionIsMeta`), i.e. Alt+Enter, one of opencode's `input.newline` keys (`shift+return,ctrl+return,
+  alt+return,ctrl+j`; v36 relied on Claude Code's `/terminal-setup` binding the same).
   A shell's line editor reads it as Meta+Return. Done in the UI, not in ptyd. The smoke test checks that the pty
   receives ESC.
 
@@ -57,6 +62,9 @@ The terminal daemon and everything about embedded terminals.
 - `npm run smoke` drives the real app with Playwright (in the background since v30: `MC_INACTIVE` makes the app an
   accessory app, no Dock icon and never activated, its window shown with `showInactive`, so it no longer steals the
   focus each time it launches; `SMOKE_FOREGROUND=1` to watch it): starts a shell, quits and relaunches the app, finds the terminal
-  with its output and keeps typing; checks `claude` renders in the embedded terminal.
-- A test confirms output produced while no app is connected is kept and replayed: Claude keeps working while the app
+  with its output and keeps typing; checks `opencode` renders in the embedded terminal (v37: its prompt box, "Ask anything"; with its own data and
+  state dirs, so its background service and any session stay in the test's temp dir, on a port of its own set in a
+  `service.json` in `OPENCODE_CONFIG_DIR`: by default it takes the user's service's port and fails to start. Not
+  `XDG_CONFIG_HOME`, which also hides gh's login; that service is stopped at the end).
+- A test confirms output produced while no app is connected is kept and replayed: OpenCode keeps working while the app
   is closed or rebuilt; only a daemon restart, reboot or logout stops it.

@@ -1,13 +1,13 @@
-import { changeLabel, changesSince, type Change, type ChangeKind, type SeenState } from '../../shared/attention.ts'
+import { changeLabel, changesSince, isWorking, type Change, type ChangeKind, type SeenState } from '../../shared/attention.ts'
 import type { WorktreeRow } from '../../shared/types.ts'
 import { ago } from './format.ts'
 
 // The open worktree against what it looked like when it was opened (v21): the "Since 9:12" strip under its header,
-// the Files tab's "N new" and the Claude tab's state. The baseline is the seen state captured just before opening
+// the Files tab's "N new" and the OpenCode tab's state. The baseline is the seen state captured just before opening
 // marked the worktree seen (App.tsx), kept while it stays open. Pure, tested in test/since.test.ts.
 
 /** The tab a strip part links to; files also say which folder */
-export type SinceTarget = { view: 'claude' } | { view: 'pr' } | { view: 'files'; group: string | null }
+export type SinceTarget = { view: 'opencode' } | { view: 'pr' } | { view: 'files'; group: string | null }
 
 export interface SincePart {
   kind: ChangeKind
@@ -38,14 +38,14 @@ const PR_KINDS: ReadonlySet<ChangeKind> = new Set([
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** Mid-line, words start lower case ("new commit"), names and acronyms don't ("CI failed", "PR merged", "Claude") */
-const midLine = (text: string) => (/^[A-Z][a-z]/.test(text) && !text.startsWith('Claude') ? text[0]!.toLowerCase() + text.slice(1) : text)
+/** Mid-line, words start lower case ("new commit"), names and acronyms don't ("CI failed", "PR merged", "OpenCode") */
+const midLine = (text: string) => (/^[A-Z][a-z]/.test(text) && !text.startsWith('OpenCode') ? text[0]!.toLowerCase() + text.slice(1) : text)
 
 function partText(c: Change, row: WorktreeRow, all: Change[], now: number): string {
   const n = c.count ?? 1
   switch (c.kind) {
     case 'session-finished':
-      return `${n > 1 ? `${n} sessions finished` : 'Claude finished'}${c.at !== undefined ? ` ${ago(c.at, now)} ago` : ''}`
+      return `${n > 1 ? `${n} sessions finished` : 'OpenCode finished'}${c.at !== undefined ? ` ${ago(c.at, now)} ago` : ''}`
     case 'new-files':
       return `${plural(n, 'file')} saved${c.detail ? ` in ${c.detail}` : ''}`
     // The strip's parts are separated by "·": none inside one
@@ -65,7 +65,7 @@ function partText(c: Change, row: WorktreeRow, all: Change[], now: number): stri
 }
 
 const targetOf = (c: Change): SinceTarget | null => {
-  if (c.kind === 'session-finished') return { view: 'claude' }
+  if (c.kind === 'session-finished') return { view: 'opencode' }
   if (c.kind === 'new-files') return { view: 'files', group: c.detail ?? null }
   return PR_KINDS.has(c.kind) ? { view: 'pr' } : null
 }
@@ -97,11 +97,11 @@ export function newFilesSince(row: WorktreeRow, baseline: SeenState): { count: n
 }
 
 /**
- * The Claude tab's state (v21): "Working" while a session there is active, "Waiting for you" when one is idle and
- * finished since the baseline, else nothing.
+ * The OpenCode tab's state (v21): "Working" while a session there works (v45: or its subagents do), "Waiting for
+ * you" when one is done and finished since the baseline, else nothing.
  */
-export function claudeTabState(row: WorktreeRow, baseline: SeenState | null): string | null {
-  if (row.sessions.some((s) => s.status !== 'idle')) return 'Working'
-  const finished = row.sessions.some((s) => s.status === 'idle' && s.statusUpdatedAt > (baseline?.sessions[s.sessionId] ?? Infinity))
+export function opencodeTabState(row: WorktreeRow, baseline: SeenState | null): string | null {
+  if (row.sessions.some(isWorking)) return 'Working'
+  const finished = row.sessions.some((s) => !isWorking(s) && s.statusUpdatedAt > (baseline?.sessions[s.sessionId] ?? Infinity))
   return finished ? 'Waiting for you' : null
 }

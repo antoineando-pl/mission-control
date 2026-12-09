@@ -3,17 +3,19 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import {
   changesSince,
   emptySeen,
+  isWorking,
   loadedSources,
   markReviewSeen,
   markRowsSeen,
   migrateSeen,
   recordSight,
-  stageOf,
   type SeenState,
   type Stage,
 } from '../shared/attention.ts'
 import { devStatusOf, type DevStatus } from '../shared/devStatus.ts'
+import { worktreeTerminalId } from '../shared/notifications.ts'
 import { isReviewDir, isReviewOf, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
+import { rowKey, stackRows } from '../shared/stack.ts'
 import type { ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
 import { AppBanners } from './components/AppBanners.tsx'
 import { OrphanPrs, OtherSessions, OtherTerminals } from './components/ElsewhereSections.tsx'
@@ -21,6 +23,7 @@ import { Icon } from './components/Icon.tsx'
 import { Overview } from './components/Overview.tsx'
 import { OverviewReviewItem } from './components/OverviewReviewItem.tsx'
 import { OverviewWorkItem } from './components/OverviewWorkItem.tsx'
+import { WakeQaButton } from './components/ReviewAppPower.tsx'
 import { ReviewDetail, type ReviewView } from './components/ReviewDetail.tsx'
 import { ReviewsView } from './components/ReviewsView.tsx'
 import { Sidebar, SIDEBAR_REVIEWS } from './components/Sidebar.tsx'
@@ -33,10 +36,10 @@ import { useAppActions } from './hooks/useAppActions.ts'
 import { useLocalStorage } from './hooks/useLocalStorage.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
 import { hasTerminals } from './lib/mode.ts'
-import { claudeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
+import { opencodeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
 import { OVERVIEW, routeKey, shownRoute } from './lib/route.ts'
 import { selectedTarget } from './lib/selection.ts'
-import { claudeTabState, newFilesSince, sinceStrip } from './lib/since.ts'
+import { opencodeTabState, newFilesSince, sinceStrip } from './lib/since.ts'
 import {
   changeLine,
   COLLAPSIBLE,
@@ -67,13 +70,13 @@ const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="t
 export function App() {
   const { snapshot, error, refresh, reload } = useSnapshot()
   const [seen, setSeen] = useLocalStorage<SeenState>('mc.seen', emptySeen, migrateSeen)
-  // The sidebar's grouping: by dev status (the default, v24) or by Claude status (the stage)
+  // The sidebar's grouping: by dev status (the default, v24) or by OpenCode status (the stage)
   const [sort, setSort] = useLocalStorage<SortMode>('mc.sort', 'dev', parseSortMode)
   // Folded sidebar groups: stages (Waiting, Clean up) and dev statuses (Merged / closed by default)
   const [collapsed, setCollapsed] = useLocalStorage<Collapsed>('mc.collapsed', defaultCollapsed, parseCollapsed)
   const [devCollapsed, setDevCollapsed] = useLocalStorage<DevCollapsed>('mc.devCollapsed', defaultDevCollapsed, parseDevCollapsed)
   const [sidebarOpen, setSidebarOpen] = useLocalStorage<boolean>('mc.sidebar', true, (v) => v !== false)
-  // PR whose Claude review is being started, until its terminal is in the snapshot (no second start meanwhile)
+  // PR whose OpenCode review is being started, until its terminal is in the snapshot (no second start meanwhile)
   const [startingReview, setStartingReview] = useState<number | null>(null)
   const actions = useAppActions(reload)
   const { setRoute } = actions
@@ -91,45 +94,51 @@ export function App() {
     : actions.route
   const selectedPath = route.kind === 'worktree' ? route.path : null
 
-  // A row just clicked in the overview (marked seen) keeps its group until the pointer or the focus leaves it; the
-  // click also keeps what was seen before it (`seen`, at `at`), the baseline if it opens the worktree
-  const [rowPin, setRowPin] = useState<{ path: string; stage: Stage; seen?: SeenState; at?: number } | null>(null)
-  // The open worktree keeps the group it was in when opened, until another opens or it closes. Set while
-  // rendering when the route changes, so it reads the stage before the effect below marks the row seen
-  const [openPin, setOpenPin] = useState<{ path: string | null; stage: Stage | null }>({ path: null, stage: null })
-  const selectedRow = snapshot?.rows.find((r) => r.worktree.path === selectedPath) ?? null
-  if (openPin.path !== selectedPath || (openPin.stage === null && selectedRow)) {
-    // Opened by a click on its overview item: that click already marked it seen and pinned the stage it showed
-    const stage = !selectedRow ? null : rowPin?.path === selectedPath ? rowPin.stage : stageOf(selectedRow, seen)
-    setOpenPin({ path: selectedPath, stage })
-  }
+  // A row just clicked in the overview (marked seen) keeps its group until the pointer or the focus leaves it: its
+  // stage reads what was seen before the click (`seen`, at `at`), also the baseline if the click opens the worktree.
+  // `path` is its `rowKey` (v47: a stacked PR checked out nowhere has its own)
+  const [rowPin, setRowPin] = useState<{ path: string; seen: SeenState; at: number } | null>(null)
   // What the open worktree looked like when it was opened (v21): the seen state just before opening marked it seen,
-  // kept while it stays open, for the "Since 9:12" strip, Files' "N new" and the Claude tab's state. Captured while
-  // rendering, like the pin above, so the effect that marks the row seen hasn't run yet. An overview click marks
-  // it seen before it opens: that click kept the state from before
+  // kept while it stays open, for the "Since 9:12" strip, Files' "N new", the OpenCode tab's state, and its stage
+  // (it keeps the group it was in when opened, until something happens there, another opens or it closes).
+  // Captured while rendering, so the effect that marks the row seen hasn't run yet. An overview click marks it
+  // seen before it opens: that click kept the state from before
   const [baseline, setBaseline] = useState<{ path: string | null; seen: SeenState | null; dismissed: boolean }>({
     path: null,
     seen: null,
     dismissed: false,
   })
   if (baseline.path !== selectedPath) {
-    const clicked = rowPin?.path === selectedPath && rowPin.seen && Date.now() - (rowPin.at ?? 0) < 2_000 ? rowPin.seen : null
+    const clicked = rowPin?.path === selectedPath && Date.now() - rowPin.at < 2_000 ? rowPin.seen : null
     setBaseline({ path: selectedPath, seen: selectedPath ? (clicked ?? seen) : null, dismissed: false })
   }
+  // The overview item unmounts when its click opens the worktree, so the pointer never "leaves" it: drop its pin,
+  // or the row would keep reading the seen state from before the click after it closes
+  if (rowPin && route.kind !== 'overview') setRowPin(null)
 
   useEffect(() => {
     if (snapshot) setSeen((prev) => recordSight(prev, snapshot))
   }, [snapshot, setSeen])
 
+  // v47: the stacks' PRs checked out in no worktree, an entry each next to your worktrees. Memoized: the one shown is
+  // an effect's dependency below
+  const offBranchRows = useMemo(() => (snapshot ? stackRows(snapshot.rows.filter((r) => !r.reviewing)) : []), [snapshot])
+  const routePr = route.kind === 'worktree' ? (route.pr ?? null) : null
+  const shownOffBranch = selectedPath && routePr ? (offBranchRows.find((r) => r.worktree.path === selectedPath && r.pr?.number === routePr) ?? null) : null
+  // The open entry: the worktree, or the stacked PR checked out nowhere its PR tab shows
+  const selectedKey = shownOffBranch ? rowKey(shownOffBranch) : selectedPath
+
   const target = snapshot && selectedPath ? selectedTarget(snapshot, selectedPath) : null
 
-  // The open worktree is being looked at: keep its "new" flags cleared (re-run only when new data arrives)
+  // The open worktree is being looked at: keep its "new" flags cleared (re-run only when new data arrives); so is the
+  // stacked PR its PR tab shows (v47)
   const openRow = target?.row ?? null
   // Before the first PR load, an open row's missing PR isn't "no PR": the PR seen is recorded once loaded
   const prsLoaded = !!snapshot?.sources.prs.updatedAt
   useEffect(() => {
-    if (openRow) setSeen((prev) => markRowsSeen(prev, [openRow], Date.now(), { worktrees: true, reviews: true, prs: prsLoaded }))
-  }, [openRow, prsLoaded, setSeen])
+    const rows = [openRow, shownOffBranch].filter((r): r is Row => !!r)
+    if (rows.length) setSeen((prev) => markRowsSeen(prev, rows, Date.now(), { worktrees: true, reviews: true, prs: prsLoaded }))
+  }, [openRow, shownOffBranch, prsLoaded, setSeen])
 
   // The open review view is being looked at: its request and head count as seen (again when its head moves)
   // The open review worktree's PR tab is the review too (v32)
@@ -138,30 +147,30 @@ export function App() {
   // Primitives, so it re-runs on another PR or a new head, not on every snapshot
   const viewedNumber = viewedReview?.number ?? null
   const viewedHead = viewedReview?.headRefOid ?? null
-  // Claude's findings arriving while it is open are seen too
-  const viewedFindings = viewedReview?.claudeReview.findings?.at ?? null
+  // OpenCode's findings arriving while it is open are seen too
+  const viewedFindings = viewedReview?.opencodeReview.findings?.at ?? null
   useEffect(() => {
     if (viewedNumber !== null && viewedHead !== null)
       setSeen((prev) => markReviewSeen(prev, { number: viewedNumber, headRefOid: viewedHead }, Date.now()))
   }, [viewedNumber, viewedHead, viewedFindings, setSeen])
 
-  // Each row's stage (pins applied) and what changed since it was seen
+  // Each entry's stage (pins applied) and what changed since it was seen, by `rowKey`
   const view = useMemo(() => {
     const out = new Map<string, { stage: Stage; changes: ChangeLine | null; newThreads: boolean }>()
     if (!snapshot) return out
     const pins: Pins = {}
-    if (rowPin) pins[rowPin.path] = rowPin.stage
-    if (openPin.path && openPin.stage) pins[openPin.path] = openPin.stage
-    for (const row of snapshot.rows) {
+    if (rowPin) pins[rowPin.path] = rowPin.seen
+    if (baseline.path && baseline.seen) pins[baseline.path] = baseline.seen
+    for (const row of [...snapshot.rows, ...offBranchRows]) {
       const changes = changesSince(row, seen, snapshot.generatedAt)
-      out.set(row.worktree.path, {
-        stage: pinnedStage(row, (r) => stageOf(r, seen), pins),
+      out.set(rowKey(row), {
+        stage: pinnedStage(row, seen, pins),
         changes: changeLine(changes, snapshot.generatedAt),
         newThreads: changes.some((c) => c.kind === 'new-threads'),
       })
     }
     return out
-  }, [snapshot, seen, rowPin, openPin])
+  }, [snapshot, offBranchRows, seen, rowPin, baseline.path, baseline.seen])
 
   // Rows whose stage just changed fade in where they land (opacity only; none under reduced motion). Measured
   // before paint, so a moved row never shows a frame at full opacity first
@@ -183,7 +192,7 @@ export function App() {
   }, [moved])
 
   // A new route moves the focus to the main pane's heading, unless a terminal took it as it opened (opening a
-  // worktree is for typing into Claude). Not on the first load
+  // worktree is for typing into OpenCode). Not on the first load
   const key = snapshot ? routeKey(route) : null
   const lastKey = useRef<string | null>(null)
   useEffect(() => {
@@ -230,10 +239,14 @@ export function App() {
     [onOverview, setRoute],
   )
 
+  // Notifications (v39): the main process skips the shown worktree's while the window is focused; a click opens its tab
+  useEffect(() => window.mc?.app.setShown(selectedPath), [selectedPath])
+  useEffect(() => window.mc?.app.onOpen((target) => setRoute(target)), [setRoute])
+
   if (!snapshot) return <div className="loading">{error ?? 'Loading…'}</div>
 
   const now = snapshot.generatedAt
-  // Claude reviews read the main checkout's objects from their own empty directory (shared/review.ts)
+  // OpenCode reviews read the main checkout's objects from their own empty directory (shared/review.ts)
   const mainRow = snapshot.rows.find((r) => r.worktree.isMain) ?? null
   const reviewCtx: ReviewContext = {
     repoPath: mainRow?.worktree.path ?? snapshot.repo.path,
@@ -241,26 +254,30 @@ export function App() {
     reviewsDir: snapshot.reviewsDir,
   }
   const terminals = [...snapshot.rows.flatMap((r) => r.terminals), ...(snapshot.otherTerminals ?? [])]
-  /** The PR's live Claude review terminal */
+  /** The PR's live OpenCode review terminal */
   const runningReview = (pr: Pick<ReviewRequest, 'number'>) =>
     terminals.find((t) => !t.exited && isReviewOf(t.command, pr.number)) ?? null
   /** Its live review terminal, else the last one that ended (its screen stays readable) */
   const reviewTerminal = (n: number) =>
     runningReview({ number: n }) ?? terminals.filter((t) => isReviewOf(t.command, n)).at(-1) ?? null
-  const reviewStatus = (terminalId: string | undefined) =>
-    snapshot.otherSessions.find((s) => s.terminalId === terminalId)?.status ?? null
-  /** Starts a Claude review on the user's click; `startReview` resolves once the snapshot has its terminal */
+  const reviewStatus = (terminalId: string | undefined) => {
+    const s = snapshot.otherSessions.find((x) => x.terminalId === terminalId)
+    // Its subagents still work: still working
+    return s ? (isWorking(s) ? 'busy' : s.status) : null
+  }
+  /** Starts an OpenCode review on the user's click; `startReview` resolves once the snapshot has its terminal */
   const startReview = (pr: ReviewTarget) => {
     if (startingReview !== null) return
     setStartingReview(pr.number)
     void actions.startReview(pr, reviewCtx).finally(() => setStartingReview(null))
   }
-  // Worktrees on someone else's PR are reviews, not your work (v32): listed under "Your reviews", never in the work
-  const workRows = snapshot.rows.filter((r) => !r.reviewing)
+  // Worktrees on someone else's PR are reviews, not your work (v32): listed under "Your reviews", never in the work.
+  // v47: with an entry for each stacked PR checked out in no worktree
+  const workRows = [...snapshot.rows.filter((r) => !r.reviewing), ...offBranchRows]
   const worktreeOf = (pr: ReviewRequest) => reviewWorktreeOf(snapshot.rows, pr)
   /**
    * A review's view (in browser mode, which has none, the PR on GitHub). Checked out in a worktree, the review opens
-   * there (its PR tab is the review), except to watch Claude's review or read its findings, which live in the view
+   * there (its PR tab is the review), except to watch OpenCode's review or read its findings, which live in the view
    */
   const openReview = (pr: ReviewRequest, view: ReviewView = 'overview') => {
     const worktree = view === 'overview' ? worktreeOf(pr) : null
@@ -268,20 +285,20 @@ export function App() {
     else if (hasTerminals) setRoute({ kind: 'review', number: pr.number, view })
     else window.open(pr.url, '_blank', 'noreferrer')
   }
-  /** "Claude review": starts it unless one runs, then opens the PR's view on its Claude tab */
-  const claudeReview = (pr: ReviewRequest) => {
+  /** "OpenCode review": starts it unless one runs, then opens the PR's view on its OpenCode tab */
+  const opencodeReview = (pr: ReviewRequest) => {
     if (!runningReview(pr)) startReview(pr)
-    openReview(pr, 'claude')
+    openReview(pr, 'opencode')
   }
   // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections
   const otherSessions = snapshot.otherSessions.filter((s) => !isReviewDir(snapshot.reviewsDir, s.cwd))
   const otherTerminals = snapshot.otherTerminals?.filter((t) => !isReviewDir(snapshot.reviewsDir, t.cwd)) ?? null
-  const infoOf = (row: Row) => view.get(row.worktree.path)!
+  const infoOf = (row: Row) => view.get(rowKey(row))!
   const loaded = loadedSources(snapshot.sources)
   const markSeen = (rows: Row[]) => setSeen((prev) => markRowsSeen(prev, rows, Date.now(), loaded))
   const markReviewsSeen = (prs: ReviewRequest[]) =>
     setSeen((prev) => prs.reduce((s, pr) => markReviewSeen(s, pr, Date.now()), prev))
-  // The overview's work, by stage: the main checkout included (Claude finishing there is your turn)
+  // The overview's work, by stage: the main checkout included (OpenCode finishing there is your turn)
   const groups = groupByStage(workRows, (r) => infoOf(r).stage)
   // The sidebar's: the main checkout pinned above the groups (v33), not in them
   const side = splitMain(workRows)
@@ -302,7 +319,7 @@ export function App() {
   /** Shows a stage's group in the sidebar: opens the sidebar, unfolds the group, scrolls to its header */
   const reveal = (stage: Stage) => {
     setSidebarOpen(true)
-    setSort('claude')
+    setSort('opencode')
     if (COLLAPSIBLE.includes(stage)) setCollapsed((c) => ({ ...c, [stage]: false }))
     requestAnimationFrame(() => {
       const group = document.getElementById(`side-group-${stage}`)
@@ -313,27 +330,28 @@ export function App() {
 
   const sidebarRow = (row: Row, stage: Stage | null) => {
     const info = infoOf(row)
-    const path = row.worktree.path
+    const key = rowKey(row)
     return (
       <SidebarRow
-        key={path}
+        key={key}
         row={row}
         stage={stage ?? info.stage}
         unseen={!!info.changes}
         changes={info.changes}
         now={now}
         prsLoaded={loaded.prs}
-        selected={path === selectedPath}
-        moved={moved.has(path)}
+        selected={key === selectedKey}
+        moved={moved.has(key)}
         onClick={() => {
           if (hasTerminals) {
-            if (path !== selectedPath) actions.open(row)
+            if (key !== selectedKey) actions.open(row)
           } else {
             // Browser mode has no panel: a click marks it seen, its group kept until the pointer leaves
-            setRowPin({ path, stage: info.stage })
+            setRowPin({ path: key, seen, at: Date.now() })
             markSeen([row])
           }
         }}
+        onLeave={() => setRowPin((p) => (p?.path === key ? null : p))}
         onContextMenu={actions.rowContextMenu(row)}
       />
     )
@@ -341,21 +359,21 @@ export function App() {
 
   const overviewRow = (row: Row, stage: Stage) => {
     const { changes, newThreads } = infoOf(row)
-    const path = row.worktree.path
+    const key = rowKey(row)
     return (
       <OverviewWorkItem
-        key={path}
+        key={key}
         row={row}
         stage={stage}
         changes={changes}
         newThreads={newThreads}
         now={now}
-        moved={moved.has(path)}
+        moved={moved.has(key)}
         onSeen={() => {
-          setRowPin({ path, stage, seen, at: Date.now() })
+          setRowPin({ path: key, seen, at: Date.now() })
           markSeen([row])
         }}
-        onLeave={() => setRowPin((p) => (p?.path === path ? null : p))}
+        onLeave={() => setRowPin((p) => (p?.path === key ? null : p))}
         onOpen={hasTerminals ? () => actions.open(row) : undefined}
         onContextMenu={actions.rowContextMenu(row)}
       />
@@ -381,7 +399,22 @@ export function App() {
     const since = {
       strip: target.row && base && !baseline.dismissed ? sinceStrip(target.row, base, now) : null,
       newFiles: target.row && base ? newFilesSince(target.row, base) : null,
-      claudeState: target.row ? claudeTabState(target.row, base) : null,
+      opencodeState: target.row ? opencodeTabState(target.row, base) : null,
+    }
+    // v47: the PR tab shows the stacked PR picked (route.pr), else the branch's, else (a branch with no PR yet on top
+    // of a stack) the stack's top one
+    const stack = target.row && !target.row.reviewing ? target.row.stack : null
+    const shownPr = (routePr !== null && stack?.entries.find((e) => e.pr.number === routePr)?.pr) || target.pr || stack?.entries.at(-1)?.pr || null
+    const ownPr = target.row?.pr?.number ?? null
+    const openStackPr = (path: string, n: number) => {
+      const row = snapshot.rows.find((r) => r.worktree.path === path)
+      setRoute({
+        kind: 'worktree',
+        path,
+        view: 'pr',
+        terminalId: row ? worktreeTerminalId(row) : null,
+        pr: row?.pr?.number === n ? null : n,
+      })
     }
     main = (
       <TerminalPanel
@@ -390,22 +423,27 @@ export function App() {
         row={target.row}
         stage={target.row ? infoOf(target.row).stage : null}
         terminals={target.terminals}
-        pr={target.pr}
+        pr={shownPr}
         externalSessions={target.externalSessions}
-        claude={target.claude}
+        opencode={target.opencode}
         view={route.view}
         selectedId={route.terminalId}
         onView={(v) => setRoute({ ...route, view: v })}
-        onSelect={(id) => setRoute({ ...route, view: 'claude', terminalId: id })}
+        onSelect={(id) => setRoute({ ...route, view: 'opencode', terminalId: id })}
         onStart={(command) => void actions.start(route.path, command)}
-        onSendToClaude={(prompt) => void actions.sendToClaude(route.path, target.claude?.terminalId ?? null, prompt)}
-        onPrefillClaude={(terminalId, text) => void actions.prefillClaude(route.path, terminalId, text)}
+        onSendToOpenCode={(prompt) => void actions.sendToOpenCode(route.path, target.opencode?.terminalId ?? null, prompt)}
+        onPrefillOpenCode={(terminalId, text) => void actions.prefillOpenCode(route.path, terminalId, text)}
         onKill={(id) => void actions.kill(id)}
         since={since}
         now={now}
         onDismissSince={() => setBaseline((b) => ({ ...b, dismissed: true }))}
-        nudgeTemplate={snapshot.nudgeTemplate}
         review={viewedReview}
+        onWakeReviewApps={actions.wakeReviewApps}
+        onKeepReviewAppAwake={actions.keepReviewAppAwake}
+        defaultBranch={snapshot.repo.defaultBranch}
+        stackUnseen={(n) => workRows.some((r) => r.pr?.number === n && !!infoOf(r).changes)}
+        onPickStackPr={(n) => setRoute({ ...route, view: 'pr', pr: n === ownPr ? null : n })}
+        onOpenWorktree={openStackPr}
       />
     )
   } else if (route.kind === 'review') {
@@ -419,10 +457,10 @@ export function App() {
           request={viewedReview}
           view={route.view}
           onView={(v) => setRoute({ kind: 'review', number: route.number, view: v })}
-          claudeReview={terminal}
-          claudeStatus={reviewStatus(terminal?.id)}
-          claudeStarting={startingReview === route.number}
-          onStartClaudeReview={startReview}
+          opencodeReview={terminal}
+          opencodeStatus={reviewStatus(terminal?.id)}
+          opencodeStarting={startingReview === route.number}
+          onStartOpenCodeReview={startReview}
         />
       </div>
     )
@@ -448,7 +486,7 @@ export function App() {
               seen={seen}
               runningReview={runningReview}
               onOpen={(pr) => openReview(pr)}
-              onReview={claudeReview}
+              onReview={opencodeReview}
               onContextMenu={actions.reviewContextMenu}
             />
           </div>
@@ -472,8 +510,8 @@ export function App() {
             reviewCtx={reviewCtx}
             starting={startingReview === item.pr.number}
             onOpen={() => openReview(item.pr)}
-            onClaudeReview={() => claudeReview(item.pr)}
-            onWatch={() => openReview(item.pr, 'claude')}
+            onOpenCodeReview={() => opencodeReview(item.pr)}
+            onWatch={() => openReview(item.pr, 'opencode')}
             onReadFindings={() => openReview(item.pr, 'submit')}
             onContextMenu={actions.reviewContextMenu(item.pr)}
           />
@@ -483,7 +521,7 @@ export function App() {
         notListed={work.notListed}
         doneReviews={snapshot.reviewRequests.length - reviewItems.length}
         onMarkAllSeen={() => {
-          markSeen(snapshot.rows)
+          markSeen([...snapshot.rows, ...offBranchRows])
           markReviewsSeen(snapshot.reviewRequests)
         }}
         onMarkReviewsSeen={unseenReviews.length ? () => markReviewsSeen(unseenReviews) : undefined}
@@ -511,7 +549,7 @@ export function App() {
               key={item.pr.number}
               item={item}
               now={now}
-              badge={claudeBadge(item.pr)}
+              badge={opencodeBadge(item.pr)}
               worktree={worktreeOf(item.pr)?.worktree.name ?? null}
               selected={
                 (route.kind === 'review' && route.number === item.pr.number) ||
@@ -540,13 +578,14 @@ export function App() {
           onToggle={toggle}
           isDevCollapsed={isDevCollapsed}
           onDevToggle={devToggle}
-          selectedPath={selectedPath}
+          selectedKey={selectedKey}
           renderRow={sidebarRow}
           sources={snapshot.sources}
           now={now}
           onRefresh={() => void refresh()}
           onNewWorktree={actions.newWorktree}
           onHide={() => setSidebarOpen(false)}
+          wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
         />
       )}
       <main className={`pane pane-${route.kind}`}>

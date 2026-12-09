@@ -7,8 +7,14 @@
 }
 .pr-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 10px;
+}
+/* The title keeps 360 px at least: on a narrow pane the actions go under it rather than squeezing it */
+.pr-header > div:first-child {
+  flex: 1 1 360px;
+  min-width: 0;
 }
 .pr-header h2 {
   margin: 0 0 4px;
@@ -161,53 +167,362 @@ button.link:hover {
 .check-neutral {
   color: var(--text-3);
 }
+/* The conversation's timeline (v41, PrTimeline), like github.com's: cards on a rail, newest first. The rail runs
+   under the avatars, so it shows between cards and beside the commits pushed in between. */
+.timeline-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+.pr-section .timeline-head h3 {
+  margin: 0;
+}
+.timeline {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 19px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--divider);
+}
+.tl-item {
+  position: relative;
+  min-width: 0;
+}
+.timeline-threads {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.timeline-older {
+  margin: var(--sp-3) 0 0 32px;
+}
+.timeline-older a {
+  color: var(--accent-text);
+}
+.timeline-older a:hover {
+  text-decoration: underline;
+}
+.tl-card,
 .pr-thread {
+  position: relative;
+  min-width: 0;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
-  background: var(--surface);
-  margin-bottom: 10px;
   overflow: hidden;
 }
-.pr-thread.resolved {
-  opacity: 0.7;
+/* A review's verdict colours its card's edge (the verb and its icon say it too) */
+.tl-review.approved {
+  border-color: var(--green-border);
 }
-.pr-thread-head {
+.tl-review.changes {
+  border-color: var(--red-border);
+}
+/* Card headers: who, what, when */
+.tl-head,
+.tl-card > .pr-comment > .pr-comment-head {
   display: flex;
-  gap: 8px;
-  align-items: baseline;
-  padding: 6px 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 6px var(--sp-3);
   background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
 }
-.pr-thread-head .path {
+.tl-review.one-line .tl-head,
+.tl-card > .pr-comment > .pr-comment-head:last-child {
+  border-bottom: 0;
+}
+.tl-card > .pr-comment {
+  padding: 0;
+}
+.tl-card > .pr-comment > .gh-html,
+.tl-body {
+  padding: var(--sp-3);
+}
+.tl-threads {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+.tl-body + .tl-threads {
+  padding-top: 0;
+}
+/* Commits: one line each, their mark on the rail */
+.tl-commits {
+  display: flex;
+  flex-direction: column;
+}
+.tl-commit {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: 3px 0 3px 12px;
+}
+.tl-commit-mark {
+  display: inline-flex;
+  padding: 2px 0;
+  color: var(--text-3);
+  background: var(--surface);
+}
+.tl-commit-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-2);
 }
-.hunk {
-  margin: 0;
-  padding: 6px 10px;
-  background: var(--hover);
-  overflow-x: auto;
+.tl-commit-title:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
 }
-.hunk .add {
-  color: var(--green);
+.tl-commit-age {
+  white-space: nowrap;
+  font-size: var(--fs-sm);
 }
-.hunk .del {
-  color: var(--red);
+.tl-sha {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--text-3);
 }
+.tl-more {
+  align-self: flex-start;
+  margin-left: 32px;
+  color: var(--accent-text);
+}
+
+/* A comment: avatar, author, tags, age, then its text */
 .pr-comment {
-  padding: 8px 10px;
-  border-top: 1px solid var(--divider);
+  padding: var(--sp-2) var(--sp-3);
 }
-.pr-section > .pr-comment {
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  margin-bottom: 8px;
+.pr-comment + .pr-comment {
+  border-top: 1px solid var(--divider);
 }
 .pr-comment-head {
   display: flex;
-  gap: 8px;
-  align-items: baseline;
-  margin-bottom: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.pr-comment-head:last-child {
+  margin-bottom: 0;
+}
+.pr-comment-author {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+.author-tag {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-pill);
+  color: var(--text-2);
+}
+.pr-comment-age:hover {
+  text-decoration: underline;
+}
+
+/* A review thread: a header (file, line, state, links) that folds it, the code, comments, then reply and resolve */
+.pr-thread-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px var(--sp-2) 3px var(--sp-1);
+  background: var(--surface-subtle);
+}
+.pr-thread.open:not(.compact) > .pr-thread-head {
+  border-bottom: 1px solid var(--border);
+}
+.pr-thread.compact > .pr-thread-head {
+  padding: 4px var(--sp-3);
+  border-bottom: 1px solid var(--divider);
+}
+button.thread-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 6px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+button.thread-toggle:hover {
+  background: var(--hover);
+  border-color: transparent;
+}
+button.thread-toggle > .ic {
+  margin: 0;
+  flex-shrink: 0;
+}
+.thread-path {
+  display: flex;
+  min-width: 0;
+}
+/* The folders give way first, cut from the left (…/TotalGroupTable/), so the file's name always shows */
+.thread-dir {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  color: var(--text-3);
+}
+.thread-file {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--text);
+}
+.thread-line {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+}
+.thread-head-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-0-5);
+  margin-left: auto;
+}
+.icon-link {
+  display: inline-flex;
+  padding: 5px 7px;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+}
+.icon-link:hover {
+  background: var(--hover);
+}
+.thread-resolved-by {
+  padding: 0 var(--sp-3) 6px 30px;
+  font-size: var(--fs-sm);
+  background: var(--surface-subtle);
+}
+.thread-code {
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+button.thread-code-more {
+  display: block;
+  width: 100%;
+  padding: 2px var(--sp-3);
+  text-align: left;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  background: var(--diff-hunk);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+button.thread-code-more:hover {
+  color: var(--accent-text);
+  background: var(--selected);
+  border: 0;
+}
+.thread-code-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  tab-size: 2;
+}
+.tc-line td {
+  padding: 0 6px;
+  vertical-align: top;
+}
+.tc-num {
+  width: 1%;
+  min-width: 5ch;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--text-3);
+  user-select: none;
+}
+.tc-sign {
+  width: 1%;
+  color: var(--text-3);
+  user-select: none;
+}
+.tc-code {
+  white-space: pre;
+  color: var(--text);
+}
+.tc-line.add {
+  background: var(--diff-add);
+}
+.tc-line.add .tc-sign {
+  color: var(--green);
+}
+.tc-line.del {
+  background: var(--diff-del);
+}
+.tc-line.del .tc-sign {
+  color: var(--red);
+}
+/* With the lines above shown, a bar marks the commented ones */
+.thread-code button[aria-expanded='true'] + table .tc-line.commented .tc-num {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+button.thread-more {
+  display: block;
+  width: 100%;
+  padding: 4px var(--sp-3);
+  text-align: left;
+  font-size: var(--fs-sm);
+  color: var(--accent-text);
+  background: var(--surface-subtle);
+  border: 0;
+  border-top: 1px solid var(--divider);
+  border-radius: 0;
+  box-shadow: none;
+}
+button.thread-more:hover {
+  background: var(--hover);
+  border: 0;
+  border-top: 1px solid var(--divider);
+}
+.thread-foot,
+.pr-thread > .comment-box {
+  display: flex;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--surface-subtle);
+  border-top: 1px solid var(--divider);
+}
+.pr-thread > .comment-box {
+  flex-direction: column;
+}
+/* Looks like a text field, opens the reply box */
+button.reply-field {
+  flex: 1;
+  text-align: left;
+  color: var(--text-3);
+  cursor: text;
+}
+.thread-error {
+  padding: 0 var(--sp-3) var(--sp-2);
 }
 
 /* GitHub-rendered HTML (descriptions, comments) */
@@ -289,8 +604,90 @@ button.link:hover {
 .gh-html > :is(h1, h2, h3, h4, h5, h6):first-child {
   margin-top: 0;
 }
+/* A suggested change (v41): GitHub's own markup, a small diff of numbered, highlighted lines */
+.gh-html .js-suggested-changes-blob {
+  margin: var(--sp-2) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.gh-html .js-suggested-changes-blob > :first-child {
+  padding: 3px var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+}
+.gh-html .js-suggested-changes-blob .blob-wrapper {
+  overflow-x: auto;
+}
+.gh-html .js-suggested-changes-blob table {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  tab-size: 2;
+}
+.gh-html .js-suggested-changes-blob td {
+  border: 0;
+  padding: 0 6px;
+  vertical-align: top;
+}
+.gh-html .blob-num {
+  width: 1%;
+  min-width: 5ch;
+  text-align: right;
+  color: var(--text-3);
+  user-select: none;
+}
+.gh-html .blob-num::before {
+  content: attr(data-line-number);
+}
+.gh-html .blob-code-inner {
+  white-space: pre;
+}
+.gh-html .blob-code-marker-addition::before,
+.gh-html .blob-code-marker-deletion::before {
+  display: inline-block;
+  width: 2ch;
+  user-select: none;
+}
+.gh-html .blob-code-marker-addition::before {
+  content: '+';
+  color: var(--green);
+}
+.gh-html .blob-code-marker-deletion::before {
+  content: '−';
+  color: var(--red);
+}
+.gh-html .blob-num-addition,
+.gh-html .blob-code-addition {
+  background: var(--diff-add);
+}
+.gh-html .blob-num-deletion,
+.gh-html .blob-code-deletion {
+  background: var(--diff-del);
+}
+.gh-html .pl-c {
+  color: var(--syn-comment);
+}
+.gh-html :is(.pl-c1, .pl-ent, .pl-pse) {
+  color: var(--syn-constant);
+}
+.gh-html :is(.pl-e, .pl-en) {
+  color: var(--syn-entity);
+}
+.gh-html .pl-k {
+  color: var(--syn-keyword);
+}
+.gh-html :is(.pl-s, .pl-pds, .pl-sr) {
+  color: var(--syn-string);
+}
+.gh-html :is(.pl-v, .pl-smw) {
+  color: var(--syn-variable);
+}
 
-/* Reviewers (v21): when review was asked and how far approval is, then one line per reviewer and "Copy nudge" */
+/* Reviewers (v21): when review was asked and how far approval is, then one line per reviewer and "Re-request" (v44) */
 .reviewers-block {
   margin-top: 10px;
   padding-top: 8px;
@@ -317,7 +714,7 @@ button.link:hover {
 }
 .reviewer {
   display: grid;
-  /* Fixed tracks, so every line (each its own grid) lines up, with or without a nudge */
+  /* Fixed tracks, so every line (each its own grid) lines up, with or without a re-request */
   grid-template-columns: minmax(0, 220px) 170px minmax(0, 1fr) 116px;
   align-items: center;
   gap: var(--sp-3);
@@ -362,7 +759,7 @@ button.link:hover {
 .reviewer-action {
   justify-self: end;
 }
-.reviewer-action button.nudge {
+.reviewer-action button.rerequest {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -430,4 +827,185 @@ button.review-app-failed:active {
 }
 button.review-app > .review-app-spin {
   animation: spin var(--spin-live) linear infinite;
+}
+
+/* Whether the review app is awake (v46), before its buttons: the state in a word, and "Wake up" when it can help */
+.ra-power {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.ra-power > .ic {
+  color: inherit;
+}
+.ra-power.ra-awake {
+  color: var(--green);
+}
+.ra-power.ra-waking {
+  color: var(--text-2);
+}
+.ra-power.ra-failed {
+  color: var(--red);
+}
+button.ra-wake {
+  white-space: nowrap;
+}
+.ra-spin {
+  animation: spin var(--spin-live) linear infinite;
+}
+/* v48: "Keep awake", a switch after the state; green when on, as the awake sun */
+.ra-keep {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.ra-keep > input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 14px;
+  margin: 0;
+  border-radius: var(--r-pill);
+  background: var(--border-strong);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.ra-keep > input::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.ra-keep > input:checked {
+  background: var(--green-solid);
+}
+.ra-keep > input:checked::before {
+  transform: translateX(10px);
+}
+.ra-keep > input:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* v47: the worktree's stack above its PR: one line per PR, the bottom first, indented by depth */
+.pr-stack {
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-subtle);
+}
+.pr-stack .stack-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--text-2);
+}
+.stack-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.stack-item + .stack-item {
+  margin-top: 2px;
+}
+button.stack-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 28px;
+  padding: 2px var(--sp-2);
+  font: inherit;
+  font-size: var(--fs-base);
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: var(--r-md);
+  box-shadow: none;
+  transition: background-color var(--dur-instant) var(--ease-out);
+}
+button.stack-entry:hover {
+  background: var(--hover);
+}
+.stack-item.selected button.stack-entry {
+  background: var(--selected);
+}
+.stack-item.selected button.stack-entry:hover {
+  background: var(--selected-hover);
+}
+.stack-pos {
+  flex-shrink: 0;
+  width: 18px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.stack-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stack-item.selected .stack-title {
+  font-weight: var(--fw-medium);
+}
+.stack-number,
+.stack-status,
+.stack-where {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.stack-status {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.stack-where {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.stack-where.here {
+  color: var(--accent-text);
+}
+.stack-restack {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 2px 0 var(--sp-1) 26px;
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--fs-sm);
+  background: var(--amber-subtle);
+  border: 1px solid var(--amber-border);
+  border-radius: var(--r-md);
+}
+.stack-restack > span {
+  flex: 1;
+  min-width: 0;
+}
+.stack-tips {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-sm);
 }

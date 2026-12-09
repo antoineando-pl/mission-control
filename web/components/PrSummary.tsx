@@ -1,20 +1,20 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
-import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
 import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
 import { ClockIcon } from '@phosphor-icons/react/Clock'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
-import { ClaudeButton } from './Buttons.tsx'
+import { OpenCodeButton } from './Buttons.tsx'
 import { useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import { fixPrompt, hasIssues, prIssues } from '../../shared/fixPrompt.ts'
 import { queueBlockers } from '../../shared/merge.ts'
 import type { PrConflicts, PrDetail } from '../../shared/types.ts'
 import { ago, capitalize, errorMessage } from '../lib/format.ts'
-import type { ClaudeTarget } from '../lib/selection.ts'
+import type { OpenCodeTarget } from '../lib/selection.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
 import { PrReviewers } from './PrReviewers.tsx'
 import { Icon } from './Icon.tsx'
+import { UnresolvedBadges } from './UnresolvedBadges.tsx'
 
 /** Conflicting files of the PR head, fetched by the PR tab when GitHub reports conflicts */
 export interface ConflictState {
@@ -28,26 +28,26 @@ const CHECKS_SHOWN = 8
 
 /**
  * The PR at a glance: status badges, what blocks it (failing checks, conflicting files) with links, and the
- * two actions: hand everything to Claude, or queue it. Queuing always targets the head commit shown here.
+ * two actions: hand everything to OpenCode, or queue it. Queuing always targets the head commit shown here.
  */
 export function PrSummary({
   pr,
   conflicts,
-  claude,
-  claudeElsewhere,
-  onSendToClaude,
+  opencode,
+  opencodeElsewhere,
+  onSendToOpenCode,
+  wrapFixPrompt,
   onChanged,
-  nudgeTemplate,
 }: {
   pr: PrDetail
   conflicts: ConflictState
-  claude: ClaudeTarget | null
-  /** A Claude session runs in this worktree outside Mission Control (herdr, iTerm), where the app can't type */
-  claudeElsewhere: boolean
-  onSendToClaude: (prompt: string) => void
+  opencode: OpenCodeTarget | null
+  /** An OpenCode session runs in this worktree outside Mission Control (herdr, iTerm), where the app can't type */
+  opencodeElsewhere: boolean
+  onSendToOpenCode: (prompt: string) => void
+  /** v47: the prompt for a stacked PR (its branch, switching to it, the branches stacked on it) */
+  wrapFixPrompt?: (prompt: string) => string
   onChanged: () => Promise<void>
-  /** "Copy nudge"'s message (`config.nudgeTemplate`) */
-  nudgeTemplate: string
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -93,9 +93,9 @@ export function PrSummary({
     if (ok) void run(() => window.mc!.pr.markReady(pr.number))
   }
 
-  // No confirmation: one click hands it over (queued if Claude is busy)
-  const fixAll = () => onSendToClaude(fixPrompt(issues))
-  const fixBlocked = !claude && claudeElsewhere
+  // No confirmation: one click hands it over (queued if OpenCode is busy)
+  const fixAll = () => onSendToOpenCode(wrapFixPrompt ? wrapFixPrompt(fixPrompt(issues)) : fixPrompt(issues))
+  const fixBlocked = !opencode && opencodeElsewhere
 
   const ciTone = pr.ci === 'SUCCESS' ? 'good' : failing.length || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? 'bad' : 'warn'
   const ciText = failing.length
@@ -127,12 +127,7 @@ export function PrSummary({
             {conflictData ? `${conflictData.files.length} conflicting` : 'Conflicts'}
           </span>
         )}
-        {issues.unresolvedThreads > 0 && (
-          <span className="badge warn">
-            <Icon of={ChatCircleIcon} size="xs" />
-            {issues.unresolvedThreads} unresolved
-          </span>
-        )}
+        {issues.unresolvedThreads > 0 && <UnresolvedBadges pr={pr} />}
         {entry && (
           <span className="badge good strong" title={entry.enqueuedAt ? `queued ${new Date(entry.enqueuedAt).toLocaleString()}` : undefined}>
             In queue{entry.position ? ` #${entry.position}` : ''} · {entry.state.toLowerCase().replace('_', ' ')}
@@ -141,17 +136,17 @@ export function PrSummary({
         )}
         <div className="spacer" />
         {open && hasIssues(issues) && (
-          <ClaudeButton
+          <OpenCodeButton
             disabled={fixBlocked}
             onClick={fixAll}
             title={
               fixBlocked
-                ? 'Claude runs in this worktree outside Mission Control (herdr, iTerm): ask it there'
-                : 'Ask Claude to address the review threads, resolve the conflicts and investigate the failing checks'
+                ? 'OpenCode runs in this worktree outside Mission Control (herdr, iTerm): ask it there'
+                : 'Ask OpenCode to address the review threads, resolve the conflicts and investigate the failing checks'
             }
           >
             Address all issues
-          </ClaudeButton>
+          </OpenCodeButton>
         )}
         {/* A draft can't be queued: its next step is review, so that button takes the queue button's place */}
         {entry ? (
@@ -177,7 +172,7 @@ export function PrSummary({
         )}
       </div>
 
-      <PrReviewers pr={pr} template={nudgeTemplate} now={Date.now()} />
+      <PrReviewers pr={pr} now={Date.now()} onChanged={onChanged} />
 
       {error && <div className="banner">{error}</div>}
 

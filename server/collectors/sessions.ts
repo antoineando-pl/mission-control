@@ -1,112 +1,251 @@
-import { readdir, readFile, stat } from 'node:fs/promises'
-import { join } from 'node:path'
-import type { Session } from '../../shared/types.ts'
+import { basename, isAbsolute, resolve } from 'node:path'
+import type { Session, SessionWaiting } from '../../shared/types.ts'
 import type { Config } from '../config.ts'
 import { run } from '../lib/exec.ts'
-import { projectDir, readTranscript, transcriptPath } from './transcript.ts'
+import {
+  activeSessionIds,
+  canonical,
+  findServer,
+  getSession,
+  listChildSessions,
+  listForms,
+  listPermissions,
+  listRootSessions,
+  MessageCache,
+  parseMessages,
+  parseWaiting,
+  serverVersion,
+  touchedAt,
+  type OcSession,
+  type OpencodeServer,
+} from './opencode.ts'
 
-// Live sessions come from ~/.claude/sessions/<pid>.json, which Claude Code writes for every running
-// session and updates on each status change. A file can outlive its process (crash) and a PID can
-// be reused, so a session counts as live only if the PID runs AND started at the recorded time.
+// Live sessions: the `opencode` TUIs running on this machine (processes, with their parent PID, which ties them to a
+// terminal, and their directory), each joined to the session it shows in opencode's service; plus the sessions the
+// service is working on without any TUI open (a TUI quit mid-task, `opencode run`). opencode writes no file per
+// running TUI, so a TUI's session is the root session of its directory most recently touched since it started.
 
-export interface SessionFile {
+/** `opencode` subcommands that are not an interactive session */
+const NOT_TUI = new Set([
+  'serve', 'run', 'api', 'debug', 'service', 'session', 'auth', 'mcp', 'plugin', 'models', 'stats', 'upgrade', 'update',
+  'uninstall', 'acp', 'reload', 'machine', 'pair', 'export', 'import', 'github', 'agent', 'web',
+])
+
+export interface TuiProcess {
   pid: number
-  sessionId: string
-  cwd: string
-  name?: string
-  status?: string
-  statusUpdatedAt?: number
-  updatedAt?: number
-  startedAt?: number
-  procStart?: string
-  kind?: string
-  version?: string
-}
-
-export function parseSessionFile(text: string): SessionFile | null {
-  try {
-    const d = JSON.parse(text)
-    if (typeof d.pid !== 'number' || typeof d.sessionId !== 'string' || typeof d.cwd !== 'string') return null
-    return d
-  } catch {
-    return null
-  }
-}
-
-const normalizeSpaces = (s: string) => s.trim().replace(/\s+/g, ' ')
-
-export interface ProcessInfo {
   ppid: number
-  /** Formatted like the session file's `procStart` ("Mon Nov 23 09:43:55 2026", UTC, C locale) */
-  start: string
+  /** ms since epoch */
+  startedAt: number
+  args: string[]
+  /** Directory it runs in: its cwd, or the directory given as argument; filled by `tuiProcesses` */
+  dir: string
 }
 
-/** Parent PID and start time of each running PID. Missing PIDs are not running. */
-export async function processInfo(pids: number[]): Promise<Map<number, ProcessInfo>> {
-  const out = new Map<number, ProcessInfo>()
-  if (pids.length === 0) return out
-  // Dead PIDs are skipped; ps may exit 1 when none of them run.
-  const stdout = await run('ps', ['-o', 'pid=,ppid=,lstart=', '-p', pids.join(',')], {
-    env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
-  }).catch(() => '')
-  for (const line of stdout.split('\n')) {
-    const m = line.trim().match(/^(\d+)\s+(\d+)\s+(.+)$/)
-    if (m) out.set(Number(m[1]), { ppid: Number(m[2]), start: normalizeSpaces(m[3]!) })
+/**
+ * The `opencode` TUIs in `ps -o pid=,ppid=,lstart=,args=` output (run with LC_ALL=C TZ=UTC): `opencode`, `opencode
+ * --continue`, `opencode --prompt …`, `opencode mini`, `opencode <dir>`, by any path to the binary. Not the service,
+ * the pty helper nor the other subcommands. `dir` is left empty.
+ */
+export function parseTuiProcesses(ps: string): TuiProcess[] {
+  const out: TuiProcess[] = []
+  for (const line of ps.split('\n')) {
+    const m = line.trim().match(/^(\d+)\s+(\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s+(.+)$/)
+    if (!m) continue
+    const args = m[4]!.trim().split(/\s+/)
+    if (basename(args[0]!) !== 'opencode') continue
+    const sub = args.slice(1).find((a) => !a.startsWith('-'))
+    if (sub && NOT_TUI.has(sub)) continue
+    const startedAt = Date.parse(`${m[3]!.replace(/\s+/g, ' ')} GMT`)
+    out.push({ pid: Number(m[1]), ppid: Number(m[2]), startedAt: Number.isNaN(startedAt) ? 0 : startedAt, args, dir: '' })
   }
   return out
 }
 
-export function isLive(file: SessionFile, procs: Map<number, ProcessInfo>): boolean {
-  const actual = procs.get(file.pid)
-  if (!actual) return false
-  return !file.procStart || normalizeSpaces(file.procStart) === actual.start
+/** pid -> cwd, from `lsof -a -d cwd -Fpn -p <pids>` output */
+export function parseLsofCwds(lsof: string): Map<number, string> {
+  const out = new Map<number, string>()
+  let pid: number | null = null
+  for (const line of lsof.split('\n')) {
+    if (line.startsWith('p')) pid = Number(line.slice(1))
+    else if (line.startsWith('n') && pid !== null) out.set(pid, line.slice(1))
+  }
+  return out
 }
+
+/** A positional argument that is not a subcommand: `opencode ../other` starts in that directory */
+const dirArg = (args: string[]) => {
+  const flagsWithValue = new Set(['--prompt', '--session', '-s', '--server', '--model', '-m', '--agent', '--log-level'])
+  for (let i = 1; i < args.length; i++) {
+    const a = args[i]!
+    if (flagsWithValue.has(a)) i++
+    else if (!a.startsWith('-') && a !== 'mini') return a
+  }
+  return null
+}
+
+/** The running TUIs with their directory (canonical, like the paths opencode stores) */
+export async function tuiProcesses(): Promise<TuiProcess[]> {
+  const ps = await run('ps', ['-axo', 'pid=,ppid=,lstart=,args='], { env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' } }).catch(() => '')
+  const tuis = parseTuiProcesses(ps)
+  if (!tuis.length) return []
+  // lsof exits 1 when one of the PIDs is gone
+  const lsof = await run('lsof', ['-a', '-d', 'cwd', '-Fpn', '-p', tuis.map((t) => t.pid).join(',')]).catch((e) => String(e?.stdout ?? ''))
+  const cwds = parseLsofCwds(lsof)
+  const out: TuiProcess[] = []
+  for (const t of tuis) {
+    const cwd = cwds.get(t.pid)
+    if (!cwd) continue
+    const arg = dirArg(t.args)
+    out.push({ ...t, dir: await canonical(arg ? (isAbsolute(arg) ? arg : resolve(cwd, arg)) : cwd) })
+  }
+  return out
+}
+
+/** A TUI's session, or null when it shows none yet (just started, nothing sent) */
+export interface Link {
+  tui: TuiProcess | null
+  session: OcSession | null
+}
+
+/** Grace for clock and write delays between a TUI starting and its session being touched */
+const START_SLACK_MS = 5_000
 
 /**
- * Newest write to a session's subagent transcripts (`<project>/<sessionId>/subagents/*.jsonl`, Claude Code's layout),
- * null without any: while a subagent works, the main transcript stays quiet on its Agent call
+ * Joins TUIs to sessions, pure: in each directory, the most recently started TUI gets the most recently touched root
+ * session touched since it started, and so on; a TUI left without one shows a new session. Busy sessions no TUI shows
+ * are listed on their own (the service works on them in the background).
  */
-export async function subagentActivity(claudeDir: string, cwd: string, sessionId: string): Promise<number | null> {
-  const dir = join(projectDir(claudeDir, cwd), sessionId, 'subagents')
-  const names = await readdir(dir).catch(() => [] as string[])
-  const times = await Promise.all(
-    names.filter((n) => n.endsWith('.jsonl')).map((n) => stat(join(dir, n)).then((s) => s.mtimeMs, () => 0)),
-  )
-  const newest = Math.max(0, ...times)
-  return newest || null
+export function linkSessions(tuis: TuiProcess[], roots: OcSession[], active: Set<string>): Link[] {
+  const links: Link[] = []
+  const taken = new Set<string>()
+  const byDir = new Map<string, OcSession[]>()
+  for (const s of roots) {
+    const dir = s.location?.directory
+    if (dir) byDir.set(dir, [...(byDir.get(dir) ?? []), s])
+  }
+  for (const t of [...tuis].sort((a, b) => b.startedAt - a.startedAt)) {
+    const candidates = (byDir.get(t.dir) ?? []).filter((s) => !taken.has(s.id)).sort((a, b) => touchedAt(b) - touchedAt(a))
+    const session = candidates.find((s) => touchedAt(s) >= t.startedAt - START_SLACK_MS) ?? null
+    if (session) taken.add(session.id)
+    links.push({ tui: t, session })
+  }
+  for (const s of roots) if (active.has(s.id) && !taken.has(s.id)) links.push({ tui: null, session: s })
+  return links
 }
 
+const messages = new MessageCache()
+
+/** Session ID -> its parent's (null: a root), from the last pass: a session never changes parent */
+let parents = new Map<string, string | null>()
+
+/** Subagents nest: deeper than this is a loop or a read gone wrong */
+const MAX_DEPTH = 8
+
+/**
+ * Root session ID -> how many of its subagents (any depth) are active. A subagent runs in the background: its parent
+ * can be idle meanwhile, so `/api/session/active` lists it alone. Its root is found by following `parentID`
+ * (`/api/session/<id>`, once per session: parents are kept from one pass to the next). A failed read counts nothing.
+ */
+export async function runningSubagents(server: OpencodeServer, active: Set<string>, roots: OcSession[]): Promise<Map<string, number>> {
+  const known = new Map<string, string | null>(roots.map((r) => [r.id, null]))
+  const parentOf = async (id: string): Promise<string | null | undefined> => {
+    if (known.has(id)) return known.get(id)
+    const cached = parents.get(id)
+    const parent = cached !== undefined ? cached : await getSession(server, id).then((s) => (s ? (s.parentID ?? null) : undefined), () => undefined)
+    if (parent !== undefined) known.set(id, parent)
+    return parent
+  }
+  const rootOf = async (id: string): Promise<string | null> => {
+    let cur = id
+    for (let depth = 0; depth < MAX_DEPTH; depth++) {
+      const parent = await parentOf(cur)
+      if (parent === undefined) return null
+      if (parent === null) return cur
+      cur = parent
+    }
+    return null
+  }
+  const out = new Map<string, number>()
+  const ids = [...active]
+  const rootIds = await Promise.all(ids.map(rootOf))
+  ids.forEach((id, i) => {
+    const root = rootIds[i]
+    if (root && root !== id) out.set(root, (out.get(root) ?? 0) + 1)
+  })
+  parents = known
+  return out
+}
+
+/** Newest update of a session's subagents (its child sessions), null without any */
+const subagentActivity = (children: OcSession[]): number | null => Math.max(0, ...children.map(touchedAt)) || null
+
+/**
+ * What an active session waits for you to answer: its own pending questions and permission requests, and its
+ * active subagents' (a subagent's request is its own session's). A failed read waits for nothing.
+ */
+async function waitingOf(server: OpencodeServer, id: string, children: OcSession[], active: Set<string>): Promise<SessionWaiting | null> {
+  const ids = [id, ...children.filter((c) => active.has(c.id)).map((c) => c.id)]
+  const [forms, permissions] = await Promise.all([
+    Promise.all(ids.map((i) => listForms(server, i).catch(() => []))),
+    Promise.all(ids.map((i) => listPermissions(server, i).catch(() => []))),
+  ])
+  return parseWaiting(forms.flat(), permissions.flat())
+}
+
+export async function toSession(
+  server: OpencodeServer,
+  link: Link,
+  active: Set<string>,
+  version: string,
+  githubRepo: string,
+  subagentsRunning = 0,
+): Promise<Session> {
+  const { tui, session: s } = link
+  const busy = !!s && active.has(s.id)
+  const running = s ? subagentsRunning : 0
+  const info = s ? parseMessages(await messages.get(server, s), githubRepo) : null
+  // Only a working session (active, or its subagents are) can be stuck or wait for you: idle ones skip these requests
+  const working = busy || running > 0
+  const children = working ? await listChildSessions(server, s!.id).catch(() => []) : []
+  const statusAt = s ? Math.max(s.time?.busy ?? 0, s.time?.idle ?? 0) || (s.time?.created ?? 0) : (tui?.startedAt ?? 0)
+  return {
+    pid: tui?.pid ?? null,
+    sessionId: s?.id ?? `new-${tui?.pid}`,
+    name: s?.title || (s ? s.id.slice(0, 12) : 'New session'),
+    cwd: tui?.dir ?? s?.location?.directory ?? '',
+    status: busy ? 'busy' : 'idle',
+    statusUpdatedAt: statusAt,
+    startedAt: s?.time?.created ?? tui?.startedAt ?? 0,
+    kind: tui ? 'tui' : 'service',
+    version,
+    title: s?.title || null,
+    lastPrompt: info?.lastPrompt ?? null,
+    lastActivityAt: Math.max(info?.lastActivityAt ?? 0, s?.time?.updated ?? 0) || null,
+    prNumbers: info?.prNumbers ?? [],
+    ppid: tui?.ppid ?? null,
+    terminalId: null, // linked to a terminal in buildSnapshot
+    pendingTool: busy ? (info?.pendingTool ?? null) : null,
+    subagentActivityAt: working ? subagentActivity(children) : null,
+    subagentsRunning: running,
+    stuckSince: null, // set by buildSnapshot, which knows the time
+    waiting: working ? await waitingOf(server, s!.id, children, active) : null,
+    lastRun: info?.lastRun ?? null,
+  }
+}
+
+export const serverOf = (config: Config) =>
+  findServer({ url: config.opencodeUrl, password: config.opencodePassword, stateDir: config.opencodeStateDir })
+
 export async function collectSessions(config: Config): Promise<Session[]> {
-  const dir = join(config.claudeDir, 'sessions')
-  const names = (await readdir(dir)).filter((n) => /^\d+\.json$/.test(n))
-  const files = (
-    await Promise.all(names.map(async (n) => parseSessionFile(await readFile(join(dir, n), 'utf8').catch(() => ''))))
-  ).filter((f): f is SessionFile => f !== null)
-
-  const procs = await processInfo(files.map((f) => f.pid))
-  const live = files.filter((f) => isLive(f, procs))
-
+  const [server, tuis] = await Promise.all([serverOf(config), tuiProcesses()])
+  // opencode never started its service: no session anywhere (a TUI starts it)
+  if (!server) return []
+  const [roots, active, version] = await Promise.all([listRootSessions(server), activeSessionIds(server), serverVersion(server)])
+  const subagents = await runningSubagents(server, active, roots)
+  // A root whose subagents work is listed even with no TUI, like a busy one
+  const links = linkSessions(tuis, roots, new Set([...active, ...subagents.keys()]))
+  messages.prune(links.flatMap((l) => (l.session ? [l.session.id] : [])))
   return Promise.all(
-    live.map(async (f): Promise<Session> => {
-      const t = await readTranscript(transcriptPath(config.claudeDir, f.cwd, f.sessionId), config.transcriptTailBytes)
-      // Only an active session can be stuck: idle ones skip the readdir
-      const active = (f.status ?? 'unknown') !== 'idle'
-      return {
-        pid: f.pid,
-        sessionId: f.sessionId,
-        name: f.name ?? f.sessionId.slice(0, 8),
-        cwd: f.cwd,
-        status: f.status ?? 'unknown',
-        statusUpdatedAt: f.statusUpdatedAt ?? f.updatedAt ?? f.startedAt ?? 0,
-        startedAt: f.startedAt ?? 0,
-        kind: f.kind ?? 'unknown',
-        version: f.version ?? '',
-        ppid: procs.get(f.pid)?.ppid ?? null,
-        terminalId: null, // linked to a terminal in buildSnapshot
-        ...t,
-        subagentActivityAt: active ? await subagentActivity(config.claudeDir, f.cwd, f.sessionId) : null,
-        stuckSince: null, // set by buildSnapshot, which knows the time
-      }
-    }),
+    links.map((l) => toSession(server, l, active, version, config.githubRepo, l.session ? (subagents.get(l.session.id) ?? 0) : 0)),
   )
 }

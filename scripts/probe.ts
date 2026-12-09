@@ -1,12 +1,15 @@
 // Prints what each collector returns, with timings. Debugging aid:
-// `npm run probe [sessions|worktrees|prs|reviews|artifacts|claudeReviews]`.
+// `npm run probe [sessions|worktrees|prs|reviews|artifacts|opencodeReviews|reviewApps|stacks]`.
 import { collectArtifactSummaries } from '../server/collectors/artifacts.ts'
-import { collectClaudeReviews } from '../server/collectors/claudeReviews.ts'
+import { collectOpenCodeReviews } from '../server/collectors/opencodeReviews.ts'
 import { collectPrs } from '../server/collectors/prs.ts'
+import { collectReviewAppPods } from '../server/collectors/reviewApps.ts'
 import { collectReviewRequests } from '../server/collectors/reviews.ts'
-import { collectSessions } from '../server/collectors/sessions.ts'
+import { collectSessions, serverOf } from '../server/collectors/sessions.ts'
+import { collectStackGit } from '../server/collectors/stacks.ts'
 import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from '../server/collectors/worktrees.ts'
 import { config } from '../server/config.ts'
+import { buildStacks } from '../shared/stack.ts'
 
 const only = process.argv[2]
 const timed = async <T>(label: string, fn: () => Promise<T>): Promise<T> => {
@@ -25,23 +28,50 @@ if (!only || only === 'worktrees') {
 if (!only || only === 'sessions') {
   console.log(JSON.stringify(await timed('sessions', () => collectSessions(config)), null, 2))
 }
-if (!only || only === 'prs') {
+if (!only || only === 'prs' || only === 'reviewApps' || only === 'stacks') {
   const branches = worktrees.map((w) => w.branch).filter((b): b is string => b !== null)
-  const prs = await timed('prs', () => collectPrs(config, branches))
-  console.log(JSON.stringify({ open: prs.open, byBranch: Object.fromEntries(prs.byBranch) }, null, 2))
+  const prs = await timed('prs', () => collectPrs(config, branches, base))
+  if (only !== 'reviewApps' && only !== 'stacks')
+    console.log(JSON.stringify({ open: prs.open, byBranch: Object.fromEntries(prs.byBranch), mergedBases: Object.fromEntries(prs.mergedBases ?? []) }, null, 2))
+  if (!only || only === 'stacks') {
+    // v47: local git (restacks, branches started on a stack), then the stacks as the snapshot joins them
+    const git = await timed('stacks', () => collectStackGit(config.repoPath, prs, worktrees, base))
+    const stacks = buildStacks({
+      prs: prs.open,
+      defaultBranch: base,
+      worktrees: worktrees.filter((w) => !w.isMain && w.branch !== base),
+      joins: git.joins,
+      restacks: git.restacks,
+      reviewAppOf: () => null,
+      linearOf: () => null,
+    })
+    const unique = [...new Set(stacks.values())]
+    const shown = unique.map((s) => ({
+      entries: s.entries.map((e) => ({ pr: e.pr.number, branch: e.pr.headRefName, base: e.pr.baseRefName, depth: e.depth, worktree: e.worktreePath, opensIn: e.hostPath, restack: e.restack?.number ?? null })),
+      tips: s.tips,
+    }))
+    console.log(JSON.stringify({ restacks: Object.fromEntries(git.restacks), joins: Object.fromEntries(git.joins), stacks: shown }, null, 2))
+  }
+  if (!only || only === 'reviewApps') {
+    // Read-only: Kubernetes, never the apps' URLs (a request would wake them)
+    const all = [...prs.open, ...prs.byBranch.values()].filter((p) => p.state === 'OPEN' && p.reviewAppUrl)
+    const numbers = [...new Set(all.map((p) => p.number))].sort((a, b) => a - b)
+    const pods = await timed('reviewApps', () => collectReviewAppPods(config, numbers))
+    console.log(JSON.stringify(Object.fromEntries([...pods].map(([n, p]) => [n, { url: all.find((x) => x.number === n)?.reviewAppUrl, ...p }])), null, 2))
+  }
 }
 if (!only || only === 'artifacts') {
   const summaries = await timed('artifacts', () => collectArtifactSummaries(worktrees.map((w) => w.path), config.artifactsDir))
   console.log(JSON.stringify(Object.fromEntries(summaries), null, 2))
 }
-if (!only || only === 'reviews' || only === 'claudeReviews') {
+if (!only || only === 'reviews' || only === 'opencodeReviews') {
   const reviews = await timed('reviews', () => collectReviewRequests(config))
-  if (only !== 'claudeReviews') console.log(JSON.stringify(reviews, null, 2))
-  if (!only || only === 'claudeReviews') {
+  if (only !== 'opencodeReviews') console.log(JSON.stringify(reviews, null, 2))
+  if (!only || only === 'opencodeReviews') {
     const numbers = reviews.map((r) => r.number)
-    const found = await timed('claudeReviews', () => collectClaudeReviews(config.reviewClaudeDir, config.reviewsDir, numbers))
-    // Again: what each 5 s refresh costs once the transcripts are cached
-    await timed('claudeReviews (cached)', () => collectClaudeReviews(config.reviewClaudeDir, config.reviewsDir, numbers))
+    const found = await timed('opencodeReviews', async () => collectOpenCodeReviews(await serverOf(config), config.reviewsDir, numbers))
+    // Again: what each 5 s refresh costs once the sessions' messages are cached
+    await timed('opencodeReviews (cached)', async () => collectOpenCodeReviews(await serverOf(config), config.reviewsDir, numbers))
     console.log(JSON.stringify(Object.fromEntries(found), null, 2))
   }
 }

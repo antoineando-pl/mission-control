@@ -7,6 +7,7 @@ import { config } from '../server/config.ts'
 import { startSources } from '../server/sources.ts'
 import { setAppMenu } from './appMenu.ts'
 import { registerIpcHandlers } from './ipc/index.ts'
+import { startNotifications } from './notifications.ts'
 import { PtydConnection } from './ptyd.ts'
 
 const devUrl = process.env.MC_DEV_URL
@@ -50,11 +51,17 @@ app.setName('Mission Control')
 
 void app.whenReady().then(async () => {
   if (inactive) app.setActivationPolicy('accessory')
-  const sources = await startSources(config)
+  const sources = await startSources(config, { keepAwake: true })
   const ptyd = new PtydConnection((e) => win?.webContents.send('pty:event', e))
   void ptyd.connect()
   registerIpcHandlers({ sources, ptyd })
-  setAppMenu()
+  const notifier = startNotifications({
+    snapshot: () => sources.snapshot(ptyd.snapshotTerminals()),
+    window: () => win,
+    interval: config.intervals.sessions,
+    disabled: inactive,
+  })
+  setAppMenu(notifier.menu())
 
   createWindow()
   app.on('activate', () => {

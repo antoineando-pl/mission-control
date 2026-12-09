@@ -2,6 +2,9 @@ import type {
   ArtifactSummary,
   Linear,
   PullRequest,
+  ReviewApp,
+  ReviewAppPods,
+  ReviewAppWake,
   ReviewRequest,
   Session,
   Snapshot,
@@ -13,7 +16,10 @@ import type {
 } from '../shared/types.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { PrData } from './collectors/prs.ts'
-import { claudeReviewStatus, isReviewOf, reviewDirOf, type ReviewTranscript } from '../shared/review.ts'
+import type { StackGit } from './collectors/stacks.ts'
+import { isWorking } from '../shared/attention.ts'
+import { buildStacks, hostedStackPrs } from '../shared/stack.ts'
+import { opencodeReviewStatus, isReviewOf, reviewDirOf, type ReviewSession } from '../shared/review.ts'
 import { isInside } from './lib/paths.ts'
 
 // Pure join of the collector outputs into what the UI renders. No I/O here, so it is easy to test.
@@ -28,10 +34,19 @@ export interface SnapshotInput {
   reviewRequests: ReviewRequest[]
   /** Artifacts summary per worktree path; missing until the artifacts source looked at it */
   artifacts: Map<string, ArtifactSummary>
-  /** PR number -> its latest Claude review transcript (claudeReviews source) */
-  claudeReviews: Map<number, ReviewTranscript>
+  /** PR number -> its latest OpenCode review session (opencodeReviews source) */
+  opencodeReviews: Map<number, ReviewSession>
+  /** v46: PR number -> its review app's pods (reviewApps source) */
+  reviewAppPods?: Map<number, ReviewAppPods>
+  /** v46: PR number -> the wake you asked for, running or recently ended */
+  reviewAppWakes?: Map<number, ReviewAppWake>
+  /** v48: the PRs whose review app is kept awake */
+  reviewAppKept?: Set<number>
+  /** v47: local git about stacked PRs (stacks source); missing: none known */
+  stackGit?: StackGit
   reviewsDir: string
-  nudgeTemplate: string
+  /** The same directory as opencode names it (canonical: `/private/var/…` for `/var/…`), to match review sessions; `reviewsDir` when unset */
+  canonicalReviewsDir?: string
   /** An active session quiet for this long is stuck (`config.stuckAfterMs`) */
   stuckAfterMs: number
   /** Mission Control terminals; null when unavailable (browser mode) */
@@ -61,12 +76,12 @@ export function linearFor(texts: (string | null | undefined)[], workspace: strin
 }
 
 /**
- * Since when an active session has been quiet, once that lasted `after` ms (v35), else null. Quiet: no transcript
- * entry, no subagent write, no status change. Working, Claude writes every few seconds (each tool call, its result,
- * each hook, each reply), however long the task: a long silence is one command or hook that doesn't end.
+ * Since when an active session has been quiet, once that lasted `after` ms (v35), else null. Quiet: no message,
+ * no subagent update, no status change. Working, OpenCode writes every few seconds (each tool call, its result, each
+ * reply), however long the task: a long silence is one command that doesn't end, or a permission it waits for.
  */
 export function stuckSince(s: Session, now: number, after: number): number | null {
-  if (s.status === 'idle') return null
+  if (!isWorking(s)) return null
   const quiet = Math.max(s.statusUpdatedAt, s.lastActivityAt ?? 0, s.subagentActivityAt ?? 0)
   return quiet > 0 && now - quiet >= after ? quiet : null
 }
@@ -74,7 +89,7 @@ export function stuckSince(s: Session, now: number, after: number): number | nul
 export function buildSnapshot(input: SnapshotInput): Snapshot {
   const { worktrees, prs } = input
   const terminals = input.terminals ?? []
-  // A Claude session belongs to a terminal when the terminal's shell is its parent process
+  // An OpenCode session belongs to a terminal when the terminal's shell is its parent process
   const terminalByPid = new Map(terminals.filter((t) => !t.exited).map((t) => [t.pid, t.id]))
   const sessions = input.sessions.map((s) => ({
     ...s,
@@ -109,6 +124,28 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     !w.isMain &&
     !w.mine &&
     ((!!w.branch && reviewHeads.has(w.branch)) || (theirs(p) && (p!.state === 'OPEN' || p!.headRefOid === w.head)))
+  const reviewAppOf = (p: PullRequest | null): ReviewApp | null =>
+    p?.reviewAppUrl
+      ? {
+          url: p.reviewAppUrl,
+          pods: input.reviewAppPods?.get(p.number) ?? null,
+          podsError: input.sources.reviewApps?.error ?? null,
+          podsPending: !input.sources.reviewApps?.updatedAt && !input.sources.reviewApps?.error,
+          wake: input.reviewAppWakes?.get(p.number) ?? null,
+          keepAwake: input.reviewAppKept?.has(p.number) ?? false,
+        }
+      : null
+  const linearOf = (texts: (string | null | undefined)[]) => linearFor(texts, input.linear.workspace, input.linear.pattern)
+  // v47: your open PRs stacked on each other, by the worktrees on them
+  const stacks = buildStacks({
+    prs: prs.open,
+    defaultBranch: input.repo.defaultBranch,
+    worktrees: worktrees.filter((w) => !w.isMain && w.branch !== input.repo.defaultBranch),
+    joins: input.stackGit?.joins ?? new Map(),
+    restacks: input.stackGit?.restacks ?? new Map(),
+    reviewAppOf,
+    linearOf: (p) => linearOf([p.headRefName, p.title]),
+  })
   const rows: WorktreeRow[] = worktrees.map((w) => {
     if (w.branch) branchesWithWorktree.add(w.branch)
     // On the default branch, no PR (v33): one whose head is named "master" comes from a fork, never from your work
@@ -118,32 +155,37 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     // Prefer the search result for open PRs; fall back to the branch lookup (covers PRs by others).
     const pr = (branch && openByBranch.get(branch)) || (latest?.state === 'OPEN' ? latest : null)
     const closedPr = !pr && latest && latest.state !== 'OPEN' ? latest : null
+    const reviewing = isReview(w, pr ?? closedPr)
     return {
       worktree: { ...w, git: input.gitStatus.get(w.path) ?? null },
       sessions: (sessionsByPath.get(w.path) ?? []).sort((a, b) => b.statusUpdatedAt - a.statusUpdatedAt),
       pr,
       closedPr,
-      linear: linearFor([w.branch, pr?.title, closedPr?.title], input.linear.workspace, input.linear.pattern),
+      linear: linearOf([w.branch, pr?.title, closedPr?.title]),
       terminals: (terminalsByPath.get(w.path) ?? []).sort((a, b) => a.createdAt - b.createdAt),
       artifacts: input.artifacts.get(w.path) ?? null,
-      reviewing: isReview(w, pr ?? closedPr),
+      reviewing,
+      reviewApp: reviewAppOf(pr),
+      // Reviews are someone else's PRs: never on one of your stacks
+      stack: reviewing ? null : (stacks.get(w.path) ?? null),
     }
   })
+  const stacked = hostedStackPrs(new Set(rows.flatMap((r) => (r.stack ? [r.stack] : []))))
 
   return {
     generatedAt: input.now,
     repo: input.repo,
     rows,
-    orphanPrs: prs.open.filter((p) => !branchesWithWorktree.has(p.headRefName)),
+    orphanPrs: prs.open.filter((p) => !branchesWithWorktree.has(p.headRefName) && !stacked.has(p.number)),
     reviewRequests: input.reviewRequests.map((r) => {
       // Its review runs in its own directory: the sessions there, and the terminal started for it
-      const dir = reviewDirOf(input.reviewsDir, r.number)
-      const statuses = sessions.filter((s) => s.cwd === dir).map((s) => s.status)
+      const dirs = [reviewDirOf(input.reviewsDir, r.number), reviewDirOf(input.canonicalReviewsDir ?? input.reviewsDir, r.number)]
+      // A session whose subagents still work is still reviewing
+      const statuses = sessions.filter((s) => dirs.includes(s.cwd)).map((s) => (isWorking(s) ? 'busy' : s.status))
       const running = terminals.some((t) => !t.exited && isReviewOf(t.command, r.number))
-      return { ...r, claudeReview: claudeReviewStatus(input.claudeReviews.get(r.number) ?? null, statuses, running) }
+      return { ...r, opencodeReview: opencodeReviewStatus(input.opencodeReviews.get(r.number) ?? null, statuses, running) }
     }),
     reviewsDir: input.reviewsDir,
-    nudgeTemplate: input.nudgeTemplate,
     otherSessions,
     otherTerminals: input.terminals ? otherTerminals : null,
     sources: input.sources,

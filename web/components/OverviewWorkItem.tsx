@@ -2,8 +2,9 @@ import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
 import { useState, type FocusEvent, type MouseEvent } from 'react'
 import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import type { WorktreeRow } from '../../shared/types.ts'
+import { stackPosition } from '../../shared/stack.ts'
 import { ago, shellQuote } from '../lib/format.ts'
-import { activityOf, sessionsByRecency, type ChangeLine as Line } from '../lib/stages.ts'
+import { activityOf, rowName, sessionsByRecency, type ChangeLine as Line } from '../lib/stages.ts'
 import { ChangeLine } from './ChangeLine.tsx'
 import { CopyButton } from './CopyButton.tsx'
 import { GitState } from './GitState.tsx'
@@ -14,7 +15,7 @@ import { StageGlyph, UnseenDot } from './StageGlyph.tsx'
 
 /**
  * A worktree in the overview (v20, replaces v19's dashboard row): stage glyph, name, Linear id and PR, the unseen dot
- * and its age; what changed since you looked; the latest session (title, 2-line recap); then the badges (approval
+ * and its age; what changed since you looked; the latest session (title, 2-line last prompt); then the badges (approval
  * first, CI, threads, git state) and "+N sessions". Clicking it, or Enter / Space on its name, opens the worktree;
  * any click also marks it seen (`onSeen`, which pins its stage until the pointer leaves, so it doesn't jump group
  * under the cursor in browser mode, where it doesn't open).
@@ -56,6 +57,8 @@ export function OverviewWorkItem({
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onLeave()
   }
   const shownPr = pr ?? closedPr
+  const name = rowName(row)
+  const position = stackPosition(row)
   return (
     <li
       className={`ov-item stage-${stage} ${onOpen ? 'clickable' : ''} ${changes ? 'unseen' : ''} ${moved ? 'moved' : ''}`}
@@ -68,7 +71,7 @@ export function OverviewWorkItem({
         const control = (e.target as HTMLElement).closest('a,button')
         if (onOpen && (!control || control.classList.contains('ov-open'))) onOpen()
       }}
-      title={`${worktree.name}\n${worktree.branch ?? '(detached)'}\n${worktree.path}\n${STAGE_LABELS[stage]}`}
+      title={`${name}\n${worktree.branch ?? '(detached)'}\n${worktree.path}\n${STAGE_LABELS[stage]}`}
     >
       <span className="ov-lead">
         <StageGlyph stage={stage} />
@@ -77,10 +80,10 @@ export function OverviewWorkItem({
         <div className="ov-head">
           {onOpen ? (
             <button type="button" className="ov-open ov-name">
-              {worktree.name}
+              {name}
             </button>
           ) : (
-            <span className="ov-name">{worktree.name}</span>
+            <span className="ov-name">{name}</span>
           )}
           <span className="ov-ctx">
             {linear && (
@@ -98,13 +101,20 @@ export function OverviewWorkItem({
             ) : (
               'No PR'
             )}
+            {position && ` · stacked ${position}`}
           </span>
           <span className="spacer" />
           {changes && <UnseenDot />}
           {at !== undefined && <span className="ov-age">{ago(at, now)}</span>}
         </div>
         {changes && <ChangeLine line={changes} now={now} />}
-        {latest ? <SessionInfo session={latest} now={now} /> : <span className="faint ov-none">No session</span>}
+        {latest ? (
+          <SessionInfo session={latest} now={now} />
+        ) : row.offBranch ? (
+          <span className="faint ov-none">Checked out nowhere · opens in {worktree.name}</span>
+        ) : (
+          <span className="faint ov-none">No session</span>
+        )}
         {expanded && others.map((s) => <SessionInfo key={s.sessionId} session={s} now={now} />)}
         <div className="ov-foot">
           {pr ? <PrBadges pr={pr} newThreads={newThreads} number={false} /> : closedPr ? <ClosedPr pr={closedPr} number={false} /> : null}
@@ -120,11 +130,11 @@ export function OverviewWorkItem({
               {expanded ? 'Show less' : `+${others.length} session${others.length === 1 ? '' : 's'}`}
             </button>
           )}
-          {!onOpen && row.sessions.length === 0 && (
+          {!onOpen && row.sessions.length === 0 && !row.offBranch && (
             <CopyButton
               label="Continue"
-              text={`cd ${shellQuote(worktree.path)} && claude --continue`}
-              title="Copy a command that resumes the latest Claude conversation in this worktree"
+              text={`cd ${shellQuote(worktree.path)} && opencode --continue`}
+              title="Copy a command that resumes the latest OpenCode conversation in this worktree"
             />
           )}
         </div>

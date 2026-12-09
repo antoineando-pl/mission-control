@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest'
+import { detectNotifications, type NotifyState } from '../shared/notifications.ts'
+import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
+import type { Session, Snapshot, SourceStatus, WorktreeRow } from '../shared/types.ts'
+import { pr, row, session } from './fixtures.ts'
+
+const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
+const never: SourceStatus = { updatedAt: null, error: null, running: false }
+const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, opencodeReviews: ok, reviewApps: ok, stacks: ok }
+
+const terminal = (id: string): TerminalInfo => ({ id, pid: 1, cwd: '/r/repo.feat', command: 'opencode', createdAt: 0, exited: false }) as TerminalInfo
+
+const snap = (rows: WorktreeRow[], over: Partial<Snapshot> = {}): Snapshot => ({
+  generatedAt: 1,
+  repo: { path: '/r/repo', github: 'o/r', defaultBranch: 'master' },
+  rows,
+  orphanPrs: [],
+  reviewRequests: [],
+  reviewsDir: '/mc/reviews',
+  otherSessions: [],
+  otherTerminals: [],
+  sources,
+  ...over,
+})
+
+/** A worktree whose OpenCode runs in Mission Control's terminal t1 */
+const withSession = (over: Partial<Session> = {}) =>
+  row({ sessions: [session({ terminalId: 't1', title: 'Fix the spec', ...over })], terminals: [terminal('t1')] })
+
+/** Runs the snapshots in order, returns the notifications of the last one */
+function run(...snapshots: Snapshot[]) {
+  let state: NotifyState | null = null
+  let last: ReturnType<typeof detectNotifications>['notifications'] = []
+  for (const s of snapshots) ({ state, notifications: last } = detectNotifications(state, s))
+  return last
+}
+
+const ended = (id: string, outcome: string, error: string | null = null) => ({ lastRun: { id, outcome, error, at: 5 } })
+const asking = (id: string, kind: 'question' | 'permission' = 'question', count = 1) => ({
+  status: 'busy',
+  waiting: { kind, id, text: kind === 'question' ? 'Which one?' : 'bash git push', count },
+})
+
+describe('detectNotifications: OpenCode', () => {
+  it('notifies a question and a permission request once, opening its terminal', () => {
+    const idle = snap([withSession({ status: 'busy' })])
+    const q = snap([withSession(asking('f1', 'question', 3))])
+    expect(run(idle, q)).toEqual([
+      {
+        kind: 'question',
+        title: 'OpenCode has a question',
+        subtitle: 'feat',
+        body: 'Which one? (+2 more)',
+        target: { kind: 'worktree', path: '/r/repo.feat', view: 'opencode', terminalId: 't1' },
+      },
+    ])
+    expect(run(idle, q, q)).toEqual([])
+    expect(run(idle, q, snap([withSession(asking('p1', 'permission'))]))).toMatchObject([
+      { kind: 'permission', title: 'OpenCode needs your approval', body: 'bash git push' },
+    ])
+  })
+
+  it('notifies when a run ends: finished, or failed on an error; not when interrupted', () => {
+    const busy = snap([withSession({ status: 'busy', ...ended('i1', 'succeeded') })])
+    expect(run(busy, snap([withSession(ended('i2', 'succeeded'))]))).toMatchObject([{ kind: 'done', title: 'OpenCode finished', body: 'Fix the spec' }])
+    expect(run(busy, snap([withSession(ended('i2', 'failed', 'AWS token expired'))]))).toMatchObject([
+      { kind: 'error', title: 'OpenCode stopped on an error', body: 'AWS token expired' },
+    ])
+    expect(run(busy, snap([withSession(ended('i2', 'interrupted'))]))).toEqual([])
+    // A session's first run end
+    expect(run(snap([withSession({ status: 'busy' })]), snap([withSession(ended('i1', 'succeeded'))]))).toHaveLength(1)
+  })
+
+  it('v45: tells a run’s end only once its subagents are done, and the session too', () => {
+    const busy = snap([withSession({ status: 'busy', ...ended('i1', 'succeeded') })])
+    const subagents = snap([withSession({ subagentsRunning: 1, ...ended('i2', 'succeeded') })])
+    expect(run(busy, subagents)).toEqual([])
+    expect(run(busy, subagents, snap([withSession({ status: 'busy', ...ended('i2', 'succeeded') })]))).toEqual([])
+    expect(run(busy, subagents, snap([withSession(ended('i2', 'succeeded'))]))).toMatchObject([{ kind: 'done' }])
+    expect(run(busy, subagents, snap([withSession(ended('i3', 'succeeded'))]))).toHaveLength(1)
+  })
+
+  it('records what the first snapshot shows without notifying', () => {
+    expect(run(snap([withSession(asking('f1'))]))).toEqual([])
+    // Still pending afterwards: already counted as notified
+    expect(run(snap([withSession(asking('f1'))]), snap([withSession(asking('f1'))]))).toEqual([])
+    // Before sessions (or terminals) were loaded there is nothing to compare with
+    const notLoaded = snap([], { sources: { ...sources, sessions: never } })
+    const noTerminals = snap([withSession(asking('f1'))].map((r) => ({ ...r, sessions: r.sessions.map((s) => ({ ...s, terminalId: null })) })), {
+      otherTerminals: null,
+    })
+    expect(run(notLoaded, noTerminals, snap([withSession(asking('f1'))]))).toEqual([])
+  })
+
+  it('ignores a session newly seen with an older run end (`--continue`)', () => {
+    expect(run(snap([row()]), snap([withSession(ended('old', 'succeeded'))]))).toEqual([])
+  })
+
+  it('only watches sessions in Mission Control’s terminals', () => {
+    const elsewhere = (over: Partial<Session>) => snap([row({ sessions: [session({ terminalId: null, ...over })] })])
+    expect(run(elsewhere({ status: 'busy' }), elsewhere({ ...ended('i1', 'succeeded') }))).toEqual([])
+    expect(run(elsewhere({ status: 'busy' }), elsewhere(asking('f1')))).toEqual([])
+  })
+
+  it('names a session outside the repo’s worktrees by its directory, and opens it there', () => {
+    const other = (over: Partial<Session>) => snap([], { otherSessions: [session({ cwd: '/Users/me/notes', terminalId: 't9', ...over })] })
+    expect(run(other({ status: 'busy' }), other(asking('f1')))).toMatchObject([
+      { subtitle: 'notes', target: { kind: 'worktree', path: '/Users/me/notes', terminalId: 't9' } },
+    ])
+  })
+})
+
+describe('detectNotifications: PR approved', () => {
+  const prRow = (decision: 'APPROVED' | 'REVIEW_REQUIRED' | 'CHANGES_REQUESTED', over: Partial<WorktreeRow> = {}) =>
+    row({ pr: pr({ reviewDecision: decision, humanApprovals: decision === 'APPROVED' ? ['alice', 'bob'] : [] }), ...over })
+
+  it('notifies once your PR is fully approved, opening its PR tab', () => {
+    expect(run(snap([prRow('REVIEW_REQUIRED')]), snap([prRow('APPROVED', { terminals: [terminal('t1')] })]))).toEqual([
+      {
+        kind: 'approved',
+        title: 'PR approved',
+        subtitle: 'feat',
+        body: '#100 [FRO-12] Feature · by alice, bob',
+        target: { kind: 'worktree', path: '/r/repo.feat', view: 'pr', terminalId: 't1' },
+      },
+    ])
+    expect(run(snap([prRow('APPROVED')]), snap([prRow('APPROVED')]))).toEqual([])
+    // Approved again after a push dismissed the approvals
+    expect(run(snap([prRow('APPROVED')]), snap([prRow('REVIEW_REQUIRED')]), snap([prRow('APPROVED')]))).toHaveLength(1)
+  })
+
+  it('not on first sight, nor before PRs were loaded, nor for a PR you review', () => {
+    expect(run(snap([prRow('APPROVED')]))).toEqual([])
+    expect(run(snap([prRow('REVIEW_REQUIRED')], { sources: { ...sources, prs: never } }), snap([prRow('APPROVED')]))).toEqual([])
+    expect(run(snap([prRow('REVIEW_REQUIRED', { reviewing: true })]), snap([prRow('APPROVED', { reviewing: true })]))).toEqual([])
+  })
+
+  it('opens a PR without a worktree on GitHub', () => {
+    const orphan = (d: 'APPROVED' | 'REVIEW_REQUIRED') => snap([], { orphanPrs: [pr({ number: 7, reviewDecision: d })] })
+    expect(run(orphan('REVIEW_REQUIRED'), orphan('APPROVED'))).toMatchObject([
+      { subtitle: '#7', target: { kind: 'url', url: 'https://github.com/o/r/pull/100' } },
+    ])
+  })
+
+  it('v47: opens a stacked PR checked out nowhere in the worktree it lives in, on that PR', () => {
+    const stacked = (d: 'APPROVED' | 'REVIEW_REQUIRED') => {
+      const bottom = pr({ number: 7, headRefName: 'me/bottom', reviewDecision: d })
+      const top = pr({ baseRefName: 'me/bottom' })
+      const entry = (p: typeof top, worktreePath: string | null) => ({
+        pr: p, depth: p === top ? 1 : 0, worktreePath, worktreeName: null, hostPath: '/r/repo.feat', reviewApp: null, linear: null, restack: null,
+      })
+      return snap([row({ pr: top, stack: { entries: [entry(bottom, null), entry(top, '/r/repo.feat')], tips: [] } })])
+    }
+    expect(run(stacked('REVIEW_REQUIRED'), stacked('APPROVED'))).toMatchObject([
+      { subtitle: 'me/bottom', target: { kind: 'worktree', path: '/r/repo.feat', view: 'pr', pr: 7 } },
+    ])
+  })
+})

@@ -6,7 +6,7 @@ import { emptyDraft, mergeFindings, type ReviewDraft } from '../lib/reviewDraft.
 import { MarkdownTextarea } from './MarkdownTextarea.tsx'
 import { Modal } from './Modal.tsx'
 
-// The Reviews tab's "Submit" view: the review body, the draft line comments (written in Files), Claude's findings
+// The Reviews tab's "Submit" view: the review body, the draft line comments (written in Files), OpenCode's findings
 // to start from, and the three ways to submit. Submitting is confirmed, and pinned to the head commit shown here.
 
 const EVENT_LABEL: Record<ReviewEvent, string> = { APPROVE: 'Approve', REQUEST_CHANGES: 'Request changes', COMMENT: 'Comment' }
@@ -22,7 +22,7 @@ export function ReviewSubmit({
   pr: PrDetail
   draft: ReviewDraft
   onDraft: (update: (d: ReviewDraft) => ReviewDraft) => void
-  /** When Claude's latest review reported findings (v21, the snapshot's status): they load on their own, null: none */
+  /** When OpenCode's latest review reported findings (v21, the snapshot's status): they load on their own, null: none */
   findingsAt?: number | null
   /** Opens the Files view on this file */
   onShowComment: (path: string) => void
@@ -59,7 +59,7 @@ export function ReviewSubmit({
       setFindings({ loading: false, result: undefined, error: errorMessage(e) })
     }
   }
-  // Findings ready ("Read findings" opens here): shown at once, and again when Claude reports new ones
+  // Findings ready ("Read findings" opens here): shown at once, and again when OpenCode reports new ones
   const loaded = useRef<number | null>(null)
   useEffect(() => {
     if (findingsAt === null || loaded.current === findingsAt || !window.mc) return
@@ -121,18 +121,18 @@ export function ReviewSubmit({
       )}
 
       <section className="pr-section">
-        <h3>Claude's review</h3>
+        <h3>OpenCode's review</h3>
         <p className="muted">
-          Start from what Claude's local review found: its summary goes to the body, its findings become line comments
+          Start from what OpenCode's local review found: its summary goes to the body, its findings become line comments
           you can edit or delete before submitting.
         </p>
         <button type="button" disabled={findings.loading} onClick={() => void loadFindings()}>
-          {findings.loading ? 'Looking…' : findings.result ? 'Look again' : "Look for Claude's findings"}
+          {findings.loading ? 'Looking…' : findings.result ? 'Look again' : "Look for OpenCode's findings"}
         </button>
         {findings.error && <div className="bad">{findings.error}</div>}
         {findings.result === null && (
           <p className="faint">
-            No findings from a Claude review of #{pr.number} yet. Start one with "Claude review" and let it finish: it ends
+            No findings from an OpenCode review of #{pr.number} yet. Start one with "OpenCode review" and let it finish: it ends
             its reply with them.
           </p>
         )}

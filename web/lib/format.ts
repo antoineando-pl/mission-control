@@ -36,7 +36,7 @@ export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export const shortenHome = (path: string) => path.replace(/^\/Users\/[^/]+/, '~')
 
 /**
- * A file path to type into Claude's prompt, followed by a space for the rest of the message; quoted when it has
+ * A file path to type into OpenCode's prompt, followed by a space for the rest of the message; quoted when it has
  * spaces (folders named for a human: "QA 1st round"), so where it ends isn't ambiguous.
  */
 export const promptPath = (path: string) => (/\s/.test(path) ? `"${path.replace(/"/g, '\\"')}" ` : `${path} `)

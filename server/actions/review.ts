@@ -4,7 +4,7 @@ import type { Config } from '../config.ts'
 
 // Posting to a PR from the Reviews tab: submitting a review (with its line comments), replying to a thread,
 // resolving one, commenting on the conversation. Only on an explicit user click; submitting a review is confirmed
-// in the UI first. Claude's local review sessions never get here: they are denied every posting tool
+// in the UI first. OpenCode's local review sessions never get here: they are denied every posting tool
 // (shared/review.ts), only the user posts.
 
 /** What a submission is checked against, re-read from GitHub right before sending it */

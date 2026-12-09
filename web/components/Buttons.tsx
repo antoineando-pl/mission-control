@@ -1,30 +1,23 @@
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/ArrowClockwise'
+import { BracketsAngleIcon } from '@phosphor-icons/react/BracketsAngle'
 import type { ButtonHTMLAttributes } from 'react'
 import { Icon } from './Icon.tsx'
 
-// Buttons with a meaning of their own: the icon-only refresh, and the "AI" variant for any action Claude
-// performs (address all issues, Claude review, start Claude…), so those read apart from plain actions.
+// Buttons with a meaning of their own: the icon-only refresh, and the "AI" variant for any action OpenCode
+// performs (address all issues, OpenCode review, start OpenCode…), so those read apart from plain actions.
 
 type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'>
 
-/** Claude's spark: rays of uneven length around a centre */
-export function ClaudeIcon() {
-  const rays = [5.6, 4.2, 5.2, 3.8, 5.8, 4.4, 5, 4]
-  return (
-    <svg className="claude-icon" viewBox="-7 -7 14 14" width="14" height="14" aria-hidden="true">
-      {rays.map((r, i) => {
-        const a = (i * Math.PI) / 4 + Math.PI / 8
-        return <line key={i} x1={0} y1={0} x2={Math.cos(a) * r} y2={Math.sin(a) * r} />
-      })}
-    </svg>
-  )
+/** OpenCode's mark in the app: angle brackets ("code"), in OpenCode's colour */
+export function OpenCodeIcon() {
+  return <Icon of={BracketsAngleIcon} className="opencode-icon" />
 }
 
-/** An action Claude performs: secondary look with Claude's icon */
-export function ClaudeButton({ className, children, ...props }: ButtonProps) {
+/** An action OpenCode performs: secondary look with OpenCode's icon */
+export function OpenCodeButton({ className, children, ...props }: ButtonProps) {
   return (
     <button type="button" className={`ai ${className ?? ''}`} {...props}>
-      <ClaudeIcon />
+      <OpenCodeIcon />
       {children}
     </button>
   )

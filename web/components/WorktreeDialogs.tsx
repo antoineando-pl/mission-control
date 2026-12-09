@@ -12,6 +12,7 @@ export function WorktreeDialogs({ snapshot, actions }: { snapshot: Snapshot; act
         <DeleteWorktreeDialog
           name={deleting.worktree.name}
           path={deleting.worktree.path}
+          keptBranches={(deleting.stack?.entries ?? []).map((e) => e.pr.headRefName).filter((b) => b !== deleting.worktree.branch)}
           onCancel={actions.cancelDelete}
           onDeleted={(killed) => actions.deleted(deleting, killed)}
         />

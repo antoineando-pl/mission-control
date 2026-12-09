@@ -32,7 +32,7 @@ export function OrphanPrs({ prs, onContextMenu }: { prs: PullRequest[]; onContex
   )
 }
 
-/** Claude sessions running outside the repo's worktrees. */
+/** OpenCode sessions running outside the repo's worktrees. */
 export function OtherSessions({
   sessions,
   repoName,

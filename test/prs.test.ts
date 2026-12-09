@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { buildQuery, ciReachedAt, hasData, mapPullRequest, mapResponse } from '../server/collectors/prs.ts'
+import {
+  buildDetailQuery,
+  buildMergedBasesQuery,
+  buildOpenQuery,
+  ciReachedAt,
+  detailChunks,
+  hasData,
+  joinDetails,
+  mapMergedBases,
+  mapPullRequest,
+  mapResponse,
+  mergedBaseBranches,
+  PRS_PER_REQUEST,
+} from '../server/collectors/prs.ts'
 
 const node = (over: object = {}) => ({
   number: 100,
@@ -46,15 +59,39 @@ const node = (over: object = {}) => ({
   ...over,
 })
 
-describe('buildQuery', () => {
-  it('searches open PRs and looks up each branch by alias', () => {
-    const q = buildQuery('o/r', ['a', 'b"c'])
+describe('PR queries (v38: a light search, then details in small requests)', () => {
+  it('searches open PRs for their numbers and branches only', () => {
+    const q = buildOpenQuery('o/r')
     expect(q).toContain('repo:o/r is:pr is:open author:@me')
-    expect(q).toContain('b0: pullRequests(headRefName: "a"')
+    expect(q).toContain('nodes { ... on PullRequest { number headRefName } }')
+    expect(q).not.toContain('statusCheckRollup')
+  })
+  it('fetches open PRs by number and branches by alias, quoted', () => {
+    const q = buildDetailQuery('o/r', [{ kind: 'pr', number: 7 }, { kind: 'branch', index: 1, branch: 'b"c' }])
+    expect(q).toContain('repository(owner: "o", name: "r")')
+    expect(q).toContain('p7: pullRequest(number: 7)')
     expect(q).toContain('b1: pullRequests(headRefName: "b\\"c"')
   })
-  it('omits the repository block without branches', () => {
-    expect(buildQuery('o/r', [])).not.toContain('repository(')
+  it('skips the branches an open PR already covers, in chunks small enough for GitHub', () => {
+    const open = [{ number: 1, headRefName: 'mine' }]
+    const branches = ['mine', ...Array.from({ length: 2 * PRS_PER_REQUEST }, (_, i) => `other-${i}`)]
+    const chunks = detailChunks(open, branches)
+    const items = chunks.flat()
+    expect(items[0]).toEqual({ kind: 'pr', number: 1 })
+    expect(items.some((it) => it.kind === 'branch' && it.branch === 'mine')).toBe(false)
+    expect(items.filter((it) => it.kind === 'branch').map((it) => it.kind === 'branch' && it.index)).toEqual(branches.slice(1).map((_, i) => i + 1))
+    expect(chunks.every((c) => c.length <= PRS_PER_REQUEST)).toBe(true)
+    expect(detailChunks([], [])).toEqual([])
+  })
+  it('joins the answers the way one big query read: open PRs in order, a branch given its open PR', () => {
+    const open = [{ number: 2, headRefName: 'b' }, { number: 1, headRefName: 'a' }, { number: 3, headRefName: 'lost' }]
+    const data = joinDetails({ login: 'me' }, open, ['a', 'x', 'y'], [{ p1: { number: 1, headRefName: 'a' }, b1: { nodes: [{ number: 9 }] } }, { p2: { number: 2, headRefName: 'b' } }, null])
+    expect(data.viewer).toEqual({ login: 'me' })
+    // #3's request failed: left out, the others kept
+    expect(data.open.nodes.map((n: any) => n.number)).toEqual([2, 1])
+    expect(data.repo.b0).toEqual({ nodes: [{ number: 1, headRefName: 'a' }] })
+    expect(data.repo.b1).toEqual({ nodes: [{ number: 9 }] })
+    expect(data.repo.b2).toBeUndefined()
   })
 })
 
@@ -102,6 +139,13 @@ describe('mapResponse', () => {
   it('tolerates missing fields', () => {
     const p = mapPullRequest({ number: 1, title: 't', updatedAt: 'u' }, [])
     expect(p).toMatchObject({ headRefOid: '', headCommittedAt: null, createdAt: 'u', ciAt: null, reviews: [], unresolvedThreadIds: [], inMergeQueue: false })
+    expect(p).toMatchObject({ baseRefName: '', previousBaseRefName: null })
+  })
+
+  it('v47: reads the base, and the base before GitHub (or you) moved it', () => {
+    const moved = { baseRefName: 'master', timelineItems: { nodes: [{ previousRefName: 'me/below' }] } }
+    expect(mapPullRequest(node(moved), [])).toMatchObject({ baseRefName: 'master', previousBaseRefName: 'me/below' })
+    expect(mapPullRequest(node({ baseRefName: 'me/below', timelineItems: { nodes: [] } }), []).previousBaseRefName).toBeNull()
   })
 
   it('reads a merge queue entry as in the queue', () => {
@@ -156,5 +200,25 @@ describe('hasData', () => {
     expect(hasData(JSON.stringify({ data: { enqueue: null }, errors: [{ message: 'no' }] }))).toBe(false)
     expect(hasData(JSON.stringify({ errors: [{ message: 'bad' }] }))).toBe(false)
     expect(hasData('HTTP 502')).toBe(false)
+  })
+})
+
+describe('merged bases (v47)', () => {
+  const open = (over: object) => mapPullRequest(node(over), [])
+  it('looks up the previous base of PRs moved to the default branch, unless it is still an open PR', () => {
+    const prs = [
+      open({ number: 1, headRefName: 'me/c', baseRefName: 'master', timelineItems: { nodes: [{ previousRefName: 'me/b' }] } }),
+      open({ number: 2, headRefName: 'me/e', baseRefName: 'master', timelineItems: { nodes: [{ previousRefName: 'me/d' }] } }),
+      open({ number: 3, headRefName: 'me/d', baseRefName: 'master' }),
+      open({ number: 4, headRefName: 'me/g', baseRefName: 'me/f', timelineItems: { nodes: [{ previousRefName: 'master' }] } }),
+    ]
+    expect(mergedBaseBranches(prs, 'master')).toEqual(['me/b'])
+  })
+  it('queries merged PRs by branch and maps them', () => {
+    const q = buildMergedBasesQuery('o/r', ['me/b'])
+    expect(q).toContain('m0: pullRequests(headRefName: "me/b", states: MERGED')
+    const repo = { m0: { nodes: [{ number: 9, title: 'B', url: 'u', headRefName: 'me/b', headRefOid: 'h9' }] }, m1: { nodes: [] } }
+    expect([...mapMergedBases(repo, ['me/b', 'me/x'])]).toEqual([['me/b', { number: 9, title: 'B', url: 'u', headRefName: 'me/b', headRefOid: 'h9' }]])
+    expect(mapMergedBases(null, ['me/b']).size).toBe(0)
   })
 })

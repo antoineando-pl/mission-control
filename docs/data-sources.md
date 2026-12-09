@@ -4,21 +4,58 @@ Where each piece of data comes from, how it is joined, and the known limits.
 
 ## Sources
 
-- **Sessions**: `~/.claude/sessions/<pid>.json` (written by Claude Code per running session, deleted on exit). A
-  session counts as live only if the PID runs *and* its start time matches `procStart`, which guards against PID
-  reuse. Statuses seen: idle, busy, shell (non-idle = active).
-- **Session context**: the tail of the transcript `~/.claude/projects/<cwd>/<sessionId>.jsonl`, for the AI title, last
-  prompt, Claude's away summary and pr-link entries.
-  - v35, for the Stuck stage ([ui.md](ui.md)): the main conversation's tool call still waiting for its result
-    (`pendingTool`: a `tool_use` with no `tool_result` for its id yet; a round of calls ends at the next message or
-    prompt after a result, so a call a crash left without a result isn't shown forever; subagents' calls left out),
-    and, for active sessions only, the newest mtime among `<project>/<sessionId>/subagents/*.jsonl`
-    (`subagentActivityAt`): while a subagent works, the main transcript stays quiet on its Agent call. Claude Code
-    writes no progress entries while a tool or hook runs (checked on 40 recent transcripts: tool_use, then the
-    PreToolUse `hook_success` attachment, then nothing until the result), so silence is the only signal: an active
-    session is stuck once its transcript, its subagents and its status have all been quiet for `config.stuckAfterMs`
-    (10 min, `MC_STUCK_AFTER_MS`), computed in `buildSnapshot` (`stuckSince`), which knows the time. A permission
-    prompt left unanswered for 10 min reads as stuck too, if Claude Code keeps the session busy meanwhile.
+- **Sessions** (v37, OpenCode): opencode runs every session in one background service (`opencode serve --service`,
+  started by the first `opencode`); a TUI in a terminal is only its client. `collectSessions` (every 3 s) reads:
+  - the **TUIs**: `ps -axo pid,ppid,lstart,args` (C locale, UTC), the processes whose program is `opencode` with no
+    subcommand other than `mini` (not `serve`, `run`, `api`…, nor the `opencode-pty` helper), then their cwd
+    (`lsof -a -d cwd -Fpn`; a directory argument wins), canonicalised like the paths opencode stores;
+  - the **service**, over its HTTP API (read-only GETs, `server/collectors/opencode.ts`): the URL and password are in
+    `~/.local/state/opencode/service.json` (`config.opencodeStateDir`, `MC_OPENCODE_STATE_DIR`; basic auth, user
+    `opencode`). `GET /api/session?parentID=null` (root sessions, every directory, newest first),
+    `/api/session/active` (the busy ones), `/api/info` (version), and per linked session its latest 100 messages
+    (`/api/session/<id>/message?order=desc`), refetched only when the session's times changed (`MessageCache`).
+    ~150 ms for a pass. No `service.json`: opencode never ran, no sessions and no error; a service that doesn't
+    answer is the source's error (the banner says to run `opencode service start`).
+  - **Which session a TUI shows**: opencode writes no file per running TUI (checked: nothing under its state dir
+    names one), and the API doesn't say which client views what. So, per directory, the most recently started TUI
+    gets the root session most recently touched (`updated`, `viewed`, busy/idle times) since it started (5 s grace),
+    the next TUI the next one; a TUI with none (just opened, nothing sent) is a "New session" (`new-<pid>`).
+    `--continue` touches the session it opens, so it links too. A busy session no TUI shows (its TUI quit mid-task:
+    the service carries on; `opencode run`) is listed with `pid: null` ("In the background").
+  - **Session fields**: busy while in `/api/session/active`, else idle; title (opencode's); last prompt (latest user
+    message); PR numbers from `github.com/<repo>/pull/N` URLs in its messages and tool outputs (replies to
+    `gh pr create`); last activity (newest message, tool call or update). No away summary or branch: opencode writes
+    neither.
+  - v35, for the Stuck stage ([ui.md](ui.md)): the tool call still running in the newest assistant message
+    (`pendingTool`: state `pending`/`streaming`/`running`; an older message's call left running by a crash isn't
+    shown), and, for busy sessions only, the newest update among its child sessions (subagents,
+    `/api/session?parentID=<id>`, `subagentActivityAt`). An active session is stuck once its messages, its
+    subagents and its status have all been quiet for `config.stuckAfterMs` (10 min, `MC_STUCK_AFTER_MS`), computed in
+    `buildSnapshot` (`stuckSince`). A permission prompt left unanswered keeps it busy, so it reads as stuck too.
+  - v39, for the notifications ([ui.md](ui.md)): what an active session **waits for** (`waiting`): its pending
+    permission requests (`/api/session/<id>/permission`: `action` + `resources`, or its `message`) and questions
+    (`/api/session/<id>/form`: the `question` tool's form, `metadata.kind` "question", one field per question, the
+    question in its `description`), its own and its active subagents' (a subagent's request belongs to its session).
+    A permission request comes first: the run is blocked on it. Checked: a session waiting on a question stays in
+    `/api/session/active`. Only active sessions are asked (2 GETs each, plus 2 per active subagent). And how its
+    **latest run ended** (`lastRun`): opencode ends each run with an `idle` message, `outcome` succeeded / failed /
+    interrupted, a failed one with its `error.message` ("AWS default credential chain failed…"). Why not the event
+    stream (`/api/event`, SSE): it is "volatile by contract", events during a disconnection are lost, where a poll
+    sees the pending request or the newest `idle` message whenever it looks.
+  - v45, **subagents running** (`subagentsRunning`): opencode runs a subagent in the background, so its parent's turn
+    can end (idle) while it works; `/api/session/active` then lists the subagent alone (checked on 2.4.4). Each active
+    session that isn't a listed root is followed up to its root by `parentID` (`/api/session/<id>`, `runningSubagents`
+    in `sessions.ts`): one GET per session ever, since a session never changes parent (kept from one pass to the next,
+    only for the sessions still met). A root with a subagent running is listed with no TUI too, like a busy one, and
+    counts as active for `subagentActivityAt`, `waiting` and stuck detection (`isWorking` in `shared/attention.ts`).
+    Its own `status` stays idle: the UI says "Subagent running" where it would say "Idle".
+  - Why the API, not `~/.local/share/opencode/opencode.db` (SQLite, `session_v2`, `session_message`): the API is
+    described by OpenAPI (`/openapi.json`) and the DB is internal; reading the DB while the service writes it also
+    needs sqlite in the app. Why not `opencode api …` (the CLI wrapper): a process per call, ~170 ms each.
+  - Superseded (v37): Claude Code's `~/.claude/sessions/<pid>.json` (live if the PID runs and started at
+    `procStart`) and the tail of its transcript `~/.claude/projects/<cwd>/<sessionId>.jsonl` (AI title, last prompt,
+    away summary, pr-link entries, `tool_use` without `tool_result`, subagent transcripts' mtimes): the app moved to
+    opencode.
 - **PRs**: one GraphQL query through `gh api graphql`, using search for open PRs plus a per-branch lookup for
   merged/closed PRs. `gh pr list --author @me` returns HTTP 502 on jeancaisse. `gh` exits 1 whenever the response
   has `errors`, even next to usable data: partial data is kept (v6), so one failing branch lookup doesn't fail them all.
@@ -32,6 +69,27 @@ Where each piece of data comes from, how it is joined, and the known limits.
     comment (`comments(last: 1)`) was tried and dropped: it took the cost to 118.
   - v32, for review worktrees ([ui.md](ui.md)): each PR's `author { login }` and the query's `viewer { login }`
     (`PrData.viewer`). Plain fields: ~0.4 kB more, same time.
+  - **Split in small requests** (v38): the single query timed out for good (GitHub cuts a request off after ~10 s and
+    answers 502/504: "GitHub never · failed"): with 13 open PRs and 19 worktree branches it took 22 s, the open
+    search alone 9.4 s. Each PR with its checks costs ~0.6 s (the check nodes are half of it), and the open PRs
+    were fetched twice (search and branch lookup). Now `collectPrs` runs a light search first (viewer, open PR
+    numbers and branches, ~1 s), then the details in requests of 4 PRs (`PRS_PER_REQUEST`), 4 at a time: the open
+    PRs by number (`pullRequest(number:)`) and only the branches none of them covers; a branch with an open PR of
+    mine gets that PR (`joinDetails`). 5 s for the same data. A failed request leaves its PRs out (partial data is
+    kept, as in v6); only all of them failing fails the source. Considered: fewer check nodes (halves the time, but
+    still one request that grows with every PR and worktree).
+  - **Stacked PRs** (v47): each PR's `baseRefName` and its latest `BaseRefChangedEvent`'s `previousRefName`
+    (`previousBaseRefName`: GitHub moves a stacked PR's base to the default branch once the PR below it merged and its
+    branch was deleted, as jeancaisse does on merge). For the open PRs moved that way, one more request looks up the
+    merged PR of each previous base branch (`pullRequests(headRefName:, states: MERGED)`, its number and last head
+    oid: `PrData.mergedBases`); a failure leaves them out, not the PRs. Plain fields: same cost.
+- **Stacks** (v47, source `stacks`, every 15 s, `server/collectors/stacks.ts`): what local git adds to the stacks found
+  from the PRs ([Joins](#joins)), read-only, a few ms per call in the main checkout. **Restack needed**: an open PR moved
+  to the default branch from a merged PR's branch whose local branch (else its pushed head) still holds that PR's last
+  commit (`git merge-base --is-ancestor <merged head> refs/heads/<branch>`): squash merges leave the original commits
+  in the branches stacked on it. A commit missing locally reads as no. **A branch started on a stack**: for a worktree
+  on a branch with no open PR, `git for-each-ref --merged=<HEAD> refs/heads/` names the local branches its HEAD holds;
+  those that are heads of my open PRs make it join their stack (`StackGit.joins`).
 - **Review requests** (v10, Reviews tab): one search, `repo:<repo> is:pr is:open review-requested:@me`, every 2 min.
   It matches requests to me by name *and* to any team I am in (`user-review-requested:` would drop the team ones);
   `direct` says which, from a `User` request with the viewer's login among the first 100 requested reviewers
@@ -60,6 +118,31 @@ Where each piece of data comes from, how it is joined, and the known limits.
     (`config.reviewAppCheck`, `deploy_review_app`: its runs are named `deploy_review_app / Create Kubernetes Review
     App`, `… / Update PR Body`…). A failure makes it `failed`, then a running job `deploying`, then a success
     `current`; no run, or all skipped, `outdated` (nothing deployed this commit).
+  - **In the PR list** (v46, `PullRequest.reviewAppUrl`): the `prs` query reads `body` too (a few KB per PR), and keeps
+    the block's first link, the URL "Wake up" requests (below). No link, no review app for the row.
+- **Review apps awake?** (v46, source `reviewApps`, every 60 s, `server/collectors/reviewApps.ts`): a review app
+  sleeps after an hour without traffic (KEDA scales every pod to 0) and any request wakes it. Its state is read
+  from Kubernetes, not over HTTP: the apps scale with KEDA's HTTP add-on (`external-push` trigger, route `pr<N>`), whose
+  interceptor counts every request as traffic, so polling the URLs would keep every review app awake and spare it from
+  the 7-day cleanup. One read-only call for the open PRs that have a review app link:
+  `kubectl --context ra -n review-apps get scaledobjects.keda.sh,pods -l 'group in (pr<N>-group,…)' -o json`
+  (`config.reviewAppKube`; ~2–3 s for 35 PRs), run in the main checkout so its `.tool-versions` picks kubectl.
+  `parseReviewAppPods`: no ScaledObject `pr<N>-rollout` is **uninstalled** (never deployed, or removed after 7 idle days
+  or once its image expired: `/deploy` brings it back); a web pod (`app=pr<N>`, `pr<N>-rollout-…`) running with every
+  container ready is **awake**; a web pod not ready, or KEDA's `Active` condition with no pod yet, is **starting**;
+  else **asleep** (a terminating pod is going to sleep). Sidekiq, Redis and Anycable pods are not looked at: the web pod
+  is what answers. While awake, `sleepsAt` = KEDA's `lastActiveTime` (or the web pod's start, if later) plus the
+  ScaledObject's `cooldownPeriod` (3600 s), now plus it while traffic comes. kubectl uses the user's AWS session
+  (`aws eks get-token` in the kubeconfig), which expires: its error is reworded ("AWS session expired: run
+  bin/awslogin in jeancaisse") and shown where review apps are (not as a banner: it says nothing about the rest), the
+  last read kept, and ignored after 5 min (`PODS_STALE_MS`: the state reads "Status unknown"). `MC_REVIEW_APP_KUBE_CONTEXT=`
+  turns the source off. Considered: `bin/review-app-health` (it logs in to AWS and switches kubectl's current context,
+  i.e. changes the user's setup); polling the URL (above).
+  - **Joined** (`buildSnapshot`, `WorktreeRow.reviewApp`): the row's open PR's URL, its pods, the source's error, and
+    the wake asked for (server/actions/reviewApp.ts, [actions.md](actions.md)), and (v48) whether it is kept awake
+    (`keepAwake`, server/actions/keepAwake.ts). `reviewAppState` (shared/reviewApp.ts)
+    tells one state from the newer of the pods and the wake: awake, waking, asleep, uninstalled, didn't wake up,
+    checking (the first read runs), unknown.
   - **Reviewers** (v21, in the same query, so on demand and every 30 s while the tab is open, not in the 90 s
     `prs` poll): `reviewRequests` (users, teams, bots, with a user's `name`), `latestReviews` (comments included,
     pending left out) and the last 50 `ReviewRequestedEvent`s of the timeline, merged by `mapReviewers` into
@@ -91,28 +174,39 @@ Where each piece of data comes from, how it is joined, and the known limits.
   commit { oid } }`, the viewer's pending review (`reviews(states: PENDING)` only returns your own), and per thread
   `diffSide`, `startLine` and `viewerCanReply/Resolve/Unresolve`. The review requests query also reads the commit of
   my latest review, for "new commits since your review".
-- **Claude's review findings** (v11, `pr:findings`): the review prompt has Claude end its reply with a `mc-findings`
-  fenced JSON block (`{pr, commit, summary, comments: [{path, line, body}]}`). `reviewFindings.ts` reads the 40 most
-  recent transcripts (last 30 days, last 1 MB each) of the review's own directory (v12) and of the main checkout
-  (where v10–v11 reviews ran), Claude's own text
-  replies only (`assistantTexts` in transcript.ts: no subagent, no tool call), and keeps the latest block naming
-  the PR. It does not depend on the review terminal still being open. Read-only, like every transcript read.
-  - **Claude review status** (v21, background source `claudeReviews`, every 5 s, `config.intervals.claudeReviews`):
-    for each PR asking for my review (the `reviews` source's list, a dozen), the newest transcript of its review
-    directory's project folder (`claudeReviews.ts`), and the findings block it ends with, if any (count, commit,
-    time: `ClaudeFindingsSummary`). Cheap: one `readdir` and a `stat` per transcript per PR (3 ms cold, 1 ms
-    cached for 10 PRs, `npm run probe claudeReviews`); a transcript's last 1 MB is reread only when its size or mtime
-    changed. Only the review directory: the main checkout's project folder (pre-v12 reviews) holds hundreds of
-    jeancaisse transcripts, too many to scan every 5 s; Submit review's lookup (`pr:findings`) still reads both. Its
-    own source rather than part of `reviews`: that one polls GitHub every 2 min, findings must show within seconds
-    of Claude writing them. Hidden from the freshness footer, like `artifacts`.
-    `buildSnapshot` joins it into `ReviewRequest.claudeReview` with the sessions whose cwd is the review directory
-    and the terminal started for it (`isReviewOf`): `claudeReviewStatus` (shared/review.ts) says **reviewing** if a
-    session there is busy, **findings ready** if the latest transcript has a block (even while its terminal still
-    runs: Claude waits there), **reviewing** if its terminal runs without findings yet, **ended** with a transcript and
-    nothing running, else **none**. Only the latest transcript counts: a new review hides the previous one's findings
-    until it reports its own. The transcripts are read from `config.reviewClaudeDir` (`MC_REVIEW_CLAUDE_DIR`, else
-    `claudeDir`), so the smoke test reads a synthetic one from a temp dir and never writes to `~/.claude`.
+- **The conversation's timeline** (v41, in the PR detail query, for `PrTimeline`): the latest 50 conversation
+  comments, 50 reviews (`submittedReviews`: every submitted one, with or without text, its verdict, `onBehalfOf` teams;
+  was only the ones with text, `reviewBodies`) and 50 commits (an alias, `timelineCommits`, next to the head commit's
+  checks), each comment's `isMinimized` / `minimizedReason`, the author's `__typename` (a `Bot` is tagged, like
+  `config.botReviewers`), and per thread the review its first comment belongs to (`pullRequestReview { id }`) and
+  `resolvedBy`. Separate connections merged in the UI (`web/lib/timeline.ts`) rather than `timelineItems`: the
+  comments and reviews were already read, and the merge decides what github.com hides (a reply's empty review). Each
+  list GitHub cut is complete only from its oldest node: `timelineSince` is the latest of those dates, the timeline
+  stops there and links to GitHub for older activity, so it never shows holes (commits missing between two reviews).
+  Suggested changes come inside a comment's `bodyHTML` as GitHub's own markup (`js-suggested-changes-blob`, `pl-*`
+  syntax classes), styled in `pr.css`.
+- **OpenCode's review findings** (v11, `pr:findings`; v37 from opencode's service): the review prompt has OpenCode end
+  its reply with a `mc-findings` fenced JSON block (`{pr, commit, summary, comments: [{path, line, body}]}`).
+  `reviewFindings.ts` lists the root sessions of the review's own directory (v12), reads the latest 200 messages of the
+  40 most recently touched (last 30 days), OpenCode's text replies only (`assistantTexts`: no reasoning, no tool
+  output, not the prompt), and keeps the latest block naming the PR. It does not depend on the review terminal still
+  being open. Read-only.
+  - **OpenCode review status** (v21, background source `opencodeReviews`, every 5 s, `config.intervals.opencodeReviews`):
+    one root session list (500 newest) per pass; for each PR asking for my review (the `reviews` source's list, a
+    dozen), the most recently touched session of its review directory (`opencodeReviews.ts`) and the findings block
+    its messages end with, if any (count, commit, time: `OpenCodeFindingsSummary`); a session's messages are refetched
+    only when it changed. Its own source rather than part of `reviews`: that one polls GitHub every 2 min, findings
+    must show within seconds of OpenCode writing them. Hidden from the freshness footer, like `artifacts`.
+    `buildSnapshot` joins it into `ReviewRequest.opencodeReview` with the sessions whose cwd is the review directory
+    (as given and as opencode names it, canonically: `/private/var/…` for `/var/…`) and the terminal started for it
+    (`isReviewOf`: `opencode --prompt 'Review pull request #N …'`): `opencodeReviewStatus` (shared/review.ts) says
+    **reviewing** if a session there is busy, **findings ready** if the latest session has a block (even while its
+    terminal still runs: OpenCode waits there), **reviewing** if its terminal runs without findings yet, **ended** with
+    a session and nothing running, else **none**. Only the latest session counts: a new review hides the previous
+    one's findings until it reports its own. The smoke test points the app at a fake opencode server
+    (`MC_OPENCODE_URL`, `test/fake-opencode.ts`) holding a synthetic review, so it never reads the real sessions.
+  - Superseded (v37): Claude Code transcripts in `~/.claude/projects/<review dir>/` (and the main checkout's, for
+    pre-v12 reviews), read from `config.reviewClaudeDir`. Reviews that ran under Claude Code no longer show.
 - **Artifacts** (Files tab, v16): `artifacts.ts` walks `<worktree>/tmp/artifacts` (`config.artifactsDir`,
   `MC_ARTIFACTS_DIR`) over IPC (`files:artifacts`) every 3 s while the tab is open: files grouped by first
   subfolder, dotfiles skipped, symlinked folders not followed, 4 levels deep, 500 files at most (the tab says when
@@ -120,16 +214,16 @@ Where each piece of data comes from, how it is joined, and the known limits.
   only accept paths below that directory, compared once resolved (`tmp/artifacts/../../.env` is refused), in
   directories the UI shows (worktrees, cwds of terminals and outside sessions).
   - **Why `tmp/artifacts`**: inside the worktree, so each worktree's files are its own and go with it when it's
-    deleted (`wt remove -f` deletes ignored files too), and Claude writes there without a permission prompt;
-    gitignored in jeancaisse (`tmp/*`), so `git status` stays clean. Not `.claude/artifacts`: Claude Code
+    deleted (`wt remove -f` deletes ignored files too), and OpenCode writes there without a permission prompt;
+    gitignored in jeancaisse (`tmp/*`), so `git status` stays clean. Not `.claude/artifacts` (v16, under Claude Code): Claude Code
     protects `.claude/` and asks for every write there (default and accept-edits modes), so a QA run of 8
     screenshots would be 8 prompts. Not `/tmp`: macOS empties it on reboot and after 3 days, nothing there says which
     worktree a file belongs to, and writing outside the project prompts too.
-  - **How Claude knows**: a rule in my `~/.claude/CLAUDE.md` (loaded in every session, herdr's and iTerm's too),
-    optionally backed by a `PreToolUse` hook that refuses Writes of images and reports to `/tmp` with the right place
-    as the reason (a rule is only advice; a hook is enforced). Both are my own Claude Code config, not the app's: it
-    never writes to `~/.claude`. Not `--append-system-prompt` or an env var set by the app: they would only reach the
-    terminals it starts, and an env var would need a ptyd protocol change.
+  - **How OpenCode knows**: a rule in my global opencode instructions (`~/.config/opencode/AGENTS.md`, loaded in
+    every session, herdr's and iTerm's too). My own opencode config, not the app's: it never writes there. Not a
+    prompt or an env var set by the app: they would only reach the terminals it starts, and an env var would need a
+    ptyd protocol change (and wouldn't reach opencode's background service anyway). v16–v36: the same rule in
+    `~/.claude/CLAUDE.md` for Claude Code.
   - **Artifacts summary** (v18, background source `artifacts`, every 15 s, `config.intervals.artifacts`): the same
     walk for every worktree, digested into `WorktreeRow.artifacts` (`ArtifactSummary`: count, newest mtime, the 50
     newest files' mtimes and folders), so the seen state can say "3 new files in QA 2nd round" without the Files tab
@@ -159,14 +253,25 @@ Where each piece of data comes from, how it is joined, and the known limits.
   unpushed commits count), read with the worktree list (every 10 s), not the slow git pass: placed right from the
   first snapshot instead of moving out of "Your reviews" a minute after launch. Considered: the PR's commit authors
   from GitHub (more data in the PR query, and it misses what isn't pushed yet).
-- A Claude session belongs to a Mission Control terminal when its parent PID is the terminal's shell
+- An OpenCode TUI belongs to a Mission Control terminal when its parent PID is the terminal's shell
+  ([terminals.md](terminals.md)); its session, by directory (above).
   ([terminals.md](terminals.md)).
+- **Stacks** (v47, `buildStacks`, shared/stack.ts, `WorktreeRow.stack`): my open PRs linked base → head (one's base is
+  another's head branch), kept with 2 PRs or more, a worktree started on top of one (no PR yet, `StackGit.joins`, its
+  `tips`), or a PR to restack. Ordered by depth, then number. A worktree is on a stack when its branch is one of its
+  PRs' (so switching branches between them keeps it there) or it joined it; every worktree of a stack holds the same
+  one, and a review worktree none. A PR checked out in no worktree opens in one of its stack's (`hostPath`): the
+  nearest branch above it, a branch started on top, else the nearest below. Those PRs are no longer orphans ("without a
+  worktree"). Considered: stacks from local git alone (branches contained in HEAD): it misses the PRs above the branch
+  checked out and finds old branches; Graphite or git-town metadata (none installed).
 - Worktrees are matched by git's paths: `wt` can report the same directory through a symlink (`/private/var/…` vs
   `/var/…`).
 
 ## Limits
 
-- Session files only give idle/busy/shell: "waiting for permission" needs Claude Code hooks (in the issue list).
+- opencode's API says busy or idle, not "waiting for permission" (`/api/permission/request` lists pending requests:
+  not read yet, in the issue list). Which session a TUI shows is inferred (above): two TUIs in one directory switching
+  sessions can swap them until one is touched again.
 - The dashboard's PR query reads the names of the first 100 checks only (jeancaisse PRs have ~140). The failing
   count is exact anyway, from GitHub's per-state counts (v6); unnamed failures send the badge to the checks tab. The
   PR tab paginates all of them.

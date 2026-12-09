@@ -1,8 +1,16 @@
-import { useState, type MouseEvent } from 'react'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
+import { CaretDownIcon } from '@phosphor-icons/react/CaretDown'
+import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
+import { FileMagnifyingGlassIcon } from '@phosphor-icons/react/FileMagnifyingGlass'
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import type { PrComment, PrThread } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
+import { highlightLines, langFor } from '../lib/highlight.ts'
 import { hasPendingUpload } from '../lib/imagePaste.ts'
 import { hasTerminals } from '../lib/mode.ts'
+import { commentedLineCount, hiddenLabel, parseThreadHunk, threadLineLabel } from '../lib/timeline.ts'
+import { Avatar } from './Avatar.tsx'
+import { Icon } from './Icon.tsx'
 import { MarkdownTextarea } from './MarkdownTextarea.tsx'
 
 /** GitHub-rendered (sanitized) HTML. Links open in the browser instead of navigating the app. */
@@ -17,31 +25,52 @@ export function GhHtml({ html }: { html: string }) {
   return <div className="gh-html" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
 }
 
-export function Comment({ c }: { c: PrComment }) {
+/** Who wrote it, and the "Bot" / "Author" tags GitHub shows next to the name */
+export function AuthorName({ login, isBot, prAuthor }: { login: string; isBot: boolean; prAuthor?: string }) {
   return (
-    <div className="pr-comment" data-created-at={c.createdAt}>
-      <div className="pr-comment-head">
-        <b>{c.author}</b>
-        <a className="faint" href={c.url} target="_blank" rel="noreferrer" title={new Date(c.createdAt).toLocaleString()}>
-          {ago(Date.parse(c.createdAt))} ago
-        </a>
-      </div>
-      <GhHtml html={c.bodyHTML} />
-    </div>
+    <>
+      <b className="pr-comment-author">{login}</b>
+      {isBot && <span className="author-tag">Bot</span>}
+      {login === prAuthor && <span className="author-tag">Author</span>}
+    </>
   )
 }
 
-/** Last lines of the diff hunk: the code the comment is about. */
-function Hunk({ hunk }: { hunk: string }) {
-  const lines = hunk.split('\n').slice(-6)
+/** "3d ago", linking to the comment on GitHub, the full date in its tooltip */
+export function Age({ at, url }: { at: string; url: string }) {
   return (
-    <pre className="hunk">
-      {lines.map((l, i) => (
-        <div key={i} className={l.startsWith('+') ? 'add' : l.startsWith('-') ? 'del' : ''}>
-          {l}
-        </div>
-      ))}
-    </pre>
+    <a className="faint pr-comment-age" href={url} target="_blank" rel="noreferrer" title={new Date(at).toLocaleString()}>
+      {ago(Date.parse(at))} ago
+    </a>
+  )
+}
+
+/**
+ * A comment: avatar, author and tags, what they did ("commented"), age, then its text. One GitHub hid (outdated,
+ * resolved, off-topic…) is folded to its header, with "Show".
+ */
+export function Comment({ c, prAuthor, verb, extra }: { c: PrComment; prAuthor?: string; verb?: string; extra?: ReactNode }) {
+  const [shown, setShown] = useState(false)
+  const folded = !!c.minimized && !shown
+  return (
+    <div className={`pr-comment ${c.minimized ? 'minimized' : ''}`} data-created-at={c.createdAt}>
+      <div className="pr-comment-head">
+        <Avatar login={c.author} size="sm" />
+        <AuthorName login={c.author} isBot={c.isBot} prAuthor={prAuthor} />
+        {verb && <span className="muted">{verb}</span>}
+        {extra}
+        <Age at={c.createdAt} url={c.url} />
+        {c.minimized && (
+          <>
+            <span className="faint">· {hiddenLabel(c.minimized)}</span>
+            <button type="button" className="ghost small" aria-expanded={shown} onClick={() => setShown(!shown)}>
+              {shown ? 'Hide' : 'Show'}
+            </button>
+          </>
+        )}
+      </div>
+      {!folded && c.bodyHTML.trim() !== '' && <GhHtml html={c.bodyHTML} />}
+    </div>
   )
 }
 
@@ -116,12 +145,146 @@ export function CommentBox({
   )
 }
 
+/** Highlighted HTML per line of a thread's hunk, or null while loading or for plain text */
+function useHighlightedHunk(path: string, hunk: string | null): string[] | null {
+  const [highlighted, setHighlighted] = useState<{ hunk: string; html: string[] } | null>(null)
+  useEffect(() => {
+    const lines = parseThreadHunk(hunk)
+    if (!hunk || lines.length === 0) return
+    // Each version highlighted as one text, so a token that spans lines stays right, then interleaved
+    const oldText = lines.filter((l) => l.kind !== 'add').map((l) => l.text)
+    const newText = lines.filter((l) => l.kind !== 'del').map((l) => l.text)
+    const lang = langFor(path)
+    let cancelled = false
+    Promise.all([highlightLines(oldText.join('\n'), lang), highlightLines(newText.join('\n'), lang)])
+      .then(([o, n]) => {
+        if (cancelled || !o || !n) return
+        let oi = 0
+        let ni = 0
+        const html = lines.map((l) => {
+          const oldHtml = l.kind !== 'add' ? o[oi++] : undefined
+          const newHtml = l.kind !== 'del' ? n[ni++] : undefined
+          return (l.kind === 'del' ? oldHtml : newHtml) ?? ''
+        })
+        setHighlighted({ hunk, html })
+      })
+      .catch(() => undefined) // stays plain
+    return () => {
+      cancelled = true
+    }
+  }, [path, hunk])
+  return highlighted && highlighted.hunk === hunk ? highlighted.html : null
+}
+
+/** The lines above the commented ones that "Show N lines above" adds (GitHub's hunk can start a hundred lines up) */
+const CONTEXT_LINES = 8
+
 /**
- * A review thread: file and line, the code it is about, then its comments. With `onChanged` (Electron only) it
- * can be replied to and resolved, as far as GitHub lets you; `onChanged` reloads the PR afterwards.
- * `compact` leaves out the file and the code, for a thread shown inside the diff.
+ * The code a thread is about, like github.com shows it: only the commented lines, numbered and highlighted, with
+ * the few lines above them one click away.
  */
-export function Thread({ t, onChanged, compact }: { t: PrThread; onChanged?: () => Promise<void>; compact?: boolean }) {
+function ThreadCode({ t }: { t: PrThread }) {
+  const [full, setFull] = useState(false)
+  const lines = parseThreadHunk(t.diffHunk)
+  const html = useHighlightedHunk(t.path, t.diffHunk)
+  const commented = commentedLineCount(lines, t)
+  if (commented === 0) return null
+  const above = lines.length - commented
+  const context = Math.min(above, CONTEXT_LINES)
+  const from = full ? above - context : above
+  return (
+    <div className="thread-code">
+      {context > 0 && (
+        <button type="button" className="thread-code-more" aria-expanded={full} onClick={() => setFull(!full)}>
+          {full ? 'Hide the lines above' : `Show ${context} line${context === 1 ? '' : 's'} above`}
+        </button>
+      )}
+      <table className="thread-code-table">
+        <tbody>
+          {lines.slice(from).map((l, i) => {
+            const at = from + i
+            return (
+              <tr key={at} className={`tc-line ${l.kind} ${at >= above ? 'commented' : ''}`}>
+                <td className="tc-num">{l.kind === 'del' ? l.oldNo : l.newNo}</td>
+                <td className="tc-sign">{l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : ''}</td>
+                {html?.[at] !== undefined ? (
+                  <td className="tc-code" dangerouslySetInnerHTML={{ __html: html[at] }} />
+                ) : (
+                  <td className="tc-code">{l.text}</td>
+                )}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** Long threads show their first comment and the last two, the ones in between one click away (like GitHub) */
+const FOLD_FROM = 5
+
+function ThreadComments({ comments, prAuthor }: { comments: PrComment[]; prAuthor?: string }) {
+  const [all, setAll] = useState(false)
+  if (all || comments.length < FOLD_FROM)
+    return (
+      <>
+        {comments.map((c, i) => (
+          <Comment key={c.url || i} c={c} prAuthor={prAuthor} />
+        ))}
+      </>
+    )
+  const hidden = comments.length - 3
+  return (
+    <>
+      <Comment c={comments[0]!} prAuthor={prAuthor} />
+      <button type="button" className="thread-more" onClick={() => setAll(true)}>
+        {hidden} more comment{hidden === 1 ? '' : 's'}
+      </button>
+      {comments.slice(-2).map((c, i) => (
+        <Comment key={c.url || i} c={c} prAuthor={prAuthor} />
+      ))}
+    </>
+  )
+}
+
+/** "app/javascript/pages/…/" and "RatioRow.tsx": the folders cut from the left when the line is too narrow */
+function ThreadPath({ path }: { path: string }) {
+  const cut = path.lastIndexOf('/') + 1
+  return (
+    <span className="thread-path" title={path}>
+      {cut > 0 && (
+        <span className="thread-dir">
+          <bdi>{path.slice(0, cut)}</bdi>
+        </span>
+      )}
+      <span className="thread-file">{path.slice(cut)}</span>
+    </span>
+  )
+}
+
+/**
+ * A review thread, like github.com's: a header (file, line, Outdated / Resolved, show in the diff, GitHub ↗) that
+ * folds it, the commented code, its comments, then a reply field and Resolve at the bottom, where you finish
+ * reading. Resolved threads start folded, with who resolved them. With `onChanged` (Electron only) it can be replied
+ * to and resolved, as far as GitHub lets you; `onChanged` reloads the PR afterwards. `compact` (inside the diff)
+ * leaves out the file and the code, and doesn't fold.
+ */
+export function Thread({
+  t,
+  onChanged,
+  compact,
+  prAuthor,
+  onShowFile,
+}: {
+  t: PrThread
+  onChanged?: () => Promise<void>
+  compact?: boolean
+  prAuthor?: string
+  /** Shows the thread's file in the review view's diff */
+  onShowFile?: (path: string) => void
+}) {
+  const [open, setOpen] = useState(compact || !t.isResolved)
   const [replying, setReplying] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -138,54 +301,84 @@ export function Thread({ t, onChanged, compact }: { t: PrThread; onChanged?: () 
       setBusy(false)
     }
   }
+  const resolveButton =
+    actions && !t.isResolved && t.canResolve ? (
+      <button type="button" disabled={busy} onClick={() => void resolve(true)}>
+        {busy ? 'Resolving…' : 'Resolve'}
+      </button>
+    ) : actions && t.isResolved && t.canUnresolve ? (
+      <button type="button" disabled={busy} onClick={() => void resolve(false)}>
+        {busy ? 'Unresolving…' : 'Unresolve'}
+      </button>
+    ) : null
+  const badges = (
+    <>
+      {t.isOutdated && <span className="badge warn">Outdated</span>}
+      {t.isResolved && <span className="badge faint">Resolved</span>}
+    </>
+  )
   return (
-    <div className={`pr-thread ${t.isResolved ? 'resolved' : ''} ${compact ? 'compact' : ''}`}>
-      <div className="pr-thread-head">
-        {!compact && (
-          <a href={t.comments[0]?.url} target="_blank" rel="noreferrer" className="path">
-            {t.path}
-            {t.line ? `:${t.line}` : ''}
-          </a>
-        )}
-        {t.isOutdated && <span className="badge faint">Outdated</span>}
-        {t.isResolved && <span className="badge faint">Resolved</span>}
-        {actions && (
-          <span className="thread-actions">
-            {t.canReply && !replying && (
-              <button type="button" className="link" onClick={() => setReplying(true)}>
-                Reply
+    <div className={`pr-thread ${t.isResolved ? 'resolved' : ''} ${compact ? 'compact' : ''} ${open ? 'open' : ''}`}>
+      {!compact ? (
+        <div className="pr-thread-head">
+          <button type="button" className="thread-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Icon of={open ? CaretDownIcon : CaretRightIcon} size="xs" />
+            <ThreadPath path={t.path} />
+          </button>
+          <span className="faint thread-line">{threadLineLabel(t, parseThreadHunk(t.diffHunk))}</span>
+          {badges}
+          <span className="thread-head-actions">
+            {onShowFile && (
+              <button type="button" className="ghost icon-button" title="Show in the diff" aria-label="Show in the diff" onClick={() => onShowFile(t.path)}>
+                <Icon of={FileMagnifyingGlassIcon} />
               </button>
             )}
-            {!t.isResolved && t.canResolve && (
-              <button type="button" className="link" disabled={busy} onClick={() => void resolve(true)}>
-                {busy ? '…' : 'Resolve'}
-              </button>
-            )}
-            {t.isResolved && t.canUnresolve && (
-              <button type="button" className="link" disabled={busy} onClick={() => void resolve(false)}>
-                {busy ? '…' : 'Unresolve'}
-              </button>
+            {t.comments[0] && (
+              <a className="icon-link" href={t.comments[0].url} target="_blank" rel="noreferrer" title="Open on GitHub" aria-label="Open on GitHub">
+                <Icon of={ArrowSquareOutIcon} />
+              </a>
             )}
           </span>
-        )}
-      </div>
-      {t.diffHunk && !compact && <Hunk hunk={t.diffHunk} />}
-      {t.comments.map((c, i) => (
-        <Comment key={i} c={c} />
-      ))}
-      {error && <div className="bad">{error}</div>}
-      {replying && (
-        <CommentBox
-          placeholder="Reply…"
-          submitLabel="Reply"
-          autoFocus
-          onCancel={() => setReplying(false)}
-          onPost={async (body) => {
-            await window.mc!.pr.replyToThread(t.id, body)
-            setReplying(false)
-            await onChanged!()
-          }}
-        />
+        </div>
+      ) : (
+        (t.isOutdated || t.isResolved) && <div className="pr-thread-head">{badges}</div>
+      )}
+      {!open && t.isResolved && (
+        <div className="thread-resolved-by faint">
+          {t.resolvedBy ? <b>{t.resolvedBy}</b> : 'Someone'} marked this conversation as resolved.
+        </div>
+      )}
+      {open && (
+        <>
+          {!compact && <ThreadCode t={t} />}
+          <ThreadComments comments={t.comments} prAuthor={prAuthor} />
+          {error && <div className="bad thread-error">{error}</div>}
+          {replying ? (
+            <CommentBox
+              placeholder="Reply…"
+              submitLabel="Reply"
+              autoFocus
+              onCancel={() => setReplying(false)}
+              onPost={async (body) => {
+                await window.mc!.pr.replyToThread(t.id, body)
+                setReplying(false)
+                await onChanged!()
+              }}
+            />
+          ) : (
+            actions &&
+            (t.canReply || resolveButton) && (
+              <div className="thread-foot">
+                {t.canReply && (
+                  <button type="button" className="reply-field" onClick={() => setReplying(true)}>
+                    Write a reply…
+                  </button>
+                )}
+                {resolveButton}
+              </div>
+            )
+          )}
+        </>
       )}
     </div>
   )

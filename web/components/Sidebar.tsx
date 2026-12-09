@@ -7,6 +7,7 @@ import { TrayIcon } from '@phosphor-icons/react/Tray'
 import type { ReactNode } from 'react'
 import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import { DEV_STATUS_LABELS, type DevStatus } from '../../shared/devStatus.ts'
+import { rowKey } from '../../shared/stack.ts'
 import type { SourceName, SourceStatus, WorktreeRow } from '../../shared/types.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import type { ReviewItem } from '../lib/overview.ts'
@@ -25,7 +26,7 @@ export const SIDEBAR_REVIEWS = 6
  * The persistent sidebar (v20): app name, New worktree, hide; "Since you last looked" (the overview) with the count
  * of items that have a dot; "Your reviews" (violet: the reviews to do, "All N ›" for the full list, then the review
  * worktrees no review shown stands for, v32) and "Your work" (the main checkout pinned first, v33, then
- * v24's groups: by dev status, or by Claude status, i.e. the stage); the sync state at the bottom. Only the work
+ * v24's groups: by dev status, or by OpenCode status, i.e. the stage); the sync state at the bottom. Only the work
  * groups scroll.
  */
 export function Sidebar({
@@ -49,13 +50,14 @@ export function Sidebar({
   onToggle,
   isDevCollapsed,
   onDevToggle,
-  selectedPath,
+  selectedKey,
   renderRow,
   sources,
   now,
   onRefresh,
   onNewWorktree,
   onHide,
+  wakeQa,
 }: {
   unseen: number
   overviewSelected: boolean
@@ -71,7 +73,7 @@ export function Sidebar({
   renderReviewWorktree: (row: WorktreeRow) => ReactNode
   /** The main checkout, pinned above the groups (v33); not in `groups`, `devGroups` nor the count */
   mainRow: WorktreeRow | null
-  /** By Claude status (shown when `sort` is 'claude') */
+  /** By OpenCode status (shown when `sort` is 'opencode') */
   groups: StageGroup[]
   /** By dev status (shown when `sort` is 'dev') */
   devGroups: DevGroup[]
@@ -83,18 +85,21 @@ export function Sidebar({
   isDevCollapsed: (status: DevStatus) => boolean
   /** Folds or unfolds a dev status group (they all fold) */
   onDevToggle: (status: DevStatus) => () => void
-  selectedPath: string | null
+  /** The open entry (`rowKey`: v47, a stack's PR checked out nowhere has its own), null when none is */
+  selectedKey: string | null
   renderRow: (row: WorktreeRow, stage: Stage | null) => ReactNode
   sources: Record<SourceName, SourceStatus>
   now: number
   onRefresh: () => void
   onNewWorktree: () => void
   onHide: () => void
+  /** v46: the "Waiting for QA" group's "Wake N" (its rows' review apps); undefined in browser mode */
+  wakeQa?: (rows: WorktreeRow[]) => ReactNode
 }) {
   const shownReviews = reviews.slice(0, SIDEBAR_REVIEWS)
-  const worktrees = devGroups.reduce((n, g) => n + g.rows.length, 0)
+  const worktrees = devGroups.reduce((n, g) => n + g.rows.filter((r) => !r.offBranch).length, 0)
   // A folded group still shows the open worktree
-  const shownIn = (rows: WorktreeRow[], folded: boolean) => (folded ? rows.filter((r) => r.worktree.path === selectedPath) : rows)
+  const shownIn = (rows: WorktreeRow[], folded: boolean) => (folded ? rows.filter((r) => rowKey(r) === selectedKey) : rows)
   return (
     <aside className="sidebar" aria-label="Your reviews and your work">
       <div className="side-top">
@@ -166,7 +171,7 @@ export function Sidebar({
             {(
               [
                 ['dev', 'Dev', 'By dev status', 'Grouped by where the PR stands: WIP, QA, review, approved, queue, merged; oldest worktree first'],
-                ['claude', 'Claude', 'By Claude status', 'Grouped by stage: stuck, your turn, working, changed…; latest activity first'],
+                ['opencode', 'OpenCode', 'By OpenCode status', 'Grouped by stage: stuck, your turn, working, changed…; latest activity first'],
               ] as const
             ).map(([v, text, name, title]) => (
               <button
@@ -200,6 +205,7 @@ export function Sidebar({
                     listId={`side-dev-list-${status}`}
                     collapsed={isDevCollapsed(status)}
                     onToggle={onDevToggle(status)}
+                    action={status === 'qa' ? wakeQa?.(rows) : undefined}
                   />
                   <ul id={`side-dev-list-${status}`} className="side-list">
                     {shownIn(rows, isDevCollapsed(status)).map((row) => renderRow(row, null))}

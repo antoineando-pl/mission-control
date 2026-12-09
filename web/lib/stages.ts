@@ -1,5 +1,19 @@
-import { CHANGE_TONES, changeLabel, hasFailedCi, isReady, STAGES, type Change, type ChangeKind, type ChangeTone, type Stage } from '../../shared/attention.ts'
+import {
+  CHANGE_TONES,
+  changeLabel,
+  hasFailedCi,
+  isReady,
+  isWorking,
+  stageOf,
+  STAGES,
+  type Change,
+  type ChangeKind,
+  type ChangeTone,
+  type SeenState,
+  type Stage,
+} from '../../shared/attention.ts'
 import { DEV_STATUSES, type DevStatus } from '../../shared/devStatus.ts'
+import { rowKey } from '../../shared/stack.ts'
 import type { PendingTool, Session, WorktreeRow } from '../../shared/types.ts'
 import { ago, capitalize } from './format.ts'
 
@@ -9,12 +23,12 @@ import { ago, capitalize } from './format.ts'
 // ---- Groups ----
 
 /**
- * The sidebar's two groupings (v24): by dev status (`DEV_STATUSES`, the default) or by Claude status (the stage,
+ * The sidebar's two groupings (v24): by dev status (`DEV_STATUSES`, the default) or by OpenCode status (the stage,
  * `STAGES` order). v19–v23 stored 'stage' (By stage) or 'name' (A–Z, gone), before them 'attention': all read as
- * the new default, Dev status, once; choosing Claude status stores 'claude'.
+ * the new default, Dev status, once; choosing OpenCode status stores 'opencode' (v24–v36: 'claude', read the same).
  */
-export type SortMode = 'dev' | 'claude'
-export const parseSortMode = (stored: unknown): SortMode => (stored === 'claude' ? 'claude' : 'dev')
+export type SortMode = 'dev' | 'opencode'
+export const parseSortMode = (stored: unknown): SortMode => (stored === 'opencode' || stored === 'claude' ? 'opencode' : 'dev')
 
 /** Stage groups that fold: nothing to do there, and they are the longest */
 export const COLLAPSIBLE: readonly Stage[] = ['waiting', 'cleanup']
@@ -26,12 +40,23 @@ export function parseCollapsed(stored: unknown): Collapsed {
   return Object.fromEntries(COLLAPSIBLE.map((k) => [k, s[k] === true]))
 }
 
-/** A stage fixed by the UI for a row (the open worktree, a row just clicked): path -> stage */
-export type Pins = Record<string, Stage>
+/**
+ * Rows whose stage the UI reads against an earlier seen state (the open worktree, a row just clicked): path -> what was
+ * seen before looking at it. Not a frozen stage: OpenCode starting or finishing, a PR changing, still move the row
+ */
+export type Pins = Record<string, SeenState>
 
-/** The row's stage, unless the UI pinned it (an open row stays in the group it was in when opened) */
-export const pinnedStage = (row: WorktreeRow, stage: (row: WorktreeRow) => Stage, pins: Pins): Stage =>
-  pins[row.worktree.path] ?? stage(row)
+/**
+ * The row's stage; a pinned row's ignores that looking at it marked it seen (an open row stays in the group it was in
+ * when opened, until something happens there). Keyed by `rowKey` (v47: a stack's PR checked out nowhere has its own)
+ */
+export const pinnedStage = (row: WorktreeRow, seen: SeenState, pins: Pins): Stage => stageOf(row, pins[rowKey(row)] ?? seen)
+
+/**
+ * What an entry is called: the worktree's name, or (v47) for a stack's PR checked out nowhere its branch, without
+ * its owner's prefix ("antoineando/fro-1928-firms-list" -> "fro-1928-firms-list"; the full branch is in the tooltip)
+ */
+export const rowName = (row: WorktreeRow) => (row.offBranch && row.pr ? (row.pr.headRefName.split('/').pop() ?? row.pr.headRefName) : row.worktree.name)
 
 const time = (iso: string | null | undefined) => {
   const t = iso ? Date.parse(iso) : NaN
@@ -53,7 +78,7 @@ export const activityOf = (row: WorktreeRow) =>
 /**
  * The sidebar's "Your work" (v33): the main checkout pinned above the groups, the rest grouped. The main checkout is
  * where you work on the default branch, not a piece of work on its way to main: no dev status, no stage group, not
- * counted as a worktree. The overview still lists it by stage (Claude finishing there is your turn).
+ * counted as a worktree. The overview still lists it by stage (OpenCode finishing there is your turn).
  */
 export function splitMain(rows: WorktreeRow[]): { main: WorktreeRow | null; rest: WorktreeRow[] } {
   return { main: rows.find((r) => r.worktree.isMain) ?? null, rest: rows.filter((r) => !r.worktree.isMain) }
@@ -93,7 +118,10 @@ export interface DevGroup {
  */
 export function groupByDevStatus(rows: WorktreeRow[], statusFor: (row: WorktreeRow) => DevStatus): DevGroup[] {
   const created = (r: WorktreeRow) => r.worktree.createdAt ?? Infinity
-  const sorted = [...rows].sort((a, b) => mainFirst(a, b) || created(a) - created(b) || byName(a, b))
+  // v47: a worktree's stack entries next to each other, bottom first
+  const place = (r: WorktreeRow) => r.stack?.entries.findIndex((e) => e.pr.number === r.pr?.number) ?? -1
+  const samePath = (a: WorktreeRow, b: WorktreeRow) => (a.worktree.path === b.worktree.path ? place(a) - place(b) : 0)
+  const sorted = [...rows].sort((a, b) => mainFirst(a, b) || created(a) - created(b) || byName(a, b) || samePath(a, b))
   return DEV_STATUSES.map((status) => ({ status, rows: sorted.filter((r) => statusFor(r) === status) })).filter((g) => g.rows.length > 0)
 }
 
@@ -150,16 +178,24 @@ const recency = (s: Session) => Math.max(s.statusUpdatedAt, s.lastActivityAt ?? 
 /** Sessions in the order the overview lists them: the latest first */
 export const sessionsByRecency = (sessions: Session[]) => [...sessions].sort((a, b) => recency(b) - recency(a))
 
-/** A tool call in words: "Bash: npm test", "Agent" */
+/** A tool call in words: "shell: npm test", "task" */
 export const toolLabel = (t: PendingTool) => `${t.name}${t.detail ? `: ${t.detail}` : ''}`
 
-/** "Stuck on Bash: npm test", or "Stuck" when no tool call is open (a Stop hook, a reply that doesn't come) */
+/** "Stuck on shell: npm test", or "Stuck" when no tool call is open (a reply that doesn't come) */
 export const stuckOn = (s: Session) => (s.pendingTool ? `Stuck on ${toolLabel(s.pendingTool)}` : 'Stuck')
+
+/** A session's state in a word: "Busy", "Idle", or (v45) "Subagent running" while only its subagents work */
+export const sessionState = (s: Session) =>
+  s.status === 'idle' && s.subagentsRunning > 0
+    ? s.subagentsRunning === 1
+      ? 'Subagent running'
+      : `${s.subagentsRunning} subagents running`
+    : capitalize(s.status)
 
 /**
  * Where the worktree stands when nothing changed, in the sidebar's short form:
- * - stuck (v35): what the quiet session is on ("#186012 · Stuck on Bash: npm test"), aged from its last sign of life;
- * - working: what Claude is on ("#186012 draft · Reproducing the flaky spec");
+ * - stuck (v35): what the quiet session is on ("#186012 · Stuck on shell: npm test"), aged from its last sign of life;
+ * - working: what OpenCode is on ("#186012 draft · Reproducing the flaky spec");
  * - clean up: "Merged" / "Closed", aged from then;
  * - with an open PR: its number and what holds it ("CI failed", "Conflicts", "Changes requested", "2 threads"), else
  *   "Ready to merge", "Approved" or "Needs approval";
@@ -169,13 +205,13 @@ export const stuckOn = (s: Session) => (s.pendingTool ? `Stuck on ${toolLabel(s.
 export function steadyLine(row: WorktreeRow, stage: Stage, prsLoaded = true): ShortLine {
   const { pr, closedPr, worktree } = row
   const session = latestSession(row.sessions)
-  const active = row.sessions.find((s) => s.status !== 'idle')
+  const active = row.sessions.find(isWorking)
   const prTag = pr ? `#${pr.number}${pr.isDraft ? ' draft' : ''}` : null
   const stuck = row.sessions.find((s) => s.stuckSince != null)
   if (stage === 'stuck' && stuck)
     return { text: [prTag, stuckOn(stuck)].filter(Boolean).join(' · '), tone: 'warn', at: stuck.stuckSince ?? undefined }
   if (stage === 'working' && active)
-    return { text: [prTag, active.title ?? capitalize(active.status)].filter(Boolean).join(' · '), tone: 'neutral', at: active.statusUpdatedAt }
+    return { text: [prTag, active.title ?? sessionState(active)].filter(Boolean).join(' · '), tone: 'neutral', at: active.statusUpdatedAt }
   if (!pr && closedPr)
     return { text: closedPr.state === 'MERGED' ? 'Merged' : 'Closed', tone: 'neutral', at: time(closedPr.closedAt) || undefined }
   if (pr) {
@@ -195,11 +231,11 @@ export function steadyLine(row: WorktreeRow, stage: Stage, prsLoaded = true): Sh
   }
   const parts = [
     worktree.isMain ? (worktree.branch ?? 'Detached') : null,
-    session ? (session.title ?? capitalize(session.status)) : 'No session',
+    session ? (session.title ?? sessionState(session)) : 'No session',
     prsLoaded && !worktree.isMain ? 'No PR' : null,
   ]
   return { text: parts.filter(Boolean).join(' · '), tone: 'neutral', at: session?.statusUpdatedAt }
 }
 
-/** A worktree name split after `-` and `_`, where it may wrap ("Synchronizations-" / "History-migration") */
-export const nameBreaks = (name: string) => name.split(/(?<=[-_])/)
+/** A name split after `-`, `_` and (v47, branch names) `/`, where it may wrap ("Synchronizations-" / "History-migration") */
+export const nameBreaks = (name: string) => name.split(/(?<=[-_/])/)

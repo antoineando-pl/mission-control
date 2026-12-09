@@ -98,7 +98,7 @@
   cursor: pointer;
 }
 
-/* A PR's review view: header (eyebrow, avatar and title, meta), status, Overview | Files | Submit | Claude */
+/* A PR's review view: header (eyebrow, avatar and title, meta), status, Overview | Files | Submit | OpenCode */
 .review-detail {
   padding: 0 var(--sp-6) 40px;
 }
@@ -232,21 +232,24 @@ p.review-embedded {
   align-items: center;
   gap: 8px;
 }
-.thread-actions {
-  margin-left: auto;
-  display: flex;
-  gap: 10px;
-}
-.thread-actions button.link {
-  margin-top: 0;
-}
 
-/* Files: file list next to one file's diff */
+/* Files: the file list next to every file's diff, one after the other (like github.com). The toolbar sticks to the
+   top of the pane, each file's header under it while its diff scrolls by, the list beside them */
+.diff-view {
+  --diff-sticky: 44px;
+}
 .diff-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 10px;
+  height: var(--diff-sticky);
+  margin: 0 calc(-1 * var(--sp-6)) var(--sp-2);
+  padding: 0 var(--sp-6);
+  background: var(--surface);
+  border-bottom: 1px solid var(--divider);
 }
 .diff-layout {
   display: grid;
@@ -256,14 +259,17 @@ p.review-embedded {
 }
 .diff-files {
   position: sticky;
-  top: 60px;
-  max-height: calc(100vh - 80px);
+  top: calc(var(--diff-sticky) + var(--sp-2));
+  max-height: calc(100vh - var(--diff-sticky) - var(--sp-8));
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface);
 }
 .diff-filter {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   font: inherit;
   color: var(--text);
   background: var(--surface);
@@ -326,21 +332,43 @@ p.review-embedded {
 }
 .diff-main {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.diff-main > p {
+  margin: 0;
+}
+/* Clip, not hidden: rounded like a card without becoming a scroll container, which would unstick its header */
+.diff-file {
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
-  overflow: hidden;
+  overflow: clip;
+  scroll-margin-top: calc(var(--diff-sticky) + var(--sp-2));
 }
 .diff-file-head {
+  position: sticky;
+  top: var(--diff-sticky);
+  z-index: 2;
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 4px 10px 4px 4px;
   background: var(--surface-subtle);
   border-bottom: 1px solid var(--border);
+}
+.diff-file.collapsed .diff-file-head {
+  border-bottom: none;
+}
+.diff-file-head .diff-file-toggle {
+  padding: 3px 5px;
 }
 .diff-file-head .path {
   color: var(--text-2);
   overflow-wrap: anywhere;
+}
+.file-diff-pending {
+  background: var(--surface);
 }
 .file-diff {
   overflow-x: auto;
@@ -433,7 +461,7 @@ p.review-embedded {
   overflow-wrap: anywhere;
 }
 
-/* Submit: Claude's findings, the draft comments, the review body and buttons */
+/* Submit: OpenCode's findings, the draft comments, the review body and buttons */
 .findings {
   display: flex;
   flex-direction: column;
@@ -484,23 +512,23 @@ p.review-embedded {
   background: var(--surface-subtle);
 }
 
-/* Claude tab: the review's terminal in the same dark frame as a worktree's (terminal-panel.css), its bar holding
+/* OpenCode tab: the review's terminal in the same dark frame as a worktree's (terminal-panel.css), its bar holding
    the review's state and Kill, as tall as the window allows */
 .review-terminal {
   height: calc(100vh - 256px);
   min-height: 354px;
 }
-.review-claude-empty {
+.review-opencode-empty {
   max-width: 720px;
 }
 
-/* The Claude tab's state (v21): "Findings ready" in Claude's colour, "Working", "Waiting for you" */
+/* The OpenCode tab's state (v21): "Findings ready" in OpenCode's colour, "Working", "Waiting for you" */
 .review-tabs .tab-state {
   margin-left: 6px;
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   color: var(--text-3);
 }
-.review-tabs .claude-state {
-  color: var(--claude-text);
+.review-tabs .opencode-state {
+  color: var(--opencode-text);
 }

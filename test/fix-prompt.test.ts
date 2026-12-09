@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { approvalOf } from '../shared/approval.ts'
 import { fixPrompt, hasIssues, prIssues } from '../shared/fixPrompt.ts'
 import type { PrCheck, PrDetail, PrThread } from '../shared/types.ts'
-import { claudeTarget } from '../web/lib/selection.ts'
+import { opencodeTarget } from '../web/lib/selection.ts'
 import { session } from './fixtures.ts'
 
 const thread = (isResolved: boolean): PrThread => ({
-  id: String(Math.random()), path: 'a.ts', line: 1, startLine: null, side: 'RIGHT', isResolved, isOutdated: false, diffHunk: null, comments: [],
+  id: String(Math.random()), path: 'a.ts', line: 1, startLine: null, side: 'RIGHT', isResolved, isOutdated: false, diffHunk: null, comments: [], reviewId: null, resolvedBy: null,
   canReply: true, canResolve: true, canUnresolve: false,
 })
 const check = (name: string, status: PrCheck['status'], workflow: string | null = null): PrCheck => ({
@@ -66,7 +66,7 @@ describe('approvalOf', () => {
   })
 })
 
-describe('claudeTarget', () => {
+describe('opencodeTarget', () => {
   const term = (id: string, exited = false) => ({ id, exited }) as never
   it('picks the live terminal hosting the most recently updated session', () => {
     const sessions = [
@@ -74,10 +74,10 @@ describe('claudeTarget', () => {
       session({ terminalId: 't2', statusUpdatedAt: 2, status: 'busy' }),
       session({ terminalId: null, statusUpdatedAt: 3 }),
     ]
-    expect(claudeTarget(sessions, [term('t1'), term('t2')])).toEqual({ terminalId: 't2', status: 'busy' })
-    expect(claudeTarget(sessions, [term('t1'), term('t2', true)])).toEqual({ terminalId: 't1', status: 'idle' })
+    expect(opencodeTarget(sessions, [term('t1'), term('t2')])).toEqual({ terminalId: 't2', status: 'busy' })
+    expect(opencodeTarget(sessions, [term('t1'), term('t2', true)])).toEqual({ terminalId: 't1', status: 'idle' })
   })
-  it('is null when Claude only runs outside Mission Control', () => {
-    expect(claudeTarget([session({ terminalId: null })], [term('t1')])).toBeNull()
+  it('is null when OpenCode only runs outside Mission Control', () => {
+    expect(opencodeTarget([session({ terminalId: null })], [term('t1')])).toBeNull()
   })
 })

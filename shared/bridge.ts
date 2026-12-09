@@ -1,4 +1,5 @@
 // API the Electron preload exposes to the UI as `window.mc`. Absent in browser mode.
+import type { NotifyTarget } from './notifications.ts'
 import type { TerminalInfo } from './ptyd-protocol.ts'
 import type {
   Artifacts,
@@ -43,11 +44,14 @@ export interface PastedImage {
   data: ArrayBuffer
 }
 
+/** A notification's worktree target: the route it opens */
+export type WorktreeTarget = Extract<NotifyTarget, { kind: 'worktree' }>
+
 export type WorktreeMenuAction = 'open' | 'copy-path' | 'copy-branch' | 'delete'
 /** Right-click menu of an open PR without a worktree; copying and opening on GitHub happen in the menu itself */
 export type PrMenuAction = 'create-worktree'
 /** Right-click menu of a file in the Files tab */
-export type FileMenuAction = 'open' | 'open-in-editor' | 'send-to-claude'
+export type FileMenuAction = 'open' | 'open-in-editor' | 'send-to-opencode'
 
 export interface MissionControlBridge {
   snapshot(): Promise<Snapshot>
@@ -59,6 +63,13 @@ export interface MissionControlBridge {
      */
     onCloseRequest(listener: () => void): () => void
     closeWindow(): void
+    /**
+     * v39: the directory the main pane shows (a worktree, another directory's terminals), null for anything else:
+     * while the window is focused, its notifications don't show
+     */
+    setShown(path: string | null): void
+    /** v39: a notification was clicked: show its worktree's tab. Returns the unsubscribe function */
+    onOpen(listener: (target: WorktreeTarget) => void): () => void
   }
   pr: {
     /** Full PR data for the PR tab (checks, reviews, threads, comments, merge queue) */
@@ -68,6 +79,8 @@ export interface MissionControlBridge {
     dequeue(number: number): Promise<void>
     /** Marks a draft PR ready for review (refused unless it is still an open draft) */
     markReady(number: number): Promise<void>
+    /** Asks a reviewer who reviewed without approving for their review again (refused unless `canRerequest` still holds) */
+    rerequestReview(number: number, login: string): Promise<void>
     /** Fetches the base branch and the PR head, then lists the files they conflict on (`git merge-tree`) */
     conflicts(number: number, base: string, headOid: string): Promise<PrConflicts>
     /** Native context menu for an open PR without a worktree; resolves with the chosen action */
@@ -91,10 +104,20 @@ export interface MissionControlBridge {
      * https://github.com/user-attachments/… URL. Opens a github.com sign-in window first if needed (once).
      */
     uploadImage(number: number, image: PastedImage): Promise<string>
-    /** Creates (if needed) and returns the empty directory PR `number`'s Claude review runs in */
+    /** Creates (if needed) and returns the empty directory PR `number`'s OpenCode review runs in */
     reviewDir(number: number): Promise<string>
-    /** The findings Claude's local review of the PR reported last, read from its transcript; null if none */
+    /** The findings OpenCode's local review of the PR reported last, read from its session's messages; null if none */
     findings(number: number): Promise<ReviewFindings | null>
+    /**
+     * v46: wakes these open PRs' review apps (requests to the URL their body links to, until they answer); resolves
+     * with how many wakes started. Their progress shows in the snapshot (`WorktreeRow.reviewApp`)
+     */
+    wakeReviewApps(numbers: number[]): Promise<number>
+    /**
+     * v48: keeps this open PR's review app awake (a request every 20 min, a wake if it falls asleep), or stops; it
+     * stops by itself once the PR leaves draft or closes. Shows in the snapshot (`ReviewApp.keepAwake`)
+     */
+    keepReviewAppAwake(number: number, on: boolean): Promise<void>
   }
   worktree: {
     /** Runs `wt switch --create`, or `wt switch pr:N` for a PR (user and project hooks included); resolves
@@ -108,7 +131,7 @@ export interface MissionControlBridge {
     contextMenu(path: string): Promise<WorktreeMenuAction | null>
   }
   files: {
-    /** The artifacts Claude saved in `root` (`config.artifactsDir`), grouped by subfolder. `root` must be an open
+    /** The artifacts OpenCode saved in `root` (`config.artifactsDir`), grouped by subfolder. `root` must be an open
      * worktree or another directory the app shows (terminal or session cwd). */
     artifacts(root: string): Promise<Artifacts>
     /** Contents of the artifact `path` (relative to `root`) for the viewer; `unchanged` if it still matches `known` */
@@ -120,11 +143,11 @@ export interface MissionControlBridge {
     /** Opens the worktree in the configured editor (`MC_EDITOR`, default cursor) with the file `path` */
     openInEditor(root: string, path: string): Promise<void>
     /** Native context menu of an artifact (reveal, copy and Quick Look happen in the menu); resolves with the chosen
-     * action. "Send path to Claude" is only offered with `canSendToClaude` (a Claude runs in the worktree's terminals). */
-    contextMenu(root: string, path: string, canSendToClaude: boolean): Promise<FileMenuAction | null>
+     * action. "Send path to OpenCode" is only offered with `canSendToOpenCode` (an OpenCode runs in the worktree's terminals). */
+    contextMenu(root: string, path: string, canSendToOpenCode: boolean): Promise<FileMenuAction | null>
   }
   pty: {
-    /** Starts a login shell in `cwd`, optionally typing `command` (e.g. "claude") into it */
+    /** Starts a login shell in `cwd`, optionally typing `command` (e.g. "opencode") into it */
     create(cwd: string, cols: number, rows: number, command?: string): Promise<TerminalInfo>
     attach(terminalId: string): Promise<void>
     detach(terminalId: string): Promise<void>

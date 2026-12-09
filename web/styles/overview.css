@@ -363,7 +363,7 @@
   background: var(--red-subtle);
 }
 
-/* A PR author's avatar (Avatar): initials on a tint from their login, Claude's review state as a badge */
+/* A PR author's avatar (Avatar): initials on a tint from their login, OpenCode's review state as a badge */
 .avatar-wrap {
   position: relative;
   display: inline-flex;
@@ -431,7 +431,7 @@
   height: 10px;
 }
 .av-badge-reviewing {
-  color: var(--claude);
+  color: var(--opencode);
 }
 .av-badge-reviewing .arc {
   transform-origin: 8px 8px;
@@ -728,9 +728,9 @@
 .dotsep {
   color: var(--text-3);
 }
-/* Claude's own colour for what Claude is doing */
-.ov-claude {
-  color: var(--claude-text);
+/* OpenCode's own colour for what OpenCode is doing */
+.ov-opencode {
+  color: var(--opencode-text);
 }
 /* One action per review, shown where the pointer or the focus is (not a column of identical buttons) */
 .ov-action {
@@ -826,16 +826,16 @@
   display: none;
 }
 
-/* Claude's own colour on Claude's states (v21): findings ready in a change line and in the review items */
-.tone-claude {
-  color: var(--claude-text);
+/* OpenCode's own colour on OpenCode's states (v21): findings ready in a change line and in the review items */
+.tone-opencode {
+  color: var(--opencode-text);
 }
-.ov-claude .claude-icon,
-.change-line .claude-icon {
+.ov-opencode .opencode-icon,
+.change-line .opencode-icon {
   width: 13px;
   height: 13px;
   vertical-align: -2px;
 }
-.ov-claude .claude-icon {
+.ov-opencode .opencode-icon {
   margin-right: 4px;
 }

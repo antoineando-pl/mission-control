@@ -1,5 +1,4 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
-import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
 import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
 import { CheckIcon } from '@phosphor-icons/react/Check'
 import { ClockIcon } from '@phosphor-icons/react/Clock'
@@ -7,16 +6,16 @@ import { StopCircleIcon } from '@phosphor-icons/react/StopCircle'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { XIcon } from '@phosphor-icons/react/X'
-import { ClaudeButton, RefreshButton } from './Buttons.tsx'
+import { OpenCodeButton, RefreshButton } from './Buttons.tsx'
 import { useCallback, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
-import type { ClaudeReviewStatus, PrDetail, ReviewRequest, SessionStatus } from '../../shared/types.ts'
+import type { OpenCodeReviewStatus, PrDetail, ReviewRequest, SessionStatus } from '../../shared/types.ts'
 import { useLocalStorage } from '../hooks/useLocalStorage.ts'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
-import { claudeBadge } from '../lib/overview.ts'
+import { opencodeBadge } from '../lib/overview.ts'
 import { draftKey, emptyDraft, type ReviewDraft } from '../lib/reviewDraft.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
 import { Avatar } from './Avatar.tsx'
@@ -25,35 +24,37 @@ import { DiffView } from './DiffView.tsx'
 import { Icon } from './Icon.tsx'
 import { ImageUploadPr } from './MarkdownTextarea.tsx'
 import { Checks } from './PrChecks.tsx'
-import { ConversationSection, DescriptionSection, ThreadsSection } from './PrSections.tsx'
+import { DescriptionSection } from './PrSections.tsx'
+import { TimelineSection } from './PrTimeline.tsx'
 import { ReviewAppLinks } from './ReviewAppLinks.tsx'
 import { ReviewSubmit } from './ReviewSubmit.tsx'
 import { TerminalView } from './TerminalView.tsx'
+import { UnresolvedBadges } from './UnresolvedBadges.tsx'
 
 // A PR asking for your review, opened from its card: everything needed to review it without github.com.
 // Overview (description, status, threads, conversation), Files (the diff, with line comments) and Submit
-// (the review: body, line comments, Claude's findings, approve / request changes / comment), and Claude, the
-// terminal of Claude's local review of it (shared/review.ts), which runs in a directory of its own.
+// (the review: body, line comments, OpenCode's findings, approve / request changes / comment), and OpenCode, the
+// terminal of OpenCode's local review of it (shared/review.ts), which runs in a directory of its own.
 
 const REFRESH_MS = 30_000
 
-export type ReviewView = 'overview' | 'files' | 'submit' | 'claude'
+export type ReviewView = 'overview' | 'files' | 'submit' | 'opencode'
 
 const STATUS_TEXT: Partial<Record<SessionStatus, string>> = { busy: 'working', idle: 'waiting for you' }
 
 /**
- * What the Claude tab's label says after "Claude" (v21): "Findings ready" once the latest review reported them,
+ * What the OpenCode tab's label says after "OpenCode" (v21): "Findings ready" once the latest review reported them,
  * else its live session's state ("Working", "Waiting for you"), else nothing
  */
-export function reviewClaudeTabState(review: ClaudeReviewStatus | null, live: boolean, status: SessionStatus | null): string | null {
+export function reviewOpenCodeTabState(review: OpenCodeReviewStatus | null, live: boolean, status: SessionStatus | null): string | null {
   if (review?.state === 'findings') return 'Findings ready'
   if (!live) return review?.state === 'reviewing' ? 'Working' : null
   const text = (status && STATUS_TEXT[status]) ?? 'running'
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-/** The Claude tab: the review's terminal (live, or the screen of the last one), or how to start one. */
-function ClaudeTab({
+/** The OpenCode tab: the review's terminal (live, or the screen of the last one), or how to start one. */
+function OpenCodeTab({
   terminal,
   status,
   starting,
@@ -67,42 +68,42 @@ function ClaudeTab({
   const live = terminal && !terminal.exited ? terminal : null
   if (!terminal)
     return (
-      <div className="review-claude-empty">
+      <div className="review-opencode-empty">
         {starting ? (
-          <p className="muted">Starting Claude…</p>
+          <p className="muted">Starting OpenCode…</p>
         ) : (
           <>
             <p>
-              Claude reviews this PR locally, from an empty directory of its own: it reads the PR's code at its commit through
+              OpenCode reviews this PR locally, from an empty directory of its own: it reads the PR's code at its commit through
               git, never your checkout's files, and can't post to GitHub. When it's done, its findings can go into your
               review from Submit review.
             </p>
-            <ClaudeButton onClick={onStart}>Start Claude review</ClaudeButton>
+            <OpenCodeButton onClick={onStart}>Start OpenCode review</OpenCodeButton>
           </>
         )}
       </div>
     )
   return (
-    <section className="term-frame review-terminal" aria-label="Claude review terminal">
+    <section className="term-frame review-terminal" aria-label="OpenCode review terminal">
       <div className="term-bar">
         <span className={`term-status ${live ? '' : 'ended'}`}>
-          {live ? `Claude ${(status && STATUS_TEXT[status]) ?? 'running'}` : 'This review ended; its last screen:'}
+          {live ? `OpenCode ${(status && STATUS_TEXT[status]) ?? 'running'}` : 'This review ended; its last screen:'}
         </span>
         <div className="spacer" />
         {live ? (
           <button
             type="button"
             className="danger"
-            onClick={() => confirm('Stop this Claude review?') && void window.mc!.pty.kill(live.id)}
+            onClick={() => confirm('Stop this OpenCode review?') && void window.mc!.pty.kill(live.id)}
             title="Stop this review's terminal"
           >
             <Icon of={StopCircleIcon} />
             Kill
           </button>
         ) : (
-          <ClaudeButton disabled={starting} onClick={onStart}>
+          <OpenCodeButton disabled={starting} onClick={onStart}>
             {starting ? 'Starting…' : 'Start a new review'}
-          </ClaudeButton>
+          </OpenCodeButton>
         )}
       </div>
       <TerminalView key={terminal.id} terminalId={terminal.id} />
@@ -131,10 +132,10 @@ export function ReviewDetail({
   request,
   view,
   onView,
-  claudeReview,
-  claudeStatus,
-  claudeStarting,
-  onStartClaudeReview,
+  opencodeReview,
+  opencodeStatus,
+  opencodeStarting,
+  onStartOpenCodeReview,
   embedded = false,
 }: {
   number: number
@@ -143,16 +144,16 @@ export function ReviewDetail({
   request: ReviewRequest | null
   view: ReviewView
   onView: (view: ReviewView) => void
-  /** This PR's Claude review terminal: the live one, else the last one that ended; null if none */
-  claudeReview: TerminalInfo | null
-  claudeStatus: SessionStatus | null
+  /** This PR's OpenCode review terminal: the live one, else the last one that ended; null if none */
+  opencodeReview: TerminalInfo | null
+  opencodeStatus: SessionStatus | null
   /** A review of this PR is being started (until its terminal shows) */
-  claudeStarting: boolean
-  /** Starts a new Claude review of the PR */
-  onStartClaudeReview: (pr: PrDetail) => void
+  opencodeStarting: boolean
+  /** Starts a new OpenCode review of the PR */
+  onStartOpenCodeReview: (pr: PrDetail) => void
   /**
-   * Shown as the PR tab of a worktree checked out on the PR (v32): the panel has the heading, the eyebrow and Claude,
-   * so no h1 (an h2), no eyebrow, no GitHub button, no Claude review (button and tab), and the diff tab says "Changes"
+   * Shown as the PR tab of a worktree checked out on the PR (v32): the panel has the heading, the eyebrow and OpenCode,
+   * so no h1 (an h2), no eyebrow, no GitHub button, no OpenCode review (button and tab), and the diff tab says "Changes"
    * (the panel's Files tab is the artifacts)
    */
   embedded?: boolean
@@ -215,22 +216,21 @@ export function ReviewDetail({
   })
   const failing = pr.checks.filter((c) => c.status === 'failure').length
   const pending = pr.checks.filter((c) => c.status === 'pending').length
-  const unresolved = pr.threads.filter((t) => !t.isResolved).length
   const last = pr.viewerLatestReview
   const drafted = draft.comments.length + (draft.body.trim() ? 1 : 0)
-  const liveReview = claudeReview && !claudeReview.exited ? claudeReview : null
+  const liveReview = opencodeReview && !opencodeReview.exited ? opencodeReview : null
   /** Shows the running review, or starts one (on the user's click) and shows it */
-  const claude = () => {
-    setView('claude')
-    if (!liveReview && !claudeStarting) onStartClaudeReview(pr)
+  const opencode = () => {
+    setView('opencode')
+    if (!liveReview && !opencodeStarting) onStartOpenCodeReview(pr)
   }
   const tab = (v: ReviewView, label: string, state: string | null = null) => (
     <button type="button" role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
       {label}
-      {state && <span className="tab-state claude-state">{state}</span>}
+      {state && <span className="tab-state opencode-state">{state}</span>}
     </button>
   )
-  const findings = request?.claudeReview.state === 'findings' ? request.claudeReview.findings : null
+  const findings = request?.opencodeReview.state === 'findings' ? request.opencodeReview.findings : null
   const title = (
     <>
       <a href={pr.url} target="_blank" rel="noreferrer" title="Open on GitHub">
@@ -247,7 +247,7 @@ export function ReviewDetail({
           <div className="review-detail-title">
             {!embedded && eyebrow}
             <div className="title-line">
-              <Avatar login={author} size="lg" badge={request ? claudeBadge(request) : liveReview ? 'reviewing' : null} />
+              <Avatar login={author} size="lg" badge={request ? opencodeBadge(request) : liveReview ? 'reviewing' : null} />
               {embedded ? (
                 <h2 className="review-title">{title}</h2>
               ) : (
@@ -273,16 +273,16 @@ export function ReviewDetail({
           </span>
           <RefreshButton onClick={() => void load()} disabled={loading} loading={loading} />
           {hasTerminals && !embedded && (
-            <ClaudeButton
-              onClick={claude}
+            <OpenCodeButton
+              onClick={opencode}
               title={
                 liveReview
-                  ? 'Show the Claude review running for this PR'
-                  : 'Start Claude reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub.'
+                  ? 'Show the OpenCode review running for this PR'
+                  : 'Start OpenCode reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub.'
               }
             >
-              {liveReview ? 'Open Claude review' : 'Claude review'}
-            </ClaudeButton>
+              {liveReview ? 'Open OpenCode review' : 'OpenCode review'}
+            </OpenCodeButton>
           )}
           <ReviewAppLinks links={pr.reviewApp} status={pr.reviewAppStatus} />
           {/* Embedded, the panel's header has the GitHub link */}
@@ -327,12 +327,7 @@ export function ReviewDetail({
               Conflicts
             </span>
           )}
-          {unresolved > 0 && (
-            <span className="badge warn">
-              <Icon of={ChatCircleIcon} size="xs" />
-              {unresolved} unresolved
-            </span>
-          )}
+          <UnresolvedBadges pr={pr} />
           {last && (
             <span className={`badge ${last.commitOid && last.commitOid !== pr.headRefOid ? 'warn' : 'muted'}`}>
               you {STATE_TEXT[last.state] ?? last.state.toLowerCase()}
@@ -355,19 +350,25 @@ export function ReviewDetail({
           {tab('overview', 'Overview')}
           {tab('files', `${embedded ? 'Changes' : 'Files'} ${pr.changedFiles}`)}
           {tab('submit', drafted ? `Submit review · ${draft.comments.length} comment${draft.comments.length === 1 ? '' : 's'}` : 'Submit review')}
-          {!embedded && tab('claude', 'Claude', reviewClaudeTabState(request?.claudeReview ?? null, !!liveReview, claudeStatus))}
+          {!embedded && tab('opencode', 'OpenCode', reviewOpenCodeTabState(request?.opencodeReview ?? null, !!liveReview, opencodeStatus))}
         </nav>
 
         {view === 'overview' && (
           <>
             <DescriptionSection pr={pr} open />
-            <ThreadsSection pr={pr} onChanged={load} open />
             <Checks checks={pr.checks} />
-            <ConversationSection pr={pr} onChanged={load} />
+            <TimelineSection
+              pr={pr}
+              onChanged={load}
+              onShowFile={(path) => {
+                setFile(path)
+                setView('files')
+              }}
+            />
           </>
         )}
-        {view === 'claude' && !embedded && (
-          <ClaudeTab terminal={claudeReview} status={claudeStatus} starting={claudeStarting} onStart={claude} />
+        {view === 'opencode' && !embedded && (
+          <OpenCodeTab terminal={opencodeReview} status={opencodeStatus} starting={opencodeStarting} onStart={opencode} />
         )}
         {view === 'files' && <DiffView pr={pr} draft={draft} onDraft={onDraft} onChanged={load} file={file} onFile={setFile} />}
         {view === 'submit' && (

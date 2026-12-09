@@ -1,21 +1,21 @@
 import { avatarTint, initials } from '../lib/avatar.ts'
-import { ClaudeIcon } from './Buttons.tsx'
+import { OpenCodeIcon } from './Buttons.tsx'
 
 /**
- * Claude's review of the PR, as a badge on its author's avatar: none, a turning arc while reviewing, or the spark
- * once findings are ready (v21, `claudeBadge`). Ended reviews show no badge.
+ * OpenCode's review of the PR, as a badge on its author's avatar: none, a turning arc while reviewing, or its mark
+ * once findings are ready (v21, `opencodeBadge`). Ended reviews show no badge.
  */
 export type AvatarBadge = 'reviewing' | 'findings' | null
 
 const BADGE_LABELS: Record<NonNullable<AvatarBadge>, string> = {
-  reviewing: 'Claude is reviewing',
-  findings: 'Claude review ready',
+  reviewing: 'OpenCode is reviewing',
+  findings: 'OpenCode review ready',
 }
 
 /**
  * A review's leading mark (v20): its author's initials in a circle, tinted from the login (`--avatar-N`), so reviews
  * read apart from worktrees (which lead with their stage glyph) even in greyscale. Decorative: the author is in the
- * text or the tooltip next to it; the badge is named, since it carries Claude's state on its own.
+ * text or the tooltip next to it; the badge is named, since it carries OpenCode's state on its own.
  */
 export function Avatar({
   login,
@@ -42,7 +42,7 @@ export function Avatar({
               <path className="arc" d="M8 1.75a6.25 6.25 0 0 1 6.25 6.25" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
           ) : (
-            <ClaudeIcon />
+            <OpenCodeIcon />
           )}
         </span>
       )}

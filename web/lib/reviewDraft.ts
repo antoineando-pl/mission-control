@@ -36,7 +36,7 @@ export function commentableLines(files: DiffFile[]): Map<string, { left: Set<num
 }
 
 /**
- * Adds Claude's findings to the draft: its summary to the body, each finding as a line comment when its line is in
+ * Adds OpenCode's findings to the draft: its summary to the body, each finding as a line comment when its line is in
  * the diff, else as a bullet of the body (GitHub would refuse a comment outside the diff).
  */
 export function mergeFindings(draft: ReviewDraft, findings: ReviewFindings, files: DiffFile[], headOid: string): ReviewDraft {

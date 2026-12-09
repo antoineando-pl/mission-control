@@ -125,3 +125,56 @@ One line per version; details live in the topic files.
   threads…) keeps its group with a quiet amber ring. → [UI](ui.md), [data sources](data-sources.md)
 - **v36** (2026-12-03): Shift+Enter (also Ctrl+Enter and Cmd+Enter) breaks the line in an embedded Claude instead of
   sending the message. → [terminals](terminals.md)
+- **v37** (2026-12-04): **opencode replaces Claude Code** everywhere. Terminals start `opencode` (`--prompt` for a
+  prompt, `--continue`); sessions come from opencode's background service (its local API, read-only), each TUI linked
+  to its terminal by parent PID and to its session by directory; a busy session with no TUI open shows "In the
+  background"; "Continue last conversation" stays offered while the session runs elsewhere (the service owns it).
+  "OpenCode review" runs in its directory with an `opencode.json` denying posting, writing and reading the checkout
+  (as permissions and policies). The UI says OpenCode, with an angle-brackets mark in place of Claude's spark; stored
+  routes and the grouping choice carry over. Reviews and sessions from Claude Code no longer show.
+  → [data sources](data-sources.md), [actions](actions.md), [terminals](terminals.md), [UI](ui.md)
+- **v38** (2026-12-04): GitHub data loads again: the PR query timed out (HTTP 502/504, "GitHub never") once there were
+  13 open PRs and 19 worktrees; it is now a light search plus small requests in parallel, 5 s instead of a timeout.
+  → [data sources](data-sources.md)
+- **v39** (2026-12-07): **macOS notifications** when something needs you: OpenCode asks a question or for approval,
+  finishes, or stops on an error (sessions in Mission Control's terminals), and your PR becomes approved. Clicking one
+  opens the worktree (its OpenCode terminal, or its PR tab); the worktree you're looking at doesn't notify while the
+  window is focused. A Notifications menu turns each kind on or off. → [UI](ui.md), [data sources](data-sources.md)
+- **v40** (2026-12-07): the open worktree's sidebar entry follows what happens there: prompting OpenCode shows the
+  "working" arc at the next refresh, and it stops when OpenCode finishes, instead of keeping the stage it had when
+  opened until another worktree opened. A row opened from the overview no longer stays frozen after it closes.
+  → [UI](ui.md)
+- **v41** (2026-12-07): **the PR's conversation reads like github.com's**: one timeline, newest first, under the
+  comment box. Each review is one card with its verdict and the threads it opened, approvals are one line, the
+  commits pushed in between show where they happened, bots and the author are tagged, comments carry avatars, and
+  hidden ones fold. A thread shows only the commented lines, numbered and highlighted (8 more lines a click away),
+  suggested changes as a diff, and its reply field and Resolve at the bottom; resolved threads fold to who resolved
+  them. "Unresolved N" lists only the open threads, in code order; in the review view each thread has "Show in the
+  diff". Replaces the separate "Unresolved threads" and "Conversation" lists. → [UI](ui.md), [data sources](data-sources.md)
+- **v42** (2026-12-07): the PR tab's and review view's "N unresolved" badge splits people from bots: amber for the
+  threads people opened, a grey robot badge "N from bots" for the rest. → [UI](ui.md)
+- **v43** (2026-12-07): the review view's **Files tab shows every file's diff one after the other**, like github.com:
+  each file's header sticks while you scroll through it and can fold it, the file list follows the scroll and a click
+  jumps to a file. Diffs render as they come near, so PRs of hundreds of files stay fast. → [UI](ui.md)
+- **v44** (2026-12-07): the PR tab's reviewers lose **Copy nudge** for **Re-request**: one click asks a person who
+  commented, requested changes or was dismissed for their review again on GitHub, like github.com's ↻ (approvers,
+  pending requests, teams and bots get no button). → [UI](ui.md), [actions](actions.md)
+- **v45** (2026-12-07): **a session whose subagents still run reads as working**: opencode runs subagents in the
+  background, so the session's own turn ends while they work, and it read as Your turn. It now shows the working arc
+  (Working stage), "Subagent running" instead of "Idle", what its subagents ask, Stuck if they go quiet, and its
+  "OpenCode finished" notification waits until they are done. → [UI](ui.md), [data sources](data-sources.md)
+- **v46** (2026-12-08): **wake review apps**: the PR tab says whether the PR's review app is awake, waking up, asleep
+  or uninstalled (read from Kubernetes every minute with your kubectl, which is not traffic), with **Wake up** when it
+  sleeps; **Wake N apps** in the sidebar's "Waiting for QA" header wakes every sleeping one there at once. A wake
+  requests the app until it answers (about 2 min) and notifies when it is up; awake rows show a sun in the sidebar.
+  The PR tab's header wraps on a narrow pane. → [UI](ui.md), [actions](actions.md), [data sources](data-sources.md)
+- **v47** (2026-12-08): **stacked PRs**: your open PRs based on each other's branches form a stack, worked on in one
+  worktree (switching branches) or over several (one branch each, so OpenCode can run on two at once). Every PR of a
+  stack is an entry of your work in its own dev status group, a PR checked out nowhere named by its branch and opening
+  in its stack's worktree; switching branches flags nothing (stacked PRs are seen by number). The PR tab lists the
+  stack and shows the PR picked; "Address all issues" switches to its branch and rebases the ones stacked on it;
+  **Restack** (OpenCode) once a PR below was squash-merged. Stacked PRs are no longer "without a worktree". →
+  [UI](ui.md), [actions](actions.md), [data sources](data-sources.md)
+- **v48** (2026-12-09): **keep a review app awake**: a "Keep awake" switch in the PR tab, off by default, requests the
+  review app every 20 min and wakes it as soon as it falls asleep, so it stays up while you test. It turns off by
+  itself once the PR leaves draft (ready for review) or closes, and survives a restart. → [UI](ui.md), [actions](actions.md)

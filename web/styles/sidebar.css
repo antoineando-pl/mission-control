@@ -117,7 +117,7 @@ button.side-nav:focus-visible {
   color: var(--text-on-solid);
   background: var(--text-2);
 }
-/* A territory: its label line ("Your reviews 6 to do  All 12 ›", "Your work 13 worktrees  Dev | Claude") */
+/* A territory: its label line ("Your reviews 6 to do  All 12 ›", "Your work 13 worktrees  Dev | OpenCode") */
 .side-territory {
   margin-top: 10px;
 }
@@ -452,6 +452,22 @@ button.sync > .ic {
   color: var(--text-3);
   font-size: var(--fs-xs);
 }
+/* v47: its place in its stack ("2/3"); dashed for a PR checked out nowhere (it opens in another branch's worktree) */
+.side-stack {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-xs);
+  line-height: 14px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.side-stack.off-branch {
+  border-style: dashed;
+}
 .side-sub {
   grid-row: 2;
   grid-column: 2 / 4;
@@ -496,4 +512,28 @@ button.sync > .ic {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-2);
+}
+
+/* A group's action at its header's end (v46: "Wake 3" on Waiting for QA), as quiet as the label */
+.stage-head .group-action {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.stage-head button.group-action:hover {
+  color: var(--text);
+}
+/* The row's review app (v46): a sun while awake, a spinner while it wakes */
+.side-ra {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.side-ra.ra-awake {
+  color: var(--green);
 }

@@ -1,17 +1,20 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
+import { isWorking } from '../../shared/attention.ts'
 import type { Session } from '../../shared/types.ts'
-import { ago, capitalize } from '../lib/format.ts'
-import { toolLabel } from '../lib/stages.ts'
+import { ago } from '../lib/format.ts'
+import { sessionState, toolLabel } from '../lib/stages.ts'
 import { Icon } from './Icon.tsx'
 
 /**
- * One live Claude session: state, title, and Claude's recap (or the last prompt). A stuck one (v35) says so in
- * amber, aged from its last sign of life, and the tool call it is on (none: a hook, or a reply that doesn't come).
+ * One live OpenCode session: state, title, and the last prompt. A stuck one (v35) says so in amber, aged from its
+ * last sign of life, and the tool call it is on (none: a reply that doesn't come). One that only opencode's service
+ * runs (its TUI quit mid-task) says "In the background".
  */
 export function SessionInfo({ session, now }: { session: Session; now: number }) {
-  const context = session.awaySummary ?? (session.lastPrompt ? `› ${session.lastPrompt}` : null)
+  const context = session.lastPrompt ? `› ${session.lastPrompt}` : null
   // Only meaningful in the app, where terminals exist: marks sessions running in herdr/iTerm/...
-  const external = window.mc && !session.terminalId
+  const external = window.mc && !session.terminalId && session.pid !== null
+  const background = session.pid === null
   const stuck = session.stuckSince ?? null
   return (
     <div className="session">
@@ -25,19 +28,24 @@ export function SessionInfo({ session, now }: { session: Session; now: number })
           </>
         ) : (
           <>
-            <span className={`state state-${session.status}`}>{capitalize(session.status)}</span>
+            <span className={`state state-${isWorking(session) ? 'busy' : session.status}`}>{sessionState(session)}</span>
             <span className="muted" title={new Date(session.statusUpdatedAt).toLocaleString()}>
               {ago(session.statusUpdatedAt, now)}
             </span>
           </>
         )}
-        <span className="session-title" title={`${session.name} · pid ${session.pid}`}>
+        <span className="session-title" title={`${session.name} · ${session.pid !== null ? `pid ${session.pid}` : 'no TUI'}`}>
           {session.title ?? session.name}
         </span>
         {external && (
           <span className="faint with-icon" title="Runs outside Mission Control (herdr, iTerm…): no embedded terminal">
             <Icon of={ArrowSquareOutIcon} size="xs" />
             External
+          </span>
+        )}
+        {background && (
+          <span className="faint" title="opencode's service works on it with no TUI open: open it with opencode --continue">
+            In the background
           </span>
         )}
       </div>

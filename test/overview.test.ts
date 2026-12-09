@@ -5,8 +5,8 @@ import type { WorktreeRow } from '../shared/types.ts'
 import { AVATAR_TINTS, avatarTint, initials } from '../web/lib/avatar.ts'
 import {
   askedLine,
-  claudeBadge,
-  claudeReviewText,
+  opencodeBadge,
+  opencodeReviewText,
   isToDo,
   listedReviews,
   notListedLabel,
@@ -63,12 +63,12 @@ describe('reviews to do', () => {
     expect(askedLine(review({ direct: false, requestedTeams: ['a', 'b'] }), NOW)).toMatch(/via 2 teams$/)
   })
 
-  it("says Claude's review state in words", () => {
+  it("says OpenCode's review state in words", () => {
     const term = (over: Partial<TerminalInfo> = {}): TerminalInfo => ({
       id: 't',
       pid: 1,
       cwd: '/x',
-      command: 'claude',
+      command: 'opencode',
       title: '',
       createdAt: NOW - 6 * 60_000,
       exited: false,
@@ -78,19 +78,19 @@ describe('reviews to do', () => {
       ...over,
     })
     const status = (state: 'none' | 'reviewing' | 'findings' | 'ended', commit: string | null = 'r1') =>
-      review({ claudeReview: { state, findings: state === 'findings' ? { count: 4, commit, at: NOW } : null, at: NOW } })
-    expect(claudeReviewText(status('none'), null, NOW)).toBe('Claude: not started')
-    expect(claudeReviewText(status('reviewing'), term(), NOW)).toBe('Claude reviewing · 6m')
+      review({ opencodeReview: { state, findings: state === 'findings' ? { count: 4, commit, at: NOW } : null, at: NOW } })
+    expect(opencodeReviewText(status('none'), null, NOW)).toBe('OpenCode: not started')
+    expect(opencodeReviewText(status('reviewing'), term(), NOW)).toBe('OpenCode reviewing · 6m')
     // Busy in a terminal the app didn't start (a copied command run in iTerm)
-    expect(claudeReviewText(status('reviewing'), null, NOW)).toBe('Claude reviewing')
-    expect(claudeReviewText(status('ended'), term({ exited: true }), NOW)).toBe('Claude review ended')
-    expect(claudeReviewText(status('findings'), term(), NOW)).toBe('Claude review ready · 4 findings')
-    expect(claudeReviewText(status('findings', 'r0'), null, NOW)).toBe('Claude reviewed an older commit · 4 findings')
+    expect(opencodeReviewText(status('reviewing'), null, NOW)).toBe('OpenCode reviewing')
+    expect(opencodeReviewText(status('ended'), term({ exited: true }), NOW)).toBe('OpenCode review ended')
+    expect(opencodeReviewText(status('findings'), term(), NOW)).toBe('OpenCode review ready · 4 findings')
+    expect(opencodeReviewText(status('findings', 'r0'), null, NOW)).toBe('OpenCode reviewed an older commit · 4 findings')
   })
 
-  it("badges the author's avatar with Claude's state", () => {
+  it("badges the author's avatar with OpenCode's state", () => {
     const badge = (state: 'none' | 'reviewing' | 'findings' | 'ended') =>
-      claudeBadge(review({ claudeReview: { state, findings: null, at: null } }))
+      opencodeBadge(review({ opencodeReview: { state, findings: null, at: null } }))
     expect([badge('none'), badge('reviewing'), badge('findings'), badge('ended')]).toEqual([null, 'reviewing', 'findings', null])
   })
 })

@@ -5,7 +5,7 @@ import { errorMessage, formatBytes } from '../lib/format.ts'
 import { highlight, langFor } from '../lib/highlight.ts'
 import { Banner } from './Banner.tsx'
 
-/** The open file is re-read this often (only sent again if its size or mtime changed), to follow Claude's edits. */
+/** The open file is re-read this often (only sent again if its size or mtime changed), to follow OpenCode's edits. */
 const REFRESH_MS = 3_000
 
 type Loaded = Exclude<FileContent, { kind: 'unchanged' }>

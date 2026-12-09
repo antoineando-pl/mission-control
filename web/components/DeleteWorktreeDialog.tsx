@@ -31,11 +31,14 @@ function FileList({ files }: { files: UncommittedFile[] }) {
 export function DeleteWorktreeDialog({
   name,
   path,
+  keptBranches = [],
   onDeleted,
   onCancel,
 }: {
   name: string
   path: string
+  /** v47: the other branches of its stack, which stay (only the branch checked out is deleted) */
+  keptBranches?: string[]
   onDeleted: (killed: number) => void
   onCancel: () => void
 }) {
@@ -71,6 +74,18 @@ export function DeleteWorktreeDialog({
             <>
               <br />
               Branch <code>{plan.branch}</code> is deleted too, even if unmerged.
+            </>
+          )}
+          {plan && keptBranches.length > 0 && (
+            <>
+              <br />
+              The other branches of its stack stay: {keptBranches.map((b, i) => (
+                <span key={b}>
+                  {i > 0 && ', '}
+                  <code>{b}</code>
+                </span>
+              ))}
+              .
             </>
           )}
         </div>

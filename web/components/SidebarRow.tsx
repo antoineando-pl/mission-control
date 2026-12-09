@@ -1,11 +1,15 @@
 import { HouseSimpleIcon } from '@phosphor-icons/react/HouseSimple'
+import { StackIcon } from '@phosphor-icons/react/Stack'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
 import { Fragment, type MouseEvent } from 'react'
 import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
+import { REVIEW_APP_LABELS, reviewAppState } from '../../shared/reviewApp.ts'
+import { stackPosition } from '../../shared/stack.ts'
 import type { WorktreeRow } from '../../shared/types.ts'
 import { ago } from '../lib/format.ts'
-import { nameBreaks, shortChange, steadyLine, type ChangeLine } from '../lib/stages.ts'
+import { nameBreaks, rowName, shortChange, steadyLine, type ChangeLine } from '../lib/stages.ts'
 import { Icon } from './Icon.tsx'
+import { REVIEW_APP_ICONS } from './ReviewAppPower.tsx'
 import { ChangeIcon, StageGlyph, UnseenDot } from './StageGlyph.tsx'
 
 /** The name, wrapping only after `-` and `_` (CSS clamps it to 2 lines; the full name is in the tooltip) */
@@ -23,7 +27,8 @@ export function WrappedName({ name }: { name: string }) {
  * dot while something is new), then the state line in short form (what changed, else where it stands) and its
  * age. A button: Tab reaches it, Enter / Space open it. Branch, path and every change are in the tooltip. A clean-up
  * entry with nothing new is one faint line ("Merged 2d"). The main checkout (pinned above the groups, v33) has a
- * house icon and leads its line with its branch.
+ * house icon and leads its line with its branch. A sun (v46) when its review app is awake, a spinner while it wakes.
+ * v47: a stacked PR says its place ("2/3"); one checked out nowhere is named by its branch, its place dashed.
  */
 export function SidebarRow({
   row,
@@ -35,6 +40,7 @@ export function SidebarRow({
   selected,
   moved = false,
   onClick,
+  onLeave,
   onContextMenu,
 }: {
   row: WorktreeRow
@@ -48,18 +54,28 @@ export function SidebarRow({
   /** It just moved to this group: it fades in */
   moved?: boolean
   onClick: () => void
+  /** The pointer or the focus left the entry */
+  onLeave?: () => void
   onContextMenu?: (e: MouseEvent) => void
 }) {
   const { worktree, terminals } = row
   // Stuck (v35) leads over what changed: it is the one thing to step in for
   const line = changes && stage !== 'stuck' ? shortChange(changes, row) : steadyLine(row, stage, prsLoaded)
   const oneLine = stage === 'cleanup' && !changes && !worktree.isMain
+  // v46: its review app, shown while awake or waking up (asleep is how they usually are)
+  const app = row.reviewApp ? reviewAppState(row.reviewApp, now) : null
+  // v47: its place in its stack, and where a PR checked out nowhere opens
+  const position = stackPosition(row)
+  const stackTitle = position ? `PR ${position} of a stack${row.offBranch ? `, checked out nowhere: opens in ${worktree.name}` : ''}` : null
+  const name = rowName(row)
   const title = [
-    worktree.isMain ? `${worktree.name} (main checkout)` : worktree.name,
+    worktree.isMain ? `${worktree.name} (main checkout)` : name,
     worktree.branch ?? '(detached)',
     worktree.path,
+    ...(stackTitle ? [stackTitle] : []),
     `${STAGE_LABELS[stage]}: ${line.text}`,
     ...(changes ? [changes.title] : []),
+    ...(app ? [`Review app: ${REVIEW_APP_LABELS[app].toLowerCase()}${row.reviewApp?.keepAwake ? ', kept awake' : ''}`] : []),
   ].join('\n')
   const age = line.at !== undefined ? ago(line.at, now) : null
   return (
@@ -69,12 +85,14 @@ export function SidebarRow({
         className={`side-row stage-${stage} ${selected ? 'selected' : ''} ${unseen ? 'unseen' : ''} ${oneLine ? 'one-line' : ''} ${moved ? 'moved' : ''}`}
         aria-current={selected ? 'page' : undefined}
         onClick={onClick}
+        onMouseLeave={onLeave}
+        onBlur={onLeave}
         onContextMenu={onContextMenu}
         title={title}
       >
         <StageGlyph stage={stage} />
         <span className="side-name">
-          <WrappedName name={worktree.name} />
+          <WrappedName name={name} />
         </span>
         <span className="side-meta">
           {worktree.isMain && (
@@ -82,9 +100,25 @@ export function SidebarRow({
               <Icon of={HouseSimpleIcon} size="xs" label="Main checkout" />
             </span>
           )}
+          {position && (
+            <span className={`side-stack ${row.offBranch ? 'off-branch' : ''}`} title={stackTitle ?? undefined}>
+              <Icon of={StackIcon} size="xs" label={stackTitle ?? undefined} />
+              {position}
+            </span>
+          )}
           {terminals.some((t) => !t.exited) && (
             <span className="side-term" title="Has Mission Control terminals">
               <Icon of={TerminalWindowIcon} size="xs" label="Has Mission Control terminals" />
+            </span>
+          )}
+          {(app === 'awake' || app === 'waking') && (
+            <span className={`side-ra ra-${app}`} title={`Review app ${REVIEW_APP_LABELS[app].toLowerCase()}`}>
+              <Icon
+                of={REVIEW_APP_ICONS[app]}
+                size="xs"
+                className={app === 'waking' ? 'ra-spin' : undefined}
+                label={`Review app ${REVIEW_APP_LABELS[app].toLowerCase()}`}
+              />
             </span>
           )}
           {unseen && <UnseenDot />}

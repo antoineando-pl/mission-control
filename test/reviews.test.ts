@@ -1,7 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { buildReviewsQuery, mapReviewsResponse, requestedAt } from '../server/collectors/reviews.ts'
-import { isReviewDir, isReviewOf, reviewCommand, reviewDeniedTools, reviewDirOf, reviewPrompt, reviewSessionName } from '../shared/review.ts'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, chmodSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { isReviewDir, isReviewOf, reviewCommand, reviewConfig, reviewDeniedRules, reviewDirOf, reviewPrompt, reviewShellCommand } from '../shared/review.ts'
+import { ocSession, prompt, reply, startFakeOpencode } from './fake-opencode.ts'
 
 const node = (over: object = {}) => ({
   number: 200,
@@ -113,7 +117,7 @@ describe('review command', () => {
     expect(p).toContain(`at commit ${'a'.repeat(40)}`)
     expect(p).toContain('do not post anything to GitHub')
     expect(p).toContain('git -C /Users/me/code/repo fetch --no-tags --no-write-fetch-head origin master refs/pull/200/head')
-    expect(p).toContain(`git -C /Users/me/code/repo show ${'a'.repeat(40)}:CLAUDE.md`)
+    expect(p).toContain(`git -C /Users/me/code/repo show ${'a'.repeat(40)}:AGENTS.md`)
     expect(p).toContain(`git -C /Users/me/code/repo grep -n <pattern> ${'a'.repeat(40)}`)
     // gh can't infer the repo from the empty review directory
     expect(p).toContain('gh pr view 200 --repo o/r --comments')
@@ -121,19 +125,27 @@ describe('review command', () => {
   })
 
   it("denies posting, changing the checkout (also through git -C), and reading its other branch's files", () => {
-    const denied = reviewDeniedTools(ctx.repoPath)
-    for (const tool of [
-      'Bash(gh pr review *)',
-      'Bash(gh pr comment *)',
-      'Bash(gh api *)',
-      'Bash(git checkout *)',
-      'Bash(git -C * checkout *)',
-      'Bash(git -C * stash *)',
-      'Edit',
-      'Write',
-      'Read(//Users/me/code/repo/**)',
+    const denied = reviewDeniedRules(ctx.repoPath).map((r) => `${r.action}:${r.resource}`)
+    for (const rule of [
+      'shell:gh pr review *',
+      'shell:gh pr comment *',
+      'shell:gh api *',
+      'shell:git checkout *',
+      'shell:git -C * checkout *',
+      'shell:git -C * stash *',
+      'edit:*',
+      'read:/Users/me/code/repo/*',
     ])
-      expect(denied).toContain(tool)
+      expect(denied).toContain(rule)
+    expect(reviewDeniedRules(ctx.repoPath).every((r) => r.effect === 'deny')).toBe(true)
+  })
+
+  it('writes those rules as permissions and again as policies, the layer approvals and agent rules cannot lift', () => {
+    const config = reviewConfig(ctx.repoPath)
+    expect(config.permissions).toEqual(reviewDeniedRules(ctx.repoPath))
+    expect(config.policies).toContainEqual({ action: 'tool.use', resource: 'shell:gh api *', effect: 'deny' })
+    expect(config.policies).toContainEqual({ action: 'tool.use', resource: 'read:/Users/me/code/repo/*', effect: 'deny' })
+    expect(config.policies.every((p) => p.effect === 'deny')).toBe(true)
   })
 
   it('runs each review in its own directory, told apart from other terminals', () => {
@@ -142,39 +154,47 @@ describe('review command', () => {
     expect(isReviewDir('/h/.mission-control/reviews', '/h/code/repo')).toBe(false)
   })
 
-  it('passes the prompt as one argument, before the variadic --disallowed-tools', () => {
+  it('starts the TUI with the prompt as one --prompt argument', () => {
     // The shell splits the command the way the terminal's shell will
     const ctxWithSpace = { ...ctx, repoPath: "/Users/me/my repo's" }
-    const cmd = reviewCommand(pr, ctxWithSpace).replace(/^claude /, '')
+    const cmd = reviewCommand(pr, ctxWithSpace).replace(/^opencode /, '')
     const argv = JSON.parse(execFileSync('sh', ['-c', `node -e 'console.log(JSON.stringify(process.argv.slice(1)))' -- ${cmd}`], { encoding: 'utf8' }))
-    expect(argv).toEqual([
-      reviewPrompt(pr, ctxWithSpace),
-      '--name',
-      reviewSessionName(200),
-      '--disallowed-tools',
-      ...reviewDeniedTools(ctxWithSpace.repoPath),
-    ])
+    expect(argv).toEqual(['--prompt', reviewPrompt(pr, ctxWithSpace)])
+  })
+
+  it('copies a command that creates the directory and its opencode.json before starting the review', () => {
+    const home = mkdtempSync(join(tmpdir(), 'mc-review-cmd-'))
+    try {
+      // A stand-in opencode that records where it ran and with what
+      const bin = join(home, 'bin')
+      mkdirSync(bin)
+      writeFileSync(join(bin, 'opencode'), `#!/bin/sh\nnode -e 'console.log(JSON.stringify({ cwd: process.cwd(), argv: process.argv.slice(1) }))' -- "$@"\n`)
+      chmodSync(join(bin, 'opencode'), 0o755)
+      const full = { ...ctx, repoPath: "/Users/me/my repo's", reviewsDir: join(home, 'reviews') }
+      const ran = JSON.parse(execFileSync('sh', ['-c', reviewShellCommand(pr, full)], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }))
+      expect(ran.argv).toEqual(['--prompt', reviewPrompt(pr, full)])
+      expect(ran.cwd).toContain('/reviews/pr-200')
+      expect(JSON.parse(readFileSync(join(home, 'reviews/pr-200/opencode.json'), 'utf8'))).toEqual(reviewConfig(full.repoPath))
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
   })
 
   it('recognises its own terminal', () => {
     expect(isReviewOf(reviewCommand(pr, ctx), 200)).toBe(true)
     expect(isReviewOf(reviewCommand(pr, ctx), 20)).toBe(false)
-    expect(isReviewOf('claude', 200)).toBe(false)
+    expect(isReviewOf('opencode', 200)).toBe(false)
     expect(isReviewOf(null, 200)).toBe(false)
   })
 })
 
-describe('Claude review findings', async () => {
+describe('OpenCode review findings', async () => {
   const { parseFindings, FINDINGS_TAG } = await import('../shared/review.ts')
-  const { assistantTexts } = await import('../server/collectors/transcript.ts')
-  const { findReviewFindings } = await import('../server/collectors/reviewFindings.ts')
-  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs')
-  const { tmpdir } = await import('node:os')
-  const { join } = await import('node:path')
+  const { findReviewFindings, findingsInMessages } = await import('../server/collectors/reviewFindings.ts')
 
   const block = (o: object) => `Findings below.\n\n\`\`\`${FINDINGS_TAG}\n${JSON.stringify(o, null, 2)}\n\`\`\`\n`
 
-  it('asks Claude for the block, naming the PR and commit', () => {
+  it('asks OpenCode for the block, naming the PR and commit', () => {
     const p = reviewPrompt(
       { number: 5, title: 't', url: 'u', author: 'a', baseRefName: 'main', headRefName: 'h', headRefOid: 'c'.repeat(40) },
       { repoPath: '/r', githubRepo: 'o/r' },
@@ -203,57 +223,59 @@ describe('Claude review findings', async () => {
     expect(parseFindings('no block', 5)).toBeNull()
   })
 
-  it("reads Claude's text replies from a transcript, not subagents' or tool calls", () => {
-    const lines = [
-      '{"type":"assistant","truncated',
-      JSON.stringify({ type: 'assistant', timestamp: '2026-11-28T10:00:00Z', message: { content: [{ type: 'text', text: 'hello' }] } }),
-      JSON.stringify({ type: 'assistant', isSidechain: true, message: { content: [{ type: 'text', text: 'sub' }] } }),
-      JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash' }] } }),
-      JSON.stringify({ type: 'user', message: { content: 'assistant' } }),
+  it("reads the block from OpenCode's text replies, not from what it typed in a prompt or a tool", () => {
+    const messages = [
+      prompt(block({ pr: 5, summary: 'in the prompt', comments: [] }), 1),
+      { type: 'assistant', time: { created: 2 }, content: [{ type: 'tool', name: 'shell', state: { status: 'completed', content: [{ type: 'text', text: block({ pr: 5, summary: 'tool', comments: [] }) }] } }] },
+      reply(block({ pr: 5, summary: 'reply', comments: [] }), 3),
     ]
-    expect(assistantTexts(lines.join('\n'))).toEqual([{ text: 'hello', at: Date.parse('2026-11-28T10:00:00Z') }])
+    expect(findingsInMessages(messages, 5)).toMatchObject({ summary: 'reply', at: 3 })
+    expect(findingsInMessages(messages.slice(0, 2), 5)).toBeNull()
   })
 
-  it('finds the latest findings of the PR among the main checkout transcripts', async () => {
-    const claudeDir = mkdtempSync(join(tmpdir(), 'mc-findings-'))
+  it("finds the latest findings of the PR among its review directory's sessions", async () => {
+    const now = Date.now()
+    const dir = '/tmp/mc-test-reviews/pr-5'
+    const fake = await startFakeOpencode({
+      sessions: [ocSession('s1', dir, now - 3_000), ocSession('s2', dir, now - 2_000), ocSession('s3', dir, now - 1_000), ocSession('x', '/elsewhere', now)],
+      messages: {
+        s1: [reply(block({ pr: 5, summary: 'first', comments: [] }), now - 3_000)],
+        s2: [reply(block({ pr: 5, summary: 'second', comments: [] }), now - 2_000)],
+        s3: [reply('nothing here', now - 1_000)],
+        x: [reply(block({ pr: 5, summary: 'not a review dir', comments: [] }), now)],
+      },
+      active: [],
+    })
     try {
-      const main = '/tmp/scratch/main'
-      const dir = join(claudeDir, 'projects', main.replace(/[^a-zA-Z0-9]/g, '-'))
-      mkdirSync(dir, { recursive: true })
-      const entry = (text: string, ts: string) => JSON.stringify({ type: 'assistant', timestamp: ts, message: { content: [{ type: 'text', text }] } })
-      writeFileSync(join(dir, 's1.jsonl'), entry(block({ pr: 5, summary: 'first', comments: [] }), '2026-11-28T10:00:00Z') + '\n')
-      writeFileSync(join(dir, 's2.jsonl'), entry(block({ pr: 5, summary: 'second', comments: [] }), '2026-11-28T11:00:00Z') + '\n')
-      writeFileSync(join(dir, 's3.jsonl'), entry('nothing here', '2026-11-28T12:00:00Z') + '\n')
-      expect((await findReviewFindings(claudeDir, [main], 5))?.summary).toBe('second')
-      expect(await findReviewFindings(claudeDir, [main], 6)).toBeNull()
-      expect(await findReviewFindings(claudeDir, ['/elsewhere'], 5)).toBeNull()
+      const server = { url: fake.url, password: null }
+      expect((await findReviewFindings(server, [dir], 5))?.summary).toBe('second')
+      expect(await findReviewFindings(server, [dir], 6)).toBeNull()
+      expect(await findReviewFindings(server, ['/nowhere'], 5)).toBeNull()
+      expect(await findReviewFindings(null, [dir], 5)).toBeNull() // opencode never started
     } finally {
-      rmSync(claudeDir, { recursive: true, force: true })
+      await fake.close()
     }
   })
 })
 
-describe('Claude review status (v21)', async () => {
-  const { claudeReviewStatus, findingsOnOlderCommit, reviewDirOf: dirOf, FINDINGS_TAG } = await import('../shared/review.ts')
-  const { collectClaudeReviews } = await import('../server/collectors/claudeReviews.ts')
-  const { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } = await import('node:fs')
-  const { tmpdir } = await import('node:os')
-  const { join } = await import('node:path')
+describe('OpenCode review status (v21)', async () => {
+  const { opencodeReviewStatus, findingsOnOlderCommit, reviewDirOf: dirOf, FINDINGS_TAG } = await import('../shared/review.ts')
+  const { collectOpenCodeReviews } = await import('../server/collectors/opencodeReviews.ts')
 
   const findings = { count: 2, commit: 'abc', at: 10 }
-  const transcript = (f: typeof findings | null = findings) => ({ sessionId: 's', mtimeMs: 20, findings: f })
+  const review = (f: typeof findings | null = findings) => ({ sessionId: 's', updatedAt: 20, findings: f })
 
   it('reviewing while its session is busy, findings once reported, reviewing while its terminal runs without', () => {
-    expect(claudeReviewStatus(null, [], false)).toEqual({ state: 'none', findings: null, at: null })
-    expect(claudeReviewStatus(null, ['busy'], false).state).toBe('reviewing')
+    expect(opencodeReviewStatus(null, [], false)).toEqual({ state: 'none', findings: null, at: null })
+    expect(opencodeReviewStatus(null, ['busy'], false).state).toBe('reviewing')
     // Revising its findings: still reviewing, the earlier ones kept
-    expect(claudeReviewStatus(transcript(), ['busy'], true)).toEqual({ state: 'reviewing', findings, at: 20 })
-    // Done: findings ready even though its terminal still runs (Claude waits there)
-    expect(claudeReviewStatus(transcript(), ['idle'], true)).toEqual({ state: 'findings', findings, at: 20 })
-    expect(claudeReviewStatus(transcript(), [], false).state).toBe('findings')
-    expect(claudeReviewStatus(transcript(null), ['idle'], true).state).toBe('reviewing')
-    expect(claudeReviewStatus(null, [], true).state).toBe('reviewing')
-    expect(claudeReviewStatus(transcript(null), [], false)).toEqual({ state: 'ended', findings: null, at: 20 })
+    expect(opencodeReviewStatus(review(), ['busy'], true)).toEqual({ state: 'reviewing', findings, at: 20 })
+    // Done: findings ready even though its terminal still runs (OpenCode waits there)
+    expect(opencodeReviewStatus(review(), ['idle'], true)).toEqual({ state: 'findings', findings, at: 20 })
+    expect(opencodeReviewStatus(review(), [], false).state).toBe('findings')
+    expect(opencodeReviewStatus(review(null), ['idle'], true).state).toBe('reviewing')
+    expect(opencodeReviewStatus(null, [], true).state).toBe('reviewing')
+    expect(opencodeReviewStatus(review(null), [], false)).toEqual({ state: 'ended', findings: null, at: 20 })
   })
 
   it('tells findings on an older commit, full or abbreviated SHAs', () => {
@@ -263,36 +285,37 @@ describe('Claude review status (v21)', async () => {
     expect(findingsOnOlderCommit({ commit: null }, 'def')).toBe(false)
   })
 
-  it("reads each PR's latest review transcript in its review directory, rereading only what changed", async () => {
-    const home = mkdtempSync(join(tmpdir(), 'mc-claude-reviews-'))
+  it("reads each PR's latest review session in its review directory, rereading only what changed", async () => {
+    const reviewsDir = '/tmp/mc-test-reviews'
+    const block = (o: object) => `Done.\n\n\`\`\`${FINDINGS_TAG}\n${JSON.stringify(o)}\n\`\`\``
+    const t1 = Date.parse('2026-11-28T11:00:00Z')
+    const fake = await startFakeOpencode({
+      sessions: [ocSession('old', dirOf(reviewsDir, 5), t1 - 3_600_000), ocSession('new', dirOf(reviewsDir, 5), t1), ocSession('s6', dirOf(reviewsDir, 6), t1)],
+      messages: {
+        old: [reply(block({ pr: 5, commit: 'c0', summary: 'old', comments: [] }), t1 - 3_600_000)],
+        new: [reply(block({ pr: 5, commit: 'c1', summary: 's', comments: [{ path: 'a.ts', line: 1, body: 'x' }] }), t1)],
+        s6: [reply('Still reading the diff.', t1)],
+      },
+      active: [],
+    })
     try {
-      const claudeDir = join(home, 'claude')
-      const reviewsDir = join(home, 'reviews')
-      const project = (n: number) => join(claudeDir, 'projects', dirOf(reviewsDir, n).replace(/[^a-zA-Z0-9]/g, '-'))
-      const entry = (text: string, ts: string) => JSON.stringify({ type: 'assistant', timestamp: ts, message: { content: [{ type: 'text', text }] } })
-      const block = (o: object) => `Done.\n\n\`\`\`${FINDINGS_TAG}\n${JSON.stringify(o)}\n\`\`\``
-      mkdirSync(project(5), { recursive: true })
-      mkdirSync(project(6), { recursive: true })
-      const old = join(project(5), 'old.jsonl')
-      const latest = join(project(5), 'new.jsonl')
-      writeFileSync(old, entry(block({ pr: 5, commit: 'c0', summary: 'old', comments: [] }), '2026-11-28T10:00:00Z') + '\n')
-      writeFileSync(latest, entry(block({ pr: 5, commit: 'c1', summary: 's', comments: [{ path: 'a.ts', line: 1, body: 'x' }] }), '2026-11-28T11:00:00Z') + '\n')
-      utimesSync(old, new Date('2026-11-28T10:00:00Z'), new Date('2026-11-28T10:00:00Z'))
-      writeFileSync(join(project(6), 's6.jsonl'), entry('Still reading the diff.', '2026-11-28T11:00:00Z') + '\n')
-
-      const first = await collectClaudeReviews(claudeDir, reviewsDir, [5, 6, 7])
-      expect(first.get(5)).toMatchObject({ sessionId: 'new', findings: { count: 1, commit: 'c1', at: Date.parse('2026-11-28T11:00:00Z') } })
+      const server = { url: fake.url, password: null }
+      const first = await collectOpenCodeReviews(server, reviewsDir, [5, 6, 7])
+      expect(first.get(5)).toEqual({ sessionId: 'new', updatedAt: t1, findings: { count: 1, commit: 'c1', at: t1 } })
       expect(first.get(6)).toMatchObject({ sessionId: 's6', findings: null })
       expect(first.has(7)).toBe(false) // never reviewed
-      // Unchanged: the same object (from the cache, not reread)
-      expect((await collectClaudeReviews(claudeDir, reviewsDir, [5])).get(5)).toBe(first.get(5))
+      // Unchanged: its messages are not fetched again
+      const reads = () => fake.hits.filter((h) => h === '/api/session/new/message').length
+      const before = reads()
+      await collectOpenCodeReviews(server, reviewsDir, [5])
+      expect(reads()).toBe(before)
       // A new review of 5 without findings yet hides the previous one's
-      const newer = join(project(5), 'newer.jsonl')
-      writeFileSync(newer, entry('Looking.', '2026-11-28T12:00:00Z') + '\n')
-      utimesSync(newer, new Date(Date.now() + 60_000), new Date(Date.now() + 60_000))
-      expect((await collectClaudeReviews(claudeDir, reviewsDir, [5])).get(5)).toMatchObject({ sessionId: 'newer', findings: null })
+      fake.state.sessions.push(ocSession('newer', dirOf(reviewsDir, 5), t1 + 60_000))
+      fake.state.messages.newer = [reply('Looking.', t1 + 60_000)]
+      expect((await collectOpenCodeReviews(server, reviewsDir, [5])).get(5)).toMatchObject({ sessionId: 'newer', findings: null })
+      expect(await collectOpenCodeReviews(null, reviewsDir, [5])).toEqual(new Map()) // opencode never started
     } finally {
-      rmSync(home, { recursive: true, force: true })
+      await fake.close()
     }
   })
 })

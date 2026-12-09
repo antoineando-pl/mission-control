@@ -1,7 +1,6 @@
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/ArrowsClockwise'
 import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
 import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
-import { CheckIcon } from '@phosphor-icons/react/Check'
-import { CopySimpleIcon } from '@phosphor-icons/react/CopySimple'
 import { HourglassIcon } from '@phosphor-icons/react/Hourglass'
 import { MinusCircleIcon } from '@phosphor-icons/react/MinusCircle'
 import { RobotIcon } from '@phosphor-icons/react/Robot'
@@ -9,10 +8,11 @@ import { UsersThreeIcon } from '@phosphor-icons/react/UsersThree'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { canNudge, nudgeFor } from '../../shared/nudge.ts'
+import { canRerequest } from '../../shared/rerequest.ts'
 import type { PrDetail, PrReviewer } from '../../shared/types.ts'
-import { ago } from '../lib/format.ts'
+import { ago, errorMessage } from '../lib/format.ts'
 import { Avatar } from './Avatar.tsx'
+import { Banner } from './Banner.tsx'
 import { Icon } from './Icon.tsx'
 
 const time = (iso: string | null) => {
@@ -54,22 +54,22 @@ function whenOf(r: PrReviewer, now: number): string {
   return parts.join(' · ')
 }
 
-function NudgeButton({ text, who }: { text: string; who: string }) {
-  const [copied, setCopied] = useState(false)
+/** Asks them for their review again on GitHub, at once (like github.com's ↻): their line then says "asked again" */
+function RerequestButton({ who, onClick }: { who: string; onClick: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
   return (
     <button
       type="button"
-      className="ghost nudge"
-      title={`Copy a message asking ${who} for their review, to paste in Slack. Nothing is sent.\n\n${text}`}
-      onClick={() =>
-        void navigator.clipboard.writeText(text).then(() => {
-          setCopied(true)
-          setTimeout(() => setCopied(false), 1500)
-        })
-      }
+      className={`ghost rerequest ${busy ? 'spinning' : ''}`}
+      disabled={busy}
+      title={`Ask ${who} for their review again: GitHub notifies them`}
+      onClick={() => {
+        setBusy(true)
+        void onClick().finally(() => setBusy(false))
+      }}
     >
-      <Icon of={copied ? CheckIcon : CopySimpleIcon} />
-      {copied ? 'Copied' : 'Copy nudge'}
+      <Icon of={ArrowsClockwiseIcon} />
+      {busy ? 'Asking…' : 'Re-request'}
     </button>
   )
 }
@@ -77,10 +77,11 @@ function NudgeButton({ text, who }: { text: string; who: string }) {
 /**
  * The PR tab's reviewers (v21): when review was first asked, how far approval is ("nobody approved yet · 2
  * approvals needed"), then one line per user, team and bot asked or who reviewed: their state, since when, and
- * "Copy nudge" for the people and teams who haven't approved, a Slack-ready message (`config.nudgeTemplate`) copied
- * to the clipboard. Nothing is sent, nothing changes on GitHub. Bots are listed last, "not counted".
+ * (v44) "Re-request" for the people who reviewed without approving and aren't asked already (`canRerequest`), sent
+ * to GitHub on click. Bots are listed last, "not counted".
  */
-export function PrReviewers({ pr, template, now }: { pr: PrDetail; template: string; now: number }) {
+export function PrReviewers({ pr, now, onChanged }: { pr: PrDetail; now: number; onChanged: () => Promise<void> }) {
+  const [error, setError] = useState<string | null>(null)
   const { reviewers } = pr
   if (!reviewers.length) return <p className="reviewers-none muted">No reviewer asked yet.</p>
   const firstAsked = reviewers
@@ -88,7 +89,16 @@ export function PrReviewers({ pr, template, now }: { pr: PrDetail; template: str
     .map((r) => time(r.requestedAt))
     .filter((t): t is number => t !== null)
     .reduce<number | null>((a, b) => (a === null || b < a ? b : a), null)
-  const open = pr.state === 'OPEN'
+  const open = pr.state === 'OPEN' && !!window.mc
+  const rerequest = async (login: string) => {
+    setError(null)
+    try {
+      await window.mc!.pr.rerequestReview(pr.number, login)
+      await onChanged()
+    } catch (e) {
+      setError(`Couldn't re-request ${login}'s review: ${errorMessage(e)}`)
+    }
+  }
   return (
     <div className="reviewers-block">
       <div className="reviewers-head muted">
@@ -121,12 +131,13 @@ export function PrReviewers({ pr, template, now }: { pr: PrDetail; template: str
               </span>
               <span className="reviewer-when faint">{whenOf(r, now)}</span>
               <span className="reviewer-action">
-                {open && canNudge(r) && <NudgeButton who={r.name ?? r.login} text={nudgeFor(template, r, pr, now)} />}
+                {open && canRerequest(r) && <RerequestButton who={r.name ?? r.login} onClick={() => rerequest(r.login)} />}
               </span>
             </li>
           )
         })}
       </ul>
+      {error && <Banner onDismiss={() => setError(null)}>{error}</Banner>}
     </div>
   )
 }

@@ -7,10 +7,10 @@ the app is in [CLAUDE.md](../CLAUDE.md); not-yet-built work and ideas are in the
 | File                                 | Read it when                                                                  |
 | ------------------------------------ | ----------------------------------------------------------------------------- |
 | [overview.md](overview.md)           | you need the big picture: goal, stack, Electron vs browser, principles       |
-| [data-sources.md](data-sources.md)   | touching `server/collectors/`: sessions, transcripts, PRs, worktrees, files  |
+| [data-sources.md](data-sources.md)   | touching `server/collectors/`: OpenCode sessions, PRs, worktrees, files      |
 | [terminals.md](terminals.md)         | touching `ptyd/`, `shared/ptyd-protocol.ts` or terminal rendering             |
 | [actions.md](actions.md)             | touching `server/actions/`: worktree create/delete, merge queue              |
-| [ui.md](ui.md)                       | touching `web/`: dashboard, stages, Claude / Files / PR tabs                 |
+| [ui.md](ui.md)                       | touching `web/`: dashboard, stages, OpenCode / Files / PR tabs, notifications |
 | [changelog.md](changelog.md)         | you want what shipped when (one line per version)                             |
 
 ## Keeping them up to date

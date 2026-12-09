@@ -1,4 +1,5 @@
 import { useEffect, useState, type MouseEvent } from 'react'
+import { worktreeTerminalId } from '../../shared/notifications.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewCommand, type ReviewContext, type ReviewTarget } from '../../shared/review.ts'
 import type { PullRequest, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
@@ -7,8 +8,8 @@ import { errorMessage, shellQuote } from '../lib/format.ts'
 import { LEGACY_ROUTE_KEYS, legacyRoute, OVERVIEW, parseRoute, type Route } from '../lib/route.ts'
 import { useLocalStorage } from './useLocalStorage.ts'
 
-/** Shows a directory's terminals in the main pane (a worktree, or another directory), on its Claude tab */
-const terminalRoute = (path: string, terminalId: string | null): Route => ({ kind: 'worktree', path, view: 'claude', terminalId })
+/** Shows a directory's terminals in the main pane (a worktree, or another directory), on its OpenCode tab */
+const terminalRoute = (path: string, terminalId: string | null): Route => ({ kind: 'worktree', path, view: 'opencode', terminalId })
 
 /**
  * What the user does from the sidebar and the main pane: where the main pane is (the route, remembered in
@@ -28,22 +29,26 @@ export function useAppActions(reload: () => Promise<void>) {
   const [notice, setNotice] = useState<string | null>(null)
 
   /**
-   * Opens a worktree on its PR tab, or on its Claude tab while the branch has no PR (v23). The Claude tab shows its
-   * running claude terminal if any, else its first terminal, else the empty panel.
+   * Opens a worktree on its PR tab, or on its OpenCode tab while the branch has no PR (v23). The OpenCode tab shows its
+   * running opencode terminal if any, else its first terminal, else the empty panel. v47: a stack's PR checked out
+   * nowhere opens the worktree it lives in, on its PR tab showing that PR.
    */
-  const open = (row: Row) => {
-    const live = row.terminals.filter((t) => !t.exited)
-    const withClaude = live.find((t) => row.sessions.some((s) => s.terminalId === t.id))
-    const terminalId = (withClaude ?? live[0] ?? row.terminals[0])?.id ?? null
-    setRoute({ kind: 'worktree', path: row.worktree.path, view: row.pr || row.closedPr ? 'pr' : 'claude', terminalId })
-  }
+  const open = (row: Row) =>
+    setRoute({
+      kind: 'worktree',
+      path: row.worktree.path,
+      view: row.pr || row.closedPr || row.stack ? 'pr' : 'opencode',
+      terminalId: worktreeTerminalId(row),
+      pr: row.offBranch ? (row.pr?.number ?? null) : null,
+    })
 
   /** Opens a directory's panel on one of its terminals (the overview's other sessions and terminals). */
   const openTerminal = (path: string, terminalId: string | null) => setRoute(terminalRoute(path, terminalId))
 
-  /** Right-click on a worktree row: native menu (open, copy, delete). */
+  /** Right-click on a worktree row: native menu (open, copy, delete); a stack's PR checked out nowhere gets the PR's. */
   const rowContextMenu = (row: Row) => async (e: MouseEvent) => {
     if (!window.mc) return
+    if (row.offBranch && row.pr) return prContextMenu(row.pr)(e)
     e.preventDefault()
     const action = await window.mc.worktree.contextMenu(row.worktree.path)
     if (action === 'open') open(row)
@@ -86,19 +91,19 @@ export function useAppActions(reload: () => Promise<void>) {
     })
 
   /**
-   * Hands `prompt` to Claude in this worktree, on the user's click: typed into `terminalId` (the terminal
-   * running Claude; while it works, Claude Code queues it for when it finishes) or, without one, a new
-   * `claude` tab started with it. Then shows that terminal.
+   * Hands `prompt` to OpenCode in this worktree, on the user's click: typed into `terminalId` (the terminal
+   * running OpenCode; while it works, OpenCode queues it for when it finishes its turn) or, without one, a new
+   * `opencode` tab started with it. Then shows that terminal.
    */
-  const sendToClaude = (path: string, terminalId: string | null, prompt: string) =>
+  const sendToOpenCode = (path: string, terminalId: string | null, prompt: string) =>
     act(async () => {
       const mc = window.mc!
       if (!terminalId) {
-        await start(path, `claude ${shellQuote(prompt)}`)
+        await start(path, `opencode --prompt ${shellQuote(prompt)}`)
         return
       }
       // A bracketed paste, so no character is read as a shortcut ("?", "!", "/" at the start…), then Enter on
-      // its own: in the same write, Claude Code would take the Enter as part of the pasted text
+      // its own: in the same write, OpenCode would take the Enter as part of the pasted text
       mc.pty.input(terminalId, `\x1b[200~${prompt}\x1b[201~`)
       await new Promise((r) => setTimeout(r, 300))
       mc.pty.input(terminalId, '\r')
@@ -106,19 +111,19 @@ export function useAppActions(reload: () => Promise<void>) {
     })
 
   /**
-   * Files tab, on the user's click: types `text` (an artifact's path) into Claude's prompt in `terminalId`
+   * Files tab, on the user's click: types `text` (an artifact's path) into OpenCode's prompt in `terminalId`
    * without Enter, and shows that terminal, for the user to finish the message and send it.
    */
-  const prefillClaude = (path: string, terminalId: string, text: string) =>
+  const prefillOpenCode = (path: string, terminalId: string, text: string) =>
     act(async () => {
-      // A bracketed paste, so no character is read as a shortcut (see sendToClaude)
+      // A bracketed paste, so no character is read as a shortcut (see sendToOpenCode)
       window.mc!.pty.input(terminalId, `\x1b[200~${text}\x1b[201~`)
       setRoute(terminalRoute(path, terminalId))
     })
 
   /**
-   * On the user's click (a review's "Claude review"): starts Claude reviewing the PR locally (`reviewCommand`: nothing posted), in
-   * the PR's own empty review directory. No panel opens: the review view shows the terminal in its Claude tab.
+   * On the user's click (a review's "OpenCode review"): starts OpenCode reviewing the PR locally (`reviewCommand`: nothing posted), in
+   * the PR's own empty review directory. No panel opens: the review view shows the terminal in its OpenCode tab.
    */
   const startReview = (pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo'>) =>
     act(async () => {
@@ -129,7 +134,7 @@ export function useAppActions(reload: () => Promise<void>) {
     })
 
   /**
-   * Creates the worktree, then opens it with a claude tab (with the prompt, if any) and a setup tab. Rejects
+   * Creates the worktree, then opens it with an opencode tab (with the prompt, if any) and a setup tab. Rejects
    * if the worktree can't be created, for the dialog to show; a terminal failure goes to the banner.
    */
   const createWorktree = async (form: NewWorktreeForm) => {
@@ -137,9 +142,9 @@ export function useAppActions(reload: () => Promise<void>) {
     const { path } = await mc.worktree.create({ branch: form.branch, base: form.base, folder: form.folder, pr: form.pr })
     setCreatingWorktree(null)
     await act(async () => {
-      const claude = await mc.pty.create(path, 120, 40, form.prompt.trim() ? `claude ${shellQuote(form.prompt.trim())}` : 'claude')
+      const opencode = await mc.pty.create(path, 120, 40, form.prompt.trim() ? `opencode --prompt ${shellQuote(form.prompt.trim())}` : 'opencode')
       if (form.setup) await mc.pty.create(path, 120, 40, 'wt setup')
-      setRoute(terminalRoute(path, claude.id))
+      setRoute(terminalRoute(path, opencode.id))
       await reload()
     })
   }
@@ -159,11 +164,27 @@ export function useAppActions(reload: () => Promise<void>) {
       await reload()
     })
 
+  /** v46, on the user's click: wakes these PRs' review apps; the next snapshot shows them waking up */
+  const wakeReviewApps = (numbers: number[]) =>
+    act(async () => {
+      await window.mc!.pr.wakeReviewApps(numbers)
+      await reload()
+    })
+
+  /** v48, on the user's click: keeps a PR's review app awake, or stops */
+  const keepReviewAppAwake = (number: number, on: boolean) =>
+    act(async () => {
+      await window.mc!.pr.keepReviewAppAwake(number, on)
+      await reload()
+    })
+
   return {
     route,
     setRoute,
     actionError,
     dismissActionError: () => setActionError(null),
+    wakeReviewApps,
+    keepReviewAppAwake,
     creatingWorktree,
     /** Opens the blank "new worktree" dialog */
     newWorktree: () => setCreatingWorktree({}),
@@ -178,8 +199,8 @@ export function useAppActions(reload: () => Promise<void>) {
     prContextMenu,
     reviewContextMenu,
     start,
-    sendToClaude,
-    prefillClaude,
+    sendToOpenCode,
+    prefillOpenCode,
     startReview,
     createWorktree,
     deleted,

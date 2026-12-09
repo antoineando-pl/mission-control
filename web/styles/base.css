@@ -60,13 +60,13 @@
   --avatar-4: #3e6fa8;
   --avatar-5: #8a5a7c;
   --avatar-6: #5d7a3a;
-  /* Claude: its actions and states only (the spark, hover tint) */
-  --claude: #d97757;
-  --claude-text: #b0502c;
-  --claude-subtle: #fbefe9;
-  --claude-press: #f6dccf;
-  --claude-border: #efc6b5;
-  /* Terminal: stays dark (Claude Code's dark theme). TerminalView reads --term-bg and --term-text for xterm */
+  /* OpenCode: its actions and states only (its mark, hover tint) */
+  --opencode: #d97757;
+  --opencode-text: #b0502c;
+  --opencode-subtle: #fbefe9;
+  --opencode-press: #f6dccf;
+  --opencode-border: #efc6b5;
+  /* Terminal: stays dark (OpenCode's dark theme). TerminalView reads --term-bg and --term-text for xterm */
   --term-bg: #1b1e24;
   --term-chrome: #23272e;
   --term-border: #2e333b;
@@ -81,6 +81,13 @@
   --diff-add: #e9f8ee;
   --diff-del: #fdeeee;
   --diff-hunk: #eef4fd;
+  /* Syntax colours of the code GitHub renders itself (suggested changes in comments): its light theme's */
+  --syn-comment: #59636e;
+  --syn-constant: #0550ae;
+  --syn-entity: #6639ba;
+  --syn-keyword: #cf222e;
+  --syn-string: #0a3069;
+  --syn-variable: #953800;
   /* Type: system font only */
   --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
@@ -159,7 +166,6 @@ kbd,
 .branch,
 .path,
 .code,
-.hunk,
 .diff-table,
 .diff-file-name,
 .file-list,
@@ -334,24 +340,22 @@ button.merge:active,
 button.approve:active {
   background: var(--green-solid-press);
 }
-/* An action Claude performs (address all issues, Claude review, start Claude…): secondary, with Claude's icon */
+/* An action OpenCode performs (address all issues, OpenCode review, start OpenCode…): secondary, with OpenCode's icon */
 button.ai {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 button.ai:hover {
-  background: var(--claude-subtle);
-  border-color: var(--claude-border);
+  background: var(--opencode-subtle);
+  border-color: var(--opencode-border);
 }
 button.ai:active {
-  background: var(--claude-press);
+  background: var(--opencode-press);
 }
-.claude-icon {
+.opencode-icon {
   flex-shrink: 0;
-  stroke: var(--claude);
-  stroke-width: 1.7;
-  stroke-linecap: round;
+  color: var(--opencode);
 }
 /* Icon-only buttons (refresh, close) */
 button.icon-button {
@@ -407,7 +411,7 @@ button:disabled:hover {
 button:disabled > .ic {
   color: var(--text-disabled);
 }
-button:disabled .claude-icon {
+button:disabled .opencode-icon {
   opacity: 0.45;
 }
 /* Solid buttons stay their colour, faded, while disabled ("Add to merge queue" while blocked) */
@@ -457,7 +461,7 @@ button.danger-solid:disabled {
   background: var(--surface);
   box-shadow: var(--shadow-1), 0 0 0 1px var(--border);
 }
-/* A small segmented control (the sidebar's Dev | Claude) */
+/* A small segmented control (the sidebar's Dev | OpenCode) */
 .toggle.mini {
   padding: 1px;
   gap: 1px;
@@ -533,6 +537,16 @@ details summary {
 /* A panel that crashed while rendering (ErrorBoundary) */
 .panel-error {
   padding: var(--sp-5);
+}
+
+/* Read by screen readers only: the context a word on screen gets from where it sits */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* No spin, no fades for whoever asked the system for less motion */

@@ -12,3 +12,19 @@ export const isBotAuthor = (a: ReviewAuthor, botReviewers: string[]) =>
 /** Who `reviewRequests` nodes ask: user and bot logins, team names. */
 export const requestedReviewerNames = (nodes: { requestedReviewer: { login?: string; name?: string } | null }[]): string[] =>
   nodes.map((r) => r.requestedReviewer?.login ?? r.requestedReviewer?.name).filter((n): n is string => !!n)
+
+/**
+ * The links of the PR body's `block` (the review app a CI job writes there): what sits between
+ * `<!--- start of <block> -->` and `<!--- end of <block> -->` (any number of dashes), as markdown links. Only https
+ * links, so the app never opens (nor requests) anything else.
+ */
+export function reviewAppLinks(body: string | null | undefined, block: string | null): { label: string; url: string }[] {
+  if (!body || !block) return []
+  const name = block.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const m = new RegExp(`<!--+\\s*start of ${name}\\s*-+->([\\s\\S]*?)<!--+\\s*end of ${name}\\s*-+->`, 'i').exec(body)
+  if (!m) return []
+  const links: { label: string; url: string }[] = []
+  for (const [, label, url] of m[1]!.matchAll(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g))
+    links.push({ label: label!.trim(), url: url! })
+  return links
+}

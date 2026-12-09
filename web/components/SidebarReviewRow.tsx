@@ -7,7 +7,7 @@ import { Icon } from './Icon.tsx'
 import { UnseenDot } from './StageGlyph.tsx'
 
 /**
- * A review in the sidebar (v20): the author's avatar (Claude's state as its badge), the PR title on one line (in
+ * A review in the sidebar (v20): the author's avatar (OpenCode's state as its badge), the PR title on one line (in
  * full in the tooltip, with its number, author and what changed), the violet unseen dot and its age. A button.
  * Checked out in a worktree (v32): a branch icon, and the click opens that worktree.
  */

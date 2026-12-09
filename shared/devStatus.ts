@@ -25,7 +25,7 @@ export const DEV_STATUS_LABELS: Record<DevStatus, string> = {
  * - waiting for review: the rest of the open PRs (changes requested included);
  * - WIP: no PR yet.
  */
-export function devStatusOf(row: WorktreeRow): DevStatus {
+export function devStatusOf(row: Pick<WorktreeRow, 'pr' | 'closedPr'>): DevStatus {
   const { pr } = row
   if (!pr) return row.closedPr ? 'merged' : 'wip'
   if (pr.inMergeQueue) return 'queue'

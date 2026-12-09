@@ -1,4 +1,5 @@
 import { CaretDownIcon } from '@phosphor-icons/react/CaretDown'
+import type { ReactNode } from 'react'
 import { Icon } from './Icon.tsx'
 
 /**
@@ -13,6 +14,7 @@ export function StageGroupHeader({
   collapsed,
   onToggle,
   compact = false,
+  action,
 }: {
   label: string
   /** Its class: `sg-<stage>` for a stage group, `dg-<status>` for a dev status group */
@@ -24,6 +26,8 @@ export function StageGroupHeader({
   collapsed?: boolean
   onToggle?: () => void
   compact?: boolean
+  /** A button for the whole group at the header's end (v46: "Wake N apps" on Waiting for QA) */
+  action?: ReactNode
 }) {
   const heading = (
     <>
@@ -43,6 +47,7 @@ export function StageGroupHeader({
           <span className="group-static">{heading}</span>
         )}
       </h2>
+      {action}
     </div>
   )
 }

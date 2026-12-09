@@ -1,12 +1,14 @@
-import type { CheckStatus, PrCheck, PrComment, PrDetail, PrReviewer, ReviewAppStatus, YourReview } from '../../shared/types.ts'
+import type { CheckStatus, PrCheck, PrComment, PrCommit, PrDetail, SubmittedReview, PrReviewer, ReviewAppStatus, YourReview } from '../../shared/types.ts'
 import type { Config } from '../config.ts'
-import { FAILED, isBotAuthor, requestedReviewerNames } from './github.ts'
+import { FAILED, isBotAuthor, requestedReviewerNames, reviewAppLinks } from './github.ts'
 import { ghGraphql } from './prs.ts'
 
 // Everything the PR tab shows, for one PR, on demand. GraphQL payloads are loosely typed on purpose:
 // this file (with github.ts) is the only place that knows their shape.
 
-const COMMENT = 'author { login } bodyHTML createdAt url'
+const COMMENT = 'author { __typename login } bodyHTML createdAt url isMinimized minimizedReason'
+/** The latest conversation comments, reviews and commits read for the timeline (v41) */
+const TIMELINE_ITEMS = 50
 const CHECK_CONTEXTS = `
   pageInfo { hasNextPage endCursor }
   nodes {
@@ -41,16 +43,22 @@ export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: 
         branchProtectionRule { requiredApprovingReviewCount }
         rules(first: 30) { nodes { type parameters { ... on PullRequestParameters { requiredApprovingReviewCount } } } }
       }
-      reviews(last: 30) { nodes { state submittedAt createdAt url author { login } bodyHTML } }
+      reviews(last: ${TIMELINE_ITEMS}) { totalCount nodes {
+        id state submittedAt ${COMMENT} onBehalfOf(first: 5) { nodes { name } }
+      } }
       viewerDidAuthor
       viewerLatestReview { state submittedAt commit { oid } }
       pendingReviews: reviews(states: PENDING, first: 1) { nodes { id comments { totalCount } } }
       reviewThreads(first: 100) { nodes {
         id isResolved isOutdated path line originalLine startLine originalStartLine diffSide
+        resolvedBy { login }
         viewerCanReply viewerCanResolve viewerCanUnresolve
-        comments(first: 50) { nodes { ${COMMENT} diffHunk } }
+        comments(first: 50) { nodes { ${COMMENT} diffHunk pullRequestReview { id } } }
       } }
-      comments(last: 40) { nodes { ${COMMENT} } }
+      comments(last: ${TIMELINE_ITEMS}) { totalCount nodes { ${COMMENT} } }
+      timelineCommits: commits(last: ${TIMELINE_ITEMS}) { totalCount nodes { commit {
+        oid abbreviatedOid messageHeadline committedDate url author { name user { login } }
+      } } }
       commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { ${CHECK_CONTEXTS} } } } } }
     }
   }
@@ -96,12 +104,53 @@ export const sortChecks = (checks: PrCheck[]) =>
     (a, b) => ORDER[a.status] - ORDER[b.status] || Number(b.required) - Number(a.required) || a.name.localeCompare(b.name),
   )
 
-const comment = (c: Raw): PrComment => ({
+const comment = (c: Raw, botReviewers: string[]): PrComment => ({
   author: c.author?.login ?? 'ghost',
+  isBot: !!c.author && isBotAuthor(c.author, botReviewers),
   bodyHTML: c.bodyHTML ?? '',
   createdAt: c.createdAt,
   url: c.url,
+  minimized: c.isMinimized ? (c.minimizedReason ?? 'hidden').toLowerCase().replace(/_/g, '-') : null,
 })
+
+/** A submitted review; null for the viewer's pending one (an unsubmitted draft, not part of the timeline) */
+function review(r: Raw, botReviewers: string[]): SubmittedReview | null {
+  if (!r?.id || r.state === 'PENDING') return null
+  return {
+    ...comment({ ...r, createdAt: r.submittedAt ?? r.createdAt }, botReviewers),
+    id: r.id,
+    state: r.state,
+    onBehalfOf: (r.onBehalfOf?.nodes ?? []).map((t: Raw) => t?.name).filter(Boolean),
+  }
+}
+
+function commit(n: Raw): PrCommit | null {
+  const c = n?.commit
+  if (!c?.oid) return null
+  return {
+    oid: c.oid,
+    shortOid: c.abbreviatedOid ?? c.oid.slice(0, 7),
+    headline: c.messageHeadline ?? '',
+    author: c.author?.user?.login ?? c.author?.name ?? 'unknown',
+    committedDate: c.committedDate,
+    url: c.url,
+  }
+}
+
+/**
+ * From when the timeline is complete: each list GitHub cut (fewer nodes than its `totalCount`) is complete only
+ * from its oldest node on, so the latest of those dates; null when nothing was cut.
+ */
+export function timelineSince(lists: { totalCount?: number; dates: (string | null | undefined)[] }[]): string | null {
+  let since: string | null = null
+  for (const { totalCount, dates } of lists) {
+    const known = dates.filter((d): d is string => !!d)
+    if (typeof totalCount !== 'number' || totalCount <= known.length || known.length === 0) continue
+    const oldest = known.reduce((a, b) => (b < a ? b : a))
+    if (!since || oldest > since) since = oldest
+  }
+  return since
+}
 
 /** A `viewerLatestReview` node: your last submitted review (a pending one has no submittedAt and isn't one) */
 export const yourReview = (r: Raw): YourReview | null =>
@@ -163,20 +212,9 @@ export function mapReviewers(pr: Raw, botReviewers: string[]): PrReviewer[] {
 }
 
 /**
- * The links of the PR body's `block` (the review app a CI job writes there): what sits between
- * `<!--- start of <block> -->` and `<!--- end of <block> -->` (any number of dashes), as markdown links. Only https
- * links, so the tab never opens anything else.
+ * The links of the PR body's review app block: see `reviewAppLinks` in github.ts (the PR list reads the same block)
  */
-export function reviewAppLinks(body: string | null | undefined, block: string | null): PrDetail['reviewApp'] {
-  if (!body || !block) return []
-  const name = block.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const m = new RegExp(`<!--+\\s*start of ${name}\\s*-+->([\\s\\S]*?)<!--+\\s*end of ${name}\\s*-+->`, 'i').exec(body)
-  if (!m) return []
-  const links: PrDetail['reviewApp'] = []
-  for (const [, label, url] of m[1]!.matchAll(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g))
-    links.push({ label: label!.trim(), url: url! })
-  return links
-}
+export { reviewAppLinks }
 
 /**
  * Whether the review app runs the head commit, from the check runs of its deploy `job` on that commit (`job`, or
@@ -249,25 +287,30 @@ export function mapPrDetail(
     requestedReviewers: requestedReviewerNames(pr.reviewRequests?.nodes ?? []),
     reviewers: mapReviewers(pr, botReviewers),
     requiredApprovals: requiredApprovals(pr.baseRef),
-    reviewBodies: (pr.reviews?.nodes ?? [])
-      // A PENDING review is the viewer's unsubmitted draft: not part of the conversation, and has no submittedAt
-      .filter((r: Raw) => r.state !== 'PENDING' && r.bodyHTML?.trim())
-      .map((r: Raw) => ({ ...comment({ ...r, createdAt: r.submittedAt ?? r.createdAt }), state: r.state })),
+    submittedReviews: (pr.reviews?.nodes ?? []).map((r: Raw) => review(r, botReviewers)).filter(Boolean),
     threads: (pr.reviewThreads?.nodes ?? []).map((t: Raw) => ({
       id: t.id,
+      reviewId: t.comments?.nodes?.[0]?.pullRequestReview?.id ?? null,
       path: t.path,
       line: t.line ?? t.originalLine ?? null,
       startLine: t.startLine ?? t.originalStartLine ?? null,
       side: t.diffSide === 'LEFT' || t.diffSide === 'RIGHT' ? t.diffSide : null,
       isResolved: t.isResolved,
+      resolvedBy: t.resolvedBy?.login ?? null,
       canReply: Boolean(t.viewerCanReply),
       canResolve: Boolean(t.viewerCanResolve),
       canUnresolve: Boolean(t.viewerCanUnresolve),
       isOutdated: t.isOutdated,
       diffHunk: t.comments?.nodes?.[0]?.diffHunk ?? null,
-      comments: (t.comments?.nodes ?? []).map(comment),
+      comments: (t.comments?.nodes ?? []).map((c: Raw) => comment(c, botReviewers)),
     })),
-    comments: (pr.comments?.nodes ?? []).map(comment),
+    comments: (pr.comments?.nodes ?? []).map((c: Raw) => comment(c, botReviewers)),
+    commits: (pr.timelineCommits?.nodes ?? []).map(commit).filter(Boolean),
+    timelineSince: timelineSince([
+      { totalCount: pr.comments?.totalCount, dates: (pr.comments?.nodes ?? []).map((c: Raw) => c?.createdAt) },
+      { totalCount: pr.reviews?.totalCount, dates: (pr.reviews?.nodes ?? []).map((r: Raw) => r?.submittedAt ?? r?.createdAt) },
+      { totalCount: pr.timelineCommits?.totalCount, dates: (pr.timelineCommits?.nodes ?? []).map((n: Raw) => n?.commit?.committedDate) },
+    ]),
     mergeQueue: {
       enabled: Boolean(pr.isMergeQueueEnabled),
       entry: entry

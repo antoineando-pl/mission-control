@@ -13,11 +13,19 @@ export const SOURCE_LABELS: Record<SourceName, string> = {
   prs: 'GitHub',
   reviews: 'Reviews',
   artifacts: 'Files',
-  claudeReviews: 'Claude reviews',
+  opencodeReviews: 'OpenCode reviews',
+  reviewApps: 'Review apps',
+  stacks: 'Stacked PRs',
 }
 
-/** Cheap local scans whose age isn't worth a footer entry; their errors still show in SourceErrors. */
-const HIDDEN_IN_FOOTER: SourceName[] = ['artifacts', 'claudeReviews']
+/** Sources whose age isn't worth a footer entry: cheap local scans (their errors still show in SourceErrors), review apps */
+const HIDDEN_IN_FOOTER: SourceName[] = ['artifacts', 'opencodeReviews', 'reviewApps', 'stacks']
+
+/**
+ * v46: kubectl fails each time the AWS session expires, which says nothing about the rest of the app: its error shows
+ * where review apps do (the PR tab, the "Wake" button's tooltip), not in a banner on every view
+ */
+const HIDDEN_IN_BANNER: SourceName[] = ['reviewApps']
 
 /** "Sessions 1s ago", "GitHub loading…", "Reviews 2m ago · failed: …" */
 const sourceLine = (name: SourceName, s: SourceStatus, now: number) =>
@@ -67,7 +75,7 @@ export function SyncStatus({ sources, now, onRefresh }: { sources: Record<Source
 
 /** Banner per failing source, saying how old the data on screen is. */
 export function SourceErrors({ sources, now }: { sources: Record<SourceName, SourceStatus>; now: number }) {
-  const failing = (Object.keys(SOURCE_LABELS) as SourceName[]).filter((n) => sources[n].error)
+  const failing = (Object.keys(SOURCE_LABELS) as SourceName[]).filter((n) => sources[n].error && !HIDDEN_IN_BANNER.includes(n))
   if (failing.length === 0) return null
   return (
     <div className="banner">

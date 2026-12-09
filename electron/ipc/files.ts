@@ -32,7 +32,7 @@ function limiter(limit: number) {
 }
 
 /**
- * Files tab: the artifacts Claude saved in a worktree (`config.artifactsDir`). Every handler only serves
+ * Files tab: the artifacts OpenCode saved in a worktree (`config.artifactsDir`). Every handler only serves
  * directories the UI can open (worktrees, cwds of terminals and outside sessions), and only files below their
  * artifacts directory.
  */
@@ -51,7 +51,7 @@ export function registerFilesHandlers({ sources, ptyd }: IpcContext): void {
     return resolveArtifact(root, config.artifactsDir, path)
   }
 
-  // By path, size and mtime: a file Claude rewrites gets a new thumbnail
+  // By path, size and mtime: a file OpenCode rewrites gets a new thumbnail
   const thumbnails = new Map<string, Promise<string | null>>()
   const quickLook = limiter(THUMBNAIL_CONCURRENCY)
   const thumbnail = async (abs: string, px: number) => {
@@ -88,13 +88,13 @@ export function registerFilesHandlers({ sources, ptyd }: IpcContext): void {
     artifact(root, path)
     return openInEditor(config, root, path)
   })
-  ipcMain.handle('files:contextMenu', (event, root: string, path: string, canSendToClaude: boolean) => {
+  ipcMain.handle('files:contextMenu', (event, root: string, path: string, canSendToOpenCode: boolean) => {
     const abs = artifact(root, path)
     return popupMenu<FileMenuAction>(event, (pick) => [
       { label: 'Open', click: pick('open') },
       { label: 'Quick Look', click: () => BrowserWindow.fromWebContents(event.sender)?.previewFile(abs, basename(abs)) },
       { label: `Open in ${editorName(config.editor)}`, click: pick('open-in-editor') },
-      ...(canSendToClaude ? [{ label: 'Send path to Claude', click: pick('send-to-claude') }] : []),
+      ...(canSendToOpenCode ? [{ label: 'Send path to OpenCode', click: pick('send-to-opencode') }] : []),
       { type: 'separator' },
       { label: 'Reveal in Finder', click: () => shell.showItemInFolder(abs) },
       { label: 'Copy path', click: () => clipboard.writeText(abs) },

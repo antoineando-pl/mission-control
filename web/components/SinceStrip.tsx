@@ -6,7 +6,7 @@ import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
 import { Icon } from './Icon.tsx'
 
 /**
- * Under a worktree's header (v21): what changed since you last looked at it, on one line ("Since 9:12 · Claude
+ * Under a worktree's header (v21): what changed since you last looked at it, on one line ("Since 9:12 · OpenCode
  * finished 12m ago · 3 files saved in QA 2nd round · new commit a3f91c2, CI running"), each part a link to its tab
  * where there is one (the files to their folder). Against the state captured when the worktree was opened, so it
  * stays while it is open; × hides it until the next opening.

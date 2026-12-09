@@ -1,8 +1,14 @@
 import { findingsOnOlderCommit } from './review.ts'
-import type { CiState, PullRequest, ReviewRequest, Snapshot, SourceName, SourceStatus, WorktreeRow } from './types.ts'
+import type { CiState, PullRequest, ReviewRequest, Session, Snapshot, SourceName, SourceStatus, WorktreeRow } from './types.ts'
 
 // What changed since the user last looked, and each worktree's stage.
 // Pure functions: the UI keeps the seen state (localStorage `mc.seen`) and passes it in; the backend stays stateless.
+
+/**
+ * A session works while it is active (busy, or any status but idle) or one of its subagents is (v45): a subagent
+ * runs in the background, after its parent's turn ended
+ */
+export const isWorking = (s: Pick<Session, 'status' | 'subagentsRunning'>) => s.status !== 'idle' || s.subagentsRunning > 0
 
 // ---- Seen state ----
 
@@ -40,6 +46,19 @@ export interface SeenReview {
   seenAt: number
 }
 
+/**
+ * v47: a stacked PR as the user last saw it, by PR number rather than worktree: switching branches in a worktree
+ * changes its PR, and a stack's PR checked out nowhere has no worktree of its own
+ */
+export interface SeenStackPr {
+  /** null: never seen (a PR that joined a stack after tracking started) */
+  pr: SeenPr | null
+  /** When the user last looked at it (ms); null: never */
+  seenAt: number | null
+  /** Last time it was in a stack (ms, refreshed daily): absent entries are dropped after a while */
+  presentAt: number
+}
+
 /** What the user has already looked at (v2, v18). */
 export interface SeenState {
   version: 2
@@ -49,6 +68,11 @@ export interface SeenState {
   worktrees: Record<string, SeenWorktree>
   /** PR number -> the review request seen */
   reviews: Record<string, SeenReview>
+  /**
+   * v47: PR number -> the stacked PR seen. Missing until PRs were first loaded with v47: then every stacked PR counts
+   * as seen as it is, so the upgrade flags nothing
+   */
+  prs?: Record<string, SeenStackPr>
   /**
    * When tracking started (ms): the first snapshot with worktrees (resp. review requests) loaded. Everything
    * present then counts as seen, so the first run (or the upgrade from v1) flags nothing. Null until then.
@@ -78,6 +102,7 @@ export function migrateSeen(raw: unknown): SeenState {
     sessions,
     worktrees: isObject(raw.worktrees) ? (raw.worktrees as SeenState['worktrees']) : {},
     reviews: isObject(raw.reviews) ? (raw.reviews as SeenState['reviews']) : {},
+    ...(isObject(raw.prs) ? { prs: raw.prs as NonNullable<SeenState['prs']> } : {}),
     since: { worktrees: num(since.worktrees), reviews: num(since.reviews) },
   }
 }
@@ -98,7 +123,10 @@ export const loadedSources = (sources: Record<SourceName, SourceStatus>): Loaded
 /** A row's PR as the seen state records it */
 export function seenPrOf(row: WorktreeRow): SeenPr | null {
   const pr = row.pr ?? row.closedPr
-  if (!pr) return null
+  return pr ? seenPrFrom(pr) : null
+}
+
+function seenPrFrom(pr: PullRequest): SeenPr {
   return {
     number: pr.number,
     state: pr.state,
@@ -109,6 +137,24 @@ export function seenPrOf(row: WorktreeRow): SeenPr | null {
     reviews: pr.reviews.map((r) => ({ author: r.author, state: r.state, submittedAt: r.submittedAt })),
     threads: pr.unresolvedThreadIds,
   }
+}
+
+/** v47: the row's PR is in its stack, so its seen state is kept by number (`SeenState.prs`) */
+const stackedPr = (row: WorktreeRow): PullRequest | null =>
+  row.pr && !row.reviewing && row.stack?.entries.some((e) => e.pr.number === row.pr!.number) ? row.pr : null
+
+/** The PR seen for this row: by number for a stacked PR, else its worktree's; undefined: not recorded yet */
+function seenPrFor(row: WorktreeRow, seen: SeenState): SeenPr | null | undefined {
+  const stacked = stackedPr(row)
+  if (stacked) return seen.prs?.[stacked.number]?.pr
+  return seen.worktrees[row.worktree.path]?.pr
+}
+
+/** When the user last looked at this row: its stacked PR for a stack's PR checked out nowhere, else its worktree */
+export function lastLookAt(row: WorktreeRow, seen: SeenState): number | null {
+  if (row.offBranch && row.pr) return seen.prs?.[row.pr.number]?.seenAt ?? seen.since.worktrees
+  const w = seen.worktrees[row.worktree.path]
+  return w ? (w.seenAt ?? w.firstSeenAt) : seen.since.worktrees
 }
 
 const DAY = 86_400_000
@@ -173,8 +219,43 @@ export function recordFirstSight(seen: SeenState, rows: WorktreeRow[], now: numb
       changed = true
     }
   }
-  if (!changed && !init) return seen
-  return { ...seen, sessions, worktrees, since: init ? { ...seen.since, worktrees: now } : seen.since }
+  const next = !changed && !init ? seen : { ...seen, sessions, worktrees, since: init ? { ...seen.since, worktrees: now } : seen.since }
+  return loaded.prs ? recordStackPrsFirstSight(next, rows, now) : next
+}
+
+/**
+ * v47: first sight of stacked PRs, by number: as seen in their worktree while alone there (before another PR was
+ * stacked on them, or before v47); else, the first time PRs are loaded with v47, as they are (the upgrade flags
+ * nothing); else never seen: "PR opened". Entries long absent are dropped. Same object when nothing changed.
+ */
+function recordStackPrsFirstSight(seen: SeenState, rows: WorktreeRow[], now: number): SeenState {
+  const stacked = new Map<number, PullRequest>()
+  for (const row of rows) if (!row.reviewing) for (const e of row.stack?.entries ?? []) stacked.set(e.pr.number, e.pr)
+  const init = seen.prs === undefined
+  let changed = init
+  const prs = { ...seen.prs }
+  for (const [n, pr] of stacked) {
+    const prev = prs[n]
+    if (!prev) {
+      const before = Object.values(seen.worktrees).find((w) => w.pr?.number === n)
+      prs[n] = before?.pr
+        ? { pr: before.pr, seenAt: before.seenAt, presentAt: now }
+        : init
+          ? { pr: seenPrFrom(pr), seenAt: now, presentAt: now }
+          : { pr: null, seenAt: null, presentAt: now }
+      changed = true
+    } else if (prev.presentAt < now - DAY) {
+      prs[n] = { ...prev, presentAt: now }
+      changed = true
+    }
+  }
+  for (const [n, p] of Object.entries(prs)) {
+    if (!stacked.has(Number(n)) && p.presentAt < now - FORGET_AFTER) {
+      delete prs[n]
+      changed = true
+    }
+  }
+  return changed ? { ...seen, prs } : seen
 }
 
 /**
@@ -208,7 +289,16 @@ export function recordSight(seen: SeenState, snapshot: Pick<Snapshot, 'rows' | '
 export function markRowsSeen(seen: SeenState, rows: WorktreeRow[], now: number, loaded: Loaded = allLoaded): SeenState {
   const sessions = { ...seen.sessions }
   const worktrees = { ...seen.worktrees }
+  const prs = { ...seen.prs }
+  let prsChanged = false
   for (const row of rows) {
+    const stacked = loaded.prs ? stackedPr(row) : null
+    if (stacked) {
+      prs[stacked.number] = { pr: seenPrFrom(stacked), seenAt: now, presentAt: now }
+      prsChanged = true
+    }
+    // A stack's PR checked out nowhere is only its PR: the worktree it opens in holds another branch
+    if (row.offBranch) continue
     for (const s of row.sessions) sessions[s.sessionId] = now
     const prev = worktrees[row.worktree.path]
     worktrees[row.worktree.path] = {
@@ -220,7 +310,7 @@ export function markRowsSeen(seen: SeenState, rows: WorktreeRow[], now: number, 
       presentAt: now,
     }
   }
-  return { ...seen, sessions, worktrees }
+  return { ...seen, sessions, worktrees, ...(prsChanged ? { prs } : {}) }
 }
 
 /** The user looked at this review request (its review view was open). */
@@ -234,7 +324,7 @@ export const markReviewSeen = (seen: SeenState, review: Pick<ReviewRequest, 'num
 /** In priority order: the first change is the one a row leads with. */
 export const CHANGE_KINDS = [
   'session-finished',
-  'claude-findings',
+  'opencode-findings',
   'new-worktree',
   'review-requested',
   'ci-failed',
@@ -266,16 +356,16 @@ export interface Change {
   detail?: string
   /** The PR (opened, merged, closed) */
   pr?: number
-  /** Claude's findings are about an older commit than the PR's head */
+  /** OpenCode's findings are about an older commit than the PR's head */
   older?: boolean
 }
 
-/** Colour family of a change, for the UI (tokens: accent, red, amber, green, neutral, review violet, Claude orange) */
-export type ChangeTone = 'accent' | 'bad' | 'warn' | 'good' | 'neutral' | 'review' | 'claude'
+/** Colour family of a change, for the UI (tokens: accent, red, amber, green, neutral, review violet, OpenCode orange) */
+export type ChangeTone = 'accent' | 'bad' | 'warn' | 'good' | 'neutral' | 'review' | 'opencode'
 
 export const CHANGE_TONES: Record<ChangeKind, ChangeTone> = {
   'session-finished': 'accent',
-  'claude-findings': 'claude',
+  'opencode-findings': 'opencode',
   'new-worktree': 'accent',
   'review-requested': 'review',
   'ci-failed': 'bad',
@@ -301,9 +391,9 @@ export function changeLabel(c: Change): string {
   const n = c.count ?? 1
   switch (c.kind) {
     case 'session-finished':
-      return n > 1 ? `${n} sessions finished` : 'Claude finished'
-    case 'claude-findings':
-      return c.older ? 'Claude reviewed an older commit' : `Claude review ready · ${plural(n, 'finding')}`
+      return n > 1 ? `${n} sessions finished` : 'OpenCode finished'
+    case 'opencode-findings':
+      return c.older ? 'OpenCode reviewed an older commit' : `OpenCode review ready · ${plural(n, 'finding')}`
     case 'new-worktree':
       return 'New worktree'
     case 'review-requested':
@@ -354,12 +444,12 @@ const time = (iso: string | null | undefined): number | undefined => {
   return Number.isNaN(t) ? undefined : t
 }
 
-/** Idle sessions whose status changed after the user last looked at them (never seen: not flagged) */
+/** Sessions done working (idle, no subagent running) whose status changed after the user last looked at them (never seen: not flagged) */
 const finishedSessions = (row: WorktreeRow, seen: SeenState) =>
-  row.sessions.filter((s) => s.status === 'idle' && s.statusUpdatedAt > (seen.sessions[s.sessionId] ?? Infinity))
+  row.sessions.filter((s) => !isWorking(s) && s.statusUpdatedAt > (seen.sessions[s.sessionId] ?? Infinity))
 
 /** A worktree the app saw appear and the user never opened */
-const isNewWorktree = (row: WorktreeRow, seen: SeenState) => seen.worktrees[row.worktree.path]?.seenAt === null
+const isNewWorktree = (row: WorktreeRow, seen: SeenState) => !row.offBranch && seen.worktrees[row.worktree.path]?.seenAt === null
 
 function prChanges(pr: PullRequest, base: SeenPr | null, sinceMs: number): Change[] {
   const out: Change[] = []
@@ -412,9 +502,11 @@ export function changesSince(row: WorktreeRow, seen: SeenState, now: number): Ch
   }
   const entry = seen.worktrees[row.worktree.path]
   if (!entry) return clamp(out, now)
-  if (entry.seenAt === null) out.push({ kind: 'new-worktree', at: entry.firstSeenAt })
+  if (isNewWorktree(row, seen)) out.push({ kind: 'new-worktree', at: entry.firstSeenAt })
   const pr = row.pr ?? row.closedPr
-  if (pr && entry.pr !== undefined) out.push(...prChanges(pr, entry.pr, entry.seenAt ?? entry.firstSeenAt))
+  // v47: a stacked PR compares with what was seen of it, whichever branch the worktree had then
+  const base = seenPrFor(row, seen)
+  if (pr && base !== undefined) out.push(...prChanges(pr, base, lastLookAt(row, seen) ?? entry.firstSeenAt))
   if (row.artifacts && entry.artifactsAt !== undefined) {
     const fresh = row.artifacts.recent.filter((f) => f.mtimeMs > (entry.artifactsAt ?? -Infinity))
     if (fresh.length) {
@@ -430,7 +522,7 @@ export function changesSince(row: WorktreeRow, seen: SeenState, now: number): Ch
 export const isUnseen = (row: WorktreeRow, seen: SeenState) => changesSince(row, seen, Infinity).length > 0
 
 /**
- * What changed in a review request since the user last opened it: Claude's review reported findings (v21), a new
+ * What changed in a review request since the user last opened it: OpenCode's review reported findings (v21), a new
  * request (or, asked by name, asked again since), new commits since it was seen, said "since your review" when you
  * reviewed an older commit. Nothing before review requests were first loaded.
  */
@@ -447,10 +539,10 @@ export function reviewChangesSince(review: ReviewRequest, seen: SeenState, now: 
   if (sinceReview && (!entry || entry.head !== review.headRefOid)) out.push({ kind: 'review-new-commits-since-review', at })
   else if (entry && entry.head !== review.headRefOid) out.push({ kind: 'review-new-commits', at })
   // Findings reported after the user last opened it (or, never opened, after reviews were first tracked)
-  const claude = review.claudeReview
-  const f = claude?.state === 'findings' ? claude.findings : null
+  const opencode = review.opencodeReview
+  const f = opencode?.state === 'findings' ? opencode.findings : null
   if (f && f.at !== null && f.at > (entry?.seenAt ?? seen.since.reviews))
-    out.push({ kind: 'claude-findings', at: f.at, count: f.count, older: findingsOnOlderCommit(f, review.headRefOid) || undefined })
+    out.push({ kind: 'opencode-findings', at: f.at, count: f.count, older: findingsOnOlderCommit(f, review.headRefOid) || undefined })
   return clamp(out, now)
 }
 
@@ -474,10 +566,10 @@ export const STAGE_LABELS: Record<Stage, string> = {
 
 /**
  * Where a worktree is, first match wins:
- * - stuck (v35): a session has been quiet for 10 min while active (`Session.stuckSince`): one command or hook that
+ * - stuck (v35): a session has been quiet for 10 min while active (`Session.stuckSince`): one command or permission that
  *   doesn't end, for you to step in;
  * - your turn: a session finished since the user looked, or it is a new worktree never opened;
- * - working: a session is active (busy, or any status but idle);
+ * - working: a session works (`isWorking`: active, or v45 one of its subagents is);
  * - changed: the open PR needs action (failing CI, conflicts, changes requested, unresolved threads), seen or not,
  *   so a red PR never hides in Waiting after one glance; newness is `isUnseen`;
  * - ready: approved, clean, not a draft;
@@ -487,7 +579,7 @@ export const STAGE_LABELS: Record<Stage, string> = {
 export function stageOf(row: WorktreeRow, seen: SeenState): Stage {
   if (row.sessions.some((s) => s.stuckSince != null)) return 'stuck'
   if (finishedSessions(row, seen).length || isNewWorktree(row, seen)) return 'your-turn'
-  if (row.sessions.some((s) => s.status !== 'idle')) return 'working'
+  if (row.sessions.some(isWorking)) return 'working'
   if (row.pr && needsAction(row.pr)) return 'changed'
   if (row.pr && isReady(row.pr)) return 'ready'
   if (row.closedPr && !row.pr) return 'cleanup'

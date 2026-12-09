@@ -6,15 +6,16 @@ Everything the app does to the outside world, and the safety rules around it.
 
 Actions live in `server/actions/` and run only on an explicit user click, with a confirmation for destructive ones.
 The app types into a terminal only on an explicit click: the command the user picked when starting it, and (v8) the
-"address all issues" prompt, and (v10) the Reviews tab's Claude review command. Never on its own. Posting to GitHub
-(v11: reviews, replies, resolving, comments) is an action too, on a click, and the Claude review session never does it.
+"address all issues" prompt, and (v10) the Reviews tab's OpenCode review command. Never on its own. Posting to GitHub
+(v11: reviews, replies, resolving, comments) is an action too, on a click, and the OpenCode review session never does it.
+v37: the agent is opencode (`opencode`, `opencode --prompt <text>`, `opencode --continue`), where it was Claude Code.
 
 ## New worktree (v3)
 
 - The dialog runs `wt switch --create --no-cd`, so user and project hooks run (`bin/wt-link`).
 - Runs without `HERDR_*` variables, so the herdr layout hook stays inactive, and without `--yes`, so an unapproved hook
   fails visibly instead of being approved silently.
-- The worktree then opens with a `claude` tab (optional prompt) and a `wt setup` tab, like the herdr layout it
+- The worktree then opens with an `opencode` tab (optional prompt: `opencode --prompt <text>`, v37) and a `wt setup` tab, like the herdr layout it
   replaces. It is looked up by branch in git's worktree list afterwards (path symlinks differ).
 
 ## Worktree for an existing PR (v7)
@@ -23,9 +24,12 @@ The app types into a terminal only on an explicit click: the command the user pi
   no base. It runs `wt switch pr:N --no-cd` (no `--create`: the branch exists). Worktrunk resolves the PR through `gh`
   and fetches the branch, or `refs/pull/N/head` for a fork.
   This fetch is part of the action the user clicked, not of a collector.
-- Same hooks, environment, claude / setup tabs and lookup as a new worktree. The lookup uses the branch `wt` reports:
+- Same hooks, environment, opencode / setup tabs and lookup as a new worktree. The lookup uses the branch `wt` reports:
   for a fork PR whose branch name is taken locally, Worktrunk prefixes it (`owner/branch`), and that worktree then
   doesn't match the PR by `headRefName`, so the PR keeps showing as "without a worktree".
+- **A stacked PR checked out nowhere** (v47): its own entry in your work gets the same menu (its right-click is the
+  PR's, not the worktree's it opens in, whose "Delete" would delete the other branch's worktree): "Create worktree…"
+  checks its branch out apart, so OpenCode can work on it next to the others.
 
 ## Deleting a worktree (v4)
 
@@ -38,15 +42,17 @@ Right-click a row → Delete worktree…
   dialog shows the error and delete stays disabled. Before v6 the failure was swallowed and the dialog said "No
   uncommitted changes".
 - **On confirm**: the app rescans, closes the worktree's terminals, then SIGTERMs and SIGKILLs those processes (never
-  the app or ptyd), including Claude sessions running in herdr/iTerm, so no stray instances are left. Only then does
+  the app or ptyd), including OpenCode TUIs running in herdr/iTerm, so no stray instances are left. Only then does
   it run `wt remove <path> -D -f --foreground`. If a process survives, nothing is removed.
 - **Recheck after the kill** (v6): once nothing runs in the worktree anymore, and before `wt remove`, its git state is
-  read again and compared with the plan the user confirmed. If HEAD moved or an uncommitted file is new or changed (a busy Claude wrote it
+  read again and compared with the plan the user confirmed. If HEAD moved or an uncommitted file is new or changed (a busy OpenCode wrote it
   after the dialog opened), nothing is removed and the user is asked to reopen the dialog. Files that disappeared and
   ignored files are not compared.
 - **Flags**: `-D` deletes the branch even if unmerged; `-f` is also needed to remove the files when there are
-  uncommitted changes (in Worktrunk `-D` alone doesn't).
-- **No `--reap`**: Worktrunk's flag spares processes attached to a terminal, which is exactly the Claude sessions.
+  uncommitted changes (in Worktrunk `-D` alone doesn't). Only the branch checked out goes: on a stack (v47) the
+  dialog names its other branches, which stay.
+- **No `--reap`**: Worktrunk's flag spares processes attached to a terminal, which is exactly the OpenCode TUIs. (Their
+  sessions live in opencode's service and survive: killing a TUI only closes a client.)
 - **Limits**: the main checkout can't be deleted. Tested only in a scratch repo.
 
 ## Address all issues (v8)
@@ -54,58 +60,83 @@ Right-click a row → Delete worktree…
 - PR tab summary card, shown when the open PR has unresolved threads, conflicts or failing checks. The prompt
   (`shared/fixPrompt.ts`) is only the steps that apply, in this order: "Address the comments on the PR", "resolve
   the merge conflicts", "investigate failing CI checks" (e.g. "Resolve the merge conflicts and investigate failing CI
-  checks"). Claude finds the threads, files and logs itself. Superseded (v9): v8's prompt also listed the PR URL,
+  checks"). OpenCode finds the threads, files and logs itself. Superseded (v9): v8's prompt also listed the PR URL,
   the conflicting files and every failing check with its link, then "commit and push": too long to read at a glance.
-- **Where it goes**: the live Mission Control terminal hosting a Claude session in the worktree (most recently
+- **Where it goes**: the live Mission Control terminal hosting an OpenCode TUI in the worktree (most recently
   updated first). The prompt is sent as a bracketed paste, so no character is read as a shortcut, then Enter in a
-  separate write 300 ms later (in the same write Claude Code takes it as part of the paste). If Claude is busy,
-  Claude Code shows it as "Queued" and runs it when the turn ends (checked against Claude Code 2.1). Without such a
-  terminal, a new `claude "<prompt>"` tab opens. When Claude only runs outside the app (herdr, iTerm), the button is
-  disabled: the app can't type there, and a second session would share the worktree.
+  separate write 300 ms later (in the same write a TUI can take it as part of the paste). If OpenCode is busy, its
+  TUI queues the message for when the turn ends. Without such a terminal, a new `opencode --prompt "<prompt>"` tab
+  opens (v37: a bare argument to `opencode` is a directory, not a prompt). When OpenCode only runs outside the app
+  (herdr, iTerm), the button is disabled: the app can't type there.
 - **No confirmation** (v9): one click sends it. Superseded (v9): v8 confirmed first, showing the prompt and warning
-  about permission questions; it slowed down a quick action. The risk remains: session files can't tell "waiting on
+  about permission questions; it slowed down a quick action. The risk remains: the session list can't tell "waiting on
   a permission question" from busy, and there the Enter would pick the highlighted option.
 - Never clicked from a test: the smoke test only checks the button exists (it would send a real prompt in a real
   worktree).
+- **On a stacked PR** (v47, `stackFixPrompt`, shared/stack.ts): the same sentence, then which PR and branch it is
+  about; when another branch is checked out in the worktree, "stop and ask me if there are uncommitted changes, else
+  git switch <branch> first" (a PR checked out in another worktree: work there with `git -C`); then, when PRs are
+  stacked on it, rebase them with `git rebase --update-refs` from the top one and push every branch that moved with
+  `--force-with-lease`. A fix low in a stack otherwise leaves the PRs above on its old commits.
 
-## Claude review of a PR (v10)
+## Restack (v47)
 
-Reviews tab → "Claude review" (was "Review" until v11) on a card, or in the review view's header or Claude tab: a
-`claude` session with a local review prompt (`shared/review.ts`). No confirmation: it only starts a session, and posts
+- The PR tab's stack list, on a PR whose base PR was squash-merged while its branch still holds that PR's commits
+  ([data-sources.md](data-sources.md), "Stacks"): **Restack**, an `<OpenCodeButton>` sending `restackPrompt` the way
+  "Address all issues" does (typed into the worktree's OpenCode, no confirmation, only on the click): fetch the default
+  branch, `git rebase --onto origin/<default> <merged PR's last head> <top branch> --update-refs` (it moves the branches
+  below the top one too), resolve conflicts, check every branch moved, push them with `--force-with-lease`; stop and ask
+  on uncommitted changes. A branch checked out in another worktree is named with its path (`git -C` there): git won't
+  switch to it, nor move it with `--update-refs`, from here.
+- The app never rebases or pushes itself: actions stay a click away from OpenCode, which can resolve conflicts and
+  ask. Never clicked from a test.
+
+## OpenCode review of a PR (v10)
+
+Reviews tab → "OpenCode review" ("Claude review" v11–v36, "Review" before) on a card, or in the review view's header
+or OpenCode tab: an `opencode --prompt <review prompt>` TUI with a local review prompt (`shared/review.ts`). No confirmation: it only starts a session, and posts
 nothing.
 
 - **Where** (v12): an empty directory of its own, `~/.mission-control/reviews/pr-N` (`reviewDirOf`, created on the
-  click by `pr:reviewDir`; `MC_HOME` moves it). Its terminal shows in the review view's **Claude** tab; no panel
+  click by `pr:reviewDir`; `MC_HOME` moves it). Its terminal shows in the review view's **OpenCode** tab; no panel
   opens, and it is left out of the dashboard's "other terminals / sessions".
   Superseded (v12): v10 ran it in the main checkout, "so Claude has the whole codebase around the change". But the main
   checkout is where the user works, on a feature branch: the review opened that checkout's panel among the user's own
   sessions (read as "it opened another worktree's Claude"), and Claude's files on disk were that branch, not the PR's.
   A worktree per review (or one shared, switched per PR) was rejected as too heavy for a review: the code is all in
   git's objects anyway.
-- **Reads without checking out**: the prompt has Claude run, against the main checkout's repo (`git -C <repo>`),
+- **Reads without checking out**: the prompt has OpenCode run, against the main checkout's repo (`git -C <repo>`),
   `fetch --no-tags --no-write-fetch-head origin <base> refs/pull/N/head` (moves `origin/<base>` only, writes no other
   ref), then `diff origin/<base>...<head oid>`, `show <head oid>:<path>`, `grep -n <pattern> <head oid>` and
-  `ls-tree`, all at the PR's commit; the repo's conventions from `show <head oid>:CLAUDE.md` (the project's
-  CLAUDE.md and settings don't load in the empty directory; the user's own do), and `gh pr view N --repo <owner/name>`
+  `ls-tree`, all at the PR's commit; the repo's conventions from `show <head oid>:AGENTS.md` (v37; `CLAUDE.md`
+  before: the project's instructions and config don't load in the empty directory; the user's own do), and `gh pr view N --repo <owner/name>`
   (gh can't infer the repo there). The head oid is the one the card (or the view) listed, so the review covers what
   was shown.
-- **Posts nothing, changes nothing**, enforced twice: the prompt says so, and the session is started with
-  `--disallowed-tools` for `gh pr comment/review/edit/merge/close/ready/reopen/checkout`, `gh issue`, `gh api` (it can
-  send any mutation; reading goes through `gh pr view/diff`), the GitHub MCP, the git commands that change a checkout
-  (checkout, switch, restore, reset, stash, commit, merge, rebase, pull, push, apply, clean, worktree), Edit, Write and
-  NotebookEdit. Deny rules apply in every permission mode, so the user's allow rules or auto mode can't override
-  them (checked with `claude -p`: a denied `git stash` is refused next to an allowed `git *`). The prompt goes before
-  `--disallowed-tools`, which takes every argument after it.
-  - v12: each git command is also denied in its `git -C * <cmd> *` form, and `Read(//<repo>/**)` denies reading the
-    main checkout's files (Grep and Glob follow Read rules), which are another branch than the PR's
-    (`reviewDeniedTools(repoPath)`). Checked with `claude -p` from an empty directory, with `Bash(git *)` and
-    `Read` allowed: `git -C <repo> log` ran, `git -C <repo> stash list` was denied, Read of a repo file was refused.
-- **One review per PR**: the session is named `review-pr-N` (`--name`); while a terminal started that way is open,
-  the button reads "Open Claude review" and shows it instead of starting another. Once it has ended, the Claude tab
-  still shows its last screen, with "start a new review".
-- Browser mode has no terminals: the card offers "copy review command" (`mkdir -p <dir> && cd <dir> && claude …`).
-- **Findings for the user to post** (v11): the prompt's last step has Claude end its reply with a `mc-findings` JSON
-  block (summary + line comments). The review view reads it from the transcript and, on the user's click, turns it into
+- **Posts nothing, changes nothing**, enforced twice (v37): the prompt says so, and the review directory holds an
+  `opencode.json` (`reviewConfig(repoPath)`, written by `pr:reviewDir` on each start, the repo named canonically)
+  that denies: `gh pr comment/review/edit/merge/close/ready/reopen/checkout`, `gh issue`, `gh api` (it can send any
+  mutation; reading goes through `gh pr view/diff`), the git commands that change a checkout (checkout, switch,
+  restore, reset, stash, commit, merge, rebase, pull, push, apply, clean, worktree), each also as `git -C * <cmd> *`,
+  every edit (`edit: *`: opencode then offers no write tool at all) and reading the main checkout's files
+  (`read: <repo>/*`), which are another branch than the PR's. The same rules go in twice: as `permissions` and as
+  `policies` (`tool.use`, `<action>:<resource>`), the hard layer that also beats the user's agent rules and "Allow
+  always" approvals; plus `mcp.use` of a GitHub MCP server. A file, not an env var or a flag: opencode reads a
+  directory's `opencode.json` whatever starts the session there, while `OPENCODE_CONFIG` doesn't reach its
+  background service (checked: `opencode debug config` lists the directory's file, not the env var's). Checked with
+  `opencode run --auto` (approve everything not denied) in an isolated data dir, from a review directory against a
+  scratch repo: `git -C <repo> log` ran; `stash list`, `checkout -b`, `gh api /user` and a read of a repo file
+  were refused ("Permission denied"); no write tool was offered.
+  - Not covered: `OPENCODE_DISABLE_PROJECT_CONFIG` in the user's environment would make opencode skip that file.
+  - Superseded (v37): v10–v36 started `claude` with `--disallowed-tools` (the same list as Claude Code rules,
+    `Bash(git -C * stash *)`, `Read(//<repo>/**)`, Edit, Write, `mcp__github`) and `--name review-pr-N`.
+- **One review per PR**: while a terminal started by `reviewCommand` for the PR is open (`isReviewOf`: `opencode
+  --prompt 'Review pull request #N …'`; the TUI has no session name flag), the button reads "Open OpenCode review"
+  and shows it instead of starting another. Once it has ended, the OpenCode tab still shows its last screen, with
+  "start a new review".
+- Browser mode has no terminals: the card offers "copy review command" (`reviewShellCommand`: `mkdir -p <dir> && cd
+  <dir> && printf … > opencode.json && opencode --prompt …`, so a review started by hand is sandboxed too).
+- **Findings for the user to post** (v11): the prompt's last step has OpenCode end its reply with a `mc-findings` JSON
+  block (summary + line comments). The review view reads it from the session's messages and, on the user's click, turns it into
   a local draft ([data-sources.md](data-sources.md), [ui.md](ui.md)). The session itself still can't post: the user
   edits the draft and submits it.
 
@@ -175,3 +206,62 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
 - The backend re-reads the PR and sends `markPullRequestReadyForReview` only if it is still an open draft
   (`markPrReady`, `server/actions/pr.ts`). No way back to draft from here: that stays rare enough for github.com.
 - Tests mock GitHub (`test/pr-detail.test.ts`); the smoke test never clicks it.
+
+## Re-request a review (v44)
+
+- Replaces "Copy nudge" (v21), which only copied a Slack message: asking again on GitHub is what github.com's ↻ does,
+  and it notifies the reviewer without leaving the app. Each reviewer line of the PR tab's reviewers offers
+  "Re-request" when that person reviewed without approving (commented, requested changes, or their review was
+  dismissed) and isn't asked already (`canRerequest`, `shared/rerequest.ts`). A pending request already waits on them,
+  approvers are done, and teams and bots are never asked again, as on github.com.
+- One click sends it, no confirmation, like github.com. The backend re-reads the PR and refuses unless it is open and
+  `canRerequest` still holds for that login (`rerequestReview`, `server/actions/pr.ts`), so a stale tab can't re-ask
+  someone who approved since. It sends `requestReviewsByLogin` with `union: true` written in the query: without it
+  GitHub would replace every other requested reviewer.
+- Tests mock GitHub (`test/pr-detail.test.ts`, `test/rerequest.test.ts`); the smoke test never clicks it (it would
+  notify a real reviewer), it only checks the button sits on the right lines.
+
+## Wake a review app (v46)
+
+- A review app sleeps after an hour without traffic (KEDA scales every pod to 0) and wakes on the next request, behind
+  a "Waking up your review app..." page, in about 2 minutes (jeancaisse's CI/CD article, section 4.6). There is no
+  command for it: a request is the supported way. Scaling the pods with `kubectl scale` would be undone by KEDA.
+- **Where**: "Wake up" in the PR tab's header, next to the review app's state; "Wake N apps" at the end of the
+  sidebar's "Waiting for QA" header (dev status grouping), for every worktree there whose review app sleeps, didn't
+  wake up or can't be read. One click, no confirmation: a request is what opening the app does.
+- **How** (`ReviewAppWaker`, server/actions/reviewApp.ts, held by the sources): one GET to the URL the PR body links
+  to (looked up by PR number in the PR list, never taken from the UI; https only), then one every 10 s
+  (`config.reviewAppWake`) until the answer isn't the waiting page: a 503 with `review_app_waking_up` (or the HTML
+  page), or any 5xx, means still waking; a 2xx or 3xx (the app sends a browser to `/auth/login`), 401 or 403 means
+  awake; a 404 means nothing is routed there (uninstalled: comment `/deploy`). It asks as a browser does
+  (`Accept: text/html`) and doesn't follow redirects: to other clients the app answers its root with a 404 (a 2.5 MB
+  Rails error page), which would read as uninstalled. Failed after 6 min, with the last error. A wake already running
+  for the PR isn't started again; the wake stays in memory an hour after it ended, then the pods tell alone.
+- When the last running wake ends, the pods are read again, so both agree. Its end notifies (Notifications ▸ Review
+  app woke up, [ui.md](ui.md)).
+- Redis is not kept while the app sleeps (cache, queued Sidekiq jobs): the tooltip of an asleep app says so.
+- Tests mock `fetch` (`test/review-apps.test.ts`); the smoke test never clicks it.
+
+## Keep a review app awake (v48)
+
+- **Why**: testing a draft takes longer than an hour now and then, with breaks; each sleep costs 2 minutes and Redis
+  (cache, queued Sidekiq jobs). **Where**: the PR tab's "Keep awake" switch, off by default ([ui.md](ui.md)).
+- **How** (`KeepAwake`, server/actions/keepAwake.ts, ticked every minute by the sources, the Electron app only):
+  switched on, the app requests the review app at once, then every 20 min (`config.reviewAppKeepAwake`): KEDA puts
+  it to sleep an hour after the last request, so one missed request (offline, a gateway error) is no harm. Each is
+  the wake's request (`ReviewAppWaker.ping`): answered by the app, it is recorded nowhere (no wake shown, no
+  notification); answered by the waiting page (it slept: the Mac was asleep), it goes on as a wake, shown and notified
+  like a clicked one. The pods (read every minute) saying it fell asleep since the last request wake it at once,
+  except after a failed wake (then every 20 min, not a failing wake and a notification a minute). Nothing while a wake
+  runs, nor while it is uninstalled. Only the URL its PR body links to, looked up by PR number, as for a wake.
+- **Off by itself** (`reconcileKept`, each tick once the PR list was read): when the PR leaves draft (it was a draft
+  when last seen and no longer is: ready for review, on github.com too), closes, merges or is no longer listed. A PR
+  kept while not a draft stays kept until then; one turned back into a draft goes off when it leaves draft again. The
+  app's own "Ready for review" turns it off at once.
+- **Stored** in `~/.mission-control/keep-awake.json` (PR number → when switched on, whether it was a draft): a
+  restart keeps the switches, and a PR marked ready while the app was closed still turns its switch off at the next
+  start. When each was last requested is in memory only: a restart requests them all at once.
+- Considered: requesting it when the pods say it sleeps soon (`sleepsAt`): it needs kubectl to work, whose AWS
+  session expires; a fixed interval doesn't. Scaling its pods: KEDA undoes it.
+- Tests: `test/keep-awake.test.ts` (rules, the file), `test/review-apps.test.ts` (the ping, `fetch` mocked); the
+  smoke test never switches it on.

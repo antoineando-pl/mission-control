@@ -1,6 +1,6 @@
 // Runs sandboxed: the only bridge between the UI and Node. Keep it to thin IPC forwarding.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { MissionControlBridge, PtyEvent } from '../shared/bridge.ts'
+import type { MissionControlBridge, PtyEvent, WorktreeTarget } from '../shared/bridge.ts'
 
 const bridge: MissionControlBridge = {
   snapshot: () => ipcRenderer.invoke('mc:snapshot'),
@@ -12,12 +12,19 @@ const bridge: MissionControlBridge = {
       return () => ipcRenderer.off('app:close', handler)
     },
     closeWindow: () => ipcRenderer.send('app:closeWindow'),
+    setShown: (path) => ipcRenderer.send('app:shown', path),
+    onOpen: (listener) => {
+      const handler = (_: IpcRendererEvent, target: WorktreeTarget) => listener(target)
+      ipcRenderer.on('app:open', handler)
+      return () => ipcRenderer.off('app:open', handler)
+    },
   },
   pr: {
     detail: (n) => ipcRenderer.invoke('pr:detail', n),
     enqueue: (n, head) => ipcRenderer.invoke('pr:enqueue', n, head),
     dequeue: (n) => ipcRenderer.invoke('pr:dequeue', n),
     markReady: (n) => ipcRenderer.invoke('pr:markReady', n),
+    rerequestReview: (n, login) => ipcRenderer.invoke('pr:rerequestReview', n, login),
     conflicts: (n, base, head) => ipcRenderer.invoke('pr:conflicts', n, base, head),
     contextMenu: (n) => ipcRenderer.invoke('pr:contextMenu', n),
     reviewContextMenu: (n) => ipcRenderer.invoke('pr:reviewContextMenu', n),
@@ -28,6 +35,8 @@ const bridge: MissionControlBridge = {
     comment: (prId, body) => ipcRenderer.invoke('pr:comment', prId, body),
     uploadImage: (n, image) => ipcRenderer.invoke('pr:uploadImage', n, image),
     findings: (n) => ipcRenderer.invoke('pr:findings', n),
+    wakeReviewApps: (numbers) => ipcRenderer.invoke('pr:wakeReviewApps', numbers),
+    keepReviewAppAwake: (number, on) => ipcRenderer.invoke('pr:keepReviewAppAwake', number, on),
     reviewDir: (n) => ipcRenderer.invoke('pr:reviewDir', n),
   },
   worktree: {

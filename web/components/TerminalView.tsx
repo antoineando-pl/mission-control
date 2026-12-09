@@ -5,7 +5,7 @@ import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { useEffect, useRef } from 'react'
 
-// One Dark's ANSI colours (Claude Code's dark theme expects a dark terminal). Background and text come from the
+// One Dark's ANSI colours (OpenCode's dark theme expects a dark terminal). Background and text come from the
 // --term-bg / --term-text tokens (base.css), so the terminal and the frame around it can't drift apart.
 const ansi = {
   selectionBackground: '#3e4451',
@@ -61,7 +61,7 @@ export function TerminalView({ terminalId }: { terminalId: string }) {
     term.loadAddon(fit)
     term.loadAddon(new WebLinksAddon((_, uri) => window.open(uri)))
     term.open(el)
-    // WebGL renderer: draws block mosaics (sextants, e.g. Claude Code mods' pixel art), box drawing and
+    // WebGL renderer: draws block mosaics (sextants, e.g. OpenCode mods' pixel art), box drawing and
     // powerline glyphs itself instead of relying on the font, like iTerm2. The DOM renderer can't, and
     // takes over again if the GPU context is lost.
     try {
@@ -90,9 +90,9 @@ export function TerminalView({ terminalId }: { terminalId: string }) {
     })
     void mc.pty.attach(terminalId)
     const input = term.onData((data) => mc.pty.input(terminalId, data))
-    // Shift/Ctrl/Cmd+Enter: a line break, not a submit. xterm.js sends a bare \r for all of them, so Claude
-    // Code can't tell them from Enter; send ESC CR instead (what Option+Enter sends with macOptionIsMeta, and
-    // what Claude Code's /terminal-setup binds Shift+Enter to). A shell's line editor reads it as Meta+Return.
+    // Shift/Ctrl/Cmd+Enter: a line break, not a submit. xterm.js sends a bare \r for all of them, so the OpenCode
+    // TUI can't tell them from Enter; send ESC CR instead (Alt+Enter, what Option+Enter sends with macOptionIsMeta,
+    // which opencode reads as a new line). A shell's line editor reads it as Meta+Return.
     term.attachCustomKeyEventHandler((ev) => {
       if (ev.key !== 'Enter' || ev.altKey || !(ev.shiftKey || ev.ctrlKey || ev.metaKey)) return true
       if (ev.type === 'keydown') {

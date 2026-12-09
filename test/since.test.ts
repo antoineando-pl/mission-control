@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptySeen, markRowsSeen, recordFirstSight } from '../shared/attention.ts'
-import { claudeTabState, newFilesSince, sinceStrip } from '../web/lib/since.ts'
+import { opencodeTabState, newFilesSince, sinceStrip } from '../web/lib/since.ts'
 import { artifacts, pr, row, session } from './fixtures.ts'
 
 const NOW = Date.parse('2026-11-26T12:00:00Z')
@@ -21,12 +21,12 @@ describe('the "Since 9:12" strip, against the baseline captured when the worktre
     const strip = sinceStrip(after, baseline, NOW)!
     expect(strip.at).toBe(OPENED - 30_000)
     expect(strip.parts.map((p) => p.text)).toEqual([
-      'Claude finished 12m ago',
+      'OpenCode finished 12m ago',
       'new thread',
       'new commit a3f91c2, CI running',
       '3 files saved in QA 2nd round',
     ])
-    expect(strip.parts.map((p) => p.target)).toEqual([{ view: 'claude' }, { view: 'pr' }, { view: 'pr' }, { view: 'files', group: 'QA 2nd round' }])
+    expect(strip.parts.map((p) => p.target)).toEqual([{ view: 'opencode' }, { view: 'pr' }, { view: 'pr' }, { view: 'files', group: 'QA 2nd round' }])
   })
 
   it('keeps comparing with the baseline while the worktree stays open, though it is marked seen meanwhile', () => {
@@ -55,11 +55,11 @@ describe('the "Since 9:12" strip, against the baseline captured when the worktre
     expect(newFilesSince(after, emptySeen)).toBeNull()
   })
 
-  it('says Claude\'s state on its tab: working, or waiting for you once it finished since the baseline', () => {
-    expect(claudeTabState(before, baseline)).toBe('Working')
-    expect(claudeTabState(after, baseline)).toBe('Waiting for you')
+  it('says OpenCode\'s state on its tab: working, or waiting for you once it finished since the baseline', () => {
+    expect(opencodeTabState(before, baseline)).toBe('Working')
+    expect(opencodeTabState(after, baseline)).toBe('Waiting for you')
     // Idle since before the last look: nothing to say
-    expect(claudeTabState(after, markRowsSeen(baseline, [after], NOW))).toBeNull()
-    expect(claudeTabState(row(), null)).toBeNull()
+    expect(opencodeTabState(after, markRowsSeen(baseline, [after], NOW))).toBeNull()
+    expect(opencodeTabState(row(), null)).toBeNull()
   })
 })

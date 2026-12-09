@@ -14,27 +14,27 @@ declare module 'yet-another-react-lightbox' {
 
 /**
  * The Files tab's lightbox: one artifact at a time over the app, in the existing FileViewer, with ←/→ through
- * every file in grid order and Esc (or a click beside it) to close. "Send to Claude" types its path into the
- * prompt of the worktree's Claude, without sending it.
+ * every file in grid order and Esc (or a click beside it) to close. "Send to OpenCode" types its path into the
+ * prompt of the worktree's OpenCode, without sending it.
  */
 export function ArtifactLightbox({
   root,
   files,
   index,
-  canSendToClaude,
+  canSendToOpenCode,
   onIndex,
   onClose,
-  onSendToClaude,
+  onSendToOpenCode,
   onQuickLook,
   onOpenInEditor,
 }: {
   root: string
   files: ArtifactFile[]
   index: number
-  canSendToClaude: boolean
+  canSendToOpenCode: boolean
   onIndex: (index: number) => void
   onClose: () => void
-  onSendToClaude: (file: ArtifactFile) => void
+  onSendToOpenCode: (file: ArtifactFile) => void
   onQuickLook: (file: ArtifactFile) => void
   onOpenInEditor: (file: ArtifactFile) => void
 }) {
@@ -71,15 +71,15 @@ export function ArtifactLightbox({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onSendToClaude(file)}
-                      disabled={!canSendToClaude}
+                      onClick={() => onSendToOpenCode(file)}
+                      disabled={!canSendToOpenCode}
                       title={
-                        canSendToClaude
-                          ? "Types this file's path into Claude's prompt, for you to finish the message"
-                          : 'No Claude runs in this worktree’s terminals'
+                        canSendToOpenCode
+                          ? "Types this file's path into OpenCode's prompt, for you to finish the message"
+                          : 'No OpenCode runs in this worktree’s terminals'
                       }
                     >
-                      Send to Claude
+                      Send to OpenCode
                     </button>
                     <button type="button" onClick={() => onQuickLook(file)} title="Opens it in macOS Quick Look (PDF, video…)">
                       Quick Look

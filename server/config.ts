@@ -27,19 +27,45 @@ export const config = {
    * Kubernetes Review App"…) tell whether the review app runs the commit shown. null: links only, no status
    */
   reviewAppCheck: 'deploy_review_app',
-  claudeDir: process.env.CLAUDE_CONFIG_DIR ?? join(home, '.claude'),
   /**
-   * Claude config directory whose transcripts tell Claude reviews' status and findings (`claudeReviews` source,
-   * `pr:findings`). The same as `claudeDir` unless MC_REVIEW_CLAUDE_DIR says otherwise: the smoke test points it at
-   * a temp dir with a synthetic review transcript, so nothing is written to the real ~/.claude
+   * v46: the review apps' Kubernetes cluster, read with your own kubectl (its context, the namespace) to tell whether
+   * each worktree's review app is awake: KEDA's ScaledObjects and the pods, read-only (server/collectors/reviewApps.ts).
+   * kubectl runs in `repoPath` (its .tool-versions picks its version). `MC_REVIEW_APP_KUBE_CONTEXT=` (empty) turns it off
    */
-  reviewClaudeDir: process.env.MC_REVIEW_CLAUDE_DIR ?? process.env.CLAUDE_CONFIG_DIR ?? join(home, '.claude'),
-  /** Claude reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`) */
+  reviewAppKube:
+    process.env.MC_REVIEW_APP_KUBE_CONTEXT === ''
+      ? null
+      : { context: process.env.MC_REVIEW_APP_KUBE_CONTEXT ?? 'ra', namespace: 'review-apps' },
+  /**
+   * v46: waking a review app (server/actions/reviewApp.ts, on a click): one request, then one every `pollMs` until it
+   * answers with something else than its "Waking up your review app..." page (about 2 min), failed after `timeoutMs`;
+   * the wake is shown for `keepMs` after it ended
+   */
+  reviewAppWake: { pollMs: 10_000, timeoutMs: 6 * 60_000, keepMs: 60 * 60_000 },
+  /**
+   * v48: review apps kept awake (server/actions/keepAwake.ts, switched on in the PR tab): every `tickMs`, a request to
+   * those last requested `pingMs` ago (KEDA puts them to sleep after an hour without one), or a wake for those fallen
+   * asleep. Which are kept is stored in `file`
+   */
+  reviewAppKeepAwake: { pingMs: 20 * 60_000, tickMs: 60_000, file: join(mcHome(), 'keep-awake.json') },
+  /**
+   * opencode's state directory: its background service (`opencode serve --service`) writes its URL and password in
+   * `service.json` there. Every session (TUIs', reviews') is read from that service's API, read-only
+   * (server/collectors/opencode.ts)
+   */
+  opencodeStateDir:
+    process.env.MC_OPENCODE_STATE_DIR ?? join(process.env.XDG_STATE_HOME || join(home, '.local/state'), 'opencode'),
+  /**
+   * An opencode server to read instead of the one in `service.json`, and its password if it needs one: the smoke test
+   * points it at a fake server holding a synthetic review, so it never reads the real sessions
+   */
+  opencodeUrl: process.env.MC_OPENCODE_URL || null,
+  opencodePassword: process.env.MC_OPENCODE_PASSWORD || null,
+  /** OpenCode reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`) */
   reviewsDir: join(mcHome(), 'reviews'),
   /**
-   * Where Claude saves files for the user to look at (screenshots, reports, HTML), relative to the worktree, one
-   * subfolder per intent. The Files tab lists it. Gitignored in jeancaisse (`tmp/*`), and not under `.claude/`,
-   * where Claude Code asks permission for every write.
+   * Where OpenCode saves files for the user to look at (screenshots, reports, HTML), relative to the worktree, one
+   * subfolder per intent. The Files tab lists it. Gitignored in jeancaisse (`tmp/*`).
    */
   artifactsDir: process.env.MC_ARTIFACTS_DIR ?? 'tmp/artifacts',
   /**
@@ -47,12 +73,6 @@ export const config = {
    * `<editor> <worktree> -g <file>` opens the worktree's window with the file.
    */
   editor: process.env.MC_EDITOR ?? 'cursor',
-  /**
-   * "Copy nudge" in the PR tab (v21): the message copied to the clipboard for a reviewer, to paste in Slack. Nothing
-   * is sent. {first}: their first name (from their GitHub name, else their login; a team's name), {title}, {url},
-   * {number}: the PR's; {age}: how long they were asked ("6 days")
-   */
-  nudgeTemplate: "Hi {first}, could you take a look at {title} ({url})? It's been waiting for your review for {age}.",
   /** Collector intervals in ms */
   intervals: {
     sessions: 3_000,
@@ -62,16 +82,19 @@ export const config = {
     reviews: 120_000,
     /** Artifacts directory of every worktree, for "N new files" (the Files tab rereads its own every 3 s) */
     artifacts: 15_000,
-    /** Claude reviews' transcripts (local, one folder per PR asking for your review): findings show within seconds */
-    claudeReviews: 5_000,
+    /** OpenCode reviews' sessions (one directory per PR asking for your review): findings show within seconds */
+    opencodeReviews: 5_000,
+    /** The review apps' pods (one kubectl call, ~2 s): a wake you asked for shows at once, through its own requests */
+    reviewApps: 60_000,
+    /** v47: local git about stacked PRs (restack needed, a branch started on a stack): a few ms per check */
+    stacks: 15_000,
   },
   /** Parallel `git status` runs (each takes seconds on a large repo) */
   gitStatusConcurrency: 3,
-  /** Bytes read from the end of each transcript */
-  transcriptTailBytes: 512 * 1024,
   /**
-   * v35: an active Claude session that wrote nothing for this long is stuck (one command or hook that doesn't end).
-   * Working, it writes every few seconds: each tool call, result, hook and reply. `MC_STUCK_AFTER_MS` to see it sooner
+   * v35: an active OpenCode session that wrote nothing for this long is stuck (one command that doesn't end, a
+   * permission it waits for). Working, it writes every few seconds: each tool call, its result, each reply.
+   * `MC_STUCK_AFTER_MS` to see it sooner
    */
   stuckAfterMs: Number(process.env.MC_STUCK_AFTER_MS) || 10 * 60_000,
 }

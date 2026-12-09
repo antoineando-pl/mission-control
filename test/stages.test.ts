@@ -13,6 +13,7 @@ import {
   parseDevCollapsed,
   parseSortMode,
   pinnedStage,
+  rowName,
   shortChange,
   splitMain,
   steadyLine,
@@ -25,9 +26,9 @@ const named = (name: string, over: Partial<WorktreeRow> = {}) => row({ worktree:
 const names = (rows: WorktreeRow[]) => rows.map((r) => r.worktree.name)
 
 describe('stored settings', () => {
-  it('defaults to Dev status, every older stored sort included; Claude status once chosen', () => {
+  it('defaults to Dev status, every older stored sort included; OpenCode status once chosen', () => {
     for (const old of ['attention', 'stage', 'name', undefined]) expect(parseSortMode(old)).toBe('dev')
-    expect(parseSortMode('claude')).toBe('claude')
+    expect(parseSortMode('opencode')).toBe('opencode')
   })
   it('folds Merged / closed by default; any dev status group folds', () => {
     expect(parseDevCollapsed(null)).toEqual({ merged: true })
@@ -84,15 +85,23 @@ describe('groups', () => {
     expect(splitMain([named('a')]).main).toBeNull()
   })
 
-  it('a pinned row stays in the group it was in, whatever its stage is now', () => {
+  it('a pinned row ignores that looking at it marked it seen, not what happens there', () => {
     const finished = named('f', { sessions: [session({ statusUpdatedAt: 200 })] })
     const before = { ...recordFirstSight(emptySeen, [finished], 0), sessions: { s1: 100 } }
     expect(stageOf(finished, before)).toBe('your-turn')
     const after = { ...before, sessions: { s1: 300 } } // opened: seen
-    const now = (r: WorktreeRow) => stageOf(r, after)
-    expect(pinnedStage(finished, now, {})).toBe('waiting')
-    expect(pinnedStage(finished, now, { '/r/f': 'your-turn' })).toBe('your-turn')
-    expect(names(groupByStage([finished], (r) => pinnedStage(r, now, { '/r/f': 'your-turn' }))[0]!.rows)).toEqual(['f'])
+    expect(pinnedStage(finished, after, {})).toBe('waiting')
+    expect(pinnedStage(finished, after, { '/r/f': before })).toBe('your-turn')
+    expect(names(groupByStage([finished], (r) => pinnedStage(r, after, { '/r/f': before }))[0]!.rows)).toEqual(['f'])
+    // Prompted while open: OpenCode working shows at once, and so does it finishing
+    const quiet = named('q', { sessions: [session({ statusUpdatedAt: 50 })] })
+    const opened = { ...recordFirstSight(emptySeen, [quiet], 0), sessions: { s1: 100 } }
+    const pins = { '/r/q': opened }
+    expect(pinnedStage(quiet, opened, pins)).toBe('waiting')
+    const working = named('q', { sessions: [session({ status: 'busy', statusUpdatedAt: 400 })] })
+    expect(pinnedStage(working, { ...opened, sessions: { s1: 400 } }, pins)).toBe('working')
+    const done = named('q', { sessions: [session({ statusUpdatedAt: 500 })] })
+    expect(pinnedStage(done, { ...opened, sessions: { s1: 500 } }, pins)).toBe('your-turn')
   })
 })
 
@@ -111,7 +120,7 @@ describe('state line', () => {
   it('short form: the PR number before a PR change, "+N" for the rest', () => {
     const r = row({ pr: pr({ number: 185931 }) })
     expect(shortChange(changeLine([ci, thread], NOW)!, r)).toEqual({ text: '#185931 · CI failed · 3 checks +1', tone: 'bad', at: NOW - 2 * H })
-    expect(shortChange(changeLine([{ kind: 'session-finished', at: 5 }], NOW)!, r).text).toBe('Claude finished')
+    expect(shortChange(changeLine([{ kind: 'session-finished', at: 5 }], NOW)!, r).text).toBe('OpenCode finished')
   })
 
   it('reads the changes of a real row', () => {
@@ -129,9 +138,14 @@ describe('steady line', () => {
     expect(steadyLine(r, 'stuck')).toEqual({ text: '#7 · Stuck on Bash: npm test', tone: 'warn', at: 3 })
     expect(steadyLine(row({ sessions: [session({ status: 'busy', stuckSince: 3 })] }), 'stuck').text).toBe('Stuck')
   })
-  it('working: what Claude is on, after the PR', () => {
+  it('working: what OpenCode is on, after the PR', () => {
     const r = row({ pr: pr({ number: 7, isDraft: true }), sessions: [session({ status: 'busy', title: 'Reproducing the flaky spec', statusUpdatedAt: 9 })] })
     expect(steadyLine(r, 'working')).toEqual({ text: '#7 draft · Reproducing the flaky spec', tone: 'neutral', at: 9 })
+  })
+  it('working (v45): an idle session whose subagents work, untitled, says so', () => {
+    const one = row({ sessions: [session({ title: null, subagentsRunning: 1 })] })
+    expect(steadyLine(one, 'working').text).toBe('Subagent running')
+    expect(steadyLine(row({ sessions: [session({ title: null, subagentsRunning: 3 })] }), 'working').text).toBe('3 subagents running')
   })
   it('with an open PR: what holds it, else where its approval stands', () => {
     expect(steadyLine(row({ pr: pr({ number: 7, ci: 'FAILURE' }) }), 'changed')).toMatchObject({ text: '#7 · CI failed', tone: 'bad' })
@@ -165,9 +179,29 @@ describe('sessions and names', () => {
     expect(latestSession([a, b])?.sessionId).toBe('b')
     expect(latestSession([])).toBeNull()
   })
-  it('names break after - and _', () => {
+  it('names break after - and _, and (v47, branch names) after /', () => {
     expect(nameBreaks('Synchronizations-History-migration')).toEqual(['Synchronizations-', 'History-', 'migration'])
     expect(nameBreaks('codemap_github_action')).toEqual(['codemap_', 'github_', 'action'])
     expect(nameBreaks('jeancaisse')).toEqual(['jeancaisse'])
+    expect(nameBreaks('me/fro-1')).toEqual(['me/', 'fro-', '1'])
+  })
+  it('v47: a stacked PR checked out nowhere is named by its branch, without its owner', () => {
+    const off = named('top', { pr: pr({ headRefName: 'antoineando/fro-1928-params' }), offBranch: true })
+    expect(rowName(off)).toBe('fro-1928-params')
+    expect(rowName({ ...off, offBranch: false })).toBe('top')
+  })
+  it('v47: keeps a worktree\'s stack entries together, bottom first, and pins them by their own key', () => {
+    const bottom = pr({ number: 1, headRefName: 'me/a' })
+    const top = pr({ number: 2, headRefName: 'me/b', baseRefName: 'me/a' })
+    const entry = (p: typeof top, depth: number) => ({
+      pr: p, depth, worktreePath: depth ? '/r/top' : null, worktreeName: null, hostPath: '/r/top', reviewApp: null, linear: null, restack: null,
+    })
+    const stack = { entries: [entry(bottom, 0), entry(top, 1)], tips: [] }
+    const real = named('top', { pr: top, stack })
+    const off = named('top', { pr: bottom, stack, offBranch: true })
+    const [group] = groupByDevStatus([real, off], () => 'review')
+    expect(group!.rows.map((r) => r.pr!.number)).toEqual([1, 2])
+    const fresh = recordFirstSight(emptySeen, [named('top', { pr: top, stack, sessions: [session({ statusUpdatedAt: 5 })] })], NOW)
+    expect(pinnedStage(off, fresh, { '/r/top': emptySeen })).toBe(stageOf(off, fresh))
   })
 })

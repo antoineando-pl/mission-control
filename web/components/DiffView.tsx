@@ -1,7 +1,9 @@
 import { ArrowLeftIcon } from '@phosphor-icons/react/ArrowLeft'
 import { ArrowRightIcon } from '@phosphor-icons/react/ArrowRight'
+import { CaretDownIcon } from '@phosphor-icons/react/CaretDown'
+import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
 import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
-import { Fragment, useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { DiffFile, DiffLine, DiffSide, PrDetail, PrDiff, PrThread } from '../../shared/types.ts'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { ago } from '../lib/format.ts'
@@ -13,11 +15,29 @@ import { Icon } from './Icon.tsx'
 import { MarkdownTextarea } from './MarkdownTextarea.tsx'
 import { Thread } from './PrComments.tsx'
 
-// The Reviews tab's "Files" view: the PR's changed files, then one file's diff, highlighted, with the review
-// threads and your draft comments under their lines. Click a line number to comment on it (shift-click another
-// line of the same side to comment on the range). Comments stay in the draft until the review is submitted.
+// The Reviews tab's "Files" view: the PR's changed files next to every file's diff, one after the other like on
+// github.com, highlighted, with the review threads and your draft comments under their lines. The list follows the
+// scroll and jumps to a file on click. Click a line number to comment on it (shift-click another line of the same
+// side to comment on the range). Comments stay in the draft until the review is submitted.
 
 const STATUS: Record<DiffFile['status'], string> = { added: 'A', deleted: 'D', modified: 'M', renamed: 'R' }
+
+/** How far outside the visible part of the pane a file's diff is already rendered (and highlighted) */
+const RENDER_AHEAD = '1500px 0px'
+
+/** The nearest ancestor that scrolls (the pane), or null for the window */
+function scrollParent(el: HTMLElement | null): HTMLElement | null {
+  for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p)
+    if (overflowY === 'auto' || overflowY === 'scroll') return p
+  }
+  return null
+}
+
+/** The height a diff not rendered yet stands in for: one row per line, as `.diff-table` draws them */
+function estimatedHeight(file: DiffFile): number {
+  return file.hunks.reduce((h, hunk) => h + 22 + hunk.lines.length * 18, 0)
+}
 
 /** Where a comment goes: GitHub's line numbering, per side */
 interface Anchor {
@@ -144,12 +164,14 @@ function DraftEditor({
 function FileDiff({
   file,
   threads,
+  prAuthor,
   drafts,
   onChanged,
   onDraft,
 }: {
   file: DiffFile
   threads: PrThread[]
+  prAuthor: string
   drafts: DraftItem[]
   onChanged: () => Promise<void>
   onDraft: (update: (d: ReviewDraft) => ReviewDraft) => void
@@ -187,7 +209,7 @@ function FileDiff({
       <tr className="diff-notes">
         <td colSpan={4}>
           {ts.map((t) => (
-            <Thread key={t.id} t={t} onChanged={onChanged} compact />
+            <Thread key={t.id} t={t} onChanged={onChanged} prAuthor={prAuthor} compact />
           ))}
           {ds.map((d) => (
             <DraftEditor
@@ -226,7 +248,7 @@ function FileDiff({
         <div className="diff-elsewhere">
           <div className="faint">Comments on lines not shown here (outdated, or outside this diff)</div>
           {elsewhere.map((t) => (
-            <Thread key={t.id} t={t} onChanged={onChanged} />
+            <Thread key={t.id} t={t} onChanged={onChanged} prAuthor={prAuthor} />
           ))}
           {draftsElsewhere.map((d) => (
             <DraftEditor
@@ -289,6 +311,86 @@ function FileDiff({
   )
 }
 
+/**
+ * One file of the diff: its header (sticky while its diff scrolls by, with a fold), then its diff, rendered once it
+ * comes near the visible part of the pane (a PR can change hundreds of files) and kept from then on.
+ */
+function FileSection({
+  file,
+  threads,
+  prAuthor,
+  drafts,
+  onChanged,
+  onDraft,
+}: {
+  file: DiffFile
+  threads: PrThread[]
+  prAuthor: string
+  drafts: DraftItem[]
+  onChanged: () => Promise<void>
+  onDraft: (update: (d: ReviewDraft) => ReviewDraft) => void
+}) {
+  const ref = useRef<HTMLElement>(null)
+  const headRef = useRef<HTMLElement>(null)
+  const [near, setNear] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || near) return
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setNear(true), {
+      root: scrollParent(el),
+      rootMargin: RENDER_AHEAD,
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [near])
+
+  const toggle = () => {
+    const el = ref.current
+    const head = headRef.current
+    // Folding from its stuck header: back to the file's top first, so the next file doesn't jump past
+    if (!collapsed && el && head && head.getBoundingClientRect().top > el.getBoundingClientRect().top + 1) el.scrollIntoView()
+    setCollapsed(!collapsed)
+  }
+  const open = threads.filter((t) => !t.isResolved).length
+
+  return (
+    <section ref={ref} className={`diff-file ${collapsed ? 'collapsed' : ''}`} data-path={file.path}>
+      <header ref={headRef} className="diff-file-head">
+        <button
+          type="button"
+          className="ghost icon-button diff-file-toggle"
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? `Show ${file.path}` : `Fold ${file.path}`}
+          title={collapsed ? 'Show this file' : 'Fold this file'}
+          onClick={toggle}
+        >
+          <Icon of={collapsed ? CaretRightIcon : CaretDownIcon} size="xs" />
+        </button>
+        <span className="path">
+          {file.status === 'renamed' && file.oldPath !== file.path ? `${file.oldPath} → ` : ''}
+          {file.path}
+        </span>
+        <span className="badge faint">{file.status}</span>
+        <span className="good-text">+{file.additions}</span> <span className="bad">−{file.deletions}</span>
+        {open > 0 && (
+          <span className="warn-text with-icon" title={`${open} unresolved thread(s)`}>
+            <Icon of={ChatCircleIcon} label="Unresolved threads:" />
+            {open}
+          </span>
+        )}
+        {drafts.length > 0 && <span className="badge warn">{drafts.length} draft</span>}
+      </header>
+      {!collapsed &&
+        (near ? (
+          <FileDiff file={file} threads={threads} prAuthor={prAuthor} drafts={drafts} onChanged={onChanged} onDraft={onDraft} />
+        ) : (
+          <div className="file-diff-pending" style={{ height: estimatedHeight(file) || undefined }} />
+        ))}
+    </section>
+  )
+}
+
 export function DiffView({
   pr,
   draft,
@@ -301,7 +403,10 @@ export function DiffView({
   draft: ReviewDraft
   onDraft: (update: (d: ReviewDraft) => ReviewDraft) => void
   onChanged: () => Promise<void>
-  /** Selected file path (kept by the parent, so the Submit tab can jump to a comment's file) */
+  /**
+   * The file at the top of the diff (kept by the parent: the Overview and Submit tabs jump to a comment's file, and
+   * coming back to Files lands where you were). Followed as the diff scrolls.
+   */
   file: string | null
   onFile: (path: string) => void
 }) {
@@ -310,6 +415,13 @@ export function DiffView({
   const [since, setSince] = useState(false)
   const [filter, setFilter] = useState('')
   const sinceOid = since && canSince ? last!.commitOid! : null
+  // The file to scroll to once it is shown: the one asked for when the tab opens, then the one clicked
+  const [jumpTo, setJumpTo] = useState(selected)
+  const viewRef = useRef<HTMLDivElement>(null)
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLElement>(null)
+  /** A jump picked the current file: kept until you scroll yourself */
+  const pinned = useRef(false)
 
   // Once per head (and mode) per visit, not on every PR refresh: the fetch of a large repo takes a while. A diff
   // computed earlier in the session shows meanwhile.
@@ -326,16 +438,75 @@ export function DiffView({
 
   const files = diff?.files ?? []
   const visible = useMemo(() => files.filter((f) => f.path.toLowerCase().includes(filter.toLowerCase())), [files, filter])
-  const file = files.find((f) => f.path === selected) ?? files[0] ?? null
-  const index = file ? files.indexOf(file) : -1
+  const current = visible.find((f) => f.path === selected) ?? visible[0] ?? null
+  const index = current ? visible.indexOf(current) : -1
   const threadsOf = (path: string) => pr.threads.filter((t) => t.path === path)
   const draftsOf = (path: string) => draft.comments.filter((c) => c.path === path)
+
+  useEffect(() => {
+    if (!jumpTo || !diff) return
+    if (!diff.files.some((f) => f.path === jumpTo)) return setJumpTo(null) // not in this diff (since your review)
+    const el = [...(viewRef.current?.querySelectorAll<HTMLElement>('.diff-file') ?? [])].find((s) => s.dataset.path === jumpTo)
+    if (!el) return setFilter('') // filtered out: shown at the next render
+    el.scrollIntoView({ block: 'start' })
+    pinned.current = true
+    onFile(jumpTo)
+    setJumpTo(null)
+  }, [jumpTo, diff, visible, onFile])
+
+  // The file under the sticky toolbar is the current one: the list highlights it and keeps it in sight. Not after a
+  // jump until you scroll yourself: the files above it rendering move the scroll, and a short last file can't reach
+  // the top, yet the one picked stays picked
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view) return
+    const parent = scrollParent(view)
+    const scroller: HTMLElement | Window = parent ?? window
+    let frame = 0
+    const update = () => {
+      frame = 0
+      if (pinned.current) return
+      const line = (toolbarRef.current?.getBoundingClientRect().bottom ?? 0) + 1
+      for (const s of view.querySelectorAll<HTMLElement>('.diff-file'))
+        if (s.getBoundingClientRect().bottom > line) {
+          if (s.dataset.path && s.dataset.path !== selected) onFile(s.dataset.path)
+          return
+        }
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    const unpin = () => {
+      pinned.current = false
+    }
+    const byUser = ['wheel', 'touchstart', 'pointerdown'] as const
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    for (const e of byUser) scroller.addEventListener(e, unpin, { passive: true })
+    window.addEventListener('keydown', unpin)
+    return () => {
+      scroller.removeEventListener('scroll', onScroll)
+      for (const e of byUser) scroller.removeEventListener(e, unpin)
+      window.removeEventListener('keydown', unpin)
+      cancelAnimationFrame(frame)
+    }
+  }, [selected, onFile])
+
+  useEffect(() => {
+    const list = listRef.current
+    const item = list?.querySelector<HTMLElement>('li button.on')
+    if (!list || !item) return
+    const top = list.querySelector('.diff-filter')?.getBoundingClientRect().bottom ?? list.getBoundingClientRect().top
+    const bottom = list.getBoundingClientRect().bottom
+    const { top: itemTop, bottom: itemBottom } = item.getBoundingClientRect()
+    if (itemTop < top) list.scrollTop -= top - itemTop
+    else if (itemBottom > bottom) list.scrollTop += itemBottom - bottom
+  }, [current])
 
   if (!window.mc) return <p className="faint">The diff needs the app (it is computed in the local checkout).</p>
 
   return (
-    <div className="diff-view">
-      <div className="diff-toolbar">
+    <div className="diff-view" ref={viewRef}>
+      <div className="diff-toolbar" ref={toolbarRef}>
         {canSince && (
           <div className="toggle" role="group" aria-label="Diff range">
             <button type="button" className={since ? '' : 'on'} onClick={() => setSince(false)}>
@@ -357,16 +528,16 @@ export function DiffView({
           {loading && (diff ? ' · refreshing…' : ' · loading…')}
         </span>
         <div className="spacer" />
-        {file && (
+        {current && (
           <>
-            <button type="button" disabled={index <= 0} onClick={() => onFile(files[index - 1]!.path)}>
+            <button type="button" disabled={index <= 0} onClick={() => setJumpTo(visible[index - 1]!.path)} title="Previous file">
               <Icon of={ArrowLeftIcon} />
               Prev
             </button>
             <span className="faint">
-              {index + 1}/{files.length}
+              {index + 1}/{visible.length}
             </span>
-            <button type="button" disabled={index >= files.length - 1} onClick={() => onFile(files[index + 1]!.path)}>
+            <button type="button" disabled={index >= visible.length - 1} onClick={() => setJumpTo(visible[index + 1]!.path)} title="Next file">
               Next
               <Icon of={ArrowRightIcon} className="after" />
             </button>
@@ -381,9 +552,9 @@ export function DiffView({
       )}
       {!diff && !error && <p className="muted">Fetching {pr.baseRefName} and the PR head, then diffing…</p>}
       {diff && files.length === 0 && <p className="faint">No changes{sinceOid ? ' since your review' : ''}.</p>}
-      {file && (
+      {files.length > 0 && (
         <div className="diff-layout">
-          <aside className="diff-files">
+          <aside className="diff-files" ref={listRef}>
             <input className="diff-filter" placeholder="Filter files" value={filter} onChange={(e) => setFilter(e.target.value)} />
             <ul>
               {visible.map((f) => {
@@ -392,7 +563,7 @@ export function DiffView({
                 const slash = f.path.lastIndexOf('/')
                 return (
                   <li key={f.path}>
-                    <button type="button" className={f === file ? 'on' : ''} onClick={() => onFile(f.path)} title={f.path}>
+                    <button type="button" className={f === current ? 'on' : ''} onClick={() => setJumpTo(f.path)} title={f.path}>
                       <span className={`file-status-${f.status}`}>{STATUS[f.status]}</span>
                       {/* The file name first: long directories are cut, not the name */}
                       <span className="diff-file-name">
@@ -413,24 +584,20 @@ export function DiffView({
               })}
             </ul>
           </aside>
-          <section className="diff-main">
-            <div className="diff-file-head">
-              <span className="path">
-                {file.status === 'renamed' && file.oldPath !== file.path ? `${file.oldPath} → ` : ''}
-                {file.path}
-              </span>
-              <span className="badge faint">{file.status}</span>
-              <span className="good-text">+{file.additions}</span> <span className="bad">−{file.deletions}</span>
-            </div>
-            <FileDiff
-              key={`${file.path}:${diff?.headOid}:${diff?.sinceOid}`}
-              file={file}
-              threads={threadsOf(file.path)}
-              drafts={draftsOf(file.path)}
-              onChanged={onChanged}
-              onDraft={onDraft}
-            />
-          </section>
+          <div className="diff-main">
+            {visible.length === 0 && <p className="faint">No file matches “{filter}”.</p>}
+            {visible.map((f) => (
+              <FileSection
+                key={`${f.path}:${diff?.headOid}:${diff?.sinceOid}`}
+                file={f}
+                threads={threadsOf(f.path)}
+                prAuthor={pr.author}
+                drafts={draftsOf(f.path)}
+                onChanged={onChanged}
+                onDraft={onDraft}
+              />
+            ))}
+          </div>
         </div>
       )}
     </div>

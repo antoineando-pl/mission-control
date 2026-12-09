@@ -38,7 +38,7 @@ export function ArtifactTile({
     return () => {
       cancelled = true
     }
-    // size and mtime: Claude rewrote the file, so its thumbnail changed
+    // size and mtime: OpenCode rewrote the file, so its thumbnail changed
   }, [root, path, size, mtimeMs])
 
   const ext = file.name.match(/\.([^./]+)$/)?.[1]?.toUpperCase() ?? 'FILE'

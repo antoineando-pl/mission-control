@@ -1,15 +1,19 @@
-import type { CiState, FailingCheck, PullRequest } from '../../shared/types.ts'
+import type { CiState, FailingCheck, MergedBase, PullRequest } from '../../shared/types.ts'
 import type { Config } from '../config.ts'
-import { run } from '../lib/exec.ts'
-import { FAILED, isBotAuthor, requestedReviewerNames, type ReviewAuthor } from './github.ts'
+import { mapLimit, run } from '../lib/exec.ts'
+import { FAILED, isBotAuthor, requestedReviewerNames, reviewAppLinks, type ReviewAuthor } from './github.ts'
 
-// One GraphQL call through the `gh` CLI (uses your existing gh auth, nothing else leaves the machine).
+// GraphQL calls through the `gh` CLI (uses your existing gh auth, nothing else leaves the machine).
 // `gh pr list --author @me` returns 502 on jeancaisse, so open PRs come from the search API, and the
 // latest PR of each worktree branch comes from aliased `pullRequests(headRefName:)` lookups.
+// v38: GitHub cuts a request off after ~10 s (HTTP 502/504), and each PR with its checks costs ~0.6 s, so one
+// request for everything (13 open PRs + 19 branches) no longer fit. A light search lists the open PRs first, then
+// their details and the branch lookups go in small requests sent in parallel (`collectPrs`).
 
 const PR_FIELDS = `
-  number title url headRefName headRefOid isDraft state createdAt closedAt updatedAt
+  number title url baseRefName headRefName headRefOid isDraft state createdAt closedAt updatedAt body
   author { login }
+  timelineItems(itemTypes: [BASE_REF_CHANGED_EVENT], last: 1) { nodes { ... on BaseRefChangedEvent { previousRefName } } }
   reviewDecision mergeStateStatus mergeQueueEntry { state }
   reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } ... on Team { name } ... on Bot { login } } } }
   latestOpinionatedReviews(first: 20) { nodes { state submittedAt author { __typename login } } }
@@ -24,21 +28,65 @@ const PR_FIELDS = `
   } } } } } }
 `
 
-export function buildQuery(githubRepo: string, branches: string[]): string {
-  const [owner, name] = githubRepo.split('/')
-  const branchLookups = branches
-    .map(
-      (b, i) =>
-        `b${i}: pullRequests(headRefName: ${JSON.stringify(b)}, first: 1, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ${PR_FIELDS} } }`,
-    )
-    .join('\n')
+/** The viewer and the open PRs of theirs, numbers and branches only: fast (~1 s), the details come next */
+export function buildOpenQuery(githubRepo: string): string {
   return `query {
   viewer { login }
   open: search(query: ${JSON.stringify(`repo:${githubRepo} is:pr is:open author:@me`)}, type: ISSUE, first: 100) {
-    nodes { ... on PullRequest { ${PR_FIELDS} } }
+    nodes { ... on PullRequest { number headRefName } }
   }
-  ${branches.length ? `repo: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { ${branchLookups} }` : ''}
 }`
+}
+
+/** What one detail request fetches: an open PR by number (alias `p<N>`), or a branch's latest PR (alias `b<i>`) */
+export type DetailItem = { kind: 'pr'; number: number } | { kind: 'branch'; index: number; branch: string }
+
+export function buildDetailQuery(githubRepo: string, items: DetailItem[]): string {
+  const [owner, name] = githubRepo.split('/')
+  const fields = items
+    .map((it) =>
+      it.kind === 'pr'
+        ? `p${it.number}: pullRequest(number: ${it.number}) { ${PR_FIELDS} }`
+        : `b${it.index}: pullRequests(headRefName: ${JSON.stringify(it.branch)}, first: 1, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ${PR_FIELDS} } }`,
+    )
+    .join('\n')
+  return `query { repo: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { ${fields} } }`
+}
+
+/** PRs per detail request (~0.6 s each with their checks: a request stays well under GitHub's ~10 s) */
+export const PRS_PER_REQUEST = 4
+/** Detail requests in flight at once */
+const PARALLEL_REQUESTS = 4
+
+/**
+ * What the detail requests fetch: every open PR by number, and the branches that have none of them (a branch with
+ * an open PR of yours gets that PR, rather than fetching it twice), in chunks of `PRS_PER_REQUEST`.
+ */
+export function detailChunks(open: { number: number; headRefName: string }[], branches: string[]): DetailItem[][] {
+  const openBranches = new Set(open.map((o) => o.headRefName))
+  const items: DetailItem[] = [
+    ...open.map((o): DetailItem => ({ kind: 'pr', number: o.number })),
+    ...branches.flatMap((branch, index): DetailItem[] => (openBranches.has(branch) ? [] : [{ kind: 'branch', index, branch }])),
+  ]
+  const chunks: DetailItem[][] = []
+  for (let i = 0; i < items.length; i += PRS_PER_REQUEST) chunks.push(items.slice(i, i + PRS_PER_REQUEST))
+  return chunks
+}
+
+/**
+ * The detail responses joined into the shape `mapResponse` reads (one big query's): `open.nodes` in the search's
+ * order, `repo.b<i>` per branch, a branch with an open PR given that PR. A PR whose request failed is left out.
+ */
+export function joinDetails(viewer: unknown, open: { number: number; headRefName: string }[], branches: string[], repos: any[]): any {
+  const merged: Record<string, any> = Object.assign({}, ...repos.map((r) => r ?? {}))
+  const openNodes = open.map((o) => merged[`p${o.number}`]).filter((n) => n && typeof n === 'object')
+  const byHead = new Map(openNodes.map((n) => [n.headRefName, n]))
+  const repo: Record<string, any> = {}
+  branches.forEach((b, i) => {
+    const mine = byHead.get(b)
+    repo[`b${i}`] = mine ? { nodes: [mine] } : merged[`b${i}`]
+  })
+  return { viewer, open: { nodes: openNodes }, repo }
 }
 
 /**
@@ -55,7 +103,8 @@ export function ciReachedAt(state: string | null, contexts: any[]): string | nul
 }
 
 // GraphQL payloads are loosely typed on purpose: this file (with github.ts) is the only place that knows their shape.
-export function mapPullRequest(n: any, botReviewers: string[]): PullRequest {
+/** `reviewAppBlock`: `config.reviewAppBlock`, null to read no review app URL */
+export function mapPullRequest(n: any, botReviewers: string[], reviewAppBlock: string | null = null): PullRequest {
   const commit = n.commits?.nodes?.[0]?.commit
   const rollup = commit?.statusCheckRollup
   const failingChecks: FailingCheck[] = []
@@ -79,6 +128,8 @@ export function mapPullRequest(n: any, botReviewers: string[]): PullRequest {
     url: n.url,
     author: n.author?.login ?? null,
     headRefName: n.headRefName,
+    baseRefName: n.baseRefName ?? '',
+    previousBaseRefName: n.timelineItems?.nodes?.[0]?.previousRefName ?? null,
     headRefOid: n.headRefOid ?? '',
     headCommittedAt: commit?.committedDate ?? null,
     isDraft: n.isDraft,
@@ -105,6 +156,7 @@ export function mapPullRequest(n: any, botReviewers: string[]): PullRequest {
     unresolvedThreads: unresolved.length,
     unresolvedThreadIds: unresolved.map((t: { id?: string }) => t.id).filter((id: unknown): id is string => typeof id === 'string'),
     updatedAt: n.updatedAt,
+    reviewAppUrl: reviewAppLinks(n.body, reviewAppBlock)[0]?.url ?? null,
   }
 }
 
@@ -114,16 +166,60 @@ export interface PrData {
   open: PullRequest[]
   /** Latest PR (any state) per worktree branch */
   byBranch: Map<string, PullRequest>
+  /**
+   * v47: branch -> the merged PR it was the head of, for the open PRs whose base GitHub moved from that branch to the
+   * default branch (the PR below them in a stack merged). Missing before v47's first run
+   */
+  mergedBases?: Map<string, MergedBase>
 }
 
-export function mapResponse(data: any, branches: string[], botReviewers: string[]): PrData {
+/**
+ * The branches to look a merged PR up for (v47): the previous base of each open PR now based on the default branch,
+ * unless an open PR still has that branch as its head (retargeted by hand, not merged)
+ */
+export function mergedBaseBranches(open: PullRequest[], defaultBranch: string): string[] {
+  const heads = new Set(open.map((p) => p.headRefName))
+  const out = new Set<string>()
+  for (const p of open) {
+    const prev = p.previousBaseRefName
+    if (p.baseRefName === defaultBranch && prev && prev !== defaultBranch && !heads.has(prev)) out.add(prev)
+  }
+  return [...out].sort()
+}
+
+export function buildMergedBasesQuery(githubRepo: string, branches: string[]): string {
+  const [owner, name] = githubRepo.split('/')
+  const fields = branches
+    .map(
+      (b, i) =>
+        `m${i}: pullRequests(headRefName: ${JSON.stringify(b)}, states: MERGED, first: 1, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { number title url headRefName headRefOid } }`,
+    )
+    .join('\n')
+  return `query { repo: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { ${fields} } }`
+}
+
+export function mapMergedBases(repo: any, branches: string[]): Map<string, MergedBase> {
+  const out = new Map<string, MergedBase>()
+  branches.forEach((b, i) => {
+    const n = repo?.[`m${i}`]?.nodes?.[0]
+    if (n && typeof n.number === 'number' && typeof n.headRefOid === 'string')
+      out.set(b, { number: n.number, title: n.title ?? '', url: n.url ?? '', headRefName: n.headRefName ?? b, headRefOid: n.headRefOid })
+  })
+  return out
+}
+
+export function mapResponse(data: any, branches: string[], botReviewers: string[], reviewAppBlock: string | null = null): PrData {
   const open = (data.open?.nodes ?? []).filter((n: unknown) => n && typeof n === 'object' && 'number' in n)
   const byBranch = new Map<string, PullRequest>()
   branches.forEach((b, i) => {
     const node = data.repo?.[`b${i}`]?.nodes?.[0]
-    if (node) byBranch.set(b, mapPullRequest(node, botReviewers))
+    if (node) byBranch.set(b, mapPullRequest(node, botReviewers, reviewAppBlock))
   })
-  return { viewer: data.viewer?.login ?? null, open: open.map((n: unknown) => mapPullRequest(n, botReviewers)), byBranch }
+  return {
+    viewer: data.viewer?.login ?? null,
+    open: open.map((n: unknown) => mapPullRequest(n, botReviewers, reviewAppBlock)),
+    byBranch,
+  }
 }
 
 /** Whether `out` is a GraphQL response carrying data (possibly with errors next to it). */
@@ -167,7 +263,35 @@ export async function ghGraphql(query: string, vars: Record<string, unknown> = {
   return parsed.data
 }
 
-export async function collectPrs(config: Config, branches: string[]): Promise<PrData> {
-  const data = await ghGraphql(buildQuery(config.githubRepo, branches))
-  return mapResponse(data, branches, config.botReviewers)
+export async function collectPrs(config: Config, branches: string[], defaultBranch?: string): Promise<PrData> {
+  const head = (await ghGraphql(buildOpenQuery(config.githubRepo))) as any
+  const open: { number: number; headRefName: string }[] = (head?.open?.nodes ?? []).filter(
+    (n: any) => typeof n?.number === 'number' && typeof n?.headRefName === 'string',
+  )
+  const chunks = detailChunks(open, branches)
+  const results = await mapLimit(chunks, PARALLEL_REQUESTS, (items) =>
+    ghGraphql(buildDetailQuery(config.githubRepo, items)).then(
+      (data: any) => ({ repo: data?.repo ?? null, error: null }),
+      (error: Error) => ({ repo: null, error }),
+    ),
+  )
+  // Partial data is kept (one failing request doesn't fail them all), unless nothing came back
+  const failed = results.filter((r) => r.error)
+  if (chunks.length && failed.length === chunks.length) throw failed[0]!.error
+  const data = mapResponse(
+    joinDetails(head?.viewer, open, branches, results.map((r) => r.repo)),
+    branches,
+    config.botReviewers,
+    config.reviewAppBlock,
+  )
+  // v47: the merged PRs stacked branches may still carry. A failure leaves them out (no "Restack" shown), not the PRs
+  const bases = defaultBranch ? mergedBaseBranches(data.open, defaultBranch) : []
+  if (bases.length) {
+    const repo = await ghGraphql(buildMergedBasesQuery(config.githubRepo, bases)).then(
+      (d: any) => d?.repo ?? null,
+      () => null,
+    )
+    data.mergedBases = mapMergedBases(repo, bases)
+  } else data.mergedBases = new Map()
+  return data
 }

@@ -12,31 +12,33 @@ import { ImageSquareIcon } from '@phosphor-icons/react/ImageSquare'
 import { LinkSimpleIcon } from '@phosphor-icons/react/LinkSimple'
 import { useState } from 'react'
 import { Avatar } from './Avatar.tsx'
-import { ClaudeButton } from './Buttons.tsx'
+import { OpenCodeButton } from './Buttons.tsx'
 import { hasFailedCi, STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import type { PullRequest, ReviewRequest, Session, WorktreeRow } from '../../shared/types.ts'
 import { shortenHome } from '../lib/format.ts'
-import type { ClaudeTarget } from '../lib/selection.ts'
+import type { OpenCodeTarget } from '../lib/selection.ts'
 import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { FilesView } from './FilesView.tsx'
 import { Icon } from './Icon.tsx'
 import { PrView } from './PrView.tsx'
+import { PrStack } from './PrStack.tsx'
+import { restackPrompt, stackFixPrompt } from '../../shared/stack.ts'
 import { ReviewDetail, type ReviewView } from './ReviewDetail.tsx'
 import { SinceStrip } from './SinceStrip.tsx'
 import { StageGlyph } from './StageGlyph.tsx'
 import { TerminalView } from './TerminalView.tsx'
 
-export type PanelView = 'claude' | 'files' | 'pr'
+export type PanelView = 'opencode' | 'files' | 'pr'
 
 const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.command || 'shell'
 
 /**
  * The main pane for one worktree (or another directory with terminals). Header (v20): the eyebrow "Your work ·
  * FRO-1880 · Your turn", the name and branch, GitHub / Linear / copy PR link at the right. Tabs (v23: PR first, the one a worktree opens on): PR (status,
- * threads, checks, merge queue; disabled while the branch has none, absent outside the repo's worktrees), Claude (its
- * terminals) and Files (what Claude saved for the user in the worktree's artifacts directory). A worktree on someone
+ * threads, checks, merge queue; disabled while the branch has none, absent outside the repo's worktrees), OpenCode (its
+ * terminals) and Files (what OpenCode saved for the user in the worktree's artifacts directory). A worktree on someone
  * else's PR (v32, `row.reviewing`) is a review: the eyebrow says "Reviewing · alice's PR" and its PR tab ("Review #N")
  * is the review view (description, diff with line comments, Submit review), not your own PR's.
  */
@@ -46,41 +48,46 @@ export function TerminalPanel({
   terminals,
   pr,
   externalSessions,
-  claude,
+  opencode,
   view,
   selectedId,
   onView,
   onSelect,
   onStart,
-  onSendToClaude,
-  onPrefillClaude,
+  onSendToOpenCode,
+  onPrefillOpenCode,
   onKill,
   row,
   stage,
   since,
   now,
   onDismissSince,
-  nudgeTemplate,
   review,
+  onWakeReviewApps,
+  onKeepReviewAppAwake,
+  defaultBranch,
+  stackUnseen,
+  onPickStackPr,
+  onOpenWorktree,
 }: {
   name: string
   path: string
   terminals: TerminalInfo[]
   /** The worktree's open PR, or its latest merged/closed one */
   pr: PullRequest | null
-  /** Claude sessions in this worktree that run outside its terminals (herdr, iTerm, a terminal opened elsewhere…) */
+  /** OpenCode sessions in this worktree that run outside its terminals (herdr, iTerm, a terminal opened elsewhere…) */
   externalSessions: Session[]
-  /** The terminal running Claude here, where the PR tab sends "address all issues" and Files an artifact's path */
-  claude: ClaudeTarget | null
+  /** The terminal running OpenCode here, where the PR tab sends "address all issues" and Files an artifact's path */
+  opencode: OpenCodeTarget | null
   view: PanelView
   selectedId: string | null
   onView: (view: PanelView) => void
   onSelect: (terminalId: string) => void
   onStart: (command?: string) => void
-  /** Types the prompt into `claude`, or starts a new claude tab with it */
-  onSendToClaude: (prompt: string) => void
-  /** Types `text` into Claude's prompt in `terminalId` without sending it, then shows that terminal */
-  onPrefillClaude: (terminalId: string, text: string) => void
+  /** Types the prompt into `opencode`, or starts a new opencode tab with it */
+  onSendToOpenCode: (prompt: string) => void
+  /** Types `text` into OpenCode's prompt in `terminalId` without sending it, then shows that terminal */
+  onPrefillOpenCode: (terminalId: string, text: string) => void
   onKill: (terminalId: string) => void
   /** The worktree, for the header's eyebrow, branch and links; null for another directory */
   row: WorktreeRow | null
@@ -88,15 +95,25 @@ export function TerminalPanel({
   stage: Stage | null
   /**
    * Against what it looked like when opened (v21, web/lib/since.ts): the strip (null: nothing changed, or dismissed),
-   * the files newer than then, the Claude tab's state
+   * the files newer than then, the OpenCode tab's state
    */
-  since: { strip: Strip | null; newFiles: { count: number; after: number } | null; claudeState: string | null }
+  since: { strip: Strip | null; newFiles: { count: number; after: number } | null; opencodeState: string | null }
   now: number
   onDismissSince: () => void
-  /** "Copy nudge"'s message (PR tab) */
-  nudgeTemplate: string
   /** A review worktree's request in the snapshot (when you were asked); null once it no longer asks you */
   review: ReviewRequest | null
+  /** v46: wakes these PRs' review apps (the PR tab's "Wake up") */
+  onWakeReviewApps: (numbers: number[]) => Promise<void>
+  /** v48: keeps a PR's review app awake, or stops (the PR tab's "Keep awake") */
+  onKeepReviewAppAwake: (number: number, on: boolean) => Promise<void>
+  /** v47: the repo's default branch, which a stack merges into */
+  defaultBranch: string
+  /** v47: a stacked PR changed since you last looked */
+  stackUnseen: (number: number) => boolean
+  /** v47: shows this PR of the worktree's stack in the PR tab */
+  onPickStackPr: (number: number) => void
+  /** v47: opens the worktree that has a stacked PR checked out, on that PR */
+  onOpenWorktree: (path: string, number: number) => void
 }) {
   const [copied, setCopied] = useState(false)
   // The Files tab scrolls to this folder when a strip link opens it (`n` tells two clicks on the same folder apart)
@@ -106,8 +123,8 @@ export function TerminalPanel({
     onView(target.view)
   }
   const newFiles = since.newFiles?.count ?? 0
-  // The PR tab falls back to Claude when the branch has no PR (anymore)
-  const current: PanelView = view === 'pr' && !pr ? 'claude' : view
+  // The PR tab falls back to OpenCode when the branch has no PR (anymore)
+  const current: PanelView = view === 'pr' && !pr ? 'opencode' : view
   const tab = (v: PanelView) => ({ role: 'tab', 'aria-selected': current === v, className: current === v ? 'on' : '', onClick: () => onView(v) }) as const
   const selected = terminals.find((t) => t.id === selectedId) ?? terminals[0] ?? null
   const live = terminals.filter((t) => !t.exited).length
@@ -115,6 +132,23 @@ export function TerminalPanel({
   const linkTitle = pr ? `Copy the link to PR #${pr.number}` : ''
   const reviewing = !!row?.reviewing
   const author = pr?.author ?? review?.author ?? null
+  // v47: the worktree's stack, and the shown PR's place in it
+  const stack = !reviewing ? (row?.stack ?? null) : null
+  const stackEntry = stack && pr ? (stack.entries.find((e) => e.pr.number === pr.number) ?? null) : null
+  const opencodeOutside = !opencode && externalSessions.length > 0
+  const stackList = stack ? (
+    <PrStack
+      stack={stack}
+      here={path}
+      selected={pr?.number ?? null}
+      defaultBranch={defaultBranch}
+      unseen={stackUnseen}
+      onPick={onPickStackPr}
+      onOpenWorktree={onOpenWorktree}
+      onRestack={(e) => onSendToOpenCode(restackPrompt(stack, e, defaultBranch, path))}
+      restackBlocked={opencodeOutside ? 'OpenCode runs in this worktree outside Mission Control (herdr, iTerm): ask it there' : null}
+    />
+  ) : undefined
   return (
     <section className="terminal-panel">
       <header className="panel-header pane-head">
@@ -197,11 +231,11 @@ export function TerminalPanel({
               </button>
             )
           )}
-          <button type="button" {...tab('claude')}>
+          <button type="button" {...tab('opencode')}>
             <Icon of={TerminalWindowIcon} />
-            Claude{live > 1 ? <span className="faint"> {live}</span> : null}
-            {since.claudeState && (
-              <span className={`tab-state ${since.claudeState === 'Waiting for you' ? 'accent-state' : ''}`}>{since.claudeState}</span>
+            OpenCode{live > 1 ? <span className="faint"> {live}</span> : null}
+            {since.opencodeState && (
+              <span className={`tab-state ${since.opencodeState === 'Waiting for you' ? 'accent-state' : ''}`}>{since.opencodeState}</span>
             )}
           </button>
           <button type="button" {...tab('files')}>
@@ -225,22 +259,27 @@ export function TerminalPanel({
           <PrView
             key={pr.number}
             number={pr.number}
-            claude={claude}
-            claudeElsewhere={externalSessions.length > 0}
-            onSendToClaude={onSendToClaude}
-            nudgeTemplate={nudgeTemplate}
+            opencode={opencode}
+            opencodeElsewhere={externalSessions.length > 0}
+            onSendToOpenCode={onSendToOpenCode}
+            reviewApp={row?.pr?.number === pr.number ? row.reviewApp : (stackEntry?.reviewApp ?? null)}
+            now={now}
+            onWakeReviewApp={() => onWakeReviewApps([pr.number])}
+            onKeepReviewAppAwake={(on) => onKeepReviewAppAwake(pr.number, on)}
+            before={stackList}
+            wrapFixPrompt={stack && stackEntry ? (fix) => stackFixPrompt(fix, stack, stackEntry, path) : undefined}
           />
         ) : current === 'files' ? (
           <FilesView
             key={path}
             root={path}
-            claude={claude}
-            onPrefillClaude={onPrefillClaude}
+            opencode={opencode}
+            onPrefillOpenCode={onPrefillOpenCode}
             newAfter={since.newFiles?.after ?? null}
             focus={filesFocus}
           />
         ) : (
-          <ClaudeTab
+          <OpenCodeTab
             name={name}
             terminals={terminals}
             selected={selected}
@@ -255,7 +294,7 @@ export function TerminalPanel({
   )
 }
 
-/** A review worktree's PR tab: the review view without what the panel has already (heading, eyebrow, Claude) */
+/** A review worktree's PR tab: the review view without what the panel has already (heading, eyebrow, OpenCode) */
 function EmbeddedReview({ number, request, now }: { number: number; request: ReviewRequest | null; now: number }) {
   const [view, setView] = useState<ReviewView>('overview')
   return (
@@ -266,18 +305,18 @@ function EmbeddedReview({ number, request, now }: { number: number; request: Rev
         request={request}
         view={view}
         onView={setView}
-        claudeReview={null}
-        claudeStatus={null}
-        claudeStarting={false}
-        onStartClaudeReview={() => {}}
+        opencodeReview={null}
+        opencodeStatus={null}
+        opencodeStarting={false}
+        onStartOpenCodeReview={() => {}}
         embedded
       />
     </div>
   )
 }
 
-/** Claude tab: one tab per terminal, + claude / + shell / kill, then the selected terminal or the empty state. */
-function ClaudeTab({
+/** OpenCode tab: one tab per terminal, + opencode / + shell / kill, then the selected terminal or the empty state. */
+function OpenCodeTab({
   name,
   terminals,
   selected,
@@ -295,7 +334,7 @@ function ClaudeTab({
   onKill: (terminalId: string) => void
 }) {
   return (
-    <div className="claude-body">
+    <div className="opencode-body">
       <section className="term-frame" aria-label="Terminals">
         <div className="term-bar">
           {terminals.map((t) => (
@@ -311,9 +350,9 @@ function ClaudeTab({
             </button>
           ))}
           {terminals.length > 0 && <span className="sep" />}
-          <ClaudeButton onClick={() => onStart('claude')} title="New terminal running claude">
-            New Claude
-          </ClaudeButton>
+          <OpenCodeButton onClick={() => onStart('opencode')} title="New terminal running opencode">
+            New OpenCode
+          </OpenCodeButton>
           <button type="button" onClick={() => onStart()} title="New shell">
             <Icon of={PlusIcon} />
             New shell
@@ -340,20 +379,18 @@ function ClaudeTab({
               <p>No Mission Control terminal in {name} yet.</p>
               {externalSessions.length > 0 && (
                 <p className="muted">
-                  {externalSessions.length === 1 ? 'A Claude session runs' : `${externalSessions.length} Claude sessions run`}{' '}
-                  here from somewhere else (herdr, iTerm, or a terminal opened in another directory), so it can't be shown
-                  here. To move it: quit it there, then
-                  use “Continue last conversation” here to pick up the same conversation.
+                  {externalSessions.length === 1 ? 'An OpenCode session runs' : `${externalSessions.length} OpenCode sessions run`}{' '}
+                  here from somewhere else (herdr, iTerm, a terminal opened in another directory, or opencode's service
+                  with no TUI open), so it can't be shown here. “Continue last conversation” opens the latest one here
+                  too: opencode's service holds the session, both TUIs show the same conversation.
                 </p>
               )}
               <div className="terminal-empty-actions">
-                <ClaudeButton onClick={() => onStart('claude')}>Start Claude</ClaudeButton>
-                {/* --continue resumes the latest conversation here: never while another process still runs it */}
-                {externalSessions.length === 0 && (
-                  <ClaudeButton onClick={() => onStart('claude --continue')} title="Runs claude --continue">
-                    Continue last conversation
-                  </ClaudeButton>
-                )}
+                <OpenCodeButton onClick={() => onStart('opencode')}>Start OpenCode</OpenCodeButton>
+                {/* --continue opens the latest session here; safe while another TUI shows it (the service owns it) */}
+                <OpenCodeButton onClick={() => onStart('opencode --continue')} title="Runs opencode --continue">
+                  Continue last conversation
+                </OpenCodeButton>
                 <button type="button" onClick={() => onStart()}>
                   Shell
                 </button>

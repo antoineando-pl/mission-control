@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { checkStatus, mapPrDetail, requiredApprovals, sortChecks, reviewAppLinks, reviewAppStatus } from '../server/collectors/prDetail.ts'
+import { checkStatus, mapPrDetail, requiredApprovals, sortChecks, reviewAppLinks, reviewAppStatus, timelineSince } from '../server/collectors/prDetail.ts'
 import { queueBlockers } from '../shared/merge.ts'
 import type { CheckStatus, PrCheck, PrDetail } from '../shared/types.ts'
 
@@ -16,15 +16,20 @@ const raw = (over: object = {}) => ({
     { state: 'APPROVED', author: { __typename: 'User', login: 'alice' } },
     { state: 'APPROVED', author: { __typename: 'User', login: 'pl-jeanclaude' } },
   ] },
-  reviews: { nodes: [
-    { state: 'COMMENTED', submittedAt: '2026-11-25T11:00:00Z', url: 'u1', author: { login: 'pl-jeanclaude' }, bodyHTML: '<p>LGTM</p>' },
-    { state: 'APPROVED', submittedAt: '2026-11-25T12:00:00Z', url: 'u2', author: { login: 'alice' }, bodyHTML: '' },
+  reviews: { totalCount: 2, nodes: [
+    { id: 'R1', state: 'COMMENTED', submittedAt: '2026-11-25T11:00:00Z', url: 'u1', author: { login: 'pl-jeanclaude' }, bodyHTML: '<p>LGTM</p>' },
+    { id: 'R2', state: 'APPROVED', submittedAt: '2026-11-25T12:00:00Z', url: 'u2', author: { __typename: 'User', login: 'alice' }, bodyHTML: '',
+      onBehalfOf: { nodes: [{ name: 'Frontend' }] } },
   ] },
   reviewThreads: { nodes: [
     { id: 't1', isResolved: false, isOutdated: false, path: 'a.ts', line: null, originalLine: 4,
-      comments: { nodes: [{ author: { login: 'bob' }, bodyHTML: '<p>nit</p>', createdAt: 'x', url: 'c1', diffHunk: '@@\n+x' }] } },
+      comments: { nodes: [{ author: { login: 'bob' }, bodyHTML: '<p>nit</p>', createdAt: 'x', url: 'c1', diffHunk: '@@\n+x', pullRequestReview: { id: 'R1' } }] } },
   ] },
-  comments: { nodes: [{ author: null, bodyHTML: '<p>bot</p>', createdAt: 'y', url: 'c2' }] },
+  comments: { totalCount: 1, nodes: [{ author: null, bodyHTML: '<p>bot</p>', createdAt: 'y', url: 'c2' }] },
+  timelineCommits: { totalCount: 1, nodes: [{ commit: {
+    oid: 'abc123def', abbreviatedOid: 'abc123d', messageHeadline: 'Add the feature', committedDate: '2026-11-25T10:30:00Z',
+    url: 'https://github.com/o/r/commit/abc123def', author: { name: 'Me', user: { login: 'me' } },
+  } }] },
   commits: { nodes: [{ commit: { statusCheckRollup: { state: 'FAILURE', contexts: { nodes: [
     { __typename: 'CheckRun', name: 'lint', status: 'COMPLETED', conclusion: 'SUCCESS', detailsUrl: 'l', isRequired: false, checkSuite: { workflowRun: { workflow: { name: 'CI' } } } },
     { __typename: 'CheckRun', name: 'tests', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 't', isRequired: true },
@@ -52,24 +57,39 @@ describe('mapPrDetail', () => {
     expect(d.checks[2]!.workflow).toBe('CI')
     expect(d.checks[0]!.required).toBe(true)
   })
-  it('separates bot reviews and keeps only review bodies with text', () => {
+  it('separates bot reviews, and keeps every submitted review with its verdict, team and bot flag', () => {
     expect(d.reviews).toEqual([
       { author: 'alice', state: 'APPROVED', isBot: false },
       { author: 'pl-jeanclaude', state: 'APPROVED', isBot: true },
     ])
-    expect(d.reviewBodies.map((r) => r.author)).toEqual(['pl-jeanclaude'])
+    expect(d.submittedReviews.map((r) => [r.id, r.author, r.state, r.isBot, r.onBehalfOf])).toEqual([
+      ['R1', 'pl-jeanclaude', 'COMMENTED', true, []],
+      ['R2', 'alice', 'APPROVED', false, ['Frontend']],
+    ])
+    expect(d.submittedReviews[1]!.createdAt).toBe('2026-11-25T12:00:00Z')
   })
   it("leaves out the viewer's pending review, which has no date", () => {
-    const pending = { state: 'PENDING', submittedAt: null, createdAt: '2026-11-25T13:00:00Z', url: 'u3', author: { login: 'me' }, bodyHTML: '<p>draft</p>' }
+    const pending = { id: 'R3', state: 'PENDING', submittedAt: null, createdAt: '2026-11-25T13:00:00Z', url: 'u3', author: { login: 'me' }, bodyHTML: '<p>draft</p>' }
     const withPending = mapPrDetail(raw({ reviews: { nodes: [...raw().reviews.nodes, pending] } }), [], [], 99)
-    expect(withPending.reviewBodies.map((r) => r.author)).toEqual(['pl-jeanclaude'])
-    expect(withPending.reviewBodies.every((r) => typeof r.createdAt === 'string')).toBe(true)
+    expect(withPending.submittedReviews.map((r) => r.id)).toEqual(['R1', 'R2'])
+    expect(withPending.submittedReviews.every((r) => typeof r.createdAt === 'string')).toBe(true)
   })
-  it('maps threads with their code context, and ghost authors', () => {
-    expect(d.threads[0]).toMatchObject({ path: 'a.ts', line: 4, isResolved: false, diffHunk: '@@\n+x' })
-    expect(d.comments[0]!.author).toBe('ghost')
+  it('maps threads with their code context, their review and who resolved them, and ghost authors', () => {
+    expect(d.threads[0]).toMatchObject({ path: 'a.ts', line: 4, isResolved: false, diffHunk: '@@\n+x', reviewId: 'R1', resolvedBy: null })
+    expect(d.comments[0]).toMatchObject({ author: 'ghost', isBot: false, minimized: null })
     expect(d.requestedReviewers).toEqual(['Team'])
     expect(d.mergeQueue).toEqual({ enabled: true, entry: null })
+  })
+  it('maps commits and hidden comments for the timeline (v41)', () => {
+    expect(d.commits).toEqual([
+      { oid: 'abc123def', shortOid: 'abc123d', headline: 'Add the feature', author: 'me', committedDate: '2026-11-25T10:30:00Z', url: 'https://github.com/o/r/commit/abc123def' },
+    ])
+    const hidden = mapPrDetail(
+      raw({ comments: { nodes: [{ author: { __typename: 'Bot', login: 'ci' }, bodyHTML: '', createdAt: 'y', url: 'c', isMinimized: true, minimizedReason: 'OFF_TOPIC' }] } }),
+      [], [], 0,
+    )
+    expect(hidden.comments[0]).toMatchObject({ isBot: true, minimized: 'off-topic' })
+    expect(d.timelineSince).toBeNull()
   })
   it("maps what the Reviews tab needs: thread side and permissions, the viewer's reviews", () => {
     expect(d.threads[0]).toMatchObject({ side: null, startLine: null, canReply: false, canResolve: false, canUnresolve: false })
@@ -242,6 +262,48 @@ describe('markPrReady', async () => {
   })
 })
 
+// Re-request (v44): only for a reviewer who reviewed without approving and isn't asked yet, always added to the
+// requested reviewers (union), never replacing them
+describe('rerequestReview', async () => {
+  const { rerequestReview } = await import('../server/actions/pr.ts')
+  const config = { githubRepo: 'o/r', botReviewers: [] } as never
+  const mutations = () => gh.calls.filter((c) => c.query.includes('mutation'))
+  const user = (login: string) => ({ __typename: 'User', login })
+  const reviewed = (over: object = {}) =>
+    raw({
+      reviewRequests: { nodes: [{ requestedReviewer: user('lucien') }] },
+      latestReviews: { nodes: [
+        { state: 'CHANGES_REQUESTED', submittedAt: '2026-11-25T12:00:00Z', author: user('marie') },
+        { state: 'APPROVED', submittedAt: '2026-11-25T12:00:00Z', author: user('alice') },
+        { state: 'COMMENTED', submittedAt: '2026-11-25T11:00:00Z', author: user('lucien') },
+      ] },
+      ...over,
+    })
+  beforeEach(() => {
+    gh.calls = []
+  })
+
+  it('asks a reviewer who requested changes again, added to the others', async () => {
+    gh.pr = reviewed()
+    await rerequestReview(config, 7, 'marie')
+    expect(mutations()).toHaveLength(1)
+    expect(mutations()[0]!.query).toContain('union: true')
+    expect(mutations()[0]!.vars).toEqual({ id: 'PR_1', logins: ['marie'] })
+  })
+  it('refuses someone who approved, is asked already, or never reviewed', async () => {
+    gh.pr = reviewed()
+    await expect(rerequestReview(config, 7, 'alice')).rejects.toThrow('approved')
+    await expect(rerequestReview(config, 7, 'lucien')).rejects.toThrow('already asked')
+    await expect(rerequestReview(config, 7, 'nobody')).rejects.toThrow("hasn't reviewed")
+    expect(mutations()).toEqual([])
+  })
+  it('refuses a closed PR', async () => {
+    gh.pr = reviewed({ state: 'MERGED' })
+    await expect(rerequestReview(config, 7, 'marie')).rejects.toThrow('merged')
+    expect(mutations()).toEqual([])
+  })
+})
+
 // The review app link a CI job writes in the PR body, between two HTML comments
 describe('reviewAppLinks', () => {
   const body = [
@@ -307,5 +369,20 @@ describe('reviewAppStatus', () => {
     expect(reviewAppStatus(deployed, null)).toBeNull()
     expect(mapPrDetail(raw(), [], [], 0).reviewAppStatus).toBeNull()
     expect(mapPrDetail(raw(), [], [], 0, 'review_app', 'deploy_review_app').reviewAppStatus).toBe('outdated')
+  })
+})
+
+describe('timelineSince (v41)', () => {
+  it('is null when GitHub returned every comment, review and commit', () => {
+    expect(timelineSince([{ totalCount: 2, dates: ['2026-11-02', '2026-11-01'] }, { totalCount: 0, dates: [] }])).toBeNull()
+  })
+  it("is the latest of the cut lists' oldest dates: anything older may be missing", () => {
+    expect(
+      timelineSince([
+        { totalCount: 80, dates: ['2026-11-10', '2026-11-03'] },
+        { totalCount: 60, dates: ['2026-11-05', '2026-11-07'] },
+        { totalCount: 1, dates: ['2026-10-01'] },
+      ]),
+    ).toBe('2026-11-05')
   })
 })

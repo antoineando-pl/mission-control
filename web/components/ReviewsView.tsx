@@ -1,17 +1,17 @@
 import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
 import { ClockIcon } from '@phosphor-icons/react/Clock'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
-import { ClaudeButton } from './Buttons.tsx'
+import { OpenCodeButton } from './Buttons.tsx'
 import type { MouseEvent } from 'react'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
-import { reviewCommand, reviewDirOf, type ReviewContext } from '../../shared/review.ts'
+import { reviewShellCommand, type ReviewContext } from '../../shared/review.ts'
 import { reviewChangesSince, type SeenState } from '../../shared/attention.ts'
 import type { ReviewRequest, SourceStatus } from '../../shared/types.ts'
 import { useLocalStorage } from '../hooks/useLocalStorage.ts'
-import { ago, shellQuote } from '../lib/format.ts'
+import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { draftKey } from '../lib/reviewDraft.ts'
-import { claudeBadge, isToDo, newSinceYourReview } from '../lib/overview.ts'
+import { opencodeBadge, isToDo, newSinceYourReview } from '../lib/overview.ts'
 import { changeLine, type ChangeLine as Line } from '../lib/stages.ts'
 import { Avatar } from './Avatar.tsx'
 import { ChangeLine } from './ChangeLine.tsx'
@@ -21,7 +21,7 @@ import { UnseenDot } from './StageGlyph.tsx'
 
 // "All reviews" (v20: the main pane, from the sidebar's "All N ›"; v10–v19's Reviews tab): open PRs asking for your
 // review, as cards, filtered and sorted. A card opens the PR's review
-// view (ReviewDetail); "Claude review" starts a local Claude review in the PR's own empty directory
+// view (ReviewDetail); "OpenCode review" starts a local OpenCode review in the PR's own empty directory
 // (shared/review.ts) and opens the view on it; nothing is posted to the PR. Right-click: worktree, GitHub, copying.
 
 const since = (iso: string, now: number) => ago(Date.parse(iso), now)
@@ -108,7 +108,7 @@ function ReviewCard({
   return (
     <li className={`review-card ${changes ? 'unseen' : ''}`} onClick={open} onContextMenu={onContextMenu}>
       <div className="review-title">
-        <Avatar login={pr.author} badge={claudeBadge(pr)} />
+        <Avatar login={pr.author} badge={opencodeBadge(pr)} />
         <span className="review-title-text">
           <a className="pr-link" href={pr.url} target="_blank" rel="noreferrer">
             #{pr.number}
@@ -174,22 +174,22 @@ function ReviewCard({
             <button type="button" className="primary" onClick={onOpen} title="Read the PR, its diff and threads, and submit your review">
               Open
             </button>
-            <ClaudeButton
+            <OpenCodeButton
               onClick={onReview}
               title={
                 running
-                  ? 'Open the Claude review already running for this PR'
-                  : 'Start Claude reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub.'
+                  ? 'Open the OpenCode review already running for this PR'
+                  : 'Start OpenCode reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub.'
               }
             >
-              {running ? 'Open Claude review' : 'Claude review'}
-            </ClaudeButton>
+              {running ? 'Open OpenCode review' : 'OpenCode review'}
+            </OpenCodeButton>
           </>
         ) : (
           <CopyButton
             label="Copy review command"
-            text={`mkdir -p ${shellQuote(reviewDirOf(reviewCtx.reviewsDir, pr.number))} && cd ${shellQuote(reviewDirOf(reviewCtx.reviewsDir, pr.number))} && ${reviewCommand(pr, reviewCtx)}`}
-            title="Copy a command that starts Claude reviewing this PR locally (nothing is posted)"
+            text={reviewShellCommand(pr, reviewCtx)}
+            title="Copy a command that starts OpenCode reviewing this PR locally (nothing is posted)"
           />
         )}
       </div>
@@ -240,7 +240,7 @@ export function ReviewsView({
   reviews: ReviewRequest[]
   source: SourceStatus
   now: number
-  /** Where Claude reviews run and what they read */
+  /** Where OpenCode reviews run and what they read */
   reviewCtx: ReviewContext
   /** What you already looked at: a card's unseen dot and change line */
   seen: SeenState

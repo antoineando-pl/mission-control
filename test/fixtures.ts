@@ -12,15 +12,16 @@ export const session = (over: Partial<Session> = {}): Session => ({
   version: '2.1.0',
   title: 'Feature work',
   lastPrompt: 'go',
-  awaySummary: null,
   lastActivityAt: 1_000,
-  gitBranch: 'me/fro-12-feat',
   prNumbers: [],
   ppid: null,
   terminalId: null,
   pendingTool: null,
   subagentActivityAt: null,
+  subagentsRunning: 0,
   stuckSince: null,
+  waiting: null,
+  lastRun: null,
   ...over,
 })
 
@@ -42,6 +43,8 @@ export const pr = (over: Partial<PullRequest> = {}): PullRequest => ({
   url: 'https://github.com/o/r/pull/100',
   author: 'me',
   headRefName: 'me/fro-12-feat',
+  baseRefName: 'master',
+  previousBaseRefName: null,
   headRefOid: 'h1',
   headCommittedAt: '2026-11-25T09:00:00Z',
   isDraft: false,
@@ -63,6 +66,7 @@ export const pr = (over: Partial<PullRequest> = {}): PullRequest => ({
   unresolvedThreads: 0,
   unresolvedThreadIds: [],
   updatedAt: '2026-11-25T10:00:00Z',
+  reviewAppUrl: null,
   ...over,
 })
 
@@ -78,6 +82,8 @@ export const row = (over: Partial<WorktreeRow> = {}): WorktreeRow => ({
   terminals: [],
   artifacts: null,
   reviewing: false,
+  reviewApp: null,
+  stack: null,
   ...over,
 })
 
@@ -108,6 +114,6 @@ export const review = (over: Partial<ReviewRequest> = {}): ReviewRequest => ({
   direct: true,
   requestedTeams: [],
   yourLastReview: null,
-  claudeReview: { state: 'none', findings: null, at: null },
+  opencodeReview: { state: 'none', findings: null, at: null },
   ...over,
 })

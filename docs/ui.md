@@ -26,25 +26,28 @@ layouts with no layout or behaviour change; the persistent sidebar, stage groups
   entry (`--review-selected`) and unseen dots, and the overview's "Your reviews" icon tile and count. Never a large
   surface.
 - **Merged / closed PRs are neutral grey** (with a merge or PR icon): violet only ever means "review".
-- **Claude orange** (`--claude*`) only on what Claude does: the spark of `ClaudeButton` and its hover / press tint.
+- **OpenCode orange** (`--opencode*`) only on what OpenCode does: the mark of `OpenCodeButton` and its hover / press tint.
+  v37: the tokens were `--claude*`, renamed with the switch to opencode; the hue stays (it is the app's colour for
+  the agent, not opencode's brand, which is black and white).
 - **Buttons** are the mockup's: white, 1 px `--border-strong`, a hairline shadow; primary blue, merge and approve
-  green, danger red text (red tint on hover), Claude buttons with the spark. Disabled ones are greyed (solid ones
+  green, danger red text (red tint on hover), OpenCode buttons with its mark. Disabled ones are greyed (solid ones
   fade). Badges are tinted with their tone's `-subtle` token and always carry an icon or a word.
-- ~~**Claude's state** (`StatusDot`) is told by shape: a turning arc while working (accent), a filled dot when it
+- ~~**OpenCode's state** (`StatusDot`) is told by shape: a turning arc while working (accent), a filled dot when it
   finished since you looked (accent), a ring when idle, a small dot without a session.~~ Superseded (v19): the
   leading glyph is the worktree's **stage** (`StageGlyph`, see Dashboard), and newness is the separate unseen dot;
-  Claude's state stays in words on the session line ("Busy" in the accent, "Idle" in grey).
-- **Framed terminal**: on a worktree's Claude tab and in the review view's Claude tab, the terminal toolbar (terminal
-  tabs, New Claude, New shell, Kill; in a review: its state and Kill) is dark too, and toolbar + terminal sit in one
+  OpenCode's state stays in words on the session line ("Busy" in the accent, "Idle" in grey).
+- **Framed terminal**: on a worktree's OpenCode tab and in the review view's OpenCode tab, the terminal toolbar (terminal
+  tabs, New OpenCode, New shell, Kill; in a review: its state and Kill) is dark too, and toolbar + terminal sit in one
   rounded frame (`.term-frame`, 1 px near-black border) inset 12 px in the white panel, so the page goes from light
   to dark once, at a clean edge, instead of twice in the middle of the panel. The selected terminal tab is the
   terminal's own colour. Terminal background **`#1b1e24`** (`--term-bg`, was `#15171c`): a slightly lifted dark
   that makes a smaller jump next to white and keeps 11.9:1 for text. TerminalView reads `--term-bg` and
   `--term-text` from the CSS when it creates the terminal, so frame and xterm can't drift apart. It stays a dark
-  theme: Claude Code's own dark colours keep working.
+  theme: OpenCode's own dark colours keep working.
 - **Icons**: Phosphor, regular weight, through `components/Icon.tsx` (`<Icon of={XIcon} size="xs" />`), imported
   one per module (`@phosphor-icons/react/X`). They replace the text glyphs used as icons (▣ ✗ ⚠ ± 💬 ↗ ↑ ↓ ✓ × ← →
-  ⟳ and the 💬 emoji); Claude's spark stays the app's own `ClaudeIcon`. Next to a word that says the same, an icon is
+  ⟳ and the 💬 emoji). OpenCode's mark, `OpenCodeIcon`, is Phosphor's angle brackets (`BracketsAngle`, "code") in
+  OpenCode's orange (v37; v16–v36 drew Claude's spark as the app's own SVG). Next to a word that says the same, an icon is
   decorative (`aria-hidden`); when it carries the meaning alone (the CI cross next to "CI", the sidebar's CI /
   conflict / thread marks), it gets a label (`role="img"`, a `<title>`), so status is never colour or shape only.
   Words were added where the glyph was the meaning and there is room ("CI passed", "CI 2 failing").
@@ -69,16 +72,16 @@ Light theme, for readability over long sessions; the dark One Dark look (v1–v1
 segmented toggles instead of outlined ones, badges tinted with their own colour (`color-mix`) instead of bordered,
 so a row of status reads as colour, not as a wall of boxes. UI text is the system sans-serif; monospace only where
 the text is code-like (branches, paths, file names, diffs, file contents, `code`). Same information as before: only
-the look changed. Terminals stay dark (`--terminal-bg`, TerminalView's theme): Claude Code runs with its dark
+the look changed. Terminals stay dark (`--terminal-bg`, TerminalView's theme): OpenCode runs with its dark
 theme, which a light terminal would garble. Code is highlighted with Shiki's `github-light`.
 
 v15 on top of it:
 - **Labels in sentence case**: buttons, toggles, tabs, badges, pills, states ("Address all issues", "Approved",
   "Idle"). Running text after a label stays lower case ("opened 3d ago").
-- **Claude buttons** (`ClaudeButton` in `components/Buttons.tsx`, class `ai`): every action Claude performs
-  (address all issues, Claude review / open Claude review, start Claude review, new Claude, continue last
-  conversation) is a secondary button with Claude's spark, so it reads apart from plain actions. Reading Claude's
-  findings isn't an action of Claude's: a plain button.
+- **OpenCode buttons** (`OpenCodeButton` in `components/Buttons.tsx`, class `ai`): every action OpenCode performs
+  (address all issues, OpenCode review / open OpenCode review, start OpenCode review, new OpenCode, continue last
+  conversation) is a secondary button with OpenCode's mark, so it reads apart from plain actions. Reading OpenCode's
+  findings isn't an action of OpenCode's: a plain button.
 - **Refresh is an icon** (`RefreshButton`), spinning while the PR views refetch (Phosphor's arrow since v17).
 - **"Add to merge queue" is green**: the final, positive step (faded while blocked).
 - ~~**Page title**: an h1 "Worktrees" or "Reviews" under the header (not in a review's view, whose title is the PR's);
@@ -113,11 +116,11 @@ labels, the overview's area titles, the panes' eyebrows).
   hidden, a button at the pane's top left brings it back; `mc.sidebar`); **Since you last looked** (the overview)
   with one neutral count: the items with an unseen dot, the same number as the overview's "N new"; **Your reviews**
   (violet label, "N to do", "All N ›" for the full list, a thin violet rail beside the list): the reviews to do
-  (below), at most ~~8~~ 6 (v21: leaves room for the work list on the laptop) then "+N more to do", each its author's avatar (Claude's state as a badge), the title on one
+  (below), at most ~~8~~ 6 (v21: leaves room for the work list on the laptop) then "+N more to do", each its author's avatar (OpenCode's state as a badge), the title on one
   line (number, author, size and every change in the tooltip), the violet unseen dot and its age; **Your work** ("N
-  worktrees" and a compact ~~**Stage | A–Z**~~ **Dev | Claude** sort (v24, below), moved from v19's
+  worktrees" and a compact ~~**Stage | A–Z**~~ **Dev | OpenCode** sort (v24, below), moved from v19's
   header): the **main checkout pinned first** (v33, below), then ~~v19's stage groups~~ the dev status groups by
-  default, v19's stage groups as Claude status (`SidebarRow`, folded Waiting and Clean up, pins); then the **sync footer** (`SyncStatus`): "Synced 3s ago" (the latest refresh) or which
+  default, v19's stage groups as OpenCode status (`SidebarRow`, folded Waiting and Clean up, pins); then the **sync footer** (`SyncStatus`): "Synced 3s ago" (the latest refresh) or which
   sources fail, in words, every source's age in the tooltip and, on click, in a list above it, and refresh. Errors
   still get their banner. Only the work list scrolls (at 1512×945 with 10 reviews to do and 12 worktrees, the rest
   stays put).
@@ -128,9 +131,9 @@ labels, the overview's area titles, the panes' eyebrows).
 - **Avatars** (`Avatar`, `web/lib/avatar.ts`): the login's initials ("nina-m" → NM; words split on `- _ .`, digits and
   camelCase) in white on one of seven muted tints (`--avatar-0…6`, 4.8:1 or more), picked by a hash of the login so a
   person keeps their colour. Drawn locally, no image fetched. Decorative (the author is in the text or tooltip next to
-  it); its **badge** is named and carries Claude's review state: a turning arc while Claude reviews it (its terminal
+  it); its **badge** is named and carries OpenCode's review state: a turning arc while OpenCode reviews it (its terminal
   runs), none otherwise. ~~The spark ("findings ready") is the badge's other variant, left for PR C2 to set.~~ (v21)
-  The spark once Claude's findings are ready, from the snapshot's Claude review status (`claudeBadge`), in the
+  OpenCode's mark once its findings are ready, from the snapshot's OpenCode review status (`opencodeBadge`), in the
   sidebar, the overview, the review cards and the review view's header; the arc while it reviews.
 - **Review worktrees (v32)**: a worktree checked out on someone else's PR (`wt switch pr:N` from a review's menu, or
   any other way; the rule is in [data-sources.md](data-sources.md), "Joins") was a "Your work" row whose PR tab was
@@ -142,13 +145,13 @@ labels, the overview's area titles, the panes' eyebrows).
     review worktree no shown review stands for (GitHub no longer asks you once you reviewed, or past the first 6) gets
     its own entry after them (`SidebarReviewWorktreeRow`: avatar, PR title, branch icon; its menu deletes the
     worktree). The overview's review cards open the worktree the same way; "Watch" and "Read findings" still open the
-    review view, where Claude's local review lives.
-  - The worktree panel stays (its Claude and Files tabs are the point of checking it out), dressed as a review: the
+    review view, where OpenCode's local review lives.
+  - The worktree panel stays (its OpenCode and Files tabs are the point of checking it out), dressed as a review: the
     eyebrow "**Reviewing** · alice's PR" (violet, no stage), the author's avatar instead of the stage glyph, and the
     PR tab named "**Review #N**", which is the review view (`ReviewDetail embedded`): its status, then **Overview |
     Changes N | Submit review**. Embedded, it has no h1 (an h2: the panel's name is the page's heading), no eyebrow
-    and no GitHub button (the panel has them), no Claude review button or tab (the panel's Claude tab is the worktree's
-    Claude; two "Claude" tabs would read the same), and "Files N" says "Changes N" next to the panel's Files
+    and no GitHub button (the panel has them), no OpenCode review button or tab (the panel's OpenCode tab is the worktree's
+    OpenCode; two "OpenCode" tabs would read the same), and "Files N" says "Changes N" next to the panel's Files
     (artifacts). Drafts are the same as the review view's (`draftKey(N)`), so a draft started in either shows in both.
   - Considered: a "Worktree" tab in the review view (one view per PR). Antoine chose to keep the worktree panel,
     which already holds the terminals and files.
@@ -157,14 +160,14 @@ labels, the overview's area titles, the panes' eyebrows).
   "**Reviewing** · nina-m's PR · asked of you 3d ago" (`requestedAt`; "asked of <team>" through a team).
 - **Keyboard**: everything is reachable with Tab; entries and items are buttons (Enter / Space opens). A new route
   moves the focus to the pane's h1 (`.pane-heading`, `tabIndex=-1`), **except when a terminal took it while
-  opening**: opening a worktree is for typing into Claude at once, as in v19. Esc in the main pane (not in a
+  opening**: opening a worktree is for typing into OpenCode at once, as in v19. Esc in the main pane (not in a
   terminal, a text field, a dialog or the lightbox, which own their Esc) returns to the overview.
   **⌘W** (v28, the app menu's File › Close) does the same from anywhere, terminals included (the menu catches it
   before the page): it closes the worktree or review shown, and only closes the window from the overview, where it
   used to quit the app from any view. Not while a dialog or the lightbox is open; ⇧⌘W still closes the window.
-- **Your work's groupings (v24)**: **Dev status** (the default) or **Claude status**, a compact toggle that reads
-  "Dev | Claude" (the full names are its accessible names and tooltips; longer words pushed out the worktree count) (`mc.sort`:
-  `'dev'` | `'claude'`; every value stored before v24, `'stage'`, `'name'`, `'attention'`, reads as Dev status once).
+- **Your work's groupings (v24)**: **Dev status** (the default) or **OpenCode status**, a compact toggle that reads
+  "Dev | OpenCode" (the full names are its accessible names and tooltips; longer words pushed out the worktree count) (`mc.sort`:
+  `'dev'` | `'opencode'`; v24–v36 stored `'claude'`, read as OpenCode status; every value stored before v24, `'stage'`, `'name'`, `'attention'`, reads as Dev status once).
   - **Dev status** says where the PR stands on its way to main (`devStatusOf`, `shared/devStatus.ts`, from the PR
     alone: no seen state, no sessions), first match wins: **Merged / closed** (no open PR, the latest one merged or
     closed), **In queue** (the open PR has a merge queue entry; checked before Approved, a queued PR is approved too),
@@ -175,20 +178,28 @@ labels, the overview's area titles, the panes' eyebrows).
   - **The main checkout (v33)** is not in a group: it is where you work on the default branch, not a piece of work
     on its way to main, so it read as a WIP worktree with "No PR" forever. It sits alone above the groups, in both
     groupings, out of the scroll (always in reach) with a hairline under it (`splitMain`, `web/lib/stages.ts`): its
-    stage glyph (Claude's state there still matters), its name, a house icon ("Main checkout"), then its branch and
+    stage glyph (OpenCode's state there still matters), its name, a house icon ("Main checkout"), then its branch and
     its latest session ("master · Fixing the seed"; never "No PR"). Not counted in "N worktrees". The overview still
-    lists it by stage: Claude finishing there is your turn like anywhere else.
+    lists it by stage: OpenCode finishing there is your turn like anywhere else.
   - Inside a group, ~~the main checkout first~~ (v33: pinned above them), the **oldest worktree first** (`Worktree.createdAt`, see
     [data-sources.md](data-sources.md); unknown dates last), then by name. Nothing the user does moves a row, so no
     pins here: a row moves only when its PR does.
   - Every dev status group folds; **Merged / closed** is folded by default (`mc.devCollapsed`, apart from the stage
     groups' `mc.collapsed`); a folded group still shows the open worktree.
-  - An entry is the same `SidebarRow` as under Claude status: its **stage glyph** (what Claude is doing, or whether
+  - An entry is the same `SidebarRow` as under OpenCode status: its **stage glyph** (what OpenCode is doing, or whether
     it's your turn), the unseen dot and the state line. Only the grouping and the order differ.
-  - **Claude status** is v19's stage grouping, unchanged (most recent activity first, pins). The overview's links
-    to a stage ("N to clean up"…) switch the sidebar to Claude status to show that group. The overview itself is
+  - **Review apps** (v46): **Waiting for QA**'s header ends with **Wake N apps** (an alarm clock, as quiet as the
+    label), which wakes the review apps of the group's worktrees that sleep, didn't wake up, or can't be read
+    (`qaWakeTargets`, shared/reviewApp.ts); its tooltip names them. While they wake and none is left to wake, it reads
+    "Waking N" with a spinner. Not while the pods' first read runs ("Checking": it would offer the awake ones too).
+    Only in this grouping: QA is a dev status. In both groupings, a row whose review app is awake shows a green sun in
+    its corner, a spinner while it wakes; nothing while it sleeps, how review apps usually are (the tooltip says
+    "Review app: asleep"). Why there: QA starts from that group, and waking every app in it is the morning's first
+    step (they slept overnight).
+  - **OpenCode status** is v19's stage grouping, unchanged (most recent activity first, pins). The overview's links
+    to a stage ("N to clean up"…) switch the sidebar to OpenCode status to show that group. The overview itself is
     unchanged.
-  - Why: the work is followed through the PR's life (QA, review, queue); what Claude is doing is on each row's glyph
+  - Why: the work is followed through the PR's life (QA, review, queue); what OpenCode is doing is on each row's glyph
     anyway. Creation order keeps a row in place for days, where activity order reshuffled the list all the time.
 - **Motion**: a worktree whose stage changes fades in where it lands (opacity, `--dur-base` 200 ms), in the sidebar and
   the overview; nothing under reduced motion. Detected in a layout effect, so it never shows a frame at full opacity
@@ -198,6 +209,43 @@ labels, the overview's area titles, the panes' eyebrows).
   stage-coloured left edge), the split view's own sidebar with that header and the freshness row, the panel's ×, and
   the review view's "← Reviews". The sidebar is the way back; Esc too.
 
+## Stacked PRs (v47)
+
+Several of my PRs based on each other's branches (`master ← #190850 params-in-url ← #190851 datagrid`), worked on
+in one worktree by switching branches, or over several worktrees, one branch each, so OpenCode can work on two of them
+at once (two sessions in one worktree would edit the same files whatever branch each thinks it is on). The stacks come
+from the PRs ([data-sources.md](data-sources.md), "Joins"). Before v47 the PRs not checked out showed as "Open PRs
+without a worktree" (offering another worktree), and switching branches swapped the worktree's PR: its group, its PR
+tab, and its seen state (one PR per worktree path, so the other PR read as all new).
+
+- **One entry per PR in your work** (decided with Antoine: each PR has its own status). A PR checked out in a worktree
+  is that worktree's row; a PR checked out nowhere gets an entry of its own (`stackRows`, `WorktreeRow.offBranch`) in
+  both groupings and the overview, under its own dev status and stage, named by its branch without the owner's prefix
+  (`rowName`), with a dashed "1/2" stack badge (a solid one on a worktree's row), opening in its stack's worktree
+  (`hostPath`) on its PR (`route.pr`). It has no sessions, terminals, files or git state: those belong to the branch
+  checked out there, so its glyph never says working (no OpenCode can be on a branch nobody checked out). Its right-click
+  is the PR's menu ("Create worktree…" checks it out apart). Not counted in "N worktrees". A worktree's stack entries
+  sit next to each other in a group, the bottom first.
+- **Seen by PR number** (`SeenState.prs`, `SeenStackPr`): a stacked PR's changes compare with what was seen of it,
+  whichever branch the worktree had then, so switching branches flags nothing. A PR new to a stack starts from what
+  its worktree saw of it while alone (or, on the upgrade, as it is); one opened after that is "PR opened". Opening a
+  worktree marks its row seen as before (its branch's PR included); the PR tab showing a PR checked out nowhere marks
+  that one seen. Notifications (approved, review app awake) come for every stacked PR, and open its worktree on it.
+- **The PR tab's stack** (`PrStack`, above the PR, scrolling with it): "Stack · 2 PRs into master", then one line per
+  PR, the bottom first, indented by depth: its place, title, number, unseen dot, CI failed / conflicts icons, dev
+  status, and where its branch is ("Checked out here" in the accent colour, "In FirmTable_Migration", "Checked out
+  nowhere"). The PR shown is selected (`aria-current`). A click shows that PR below (`route.pr`, remembered), or opens
+  the worktree that has it checked out. A worktree on a branch with no PR yet started on the stack (`Stack.tips`)
+  shows its top PR, "On top, no PR yet: <branch>" under the list. A PR to restack says "#N was merged: <branch> still
+  has its commits and needs a restack on master" with **Restack** ([actions.md](actions.md)). The panel's header
+  still names the worktree and the branch checked out.
+- **Actions per PR**: the merge queue refuses a PR based on another branch already ("no merge queue on <branch>");
+  "Address all issues" says which branch, switches to it and rebases the PRs stacked on it ([actions.md](actions.md)).
+  Deleting a worktree names the stack's other branches, which stay.
+- Considered: one row per worktree with the stack inside (decided against: each PR's status matters); one row per PR
+  everywhere, worktrees included (a worktree's terminals would show several times, and OpenCode's state is per
+  worktree).
+
 ## Since you last looked (the overview, v20)
 
 The main pane when nothing is selected, titled "Since you last looked", with "N new since 9:12 · M items" (N: items
@@ -205,29 +253,29 @@ with a dot; since: the earliest last look among them, `sinceTime`: "9:12" today,
 and **Mark all seen** (every worktree and review request).
 
 - **Your reviews N** (violet icon tile and count, "· 2 new", Mark seen): the reviews to do, as in the sidebar. An item
-  (`OverviewReviewItem`): the avatar (24 px, with Claude's badge), the title, "#number · author", the violet dot and
+  (`OverviewReviewItem`): the avatar (24 px, with OpenCode's badge), the title, "#number · author", the violet dot and
   its age; then what changed (`reviewChangesSince`: "Review requested", "New commits since you looked"…) or, with
-  nothing new, "Asked 3d ago" ("via frontend-infra"), Claude's review in words ("Claude: not started", "Claude
-  reviewing · 6m" from its terminal, "Claude review ended"; v21, from the snapshot's status: "Claude review ready · 4
-  findings" with the spark, in Claude's orange, or "Claude reviewed an older commit · 4 findings"; not repeated when
+  nothing new, "Asked 3d ago" ("via frontend-infra"), OpenCode's review in words ("OpenCode: not started", "OpenCode
+  reviewing · 6m" from its terminal, "OpenCode review ended"; v21, from the snapshot's status: "OpenCode review ready · 4
+  findings" with its mark, in OpenCode's orange, or "OpenCode reviewed an older commit · 4 findings"; not repeated when
   the change line already says it), +/− and files, "opened 3d ago". **One action, shown only on hover or focus**, so
-  the list isn't a column of identical buttons: Claude review (starts it and opens the review on its Claude tab),
-  **Watch** while Claude reviews it, or (v21) **Read findings** once they are ready (a plain button: reading isn't an
-  action of Claude's), which opens the review on Submit review, its findings loaded. The item opens the review view.
-- **Claude's findings are a your-turn moment** (v21): findings reported after the review was last opened are a
-  change of their own, `claude-findings` (first in `CHANGE_KINDS`, Claude's tone): "Claude review ready · 4 findings",
-  or "Claude reviewed an older commit" when they name another commit than the head. The review gets its dot; opening
+  the list isn't a column of identical buttons: OpenCode review (starts it and opens the review on its OpenCode tab),
+  **Watch** while OpenCode reviews it, or (v21) **Read findings** once they are ready (a plain button: reading isn't an
+  action of OpenCode's), which opens the review on Submit review, its findings loaded. The item opens the review view.
+- **OpenCode's findings are a your-turn moment** (v21): findings reported after the review was last opened are a
+  change of their own, `opencode-findings` (first in `CHANGE_KINDS`, OpenCode's tone): "OpenCode review ready · 4 findings",
+  or "OpenCode reviewed an older commit" when they name another commit than the head. The review gets its dot; opening
   it (or findings arriving while it is open) marks them seen. Findings older than the last look flag nothing.
 - **Your work N** ("· 6 new", Mark seen): the groups Stuck (v35), Your turn, Changed and Ready to merge in full (`stageOf`, v19's
   grouping and pins), then the rows of Working, Waiting and Clean up that have something new (`overviewWork`), each
   group under a subheading. An item (`OverviewWorkItem`, v19's row content): the stage glyph, the name, Linear id ·
   #PR (or "No PR", "Main checkout"), the dot and its age; the change line (its age not repeated); the latest session
-  (state, title, 2-line recap, capped at 76ch); the badges (approval pill first, CI, threads, uncommitted / not pushed
+  (state, title, 2-line last prompt, capped at 76ch); the badges (approval pill first, CI, threads, uncommitted / not pushed
   / behind, terminals) and "+N sessions". The item opens the worktree. Then **"Not listed: 3 waiting · 2 working · 1
   to clean up"**, each a link that shows that group in the sidebar (opened, unfolded, scrolled to, focused).
 - **Elsewhere**, at the bottom, compact: open PRs without a worktree (their right-click menu as before), sessions
   outside the repo, other terminals.
-- **Layout**: on the laptop, stacked, reviews first, the pane's full width (24 px padding; recaps capped at 76ch).
+- **Layout**: on the laptop, stacked, reviews first, the pane's full width (24 px padding; session lines capped at 76ch).
   Once the pane is 1700 px wide or more (a container query), two columns, **reviews narrower than work** (2fr / 3fr),
   and "elsewhere" under the reviews: the round-2 mockup's monitor view left a large empty block under its short
   reviews column.
@@ -257,7 +305,7 @@ keyboard rules still hold there.
   **Waiting** and **Clean up** fold (a button with `aria-expanded`), folded by default, remembered in localStorage
   (`mc.collapsed`, shared with the sidebar). The header's sort toggle is **By stage | A–Z** (`mc.sort`; a stored
   "attention" reads as By stage; v20: in the sidebar, "Stage | A–Z"): ~~A–Z is one flat list, the main checkout first,
-  glyphs still shown.~~ Superseded (v24): the toggle is Dev status | Claude status (Layout, above); A–Z is gone,
+  glyphs still shown.~~ Superseded (v24): the toggle is Dev status | OpenCode status (Layout, above); A–Z is gone,
   the dev status groups' creation order replaces it as the stable order. "Mark all seen" stays (v20: in the overview, and "Mark seen" per area instead of per group).
   The header counts "N new" (rows with something unseen) instead of "N need you" (v20: the sidebar's count and the
   overview's "N new", worktrees and reviews together).
@@ -272,12 +320,14 @@ keyboard rules still hold there.
 - **The state line** (`changeLine`, `web/lib/stages.ts`): the first change of `changesSince` in words
   (`changeLabel`) in its tone (`CHANGE_TONES`), with an icon and its age ("CI failed · 3 checks · 2h"), then
   "+2 more" when there are others, every change with its age in the tooltip. With nothing new, the row shows its
-  steady state: before a PR, Claude's state and session title (the session line); after it, the PR badges.
-- **Recaps**: only the latest session (state, age, title, its 2-line recap); "+N sessions" unfolds the others as
+  steady state: before a PR, OpenCode's state and session title (the session line); after it, the PR badges.
+- **Sessions**: only the latest session (state, age, title, its 2-line last prompt; v37: opencode writes no recap,
+  Claude Code's away summary showed there before); "+N sessions" unfolds the others as
   before ("Show less" folds them). It only toggles: it doesn't open the worktree.
 - **The row you act on doesn't move**: clicking a row (or its links, or "+N sessions") marks it seen, which can change
-  its stage; it stays in the group it was in until the pointer or the focus leaves it. The open worktree does the same
-  in the sidebar (next section). A UI concern (`pinnedStage` with a pin map in `App.tsx`), not a rule of `stageOf`.
+  its stage; it stays in the group it was in until the pointer or the focus leaves it (v40: unless something happens
+  there meanwhile). The open worktree does the same in the sidebar (next section). A UI concern (`pinnedStage`: the
+  stage read against the seen state from before the click, a pin map in `App.tsx`), not a rule of `stageOf`.
 - **Keyboard**: the row's name is its button (Tab reaches it, Enter or Space opens the worktree, the focus ring goes
   around the whole row, the context-menu key opens the right-click menu); links, badges and "+N sessions" follow in
   Tab order. Sidebar entries are buttons, review cards' titles act as buttons.
@@ -316,7 +366,7 @@ persistent sidebar and the overview.
 - **Changes** (`changesSince(row, seen, now)`, `reviewChangesSince`): compared with what was seen (not with times,
   so a review submitted just before a look at 90 s-old data still shows), each `{ kind, at?, by?, count?, detail?,
   pr? }` with when it happened when GitHub or the disk says. Kinds, in priority order (`CHANGE_KINDS`, the first is
-  what a row leads with): Claude finished (the session's status time), new worktree (first sight), review requested
+  what a row leads with): OpenCode finished (the session's status time), new worktree (first sight), review requested
   (when you were asked), CI failed (newest failing check; again on a new head), conflicts, changes requested by X,
   N new threads, new commits since your review, approved by X (people only: bot approvals aren't counted, as in the
   badges), CI fixed, conflicts resolved (not while GitHub says UNKNOWN), PR merged / closed (since seen open, or
@@ -326,17 +376,22 @@ persistent sidebar and the overview.
 - **Unseen** (`isUnseen`, `isReviewUnseen`): something changed. It is the row's dot, separate from its stage.
 - **Stage** (`stageOf(row, seen)`, `STAGES` in display order, `STAGE_LABELS`), first match wins:
   0. **Stuck** (v35): a session is active but has written nothing for 10 min (`Session.stuckSince`, set by
-     `stuckSince` in `server/snapshot.ts`, `config.stuckAfterMs`; [data-sources.md](data-sources.md)). Working, Claude
-     writes to its transcript every few seconds (each tool call, its result, each hook, each reply), however long the
-     task: an hour-long migration never trips it, one command or hook that doesn't end does (the case: a hook that
-     never returns). A subagent's writes and a status change count as signs of life. First, since it is the one
+     `stuckSince` in `server/snapshot.ts`, `config.stuckAfterMs`; [data-sources.md](data-sources.md)). Working, OpenCode
+     writes a message every few seconds (each tool call, its result, each reply), however long the task: an
+     hour-long migration never trips it, one command that doesn't end does (or a permission question left
+     unanswered: the session stays busy). A subagent's updates and a status change count as signs of life. First, since it is the one
      state that asks you to step in. Its glyph is the amber "!", which until v35 was Changed's: Changed's badges
      already say CI failed or N threads, so the loud glyph there said nothing new. The state line and the overview's
-     session say what it is on ("Stuck on Bash: npm test", aged from the last sign of life; "Stuck" alone when no
-     tool call is open: a Stop hook, a reply that doesn't come), and lead over what changed in the sidebar. The
+     session say what it is on ("Stuck on shell: npm test", aged from the last sign of life; "Stuck" alone when no
+     tool call is open: a reply that doesn't come), and lead over what changed in the sidebar. The
      overview always lists it.
-  1. **Your turn**: a session finished since seen, or a new worktree never opened.
-  2. **Working**: a session is active (any status but idle).
+  1. **Your turn**: a session finished since seen (idle, and v45 no subagent running), or a new worktree never opened.
+  2. **Working**: a session is active (any status but idle), or (v45) one of its subagents is (`isWorking`,
+     `Session.subagentsRunning`): opencode runs subagents in the background, so the session's own turn often ends
+     while they work, and it wakes up when they report. Until v45 that read as Your turn, with no working arc, while
+     the work went on. Same glyph as a busy session for now (the turning arc); the state line says "Subagent running"
+     ("3 subagents running") when the session has no title, the overview's session says it instead of "Idle". Such a
+     session can be Stuck too (its subagents quiet for 10 min).
   3. **Changed**: the open PR needs action (CI failing, conflicts, changes requested, unresolved threads), **seen or
      not**: a failing CI must not hide in the quiet Waiting group after one glance (Antoine keeps PRs green); the
      unseen dot says whether it is new. Glyph (v35): a plain amber ring (it was the amber "!", now Stuck's).
@@ -378,11 +433,11 @@ of your teams", most recently updated first, as cards.
   `reviewChangesSince` ("Review requested · 5h", "New commits since you looked · 3h", "New commits since your
   review"; "+1 more" and the tooltip as on worktree rows). Opening the card's review view marks it seen (v18).
   Keyboard: the title acts as a button (Tab, then Enter or Space opens the review view), the ring goes around the
-  card; Open and Claude review follow.
+  card; Open and OpenCode review follow.
 - ~~Cards are not clickable yet; their one button is Review~~. Superseded (v11): reviewing needed github.com for
-  everything but Claude's opinion. A card now opens the PR's **review view** (click anywhere but a link, or **Open**);
-  **Claude review** (was "Review"; "Open Claude review" while its terminal is open) starts Claude reviewing locally
-  ([actions.md](actions.md)) and opens the view on its Claude tab (v12; v10–v11 opened the main checkout's panel). Right-click: Create worktree…, Open on GitHub, Copy branch, Copy PR URL.
+  everything but OpenCode's opinion. A card now opens the PR's **review view** (click anywhere but a link, or **Open**);
+  **OpenCode review** (was "Review"; "Open OpenCode review" while its terminal is open) starts OpenCode reviewing locally
+  ([actions.md](actions.md)) and opens the view on its OpenCode tab (v12; v10–v11 opened the main checkout's panel). Right-click: Create worktree…, Open on GitHub, Copy branch, Copy PR URL.
 - **Filters** (v11, remembered): sort by recently updated, waiting longest (opened first) or smallest (+/− lines);
   "to do only" (never reviewed, or new commits since my review); "hide drafts". The count of hidden PRs shows.
 
@@ -392,26 +447,34 @@ Everything a review needs without github.com, for one PR (open PR id remembered,
 ~~"← reviews" goes back~~ superseded (v20): it opens in the main pane next to the sidebar, which is the way back, its
 tab remembered in the route). Refreshed every 30 s like the PR tab, and shown from the same cache when opened again
 (v13). Header: (v20) the eyebrow "Reviewing · author's PR · asked of you 3d ago" and the author's avatar, then number,
-title, author, branches, size, labels, refresh, Claude review, GitHub ↗ (the fallback). Status line: approval pill, CI, conflicts, unresolved threads, my
+title, author, branches, size, labels, refresh, OpenCode review, GitHub ↗ (the fallback). Status line: approval pill, CI, conflicts, unresolved threads, my
 last review (and "new commits since"), a pending github.com review, the approvers. Four tabs:
 
-- **Overview**: the description (open: a reviewer reads it first), the threads (open, unresolved first), every
-  check, and the conversation with a box to comment.
-- **Files**: changed files (status letter, unresolved thread and draft counts, +/−, a filter) next to one file's
-  unified diff, prev / next. Highlighted with Shiki per version (old and new lines each highlighted as one text, so
-  multi-line tokens stay right, then interleaved). One file at a time: jeancaisse PRs reach hundreds of files.
+- **Overview**: the description (open: a reviewer reads it first), every check, and the conversation's timeline
+  (v41, below). ~~The threads (open, unresolved first), every check, and the conversation with a box to comment.~~
+- **Files** (v43): changed files (status letter, unresolved thread and draft counts, +/−, a filter) next to every
+  file's unified diff, one after the other like on github.com. Each file is a card whose header (path, status, +/−,
+  counts, a fold) sticks under the toolbar while its diff scrolls by; the toolbar (range, file count, prev / next)
+  sticks to the pane's top. The list highlights the file at the top and keeps it in sight; a click, prev / next, or
+  "Show in the diff" / a draft comment from the other tabs scrolls to the file, and coming back to Files lands on the
+  file you were reading. The filter narrows the diffs too. ~~One file at a time: jeancaisse PRs reach hundreds of
+  files.~~ Superseded (v43): reading file after file is how a review goes, and hundreds of files stay cheap because a
+  file's diff is only rendered (and highlighted) once it comes within 1500 px of the visible part, standing in for
+  its estimated height until then (the browser's scroll anchoring keeps a jumped-to file in place as the ones above
+  render). Highlighted with Shiki per version (old and new lines each highlighted as one text, so multi-line tokens
+  stay right, then interleaved).
   "All changes | since your review" when I reviewed an older commit ([data-sources.md](data-sources.md)). Threads sit
   under their line (GitHub's line + side); outdated ones, or ones on lines not in this diff, are listed above it.
   Click a line number to write a comment (old-side number: on the base version), shift-click a second line of the
   same side for a range; it goes into the draft, shown dashed under its line with edit / delete.
-- **Submit review**: Claude's findings ("look for Claude's findings"; v21: loaded on their own when the snapshot says
-  they are ready, as "Read findings" opens this tab, and again when Claude reports new ones; then "add to my review": its summary appended to
+- **Submit review**: OpenCode's findings ("look for OpenCode's findings"; v21: loaded on their own when the snapshot says
+  they are ready, as "Read findings" opens this tab, and again when OpenCode reports new ones; then "add to my review": its summary appended to
   the body, each finding a draft line comment when its line is in the diff, else a bullet of the body, since GitHub
   refuses a comment outside the diff), the draft's line comments (click one to see it in Files), the body, and
   **Comment / Approve / Request changes**, disabled with the reason when they can't apply (own PR: comment only; a
   change request needs a body). Each opens a confirmation with the commit, the number of comments and the body.
-- **Claude** (v12): the terminal of Claude's review of this PR (its status in the tab name: working / waiting for
-  you; v21: "Findings ready" in Claude's colour once its latest review reported them, `reviewClaudeTabState`), with
+- **OpenCode** (v12): the terminal of OpenCode's review of this PR (its status in the tab name: working / waiting for
+  you; v21: "Findings ready" in OpenCode's colour once its latest review reported them, `reviewOpenCodeTabState`), with
   kill; the last screen of an ended one, with "start a new review"; else what it does and a start button.
 - **The draft** (body + line comments) lives in localStorage per PR until submitted or discarded: nothing reaches
   GitHub before that click, and it survives reloads. It remembers the head it was written on; if the PR moved, Submit
@@ -419,6 +482,33 @@ last review (and "new commits since"), a pending github.com review, the approver
 - **Threads everywhere** (v11, also in the worktree PR tab): reply (posted at once), resolve / unresolve, as far as
   GitHub allows (`viewerCanReply/Resolve/Unresolve`); a comment box above the conversation, which lists the newest
   first (v25: you read and answer the latest without scrolling past the history). ⌘↵ posts.
+- **The conversation as a timeline** (v41, `PrTimeline`, `web/lib/timeline.ts`; in the review view's Overview and the
+  worktree PR tab), modelled on github.com's new PR page, which also puts the comment box on top and the newest
+  first. Superseded: v8–v40's two lists, "Unresolved threads" then "Conversation". A review's text sat in one and
+  its line comments in the other, without its verdict, the code was the hunk's last 6 raw lines, nothing said who
+  was a bot or the author, nor what was pushed between two comments: reading a PR's discussion meant going to
+  github.com.
+  - **All | Unresolved N** in its heading: All is the comment box, then the timeline; Unresolved only the open threads,
+    in code order (file, then line), to address them one by one. Not remembered: the timeline is the default.
+  - **Items, newest first**: conversation comments; **reviews** as one card holding the threads they opened (code
+    order), with the verdict as a verb and an icon ("approved", "requested changes", "reviewed"), "on behalf of" the
+    teams, and the card's edge green or red; an approval or change request without text is one line. A review with
+    no text and one thread is that thread on its own (github.com does the same), and one with no text and only
+    replies isn't shown (GitHub makes one per reply; the reply is in its thread). **Commits** pushed between two
+    items are one line each (mark, author, headline linking to the commit, age, short SHA), a run of more than 4
+    shows 3 then "N more commits". A vertical rail under the avatars joins them. Comments GitHub hid ("Hidden as
+    outdated") are folded to their header, with "Show".
+  - **A thread** is a card: a header that folds it (the file, its folders cut from the left so the name always shows;
+    "Line 105" or "Lines 224 – 228", from the code shown: an outdated thread's current line is elsewhere; Outdated,
+    Resolved; "Show in the diff" in the review view; GitHub ↗), then only the commented lines, numbered and
+    highlighted (Shiki), with "Show 8 lines above" (GitHub's hunk can start a hundred lines up), the comments
+    (avatar, name, Bot / Author tags, age; past 4 comments the first, "N more comments", the last two), then a
+    "Write a reply…" field and Resolve at the bottom, where you finish reading. Resolved threads start folded, with
+    "X marked this conversation as resolved". In the Files tab's diff a thread under its line keeps only the comments
+    and the reply field.
+  - **Suggested changes** show as the small diff GitHub renders in the comment (numbered, highlighted, red / green).
+  - Older activity than the timeline loaded (latest 50 comments, reviews and commits) is left out, with a link to
+    GitHub, rather than shown with holes ([data-sources.md](data-sources.md)).
 - **Images in comments** (v22): pasting or dropping an image in any comment box of a PR (reply, conversation, line
   comment, review body; `MarkdownTextarea`, with the PR from the `ImageUploadPr` context of the review view and the
   PR tab) does what github.com does: `![Uploading image (3)…]()` on a line of its own at the cursor, replaced by
@@ -431,70 +521,78 @@ last review (and "new commits since"), a pending github.com review, the approver
 ## Open worktree
 
 ~~Sidebar with the worktree rows, and a panel~~ (v20: the main pane next to the persistent sidebar) with three tabs:
-~~**Claude | Files | PR**~~ (v23: **PR | Claude | Files**). Opening a worktree (sidebar, overview, its context menu)
-lands on its PR tab when the branch has a PR (open, or its latest merged / closed one), since the PR's state is what
+~~**OpenCode | Files | PR**~~ (v23: **PR | OpenCode | Files**). Opening a worktree (sidebar, overview, its context menu)
+lands on its PR tab when the branch has a PR (open, or its latest merged / closed one; v47: or the worktree is on a
+stack, [Stacked PRs](#stacked-prs-v47)), since the PR's state is what
 I open a worktree to check; without one the PR tab stays in place, disabled ("No PR for this branch yet"), and the
-worktree opens on Claude. Starting a terminal or sending something to Claude still shows the Claude tab, and the
+worktree opens on OpenCode. Starting a terminal or sending something to OpenCode still shows the OpenCode tab, and the
 "Since" strip's links their own tab. Another directory (outside the repo's worktrees) has no PR tab at all. Its header (v20): the eyebrow "Your work · FRO-1880 · Your turn" ("Terminal · outside the
 repo's worktrees" for another directory), the stage glyph, the name, the branch (monospace, truncated, full in its
 tooltip), and at the right GitHub ↗, the Linear ticket ↗ and copy PR link, always in that place; the tabs below it,
 with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; terminals keep running as before.
 
 - **The sidebar (v19)**: the same stage groups as the dashboard, ~~always by stage~~ ~~(v20: by stage or A–Z)~~ (v24: by dev status
-  or Claude status, Layout above), with compact 22 px headers (Waiting
+  or OpenCode status, Layout above), with compact 22 px headers (Waiting
   and Clean up fold, the same remembered state; a folded group still shows the open worktree). An entry: stage
   glyph, the name on up to 2 lines, breaking only after `-` and `_` (`<wbr>`) instead of being cut, semibold
   with the unseen dot while something is new; line 2 the state line in short form, its age right-aligned: what
   changed ("#185931 · CI failed · 3 checks +1", the PR number first for PR changes), else where it stands
-  (`steadyLine`: Claude's session title while working, "#N · CI failed · 2 threads" or "#N · Needs approval" with
+  (`steadyLine`: OpenCode's session title while working, "#N · CI failed · 2 threads" or "#N · Needs approval" with
   an open PR, "Idle · No PR" without one; ~~"Main checkout · Idle · No PR"~~ "master · Idle" for the main checkout,
   v33). A clean-up entry with nothing new is one faint line
   ("Merged 2d"). Branch, path and every change are in the tooltip. Entries are buttons (Tab, Enter / Space).
 - **The open worktree doesn't move**: opening it marks it seen, which can change its stage (a finished session is no
   longer "your turn"); it stays in the group it was in when opened, and moves when another one is opened or the
-  panel closes (v20: the route moves elsewhere). The pin is taken while rendering the new selection, before the
-  effect that marks the row seen.
+  panel closes (v20: the route moves elsewhere). ~~The pin is taken while rendering the new selection, before the
+  effect that marks the row seen.~~ Superseded (v40): a frozen stage also froze the glyph, so prompting OpenCode in
+  the open worktree showed no "working" arc (nor its end) until another one opened. Its stage now reads its
+  baseline (below: the seen state from before opening), so only being looked at is ignored: OpenCode starting or
+  finishing, a PR changing, still move it at the next snapshot. Same for a row just clicked in the overview, whose
+  pin is also dropped once the overview is gone (it unmounts on the click that opens the worktree, so the pointer
+  never "leaves" it, and the row stayed frozen after it closed).
 
 - **"Since 9:12" strip** (v21), between the header and the tab's body: what changed since I last looked at the
-  worktree, on one line, "Since 9:12 · Claude finished 12m ago · 3 files saved in QA 2nd round · new commit a3f91c2,
+  worktree, on one line, "Since 9:12 · OpenCode finished 12m ago · 3 files saved in QA 2nd round · new commit a3f91c2,
   CI running · 2 new threads" (`web/lib/since.ts`, `SinceStrip`). The **baseline** is the seen state captured when
   the worktree is opened, *before* opening marks it seen: taken while rendering the new route, like the stage pin; an
   overview click, which marks the row seen before it opens, hands over the state from before the click. It is kept
   while the worktree stays open (the row is marked seen at every snapshot meanwhile), so the strip doesn't vanish
   under me, and grows if something else happens. It is `changesSince(row, baseline)` in its priority order ("New
   worktree" left out: the header says so), parts in `sinceLabel`'s time format, each a link where there is one:
-  Claude finished → Claude tab, files → Files tab scrolled to their folder, PR changes (CI, threads, commits,
+  OpenCode finished → OpenCode tab, files → Files tab scrolled to their folder, PR changes (CI, threads, commits,
   approvals, conflicts) → PR tab. The new commit says its short SHA and CI on it (running / passed) unless a CI change
   already does. × hides it until the worktree is opened again; nothing changed, no strip. Reopening after a restart
   compares with the last look before quitting.
-- **Tab labels** (v21): **Claude** says "Working" while a session there is active, "Waiting for you" (accent) when
+- **Tab labels** (v21): **OpenCode** says "Working" while a session there is active (v45: or its subagents are), "Waiting for you" (accent) when
   one is idle and finished since the baseline; **Files** says "3 new" (accent pill) for the files saved since the
   baseline (`newFilesSince`, from the 50 newest of the artifacts summary), else its file count, faint. On the Files
   tab, those files' tiles carry a "New" tag and an accent border.
-- **Claude**: the worktree's terminals, with "+ claude / + shell" and kill; when empty, start buttons (and
-  `claude --continue` unless a session runs there from elsewhere: herdr, iTerm, or (v6) a Mission Control terminal
-  opened in another directory that `cd`'d here).
-- **Files** (v16): what Claude saved for me in the worktree, to look at right after it says it's done (a visual QA's
-  screenshots, a report, an HTML page). Claude saves them in `tmp/artifacts/<intent>/` (`config.artifactsDir`,
+- **OpenCode**: the worktree's terminals, with "New OpenCode / New shell" and kill; when empty, start buttons and
+  "Continue last conversation" (`opencode --continue`), also while a session runs there from elsewhere (herdr, iTerm,
+  a Mission Control terminal opened in another directory that `cd`'d here, opencode's service with no TUI): since v37
+  both TUIs show the one session the service holds. Superseded (v37): v6–v36 hid it then (two Claude Code processes
+  would write one transcript).
+- **Files** (v16): what OpenCode saved for me in the worktree, to look at right after it says it's done (a visual QA's
+  screenshots, a report, an HTML page). OpenCode saves them in `tmp/artifacts/<intent>/` (`config.artifactsDir`,
   [data-sources.md](data-sources.md)); the tab shows them as a grid of thumbnails, one section per subfolder titled
-  with its name as Claude wrote it ("QA 1st round", "Video comparison"), newest section and newest file first; files
+  with its name as OpenCode wrote it ("QA 1st round", "Video comparison"), newest section and newest file first; files
   saved directly in the directory form an "Other files" section. Re-listed every 3 s while the tab is open. Empty: the
-  tab says where Claude should save files.
+  tab says where OpenCode should save files.
   - **Thumbnails**: macOS Quick Look (`nativeImage.createThumbnailFromPath`), so every type macOS previews (images,
     PDF, HTML, markdown, video…) gets a real one with no code per format; the extension when there is none. Cached in
     the main process by path, size and mtime (a rewritten file gets a new one), at most 4 Quick Look runs at once.
     Cropped to the top: a screenshot's first screen says the most.
   - **Lightbox** (`yet-another-react-lightbox`, MIT, no dependencies): a click opens the file over the app in the
     existing viewer (below), ←/→ through every file in grid order, Esc or a click beside it closes. Swipe navigation
-    is off so text can be selected; only the shown file is read. Its header: position (3 / 8), **Send to Claude**,
+    is off so text can be selected; only the shown file is read. Its header: position (3 / 8), **Send to OpenCode**,
     Quick Look, Open in editor, ×. Like WhatsApp's media view: chosen over a viewer pane next to a list because a
     screenshot is only useful big.
-  - **Send to Claude**: closes the lightbox, switches to the Claude tab and types the file's path (relative to the
-    worktree, quoted if it has spaces, then a space) into the prompt of the worktree's running Claude (the same
+  - **Send to OpenCode**: closes the lightbox, switches to the OpenCode tab and types the file's path (relative to the
+    worktree, quoted if it has spaces, then a space) into the prompt of the worktree's running OpenCode (the same
     terminal "address all issues" uses), **without Enter**: I finish the sentence ("the button overlaps its label
-    here") and send it. Disabled, with the reason, when no Claude runs in the worktree's terminals.
+    here") and send it. Disabled, with the reason, when no OpenCode runs in the worktree's terminals.
   - **Right-click** a thumbnail: Open, Quick Look (macOS's own preview, for PDF, video…: the viewer only shows text
-    and images), Open in editor, Send path to Claude, Reveal in Finder, Copy path, Copy relative path. The editor is a
+    and images), Open in editor, Send path to OpenCode, Reveal in Finder, Copy path, Copy relative path. The editor is a
     VS Code-family CLI, `MC_EDITOR` (default `cursor`): `<editor> <worktree> -g <file>` opens the worktree's
     window with the file.
   - **Viewer** (v7, now inside the lightbox): read-only, text with line numbers and Shiki highlighting (github-light
@@ -504,12 +602,13 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     the UI. The shown file is re-read every 3 s, but only sent again when its size or mtime changed. Markdown and
     HTML show as highlighted source for now (rendering them is in the issue list).
   - Superseded (v16): v5's explorer of the whole worktree (lazy folders, gitignored entries dimmed, expanded folders
-    remembered) with v7's viewer pane next to it. I read code in my editor; what I need in the app is what Claude
+    remembered) with v7's viewer pane next to it. I read code in my editor; what I need in the app is what OpenCode
     made for me, which the explorer buried among thousands of files (and in `/tmp`, outside the worktree, it
     couldn't show at all).
 - **PR** (v3, ~~only when the branch has one~~ v23: the first tab, disabled without one): loads on demand and refreshes every 30 s: status, reviews (bots shown
   apart), unresolved threads with their code context, all checks (about 140 per PR, paginated, failing and required
-  first), the conversation and the description, and the merge queue button ([actions.md](actions.md)).
+  first), the conversation and the description (v41: the description, then the conversation's timeline, threads
+  included), and the merge queue button ([actions.md](actions.md)).
   - **Its heading** (v23): the PR's title at the pane heading's size (`--fs-lg`, was 16 px), then its number, a
     regular-weight link to github.com (~~"#185931 title"~~: the title is what I read, the number only a handle).
   - **Review app** (v27): its links ("Preview", from the PR body, [data-sources.md](data-sources.md)), in the PR tab
@@ -523,6 +622,21 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     amber and "· older commit" when nothing deployed this commit; a warning, red and "· deploy failed" when a job
     failed. The tooltip says why. Always clickable: an older version is often enough to start QA, and the deploy
     may be done before the next refresh.
+  - **Awake or asleep** (v46): before those buttons, the review app's state in a word with its icon (a sun and green
+    "Awake", a spinner "Waking up", a moon "Asleep", a cloud crossed out "Uninstalled", a warning "Didn't wake up", a
+    question mark "Status unknown", an hourglass "Checking" while the first read runs), from its pods and the wake asked
+    for ([data-sources.md](data-sources.md)); the tooltip says why and what to do (when an awake app falls asleep, that
+    Redis starts empty after a sleep, `/deploy` for an uninstalled one, kubectl's error for an unknown one). Then
+    **Wake up** (**Try again** after a failed wake) when a wake can help: asleep, failed, unknown
+    ([actions.md](actions.md)). Not in the review view: others' PRs aren't in the PR list the pods are read for.
+  - **Keep awake** (v48): after them, a switch (green when on), off by default, for any open PR with a review app
+    (not an uninstalled one, unless it is on: nothing answers there). On, the app keeps it awake
+    ([actions.md](actions.md)) and the state's tooltip says "Kept awake" instead of when it would sleep; the sidebar
+    row's tooltip adds ", kept awake". It turns off by itself once the PR leaves draft (ready for review, from here or
+    github.com) or closes. A switch rather than a button: it is a state that lasts, and the state shows it. Why off
+    once out of draft: keeping it awake is for QA, which a draft is waiting for (dev status "Waiting for QA").
+  - **Narrow pane** (v46): the header wraps, its actions going under the title once it would get under 360 px, instead
+    of squeezing it to a column.
   - **Summary card** (v8), for checking the status at a glance: badges (CI with the failing or pending count, review
     decision, number of conflicting files, unresolved threads, queue entry), reviewers, then only when they apply the
     failing checks (each opens its run in the browser; 8 shown, then "show more") and the files conflicting with the
@@ -536,23 +650,32 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     APPROVED; one human approval when no review is required), filled red "✗ changes requested", else a dashed yellow
     "needs approval" with the partial approvers or the number asked. Bot approvals stay a faint badge after the
     divider.
+  - **Unresolved threads, people apart from bots** (v42, `UnresolvedBadges`, also in the review view's status line):
+    "3 unresolved" in amber for the threads people opened, then a grey robot badge "2 from bots" ("2 unresolved from
+    bots" alone) for those a bot opened. A thread is a bot's when its first comment is (a GitHub app or a
+    `config.botReviewers` login): a person replying doesn't change who asked. Bot remarks (linters, AI reviewers)
+    pile up and can wait, a reviewer's can't, so one number hid what mattered. "Address all issues" still covers both.
   - **Reviewers** (v21, `PrReviewers`, replaces the reviewer badges and "Asked: …"): "Review requested 5d ago ·
     nobody approved yet · 2 approvals needed" (the first request among people and teams; "1 of 2 approved"; the count
     needed only when GitHub says it, [data-sources.md](data-sources.md)), then one line per user, team and bot asked or
     who reviewed: avatar (initials from their name), name, their latest review in words with its icon (Approved,
     Changes requested, Commented, Dismissed, else "No response", for a team "Nobody picked it up"), when ("25m ago",
-    "asked 6d ago", "asked again 2d ago", "team · asked 6d ago"), bots last, "bot · 6d ago · not counted". **Copy
-    nudge** for every person and team asked who hasn't approved, on an open PR: copies a Slack-ready message to the
-    clipboard (`config.nudgeTemplate`, `shared/nudge.ts`: "Hi Marie, could you take a look at <title> (<url>)? It's
-    been waiting for your review for 6 days.", first name from their GitHub name, else their login; the wait since
-    they were last asked). Only copied: nothing is sent, nothing changes on GitHub. The message is in its tooltip.
+    "asked 6d ago", "asked again 2d ago", "team · asked 6d ago"), bots last, "bot · 6d ago · not counted".
+    ~~**Copy nudge** for every person and team asked who hasn't approved, on an open PR: copies a Slack-ready message
+    to the clipboard (`config.nudgeTemplate`, `shared/nudge.ts`).~~ Superseded (v44) by **Re-request**, on an open PR,
+    for each person who reviewed without approving and isn't asked already: asks them again on GitHub at once (like
+    github.com's ↻; the line then says "asked again just now"), a failure in a banner under the list. A copied message
+    still had to be pasted in Slack by hand, and GitHub's own request is the one reviewers' queues follow
+    ([actions.md](actions.md)).
   - **GitHub markdown headings** (v21): descriptions and comments kept GitHub's 2em/1.5em headings, louder than the
     PR's title: now h1 18 px, h2 16, h3 14, h4–h6 13 (`--fs-lg`, `--fs-md-h2`, `--fs-md-h3`, `--fs-base`).
-  - **Folded below** (v8): unresolved threads (count and resolved count in the heading) and all checks, since they
-    made the tab long when all you want is the status. They stay open across the 30 s refreshes. Comments and
+  - **Folded below** (v8): ~~unresolved threads (count and resolved count in the heading) and~~ all checks, since they
+    made the tab long when all you want is the status. They stay open across the 30 s refreshes. v41: the
+    description (folded) follows, then the conversation's timeline, open (Review view above), in place of the
+    folded threads and the conversation. Comments and
   descriptions use GitHub's own sanitized HTML; links open in the browser. The viewer's pending (unsubmitted) review
   is left out.
-  - **Cached** (v13): leaving the tab unmounts it, so coming back (from Claude or Files, another worktree or a
+  - **Cached** (v13): leaving the tab unmounts it, so coming back (from OpenCode or Files, another worktree or a
     review) used to wait for GitHub again behind "Loading #N…". What it fetches (the detail, the conflicting files,
     the review view's diff) is now kept by key in memory (`web/lib/queryCache.ts`, read through
     `hooks/useCachedQuery.ts`): a PR already opened shows at once, refetches in the background ("refreshing…") and
@@ -564,3 +687,37 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     fetch started before a newer one never overwrites its result (a poll in flight during an action).
 - Each tab renders inside an error boundary (v6): an unexpected payload shows an error with "retry" in that panel
   instead of blanking the whole window.
+
+## Notifications (v39)
+
+macOS notifications for what needs you right now, from the Electron main process (`electron/notifications.ts`): every
+3 s it runs the snapshot through `detectNotifications` (`shared/notifications.ts`, pure, `test/notifications.test.ts`)
+and shows what is new with Electron's `Notification` (title, the worktree as subtitle, a body).
+
+- **What notifies**: OpenCode **asks a question** ("OpenCode has a question", the first question, "(+2 more)") or
+  **asks for approval** ("OpenCode needs your approval", the command), once per question or request (by opencode's
+  ID); a run **finished** ("OpenCode finished", the session's title) or **failed** ("OpenCode stopped on an error",
+  its error), once per run end (`Session.lastRun`, [data-sources.md](data-sources.md)), told once the session stopped
+  working (v45: while its subagents still run, the run's end waits, else "OpenCode finished" came while they worked);
+  your open **PR approved**:
+  its review decision became APPROVED, every required approval in, not each approval ("PR approved", "#123 title · by
+  alice, bob"); again if a push dismissed the approvals and they came back; (v46) a **review app you woke** is up
+  ("Review app awake", "#123 title") or **didn't wake up** (its error), once per wake: waking takes about 2 minutes,
+  long enough to look elsewhere. Opens the worktree's PR tab.
+- **What doesn't**: an interrupted run (Esc: you were there); OpenCode sessions outside Mission Control's terminals
+  (herdr, iTerm, the service in the background, OpenCode reviews started elsewhere), the user's choice: those are
+  not what this app watches; a PR you review; anything already there at startup. The first snapshot with sessions
+  and terminals loaded (resp. PRs) only records what it shows, and a session seen for the first time (just linked,
+  `--continue`) records its latest run end without notifying: no burst of old news when the app starts.
+- **The worktree you are looking at** doesn't notify while the window is focused: the page reports the directory its
+  main pane shows (`app:shown`); others still do.
+- **Clicking one** brings the window up and opens its worktree (`app:open`): the OpenCode tab on the session's
+  terminal, the PR tab for an approval (on the terminal opening the worktree would pick, `worktreeTerminalId`). A PR
+  without a worktree opens on GitHub.
+- **Toggles**: the app menu's **Notifications** menu, a checkbox per kind, all on by default, remembered in
+  `<userData>/notifications.json`. macOS's own settings still apply (the app's notifications can be muted there).
+- **State in memory**, nothing stored: notifications are about what happens while the app runs; a restart starts
+  from what it sees then. It is not the seen state (`mc.seen`, what changed since you looked), which lives in the page.
+- The smoke test's app (`MC_INACTIVE`) runs the detection but shows nothing.
+- Not shown in the sidebar or overview yet: a session waiting on a question or an approval still reads as Working,
+  then Stuck after 10 min.

@@ -1,4 +1,4 @@
-/* Files tab: the artifacts Claude saved, a grid of thumbnails by intent, each opening in a lightbox */
+/* Files tab: the artifacts OpenCode saved, a grid of thumbnails by intent, each opening in a lightbox */
 .files-view {
   flex: 1;
   min-height: 0;
@@ -16,7 +16,7 @@
 .files-truncated {
   margin: 16px 0 0;
 }
-/* The folder's name as Claude wrote it, not the uppercase small heading of other h2 */
+/* The folder's name as OpenCode wrote it, not the uppercase small heading of other h2 */
 .artifact-group h2 {
   margin: 18px 0 10px;
   font-size: 14px;

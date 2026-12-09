@@ -1,22 +1,22 @@
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
 import type { MouseEvent } from 'react'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
-import { reviewCommand, reviewDirOf, type ReviewContext } from '../../shared/review.ts'
-import { ago, shellQuote } from '../lib/format.ts'
+import { reviewShellCommand, type ReviewContext } from '../../shared/review.ts'
+import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
-import { askedLine, claudeBadge, claudeReviewText, type ReviewItem } from '../lib/overview.ts'
+import { askedLine, opencodeBadge, opencodeReviewText, type ReviewItem } from '../lib/overview.ts'
 import { Avatar } from './Avatar.tsx'
-import { ClaudeButton, ClaudeIcon } from './Buttons.tsx'
+import { OpenCodeButton, OpenCodeIcon } from './Buttons.tsx'
 import { ChangeLine } from './ChangeLine.tsx'
 import { CopyButton } from './CopyButton.tsx'
 import { Icon } from './Icon.tsx'
 import { UnseenDot } from './StageGlyph.tsx'
 
 /**
- * A review in the overview (v20): the author's avatar (with Claude's state as a badge), the title, #number · author,
- * the violet unseen dot and its age; what changed (else when you were asked), Claude's review in words, the size
+ * A review in the overview (v20): the author's avatar (with OpenCode's state as a badge), the title, #number · author,
+ * the violet unseen dot and its age; what changed (else when you were asked), OpenCode's review in words, the size
  * and when it was opened. One action, shown on hover or focus only, so the list isn't a column of identical
- * buttons: Claude review, Watch while Claude reviews it, or Read findings once they are ready (v21). Clicking it, or Enter / Space on its title, opens the
+ * buttons: OpenCode review, Watch while OpenCode reviews it, or Read findings once they are ready (v21). Clicking it, or Enter / Space on its title, opens the
  * review view (in the app; in browser mode the PR on GitHub).
  */
 export function OverviewReviewItem({
@@ -26,33 +26,32 @@ export function OverviewReviewItem({
   reviewCtx,
   starting,
   onOpen,
-  onClaudeReview,
+  onOpenCodeReview,
   onWatch,
   onReadFindings,
   onContextMenu,
 }: {
   item: ReviewItem
   now: number
-  /** Its Claude review terminal: the live one, else the last one that ended */
+  /** Its OpenCode review terminal: the live one, else the last one that ended */
   terminal: TerminalInfo | null
   reviewCtx: ReviewContext
-  /** Its Claude review is being started */
+  /** Its OpenCode review is being started */
   starting: boolean
   onOpen: () => void
-  onClaudeReview: () => void
-  /** Opens the review on its Claude tab */
+  onOpenCodeReview: () => void
+  /** Opens the review on its OpenCode tab */
   onWatch: () => void
   /** Opens the review on Submit review, where its findings load */
   onReadFindings: () => void
   onContextMenu: (e: MouseEvent) => void
 }) {
   const { pr, changes, at } = item
-  const state = pr.claudeReview.state
+  const state = pr.opencodeReview.state
   // Watch needs the app's own terminal (a review started from a copied command runs elsewhere)
   const watching = !!terminal && !terminal.exited
   // The change line already says the findings are ready: not said twice
-  const claudeSaid = !!changes && [changes.lead, ...changes.more].some((c) => c.kind === 'claude-findings')
-  const dir = reviewDirOf(reviewCtx.reviewsDir, pr.number)
+  const opencodeSaid = !!changes && [changes.lead, ...changes.more].some((c) => c.kind === 'opencode-findings')
   return (
     <li
       className={`ov-item ov-review ${changes ? 'unseen' : ''} clickable`}
@@ -64,7 +63,7 @@ export function OverviewReviewItem({
       title={`#${pr.number} ${pr.title}\nby ${pr.author ?? 'ghost'} · ${pr.headRefName} → ${pr.baseRefName}`}
     >
       <span className="ov-lead">
-        <Avatar login={pr.author} size="lg" badge={claudeBadge(pr)} />
+        <Avatar login={pr.author} size="lg" badge={opencodeBadge(pr)} />
       </span>
       <div className="ov-body">
         <div className="ov-head">
@@ -84,11 +83,11 @@ export function OverviewReviewItem({
         <div className="ov-line">
           {changes ? <ChangeLine line={changes} now={now} /> : <span className="muted">{askedLine(pr, now)}</span>}
           <span className="dotsep">·</span>
-          {(!claudeSaid || starting) && (
+          {(!opencodeSaid || starting) && (
             <>
-              <span className={state === 'reviewing' || state === 'findings' ? 'ov-claude with-icon' : 'faint'}>
-                {state === 'findings' && !starting && <ClaudeIcon />}
-                {starting ? 'Claude starting…' : claudeReviewText(pr, terminal, now)}
+              <span className={state === 'reviewing' || state === 'findings' ? 'ov-opencode with-icon' : 'faint'}>
+                {state === 'findings' && !starting && <OpenCodeIcon />}
+                {starting ? 'OpenCode starting…' : opencodeReviewText(pr, terminal, now)}
               </span>
               <span className="dotsep">·</span>
             </>
@@ -105,26 +104,26 @@ export function OverviewReviewItem({
             {!hasTerminals ? (
               <CopyButton
                 label="Copy review command"
-                text={`mkdir -p ${shellQuote(dir)} && cd ${shellQuote(dir)} && ${reviewCommand(pr, reviewCtx)}`}
-                title="Copy a command that starts Claude reviewing this PR locally (nothing is posted)"
+                text={reviewShellCommand(pr, reviewCtx)}
+                title="Copy a command that starts OpenCode reviewing this PR locally (nothing is posted)"
               />
             ) : state === 'findings' ? (
-              <button type="button" onClick={onReadFindings} title="Open the review on Submit review, with Claude's findings">
+              <button type="button" onClick={onReadFindings} title="Open the review on Submit review, with OpenCode's findings">
                 Read findings
               </button>
             ) : watching ? (
-              <button type="button" onClick={onWatch} title="Open the review on its Claude tab">
+              <button type="button" onClick={onWatch} title="Open the review on its OpenCode tab">
                 <Icon of={TerminalWindowIcon} />
                 Watch
               </button>
             ) : (
-              <ClaudeButton
-                onClick={onClaudeReview}
+              <OpenCodeButton
+                onClick={onOpenCodeReview}
                 disabled={starting}
-                title="Start Claude reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub."
+                title="Start OpenCode reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub."
               >
-                Claude review
-              </ClaudeButton>
+                OpenCode review
+              </OpenCodeButton>
             )}
           </span>
         </div>

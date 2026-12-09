@@ -10,7 +10,7 @@ export interface TerminalInfo {
   /** PID of the process spawned in the pty (the login shell) */
   pid: number
   cwd: string
-  /** Initial command typed into the shell, e.g. "claude" */
+  /** Initial command typed into the shell, e.g. "opencode" */
   command: string | null
   /** Latest terminal title set by the program (OSC 0/2) */
   title: string

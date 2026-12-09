@@ -1,6 +1,6 @@
 import type { PrDetail } from './types.ts'
 
-// "Address all issues" in the PR tab: what is left to fix on a PR, and the prompt handed to Claude for it.
+// "Address all issues" in the PR tab: what is left to fix on a PR, and the prompt handed to OpenCode for it.
 // Pure, shared by the UI and the tests.
 
 export interface PrIssues {
@@ -20,7 +20,7 @@ export function prIssues(pr: PrDetail): PrIssues {
 export const hasIssues = (i: PrIssues) => i.unresolvedThreads > 0 || i.conflicts || i.failingChecks > 0
 
 /**
- * A short sentence made of the steps that apply, in this order; Claude finds the details (threads, files,
+ * A short sentence made of the steps that apply, in this order; OpenCode finds the details (threads, files,
  * check logs) itself. One line, so no newline submits half of it.
  */
 export function fixPrompt(issues: PrIssues): string {

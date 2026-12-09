@@ -7,8 +7,11 @@ import type { ReviewView } from '../components/ReviewDetail.tsx'
 export type Route =
   /** "Since you last looked": what changed in your reviews and your work */
   | { kind: 'overview' }
-  /** A worktree (or another directory with terminals): its tab and the selected terminal */
-  | { kind: 'worktree'; path: string; view: PanelView; terminalId: string | null }
+  /**
+   * A worktree (or another directory with terminals): its tab and the selected terminal; (v47) the stacked PR its PR
+   * tab shows (null or missing: the branch checked out there)
+   */
+  | { kind: 'worktree'; path: string; view: PanelView; terminalId: string | null; pr?: number | null }
   /** A PR asking for your review, on one of its tabs */
   | { kind: 'review'; number: number; view: ReviewView }
   /** Every PR asking for your review, with the filters */
@@ -16,19 +19,24 @@ export type Route =
 
 export const OVERVIEW: Route = { kind: 'overview' }
 
-const PANEL_VIEWS: readonly PanelView[] = ['claude', 'files', 'pr']
-const REVIEW_VIEWS: readonly ReviewView[] = ['overview', 'files', 'submit', 'claude']
+const PANEL_VIEWS: readonly PanelView[] = ['opencode', 'files', 'pr']
+const REVIEW_VIEWS: readonly ReviewView[] = ['overview', 'files', 'submit', 'opencode']
+
+/** Views stored before v37 under Claude's name: the OpenCode tab now */
+const renamedView = (view: unknown) => (view === 'claude' ? 'opencode' : view)
 
 /** A stored route, checked field by field: anything unexpected reads as the overview */
 export function parseRoute(stored: unknown): Route {
   if (!stored || typeof stored !== 'object') return OVERVIEW
-  const r = stored as Record<string, unknown>
+  const raw = stored as Record<string, unknown>
+  const r: Record<string, unknown> = { ...raw, view: renamedView(raw.view) }
   if (r.kind === 'worktree' && typeof r.path === 'string' && r.path)
     return {
       kind: 'worktree',
       path: r.path,
-      view: PANEL_VIEWS.includes(r.view as PanelView) ? (r.view as PanelView) : 'claude',
+      view: PANEL_VIEWS.includes(r.view as PanelView) ? (r.view as PanelView) : 'opencode',
       terminalId: typeof r.terminalId === 'string' ? r.terminalId : null,
+      ...(typeof r.pr === 'number' && Number.isInteger(r.pr) && r.pr > 0 ? { pr: r.pr } : {}),
     }
   if (r.kind === 'review' && typeof r.number === 'number' && Number.isInteger(r.number) && r.number > 0)
     return { kind: 'review', number: r.number, view: REVIEW_VIEWS.includes(r.view as ReviewView) ? (r.view as ReviewView) : 'overview' }
