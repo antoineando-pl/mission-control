@@ -134,6 +134,8 @@
   --dur-slow: 280ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --spin-live: 1.6s;
+  /* A refresh in flight: the refresh button, the PR tab's badges while they are fetched again */
+  --spin-busy: 0.9s;
   /* Icons (Phosphor regular, components/Icon.tsx) */
   --icon-xs: 12px;
   --icon-sm: 14px;
@@ -366,8 +368,18 @@ button.icon-button {
   /* No text to sit on the baseline of the header it is in */
   align-self: center;
 }
-.spinning .ic {
-  animation: spin 0.9s linear infinite;
+.spinning .ic,
+.ic-refreshing {
+  animation: spin var(--spin-busy) linear infinite;
+}
+/* v50: after a heading whose content is being fetched again; the faint word, the spinner of the badges */
+.refreshing-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-left: var(--sp-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
 }
 @keyframes spin {
   to {

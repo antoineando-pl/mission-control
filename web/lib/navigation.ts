@@ -1,0 +1,78 @@
+import type { PanelView } from '../components/TerminalPanel.tsx'
+import type { ReviewView } from '../components/ReviewDetail.tsx'
+import type { Route } from './route.ts'
+
+// Keyboard navigation (v51): ⌥Tab / ⌥⇧Tab go to the next / previous worktree of the sidebar's "Your work", ⌃Tab /
+// ⌃⇧Tab to the next / previous tab of the worktree or review shown, ⌘← / ⌘→ back and forward through the places
+// visited (every route change: worktree, tab, terminal, review). Pure, tested in test/navigation.test.ts.
+
+export type NavKey = 'next-worktree' | 'previous-worktree' | 'next-tab' | 'previous-tab' | 'back' | 'forward'
+
+type Keys = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>
+
+/** What a key press asks for, if anything. ⌘Tab can't be used: macOS keeps it for its app switcher */
+export function navigationKey(e: Keys): NavKey | null {
+  if (e.key === 'Tab' && e.altKey && !e.metaKey && !e.ctrlKey) return e.shiftKey ? 'previous-worktree' : 'next-worktree'
+  if (e.key === 'Tab' && e.ctrlKey && !e.metaKey && !e.altKey) return e.shiftKey ? 'previous-tab' : 'next-tab'
+  if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+    if (e.key === 'ArrowLeft') return 'back'
+    if (e.key === 'ArrowRight') return 'forward'
+  }
+  return null
+}
+
+/**
+ * The item `step` away from `current`, wrapping around both ends; from an item not in the list (none open), the
+ * first going forward and the last going back. Null for an empty list.
+ */
+export function cycle<T>(items: readonly T[], current: T | null, step: 1 | -1): T | null {
+  if (!items.length) return null
+  const i = current === null ? -1 : items.indexOf(current)
+  if (i < 0) return step === 1 ? items[0] : items[items.length - 1]
+  return items[(i + step + items.length) % items.length]
+}
+
+/** A worktree's tabs in the order shown: PR (only while there is one to show), OpenCode, Files */
+export const panelTabs = (hasPr: boolean): PanelView[] => (hasPr ? ['pr', 'opencode', 'files'] : ['opencode', 'files'])
+
+/** A review view's tabs in the order shown */
+export const REVIEW_TABS: readonly ReviewView[] = ['overview', 'files', 'submit', 'opencode']
+
+/** The same place: what the pane shows, on the same tab and terminal (v47: and the same stacked PR) */
+export function samePlace(a: Route, b: Route): boolean {
+  if (a.kind === 'worktree' && b.kind === 'worktree')
+    return a.path === b.path && a.view === b.view && a.terminalId === b.terminalId && (a.pr ?? null) === (b.pr ?? null)
+  if (a.kind === 'review' && b.kind === 'review') return a.number === b.number && a.view === b.view
+  return a.kind === b.kind
+}
+
+/** The places visited before the current one (oldest first) and those left by going back (next first) */
+export type NavHistory = { back: Route[]; forward: Route[] }
+
+export const emptyHistory: NavHistory = { back: [], forward: [] }
+
+/** How many places back are remembered */
+export const HISTORY_SIZE = 100
+
+/** Going somewhere new from `from`: it is the latest place back, and nothing is forward anymore */
+export function visit(h: NavHistory, from: Route, to: Route): NavHistory {
+  if (samePlace(from, to)) return h
+  return { back: [...h.back, from].slice(-HISTORY_SIZE), forward: [] }
+}
+
+/**
+ * Back (-1) or forward (1) from `current`: the nearest place that can still be shown (`canShow`: not a deleted
+ * worktree or a closed terminal) and isn't where you are; the places skipped are dropped. Null when there is none.
+ */
+export function travel(h: NavHistory, current: Route, dir: -1 | 1, canShow: (r: Route) => boolean): { history: NavHistory; route: Route } | null {
+  const from = dir === -1 ? [...h.back] : [...h.forward]
+  const other = dir === -1 ? h.forward : h.back
+  while (from.length) {
+    const route = dir === -1 ? from.pop()! : from.shift()!
+    if (!canShow(route) || samePlace(route, current)) continue
+    const history =
+      dir === -1 ? { back: from, forward: [current, ...other] } : { back: [...other, current].slice(-HISTORY_SIZE), forward: from }
+    return { history, route }
+  }
+  return null
+}

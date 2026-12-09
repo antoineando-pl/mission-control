@@ -7,11 +7,10 @@ import { TrayIcon } from '@phosphor-icons/react/Tray'
 import type { ReactNode } from 'react'
 import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import { DEV_STATUS_LABELS, type DevStatus } from '../../shared/devStatus.ts'
-import { rowKey } from '../../shared/stack.ts'
 import type { SourceName, SourceStatus, WorktreeRow } from '../../shared/types.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import type { ReviewItem } from '../lib/overview.ts'
-import type { DevGroup, SortMode, StageGroup } from '../lib/stages.ts'
+import { shownRows, type DevGroup, type SortMode, type StageGroup } from '../lib/stages.ts'
 import { SyncStatus } from './Freshness.tsx'
 import { Icon } from './Icon.tsx'
 import { StageGroupHeader } from './StageGroupHeader.tsx'
@@ -99,7 +98,7 @@ export function Sidebar({
   const shownReviews = reviews.slice(0, SIDEBAR_REVIEWS)
   const worktrees = devGroups.reduce((n, g) => n + g.rows.filter((r) => !r.offBranch).length, 0)
   // A folded group still shows the open worktree
-  const shownIn = (rows: WorktreeRow[], folded: boolean) => (folded ? rows.filter((r) => rowKey(r) === selectedKey) : rows)
+  const shownIn = (rows: WorktreeRow[], folded: boolean) => shownRows(rows, folded, selectedKey)
   return (
     <aside className="sidebar" aria-label="Your reviews and your work">
       <div className="side-top">

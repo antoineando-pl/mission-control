@@ -178,3 +178,14 @@ One line per version; details live in the topic files.
 - **v48** (2026-12-09): **keep a review app awake**: a "Keep awake" switch in the PR tab, off by default, requests the
   review app every 20 min and wakes it as soon as it falls asleep, so it stays up while you test. It turns off by
   itself once the PR leaves draft (ready for review) or closes, and survives a restart. → [UI](ui.md), [actions](actions.md)
+- **v49** (2026-12-09): the PR tab's **review app strip**: its state, Wake up, Keep awake and Preview in a box of their
+  own under the heading (green while kept awake), apart from the PR's "Updated 24s ago" and refresh; a review app kept
+  awake shows in a **solid green pill** in the sidebar; an **airier UI**: a wider sidebar (300 px) with roomier rows,
+  and a PR tab centred at 1120 px with more space between and inside its cards; a clean-up entry's long name no longer
+  runs onto a second line over the next entry. → [UI](ui.md)
+- **v50** (2026-12-09): the PR tab shows what is **being refreshed**: while it refetches, the previous values stay and
+  the status badges' icons (approval, CI, conflicts, unresolved threads) and the reviewers' icon turn into spinners,
+  the Failing checks and Checks headings say "Refreshing…"; nothing moves when it starts or ends. → [UI](ui.md)
+- **v51** (2026-12-09): **keyboard navigation**: ⌥Tab / ⌥⇧Tab open the next / previous worktree of the sidebar, ⌃Tab
+  / ⌃⇧Tab the next / previous tab, both wrapping around; ⌘← / ⌘→ go back and forward through the worktrees and tabs
+  visited, each on the tab it was left on. They work from a terminal too. → [UI](ui.md)

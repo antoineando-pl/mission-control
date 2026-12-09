@@ -112,7 +112,7 @@ labels, the overview's area titles, the panes' eyebrows).
   snapshot (deleted, terminals gone) shows the overview.
 - **Browser mode** (`npm run web`, no terminals) has the same sidebar and overview, with v19's limits: a worktree has
   no panel (a click marks it seen), a review has no view (it opens on GitHub; a stored review route shows the list).
-- **Sidebar** (280 px), top to bottom: the app name, **New worktree** (+, app only) and **Hide sidebar** (also ⌘\;
+- **Sidebar** (~~280 px~~ 300 px, v49: rows, groups and territories got more room, the 280 px list read cramped), top to bottom: the app name, **New worktree** (+, app only) and **Hide sidebar** (also ⌘\;
   hidden, a button at the pane's top left brings it back; `mc.sidebar`); **Since you last looked** (the overview)
   with one neutral count: the items with an unseen dot, the same number as the overview's "N new"; **Your reviews**
   (violet label, "N to do", "All N ›" for the full list, a thin violet rail beside the list): the reviews to do
@@ -165,6 +165,20 @@ labels, the overview's area titles, the panes' eyebrows).
   **⌘W** (v28, the app menu's File › Close) does the same from anywhere, terminals included (the menu catches it
   before the page): it closes the worktree or review shown, and only closes the window from the overview, where it
   used to quit the app from any view. Not while a dialog or the lightbox is open; ⇧⌘W still closes the window.
+- **Navigation keys (v51, `web/lib/navigation.ts`, `NavigationKeys`)**, from anywhere, terminals included (window
+  capture phase, before xterm), app only, not while a dialog or the lightbox is open. Every list wraps around: next on
+  the last goes to the first.
+  - **⌥Tab / ⌥⇧Tab**: the next / previous worktree of "Your work" as the sidebar lists it (the main checkout, then each
+    group's rows in the current grouping; a folded group's only the open one; a stacked PR's entry included), opened
+    as a click would (`open`). From a view that isn't one of them (overview, a review), the first / the last.
+    ⌘Tab was asked for, but macOS keeps it for its app switcher: the app never receives it.
+  - **⌃Tab / ⌃⇧Tab**: the next / previous tab of the worktree (PR, only while it has one to show, OpenCode, Files) or
+    of the review view (Overview, Files, Submit review, OpenCode). Not the terminals of the OpenCode tab.
+  - **⌘← / ⌘→**: back / forward through the places visited. Every route change is one (`visit`): another worktree,
+    review or view, another tab, another terminal, a stacked PR picked, so going back from worktree B returns to
+    worktree A on the tab it was left on, not to A's default tab. A place that can no longer be shown (a deleted
+    worktree, a closed terminal) is skipped. In memory only (100 places): a restart starts afresh. In a text field
+    they keep their meaning (start / end of the line); in a terminal they navigate.
 - **Your work's groupings (v24)**: **Dev status** (the default) or **OpenCode status**, a compact toggle that reads
   "Dev | OpenCode" (the full names are its accessible names and tooltips; longer words pushed out the worktree count) (`mc.sort`:
   `'dev'` | `'opencode'`; v24–v36 stored `'claude'`, read as OpenCode status; every value stored before v24, `'stage'`, `'name'`, `'attention'`, reads as Dev status once).
@@ -195,7 +209,9 @@ labels, the overview's area titles, the panes' eyebrows).
     Only in this grouping: QA is a dev status. In both groupings, a row whose review app is awake shows a green sun in
     its corner, a spinner while it wakes; nothing while it sleeps, how review apps usually are (the tooltip says
     "Review app: asleep"). Why there: QA starts from that group, and waking every app in it is the morning's first
-    step (they slept overnight).
+    step (they slept overnight). (v49) A review app **kept awake** shows its state's icon (sun, spinner, moon…) in a
+    solid green pill instead, whatever its state, like the PR tab's switch when on: the apps I'm testing stand out
+    from the ones merely awake, and a kept app that fell asleep still shows (it is being woken).
   - **OpenCode status** is v19's stage grouping, unchanged (most recent activity first, pins). The overview's links
     to a stage ("N to clean up"…) switch the sidebar to OpenCode status to show that group. The overview itself is
     unchanged.
@@ -610,19 +626,27 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   first), the conversation and the description (v41: the description, then the conversation's timeline, threads
   included), and the merge queue button ([actions.md](actions.md)).
   - **Its heading** (v23): the PR's title at the pane heading's size (`--fs-lg`, was 16 px), then its number, a
-    regular-weight link to github.com (~~"#185931 title"~~: the title is what I read, the number only a handle).
+    regular-weight link to github.com (~~"#185931 title"~~: the title is what I read, the number only a handle). At
+    its right (v49) only the PR's own "Updated 24s ago" and a quiet refresh (`.pr-header-actions`).
+  - **Page width** (v49): the tab's content is centred and capped at 1120 px, with more room between its parts (24 px
+    between sections, 16 px inside the cards): on a wide monitor comments ran 2000 px wide, and everything read cramped.
+  - **Review app strip** (v49): the review app's state, **Wake up**, **Keep awake** and links are one boxed strip
+    under the heading, "Review app" leading it and the links at its end, tinted green while kept awake. Superseded:
+    v31–v48 had them in the header's row after the PR's age and refresh, which read as one control (the age looked
+    like the review app's, refresh like waking it). Nothing when the PR has neither a review app state nor a link.
   - **Review app** (v27): its links ("Preview", from the PR body, [data-sources.md](data-sources.md)), in the PR tab
     and the review view alike: QA starts there, and the link was buried in the folded description.
     ~~They end the meta line under the heading~~ Superseded (v31): a faint link among the meta line's words was still
-    missed. They are buttons among the header's actions (after refresh in the PR tab, before "GitHub" in the review
-    view), outlined in the accent colour. In the PR tab, the age, refresh and these buttons are one row centred on
+    missed. They are buttons ~~among the header's actions (after refresh in the PR tab~~ (v49: at the end of the review
+    app strip, above) in the PR tab, before "GitHub" in the review
+    view), outlined in the accent colour. ~~In the PR tab, the age, refresh and these buttons are one row centred on
     itself (`.pr-header-actions`, v33): loose in the header, refresh centred on the whole two-line header and sat
-    lower than the others. Each says whether the review app runs the head commit (from its deploy
+    lower than the others.~~ Each says whether the review app runs the head commit (from its deploy
     job's checks): a globe when it does; a spinner, an amber tint and "· deploying" while a deploy job runs; a warning,
     amber and "· older commit" when nothing deployed this commit; a warning, red and "· deploy failed" when a job
     failed. The tooltip says why. Always clickable: an older version is often enough to start QA, and the deploy
     may be done before the next refresh.
-  - **Awake or asleep** (v46): before those buttons, the review app's state in a word with its icon (a sun and green
+  - **Awake or asleep** (v46): ~~before those buttons~~ (v49: in the strip, after "Review app"), the review app's state in a word with its icon (a sun and green
     "Awake", a spinner "Waking up", a moon "Asleep", a cloud crossed out "Uninstalled", a warning "Didn't wake up", a
     question mark "Status unknown", an hourglass "Checking" while the first read runs), from its pods and the wake asked
     for ([data-sources.md](data-sources.md)); the tooltip says why and what to do (when an awake app falls asleep, that
@@ -631,12 +655,13 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     ([actions.md](actions.md)). Not in the review view: others' PRs aren't in the PR list the pods are read for.
   - **Keep awake** (v48): after them, a switch (green when on), off by default, for any open PR with a review app
     (not an uninstalled one, unless it is on: nothing answers there). On, the app keeps it awake
-    ([actions.md](actions.md)) and the state's tooltip says "Kept awake" instead of when it would sleep; the sidebar
+    ([actions.md](actions.md)) and the state's tooltip says "Kept awake" instead of when it would sleep, the strip turns
+    green (v49) and so does the sidebar row's pill (above); the sidebar
     row's tooltip adds ", kept awake". It turns off by itself once the PR leaves draft (ready for review, from here or
     github.com) or closes. A switch rather than a button: it is a state that lasts, and the state shows it. Why off
     once out of draft: keeping it awake is for QA, which a draft is waiting for (dev status "Waiting for QA").
   - **Narrow pane** (v46): the header wraps, its actions going under the title once it would get under 360 px, instead
-    of squeezing it to a column.
+    of squeezing it to a column; (v49) the strip wraps its links under its controls.
   - **Summary card** (v8), for checking the status at a glance: badges (CI with the failing or pending count, review
     decision, number of conflicting files, unresolved threads, queue entry), reviewers, then only when they apply the
     failing checks (each opens its run in the browser; 8 shown, then "show more") and the files conflicting with the
@@ -685,6 +710,14 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     memory only: a PR is worth seeing at once while switching, not after a restart, and nothing on disk can go
     stale across days. 40 entries at most (a big PR's diff weighs a few MB), oldest written dropped first. A
     fetch started before a newer one never overwrites its result (a poll in flight during an action).
+  - **Refreshing, shown in place** (v50): the tab refetches as soon as it opens and every 30 s, and the header's
+    "Refreshing…" alone didn't tell a value that came back the same from one not checked yet. While the detail is
+    fetched again, the previous values stay and each status badge's icon (approval, CI, conflicts, unresolved) and
+    the reviewers' line icon become a spinner, the Failing checks and Checks headings end with "◌ Refreshing…", and
+    the card is `aria-busy`. A spinner takes an icon's place, so nothing moves: "Needs approval" leads with an
+    hourglass in the PR tab for that, and the header's "Updated 24s ago" and "Refreshing…" share one cell as wide as
+    the longer. No skeleton: the last values are worth reading while the refetch runs. With reduced motion the
+    spinner stands still, still a different icon. The conflicts badge spins during its own file listing too.
 - Each tab renders inside an error boundary (v6): an unexpected payload shows an error with "retry" in that panel
   instead of blanking the whole window.
 

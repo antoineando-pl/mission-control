@@ -27,7 +27,8 @@ export function WrappedName({ name }: { name: string }) {
  * dot while something is new), then the state line in short form (what changed, else where it stands) and its
  * age. A button: Tab reaches it, Enter / Space open it. Branch, path and every change are in the tooltip. A clean-up
  * entry with nothing new is one faint line ("Merged 2d"). The main checkout (pinned above the groups, v33) has a
- * house icon and leads its line with its branch. A sun (v46) when its review app is awake, a spinner while it wakes.
+ * house icon and leads its line with its branch. A sun (v46) when its review app is awake, a spinner while it wakes;
+ * kept awake (v49), its state in a green pill, whatever it is.
  * v47: a stacked PR says its place ("2/3"); one checked out nowhere is named by its branch, its place dashed.
  */
 export function SidebarRow({
@@ -62,8 +63,11 @@ export function SidebarRow({
   // Stuck (v35) leads over what changed: it is the one thing to step in for
   const line = changes && stage !== 'stuck' ? shortChange(changes, row) : steadyLine(row, stage, prsLoaded)
   const oneLine = stage === 'cleanup' && !changes && !worktree.isMain
-  // v46: its review app, shown while awake or waking up (asleep is how they usually are)
+  // v46: its review app, shown while awake or waking up (asleep is how they usually are); v49: always while kept awake,
+  // in a green pill
   const app = row.reviewApp ? reviewAppState(row.reviewApp, now) : null
+  const kept = !!row.reviewApp?.keepAwake && app !== 'uninstalled'
+  const appLabel = app ? `Review app ${REVIEW_APP_LABELS[app].toLowerCase()}${kept ? ', kept awake' : ''}` : null
   // v47: its place in its stack, and where a PR checked out nowhere opens
   const position = stackPosition(row)
   const stackTitle = position ? `PR ${position} of a stack${row.offBranch ? `, checked out nowhere: opens in ${worktree.name}` : ''}` : null
@@ -75,7 +79,7 @@ export function SidebarRow({
     ...(stackTitle ? [stackTitle] : []),
     `${STAGE_LABELS[stage]}: ${line.text}`,
     ...(changes ? [changes.title] : []),
-    ...(app ? [`Review app: ${REVIEW_APP_LABELS[app].toLowerCase()}${row.reviewApp?.keepAwake ? ', kept awake' : ''}`] : []),
+    ...(appLabel ? [appLabel] : []),
   ].join('\n')
   const age = line.at !== undefined ? ago(line.at, now) : null
   return (
@@ -111,14 +115,9 @@ export function SidebarRow({
               <Icon of={TerminalWindowIcon} size="xs" label="Has Mission Control terminals" />
             </span>
           )}
-          {(app === 'awake' || app === 'waking') && (
-            <span className={`side-ra ra-${app}`} title={`Review app ${REVIEW_APP_LABELS[app].toLowerCase()}`}>
-              <Icon
-                of={REVIEW_APP_ICONS[app]}
-                size="xs"
-                className={app === 'waking' ? 'ra-spin' : undefined}
-                label={`Review app ${REVIEW_APP_LABELS[app].toLowerCase()}`}
-              />
+          {app && (kept || app === 'awake' || app === 'waking') && (
+            <span className={`side-ra ra-${app} ${kept ? 'kept' : ''}`} title={appLabel ?? undefined}>
+              <Icon of={REVIEW_APP_ICONS[app]} size="xs" className={app === 'waking' ? 'ra-spin' : undefined} label={appLabel ?? undefined} />
             </span>
           )}
           {unseen && <UnseenDot />}

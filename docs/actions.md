@@ -226,7 +226,7 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
 - A review app sleeps after an hour without traffic (KEDA scales every pod to 0) and wakes on the next request, behind
   a "Waking up your review app..." page, in about 2 minutes (jeancaisse's CI/CD article, section 4.6). There is no
   command for it: a request is the supported way. Scaling the pods with `kubectl scale` would be undone by KEDA.
-- **Where**: "Wake up" in the PR tab's header, next to the review app's state; "Wake N apps" at the end of the
+- **Where**: "Wake up" in the PR tab's review app strip (v49; v46–v48: its header), next to the review app's state; "Wake N apps" at the end of the
   sidebar's "Waiting for QA" header (dev status grouping), for every worktree there whose review app sleeps, didn't
   wake up or can't be read. One click, no confirmation: a request is what opening the app does.
 - **How** (`ReviewAppWaker`, server/actions/reviewApp.ts, held by the sources): one GET to the URL the PR body links

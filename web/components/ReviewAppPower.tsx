@@ -9,9 +9,10 @@ import { WarningIcon } from '@phosphor-icons/react/Warning'
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { canWake, qaWakeTargets, qaWaking, REVIEW_APP_LABELS, reviewAppState, type ReviewAppState } from '../../shared/reviewApp.ts'
-import type { ReviewApp, WorktreeRow } from '../../shared/types.ts'
+import type { PrDetail, ReviewApp, WorktreeRow } from '../../shared/types.ts'
 import { reviewAppWhy } from '../lib/reviewApp.ts'
 import { Icon } from './Icon.tsx'
+import { ReviewAppLinks } from './ReviewAppLinks.tsx'
 
 export const REVIEW_APP_ICONS: Record<ReviewAppState, PhosphorIcon> = {
   awake: SunIcon,
@@ -24,28 +25,75 @@ export const REVIEW_APP_ICONS: Record<ReviewAppState, PhosphorIcon> = {
 }
 
 /**
- * Whether the PR's review app is awake (v46), among the PR tab's header actions: its state in a word with an icon
- * (the why in the tooltip), and "Wake up" when a wake can help (asleep, a wake that failed, a state Kubernetes didn't
- * tell). Then (v48) the "Keep awake" switch, off by default, not for an uninstalled app (nothing to keep) unless it is
- * on. Without `onWake` and `onKeepAwake` (browser mode), the state only.
+ * The PR's review app (v49), its own strip under the PR tab's header, apart from the PR's age and refresh (v46–v48 put
+ * them all in one row, which read as one control): "Review app", whether it is awake (v46: its state in a word with an
+ * icon, the why in the tooltip), "Wake up" when a wake can help (asleep, a wake that failed, a state Kubernetes didn't
+ * tell), the "Keep awake" switch (v48: off by default, not for an uninstalled app unless it is on), then its links
+ * ("Preview", ReviewAppLinks) at the end. Kept awake, the strip is tinted green. The state and switch only while the
+ * PR is open and the app's state is known (`app`); without `onWake` and `onKeepAwake` (browser mode), the state only.
+ * Nothing when there is neither.
  */
-export function ReviewAppPower({
+export function ReviewAppStrip({
   app,
   now,
+  onWake,
+  onKeepAwake,
+  links,
+  status,
+}: {
+  app: ReviewApp | null
+  now: number
+  onWake?: () => Promise<void>
+  onKeepAwake?: (on: boolean) => Promise<void>
+  links: PrDetail['reviewApp']
+  status: PrDetail['reviewAppStatus']
+}) {
+  // From the switch's click until the snapshot shows it
+  const [keeping, setKeeping] = useState<boolean | null>(null)
+  if (!app && !links.length) return null
+  const keep = app ? (keeping ?? app.keepAwake) : false
+  const kept = keep && !!app && reviewAppState(app, now) !== 'uninstalled'
+  return (
+    <section className={`ra-strip ${kept ? 'ra-kept' : ''}`} aria-label="Review app">
+      <span className="ra-strip-label">Review app</span>
+      {app && (
+        <ReviewAppPower
+          app={app}
+          now={now}
+          keep={keep}
+          onWake={onWake}
+          onKeepAwake={
+            onKeepAwake &&
+            ((on) => {
+              setKeeping(on)
+              void onKeepAwake(on).finally(() => setKeeping(null))
+            })
+          }
+        />
+      )}
+      <span className="spacer" />
+      <ReviewAppLinks links={links} status={status} />
+    </section>
+  )
+}
+
+/** The strip's state, "Wake up" and "Keep awake" */
+function ReviewAppPower({
+  app,
+  now,
+  keep,
   onWake,
   onKeepAwake,
 }: {
   app: ReviewApp
   now: number
+  keep: boolean
   onWake?: () => Promise<void>
-  onKeepAwake?: (on: boolean) => Promise<void>
+  onKeepAwake?: (on: boolean) => void
 }) {
   const state = reviewAppState(app, now)
   // From the click until the snapshot shows the wake
   const [asking, setAsking] = useState(false)
-  // From the switch's click until the snapshot shows it
-  const [keeping, setKeeping] = useState<boolean | null>(null)
-  const keep = keeping ?? app.keepAwake
   const shown = asking && canWake(state) ? 'waking' : state
   const why = reviewAppWhy({ ...app, keepAwake: keep }, shown, now)
   return (
@@ -73,16 +121,7 @@ export function ReviewAppPower({
       )}
       {onKeepAwake && (shown !== 'uninstalled' || keep) && (
         <label className="ra-keep" title={KEEP_AWAKE_TITLE}>
-          <input
-            type="checkbox"
-            role="switch"
-            checked={keep}
-            onChange={(e) => {
-              const on = e.target.checked
-              setKeeping(on)
-              void onKeepAwake(on).finally(() => setKeeping(null))
-            }}
-          />
+          <input type="checkbox" role="switch" checked={keep} onChange={(e) => onKeepAwake(e.target.checked)} />
           Keep awake
         </label>
       )}

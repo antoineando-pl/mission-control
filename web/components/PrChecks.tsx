@@ -5,7 +5,7 @@ import { ClockIcon } from '@phosphor-icons/react/Clock'
 import { MinusCircleIcon } from '@phosphor-icons/react/MinusCircle'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import type { PrCheck } from '../../shared/types.ts'
-import { Icon } from './Icon.tsx'
+import { Icon, RefreshingNote } from './Icon.tsx'
 
 const CHECK_ICON: Record<PrCheck['status'], PhosphorIcon> = {
   failure: XCircleIcon,
@@ -34,9 +34,9 @@ function CheckRow({ c }: { c: PrCheck }) {
 
 /**
  * Every check, folded: the summary card already lists the failing ones. Open, failing and pending come first,
- * then the others folded again.
+ * then the others folded again. "Refreshing…" after the counts while `refreshing` (v50, the PR tab).
  */
-export function Checks({ checks }: { checks: PrCheck[] }) {
+export function Checks({ checks, refreshing = false }: { checks: PrCheck[]; refreshing?: boolean }) {
   const failing = checks.filter((c) => c.status === 'failure')
   const pending = checks.filter((c) => c.status === 'pending')
   const rest = checks.filter((c) => c.status !== 'failure' && c.status !== 'pending')
@@ -51,6 +51,7 @@ export function Checks({ checks }: { checks: PrCheck[] }) {
             {pending.length > 0 && <span className="warn-text">{pending.length} pending · </span>}
             {passed} passed · {rest.length - passed} skipped/neutral
           </span>
+          {refreshing && <RefreshingNote />}
         </h3>
       </summary>
       <ul className="checks">

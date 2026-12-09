@@ -13,7 +13,7 @@ import type { PrDetail, PrReviewer } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
 import { Avatar } from './Avatar.tsx'
 import { Banner } from './Banner.tsx'
-import { Icon } from './Icon.tsx'
+import { Icon, StatusIcon } from './Icon.tsx'
 
 const time = (iso: string | null) => {
   const t = iso ? Date.parse(iso) : NaN
@@ -80,7 +80,7 @@ function RerequestButton({ who, onClick }: { who: string; onClick: () => Promise
  * (v44) "Re-request" for the people who reviewed without approving and aren't asked already (`canRerequest`), sent
  * to GitHub on click. Bots are listed last, "not counted".
  */
-export function PrReviewers({ pr, now, onChanged }: { pr: PrDetail; now: number; onChanged: () => Promise<void> }) {
+export function PrReviewers({ pr, now, refreshing = false, onChanged }: { pr: PrDetail; now: number; refreshing?: boolean; onChanged: () => Promise<void> }) {
   const [error, setError] = useState<string | null>(null)
   const { reviewers } = pr
   if (!reviewers.length) return <p className="reviewers-none muted">No reviewer asked yet.</p>
@@ -102,7 +102,7 @@ export function PrReviewers({ pr, now, onChanged }: { pr: PrDetail; now: number;
   return (
     <div className="reviewers-block">
       <div className="reviewers-head muted">
-        <Icon of={UsersThreeIcon} />
+        <StatusIcon of={UsersThreeIcon} refreshing={refreshing} />
         {firstAsked !== null && (
           <span>
             Review requested <strong>{ago(firstAsked, now)} ago</strong> ·{' '}

@@ -133,7 +133,9 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          avatar (initials, tint): pure, test/route.test.ts and test/overview.test.ts; since (v21:
                          the open worktree against its baseline when opened: the "Since 9:12" strip, Files' "N new",
                          the OpenCode tab's state; test/since.test.ts); timeline (v41: the PR's conversation as one
-                         timeline, reviews holding their threads, a thread's commented lines; test/timeline.test.ts).
+                         timeline, reviews holding their threads, a thread's commented lines; test/timeline.test.ts);
+                         navigation (v51: the ⌥Tab / ⌃Tab / ⌘← ⌘→ keys, cycling, the history of places visited;
+                         test/navigation.test.ts; the keys are caught by components/NavigationKeys.tsx).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews: imported in this order by
                          main.tsx, which matters (equal-specificity rules of different areas override each other).
 test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): never commit real company data.

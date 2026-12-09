@@ -84,6 +84,10 @@ export function splitMain(rows: WorktreeRow[]): { main: WorktreeRow | null; rest
   return { main: rows.find((r) => r.worktree.isMain) ?? null, rest: rows.filter((r) => !r.worktree.isMain) }
 }
 
+/** A sidebar group's rows shown: all of them, or folded, only the open entry (`selectedKey`, a `rowKey`) */
+export const shownRows = (rows: WorktreeRow[], folded: boolean, selectedKey: string | null) =>
+  folded ? rows.filter((r) => rowKey(r) === selectedKey) : rows
+
 const mainFirst = (a: WorktreeRow, b: WorktreeRow) => Number(b.worktree.isMain) - Number(a.worktree.isMain)
 const byName = (a: WorktreeRow, b: WorktreeRow) => mainFirst(a, b) || a.worktree.name.localeCompare(b.worktree.name)
 

@@ -20,6 +20,7 @@ import type { ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
 import { AppBanners } from './components/AppBanners.tsx'
 import { OrphanPrs, OtherSessions, OtherTerminals } from './components/ElsewhereSections.tsx'
 import { Icon } from './components/Icon.tsx'
+import { NavigationKeys } from './components/NavigationKeys.tsx'
 import { Overview } from './components/Overview.tsx'
 import { OverviewReviewItem } from './components/OverviewReviewItem.tsx'
 import { OverviewWorkItem } from './components/OverviewWorkItem.tsx'
@@ -37,7 +38,8 @@ import { useLocalStorage } from './hooks/useLocalStorage.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
 import { hasTerminals } from './lib/mode.ts'
 import { opencodeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
-import { OVERVIEW, routeKey, shownRoute } from './lib/route.ts'
+import { OVERVIEW, routeKey, shownRoute, type Route } from './lib/route.ts'
+import { cycle, panelTabs, REVIEW_TABS, type NavKey } from './lib/navigation.ts'
 import { selectedTarget } from './lib/selection.ts'
 import { opencodeTabState, newFilesSince, sinceStrip } from './lib/since.ts'
 import {
@@ -52,6 +54,7 @@ import {
   parseDevCollapsed,
   parseSortMode,
   pinnedStage,
+  shownRows,
   type ChangeLine,
   type Collapsed,
   type DevCollapsed,
@@ -82,16 +85,13 @@ export function App() {
   const { setRoute } = actions
   // What the pane can show of the stored route (browser mode, a deleted worktree: see shownRoute)
   const worktreesLoaded = !!snapshot?.sources.worktrees.updatedAt
-  const route = snapshot
-    ? shownRoute(actions.route, {
-        hasTerminals,
-        pathExists: (p) =>
-          !worktreesLoaded ||
-          snapshot.rows.some((r) => r.worktree.path === p) ||
-          (snapshot.otherTerminals ?? []).some((t) => t.cwd === p) ||
-          snapshot.otherSessions.some((s) => s.cwd === p),
-      })
-    : actions.route
+  const worktreeExists = (p: string) =>
+    !snapshot ||
+    !worktreesLoaded ||
+    snapshot.rows.some((r) => r.worktree.path === p) ||
+    (snapshot.otherTerminals ?? []).some((t) => t.cwd === p) ||
+    snapshot.otherSessions.some((s) => s.cwd === p)
+  const route = snapshot ? shownRoute(actions.route, { hasTerminals, pathExists: worktreeExists }) : actions.route
   const selectedPath = route.kind === 'worktree' ? route.path : null
 
   // A row just clicked in the overview (marked seen) keeps its group until the pointer or the focus leaves it: its
@@ -393,6 +393,39 @@ export function App() {
     </>
   )
 
+  // v47: the PR tab shows the stacked PR picked (route.pr), else the branch's, else (a branch with no PR yet on top of
+  // a stack) the stack's top one
+  const stack = target?.row && !target.row.reviewing ? target.row.stack : null
+  const shownPr = target ? ((routePr !== null && stack?.entries.find((e) => e.pr.number === routePr)?.pr) || target.pr || stack?.entries.at(-1)?.pr || null) : null
+
+  // v51: the worktrees ⌥Tab goes through, as the sidebar lists them (the main checkout, then each group's rows; a
+  // folded group's only the open one)
+  const sideOrder = [
+    ...(side.main ? [side.main] : []),
+    ...(sort === 'dev'
+      ? devGroups.flatMap((g) => shownRows(g.rows, isDevCollapsed(g.status), selectedKey))
+      : sideGroups.flatMap((g) => shownRows(g.rows, isCollapsed(g.stage), selectedKey))),
+  ]
+  const onNavKey = (key: NavKey) => {
+    const step: 1 | -1 = key.startsWith('next') ? 1 : -1
+    if (key === 'back' || key === 'forward') {
+      const canShow = (r: Route) =>
+        r.kind !== 'worktree' || (worktreeExists(r.path) && (!r.terminalId || terminals.some((t) => t.id === r.terminalId)))
+      actions.travelTo(key === 'back' ? -1 : 1, canShow)
+    } else if (key.endsWith('worktree')) {
+      const next = cycle(sideOrder.map(rowKey), selectedKey, step)
+      const row = sideOrder.find((r) => rowKey(r) === next)
+      if (!row || next === selectedKey) return
+      actions.open(row)
+      requestAnimationFrame(() => document.querySelector('.sidebar .side-row.selected')?.scrollIntoView({ block: 'nearest' }))
+    } else if (route.kind === 'worktree' && target) {
+      const current = route.view === 'pr' && !shownPr ? 'opencode' : route.view
+      setRoute({ ...route, view: cycle(panelTabs(!!shownPr), current, step) ?? current })
+    } else if (route.kind === 'review') {
+      setRoute({ ...route, view: cycle(REVIEW_TABS, route.view, step) ?? route.view })
+    }
+  }
+
   let main: ReactNode
   if (route.kind === 'worktree' && target) {
     const base = baseline.path === route.path ? baseline.seen : null
@@ -401,10 +434,6 @@ export function App() {
       newFiles: target.row && base ? newFilesSince(target.row, base) : null,
       opencodeState: target.row ? opencodeTabState(target.row, base) : null,
     }
-    // v47: the PR tab shows the stacked PR picked (route.pr), else the branch's, else (a branch with no PR yet on top
-    // of a stack) the stack's top one
-    const stack = target.row && !target.row.reviewing ? target.row.stack : null
-    const shownPr = (routePr !== null && stack?.entries.find((e) => e.pr.number === routePr)?.pr) || target.pr || stack?.entries.at(-1)?.pr || null
     const ownPr = target.row?.pr?.number ?? null
     const openStackPr = (path: string, n: number) => {
       const row = snapshot.rows.find((r) => r.worktree.path === path)
@@ -600,6 +629,7 @@ export function App() {
         {main}
       </main>
       <WorktreeDialogs snapshot={snapshot} actions={actions} />
+      {hasTerminals && <NavigationKeys onKey={onNavKey} />}
     </div>
   )
 }

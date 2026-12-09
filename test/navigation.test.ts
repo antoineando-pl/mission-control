@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest'
+import { cycle, emptyHistory, HISTORY_SIZE, navigationKey, panelTabs, samePlace, travel, visit, type NavHistory } from '../web/lib/navigation.ts'
+import { OVERVIEW, type Route } from '../web/lib/route.ts'
+
+const press = (key: string, mods: { meta?: boolean; ctrl?: boolean; alt?: boolean; shift?: boolean } = {}) =>
+  navigationKey({ key, metaKey: !!mods.meta, ctrlKey: !!mods.ctrl, altKey: !!mods.alt, shiftKey: !!mods.shift })
+
+type WorktreeRoute = Extract<Route, { kind: 'worktree' }>
+const wt = (path: string, view: WorktreeRoute['view'] = 'pr', terminalId: string | null = null): WorktreeRoute => ({ kind: 'worktree', path, view, terminalId })
+const always = () => true
+
+describe('navigation keys', () => {
+  it('⌥Tab / ⌥⇧Tab go through the worktrees, ⌃Tab / ⌃⇧Tab through the tabs', () => {
+    expect(press('Tab', { alt: true })).toBe('next-worktree')
+    expect(press('Tab', { alt: true, shift: true })).toBe('previous-worktree')
+    expect(press('Tab', { ctrl: true })).toBe('next-tab')
+    expect(press('Tab', { ctrl: true, shift: true })).toBe('previous-tab')
+  })
+  it('⌘← / ⌘→ go back and forward', () => {
+    expect(press('ArrowLeft', { meta: true })).toBe('back')
+    expect(press('ArrowRight', { meta: true })).toBe('forward')
+  })
+  it('leaves every other key alone', () => {
+    expect(press('Tab')).toBeNull()
+    expect(press('Tab', { shift: true })).toBeNull()
+    // macOS's app switcher
+    expect(press('Tab', { meta: true })).toBeNull()
+    expect(press('Tab', { ctrl: true, alt: true })).toBeNull()
+    expect(press('ArrowLeft')).toBeNull()
+    // Selecting to the start of the line
+    expect(press('ArrowLeft', { meta: true, shift: true })).toBeNull()
+    expect(press('ArrowRight', { meta: true, alt: true })).toBeNull()
+  })
+})
+
+describe('cycling through a list', () => {
+  const items = ['a', 'b', 'c']
+  it('steps and wraps around both ends', () => {
+    expect(cycle(items, 'a', 1)).toBe('b')
+    expect(cycle(items, 'c', 1)).toBe('a')
+    expect(cycle(items, 'a', -1)).toBe('c')
+    expect(cycle(items, 'b', -1)).toBe('a')
+  })
+  it('starts at the first going forward, the last going back, from outside the list', () => {
+    expect(cycle(items, null, 1)).toBe('a')
+    expect(cycle(items, null, -1)).toBe('c')
+    expect(cycle(items, 'z', 1)).toBe('a')
+  })
+  it('has nothing to go to in an empty list', () => {
+    expect(cycle([], null, 1)).toBeNull()
+  })
+  it("lists a worktree's PR tab only while it has a PR", () => {
+    expect(panelTabs(true)).toEqual(['pr', 'opencode', 'files'])
+    expect(panelTabs(false)).toEqual(['opencode', 'files'])
+  })
+})
+
+describe('history', () => {
+  const a = wt('/r/a', 'opencode', 't1')
+  const b = wt('/r/b', 'pr')
+  const c = wt('/r/c', 'files')
+
+  it('tells places apart by tab, terminal and stacked PR, not by a missing PR', () => {
+    expect(samePlace(a, { ...a })).toBe(true)
+    expect(samePlace(b, { ...b, pr: null })).toBe(true)
+    expect(samePlace(b, { ...b, pr: 12 })).toBe(false)
+    expect(samePlace(a, { ...a, view: 'files' })).toBe(false)
+    expect(samePlace(a, { ...a, terminalId: 't2' })).toBe(false)
+    expect(samePlace({ kind: 'review', number: 1, view: 'files' }, { kind: 'review', number: 1, view: 'submit' })).toBe(false)
+    expect(samePlace(OVERVIEW, { kind: 'overview' })).toBe(true)
+    expect(samePlace(OVERVIEW, { kind: 'reviews' })).toBe(false)
+  })
+
+  it('goes back to the worktree on the tab it was left on, then forward again', () => {
+    // On a's OpenCode tab, click b: it opens on its PR tab
+    let h = visit(emptyHistory, a, b)
+    const back = travel(h, b, -1, always)!
+    expect(back.route).toBe(a)
+    h = back.history
+    const forward = travel(h, a, 1, always)!
+    expect(forward.route).toBe(b)
+    expect(forward.history).toEqual({ back: [a], forward: [] })
+  })
+
+  it('counts a tab change as a place', () => {
+    const files = { ...b, view: 'files' as const }
+    const h = visit(visit(emptyHistory, a, b), b, files)
+    expect(travel(h, files, -1, always)!.route).toBe(b)
+  })
+
+  it('drops the places forward on a new visit', () => {
+    let h = visit(visit(emptyHistory, a, b), b, c)
+    h = travel(h, c, -1, always)!.history
+    h = visit(h, b, a)
+    expect(h.forward).toEqual([])
+    expect(travel(h, a, 1, always)).toBeNull()
+  })
+
+  it("doesn't record staying in the same place", () => {
+    expect(visit(emptyHistory, b, { ...b, pr: null })).toBe(emptyHistory)
+  })
+
+  it('skips the places that can no longer be shown, and where you already are', () => {
+    const h: NavHistory = { back: [a, c, b], forward: [] }
+    const r = travel(h, b, -1, (x) => x !== c)!
+    expect(r.route).toBe(a)
+    expect(r.history).toEqual({ back: [], forward: [b] })
+  })
+
+  it('has nowhere to go at either end', () => {
+    expect(travel(emptyHistory, a, -1, always)).toBeNull()
+    expect(travel({ back: [c], forward: [] }, a, -1, () => false)).toBeNull()
+  })
+
+  it(`remembers the last ${HISTORY_SIZE} places`, () => {
+    let h = emptyHistory
+    for (let i = 0; i <= HISTORY_SIZE + 5; i++) h = visit(h, wt(`/r/${i}`), wt(`/r/${i + 1}`))
+    expect(h.back).toHaveLength(HISTORY_SIZE)
+    expect(h.back[0]).toEqual(wt('/r/6'))
+  })
+})

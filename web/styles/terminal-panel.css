@@ -19,14 +19,14 @@
   align-items: center;
   column-gap: var(--sp-4);
   margin: 0;
-  padding: var(--sp-2) var(--sp-4) 0 var(--sp-5);
+  padding: var(--sp-3) var(--sp-4) 0 var(--sp-6);
   border-bottom: 1px solid var(--border);
 }
 .panel-title {
   grid-area: title;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-1);
   min-width: 0;
 }
 .title-line {
@@ -80,10 +80,10 @@
 }
 .panel-header .view-tabs {
   grid-area: tabs;
-  margin: 2px 0 0 -14px;
+  margin: var(--sp-2) 0 0 -14px;
 }
 .panel-header .view-tabs button {
-  padding: 7px 14px 6px;
+  padding: 8px 14px 7px;
 }
 .view-tabs {
   display: flex;

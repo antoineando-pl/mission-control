@@ -1,10 +1,11 @@
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { worktreeTerminalId } from '../../shared/notifications.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewCommand, type ReviewContext, type ReviewTarget } from '../../shared/review.ts'
 import type { PullRequest, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
 import type { NewWorktreeForm, PrForWorktree } from '../components/NewWorktreeDialog.tsx'
 import { errorMessage, shellQuote } from '../lib/format.ts'
+import { emptyHistory, travel, visit, type NavHistory } from '../lib/navigation.ts'
 import { LEGACY_ROUTE_KEYS, legacyRoute, OVERVIEW, parseRoute, type Route } from '../lib/route.ts'
 import { useLocalStorage } from './useLocalStorage.ts'
 
@@ -27,6 +28,28 @@ export function useAppActions(reload: () => Promise<void>) {
   const [creatingWorktree, setCreatingWorktree] = useState<{ pr?: PrForWorktree } | null>(null)
   const [deleting, setDeleting] = useState<Row | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+
+  // v51: every route change is a place visited (worktree, tab, terminal…), for ⌘← / ⌘→. Kept in memory: a restart
+  // starts a new history. `travelled` is the route a back or forward just went to, not a new visit
+  const history = useRef<NavHistory>(emptyHistory)
+  const lastRoute = useRef(route)
+  const travelled = useRef<Route | null>(null)
+  useEffect(() => {
+    const from = lastRoute.current
+    lastRoute.current = route
+    if (travelled.current === route) travelled.current = null
+    else history.current = visit(history.current, from, route)
+  }, [route])
+
+  /** ⌘← (-1) / ⌘→ (1): back or forward to the nearest place visited that `canShow` still shows */
+  const travelTo = (dir: -1 | 1, canShow: (r: Route) => boolean) => {
+    const to = travel(history.current, lastRoute.current, dir, canShow)
+    if (!to) return
+    history.current = to.history
+    travelled.current = to.route
+    lastRoute.current = to.route
+    setRoute(to.route)
+  }
 
   /**
    * Opens a worktree on its PR tab, or on its OpenCode tab while the branch has no PR (v23). The OpenCode tab shows its
@@ -181,6 +204,7 @@ export function useAppActions(reload: () => Promise<void>) {
   return {
     route,
     setRoute,
+    travelTo,
     actionError,
     dismissActionError: () => setActionError(null),
     wakeReviewApps,

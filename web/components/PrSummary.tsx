@@ -13,7 +13,7 @@ import { ago, capitalize, errorMessage } from '../lib/format.ts'
 import type { OpenCodeTarget } from '../lib/selection.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
 import { PrReviewers } from './PrReviewers.tsx'
-import { Icon } from './Icon.tsx'
+import { Icon, RefreshingNote, StatusIcon } from './Icon.tsx'
 import { UnresolvedBadges } from './UnresolvedBadges.tsx'
 
 /** Conflicting files of the PR head, fetched by the PR tab when GitHub reports conflicts */
@@ -29,9 +29,12 @@ const CHECKS_SHOWN = 8
 /**
  * The PR at a glance: status badges, what blocks it (failing checks, conflicting files) with links, and the
  * two actions: hand everything to OpenCode, or queue it. Queuing always targets the head commit shown here.
+ * While the PR is fetched again (`refreshing`, v50) it keeps showing the previous values, each badge's icon a
+ * spinner and "Refreshing…" after the headings, so a value that didn't change reads apart from one not checked yet.
  */
 export function PrSummary({
   pr,
+  refreshing,
   conflicts,
   opencode,
   opencodeElsewhere,
@@ -40,6 +43,8 @@ export function PrSummary({
   onChanged,
 }: {
   pr: PrDetail
+  /** The PR detail is being fetched again */
+  refreshing: boolean
   conflicts: ConflictState
   opencode: OpenCodeTarget | null
   /** An OpenCode session runs in this worktree outside Mission Control (herdr, iTerm), where the app can't type */
@@ -108,26 +113,27 @@ export function PrSummary({
           ? 'running'
           : '…'
   const ciIcon = ciTone === 'good' ? CheckCircleIcon : ciTone === 'bad' ? XCircleIcon : ClockIcon
+  const conflictsRefreshing = refreshing || conflicts.loading
 
   return (
-    <section className="pr-section pr-summary">
+    <section className="pr-section pr-summary" aria-busy={refreshing}>
       <div className="summary-status">
         {/* Approval first and set apart: it is the bottleneck, the badges after it are easy to fix */}
-        {open && <ApprovalPill approval={approval} requested={pr.requestedReviewers} />}
+        {open && <ApprovalPill approval={approval} requested={pr.requestedReviewers} refreshing={refreshing} />}
         {open && <span className="badge-sep" />}
         {!open && <span className="badge closed">{capitalize(pr.state.toLowerCase())}</span>}
         {pr.isDraft && <span className="badge faint">Draft</span>}
         <span className={`badge ${ciTone}`}>
-          <Icon of={ciIcon} size="xs" />
+          <StatusIcon of={ciIcon} size="xs" refreshing={refreshing} />
           CI {ciText}
         </span>
         {issues.conflicts && (
           <span className="badge bad">
-            <Icon of={WarningIcon} size="xs" />
+            <StatusIcon of={WarningIcon} size="xs" refreshing={conflictsRefreshing} />
             {conflictData ? `${conflictData.files.length} conflicting` : 'Conflicts'}
           </span>
         )}
-        {issues.unresolvedThreads > 0 && <UnresolvedBadges pr={pr} />}
+        {issues.unresolvedThreads > 0 && <UnresolvedBadges pr={pr} refreshing={refreshing} />}
         {entry && (
           <span className="badge good strong" title={entry.enqueuedAt ? `queued ${new Date(entry.enqueuedAt).toLocaleString()}` : undefined}>
             In queue{entry.position ? ` #${entry.position}` : ''} · {entry.state.toLowerCase().replace('_', ' ')}
@@ -172,13 +178,13 @@ export function PrSummary({
         )}
       </div>
 
-      <PrReviewers pr={pr} now={Date.now()} onChanged={onChanged} />
+      <PrReviewers pr={pr} now={Date.now()} refreshing={refreshing} onChanged={onChanged} />
 
       {error && <div className="banner">{error}</div>}
 
       {failing.length > 0 && (
         <div className="summary-block">
-          <h4>Failing checks</h4>
+          <h4>Failing checks{refreshing && <RefreshingNote />}</h4>
           <ul className="summary-list">
             {(allChecks ? failing : failing.slice(0, CHECKS_SHOWN)).map((c, i) => (
               <li key={i}>
@@ -207,14 +213,12 @@ export function PrSummary({
       {issues.conflicts && (
         <div className="summary-block">
           <h4>
-            Conflicts with {pr.baseRefName}{' '}
-            <span className="faint">
-              {conflicts.loading
-                ? 'Fetching…'
-                : conflictData
-                  ? `Fetched ${ago(conflictData.fetchedAt)} ago`
-                  : ''}
-            </span>
+            Conflicts with {pr.baseRefName}
+            {conflicts.loading ? (
+              <RefreshingNote>Fetching…</RefreshingNote>
+            ) : (
+              conflictData && <span className="faint"> Fetched {ago(conflictData.fetchedAt)} ago</span>
+            )}
           </h4>
           {conflicts.error && <div className="bad">Couldn't list the files: {conflicts.error}</div>}
           {conflictData && conflictData.files.length === 0 && (
