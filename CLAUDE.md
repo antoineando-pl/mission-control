@@ -64,6 +64,7 @@ shared/review.ts         Reviews tab's "OpenCode review": the local review promp
                          (the findings block OpenCode ends its reply with), and `opencodeReviewStatus` (none /
                          reviewing / findings ready / ended, v21).
 shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`).
+shared/rerun.ts          PR tab's "Re-run failed jobs" (v53): which Actions runs of the head to re-run (`rerunPlan`).
 shared/stack.ts          Stacked PRs (v47): stacks from the PRs (`buildStacks`), the entries of the PRs checked out
                          nowhere (`stackRows`, `rowKey`), the "Address all issues" and Restack prompts. Pure.
 shared/reviewApp.ts      Review apps (v46): one state from the pods and the wake (`reviewAppState`: awake, waking,
@@ -135,7 +136,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          the OpenCode tab's state; test/since.test.ts); timeline (v41: the PR's conversation as one
                          timeline, reviews holding their threads, a thread's commented lines; test/timeline.test.ts);
                          navigation (v51: the ⌥Tab / ⌃Tab / ⌘← ⌘→ keys, cycling, the history of places visited;
-                         test/navigation.test.ts; the keys are caught by components/NavigationKeys.tsx).
+                         test/navigation.test.ts; the keys are caught by components/NavigationKeys.tsx); search (v52:
+                         ⌘K's items and their ranking; test/search.test.ts; the palette is components/SearchPalette.tsx).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews: imported in this order by
                          main.tsx, which matters (equal-specificity rules of different areas override each other).
 test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): never commit real company data.
@@ -254,6 +256,11 @@ the `.pane-head` class (room for the sidebar's show button); Esc in it goes back
   backend re-reads the PR and checks `canRerequest` (`shared/rerequest.ts`) first, and always sends `union: true`
   (else GitHub replaces the other requested reviewers). Never click or call it on a real PR from a test:
   `test/pr-detail.test.ts` mocks `ghGraphql`, the smoke test only checks which lines show the button.
+- **Re-run failed jobs only on a click** (v53, PR tab's failing checks): `gh run rerun <id> --failed` for each ended
+  GitHub Actions run of the head with a failed job, at once (no confirmation, like github.com). The backend re-reads
+  the PR, refuses unless it is open and still at the head shown, and takes the run ids from that fresh read
+  (`rerunPlan`, `shared/rerun.ts`), never from the UI. Never click or call it on a real PR from a test:
+  `test/pr-detail.test.ts` mocks `run`, the smoke test only checks where the button sits.
 - **OpenCode sessions are read, never written** (v37): the `sessions` and `opencodeReviews` sources and
   `pr:findings` only GET from opencode's service (`server/collectors/opencode.ts`); nothing in the app prompts,
   aborts or deletes a session through its API. Tests use a fake server (`test/fake-opencode.ts`); the smoke test
@@ -298,8 +305,9 @@ the `.pane-head` class (room for the sidebar's show button); Esc in it goes back
 - **Terminal rendering uses xterm.js 6.1 beta, pinned exactly** (`@xterm/xterm` and its `addon-*` in the UI): only
   the beta's WebGL renderer draws Symbols for Legacy Computing (sextants, used by TUI pixel art, e.g. Claude Code mods before v37) as
   custom glyphs; the 6.0 DOM renderer falls back to the font, which lacks them. Move to the stable 6.1 release when
-  it ships. ptyd keeps the stable `@xterm/headless` (it stores cells, it doesn't draw). With WebGL there is no DOM
-  text: end-to-end tests read the buffer through `.terminal-view`'s `mcText()`.
+  it ships. ptyd uses the 6.1 beta headless and serialize addon too (v54: 0.14 garbled the snapshot of a full-screen
+  app narrowed on the alternate screen); every `@xterm/*` package is pinned exactly to one build of the beta, since the
+  addons peer-depend on that core. With WebGL there is no DOM text: end-to-end tests read the buffer through `.terminal-view`'s `mcText()`.
 - No `react-hook-form` here, so no `'use no memo'` directive.
 
 ## Decisions, docs and backlog

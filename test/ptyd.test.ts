@@ -3,11 +3,13 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import xtermHeadless from '@xterm/headless'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { connectOrStart, PtydClient } from '../ptyd/client.ts'
 import { socketPath } from '../ptyd/paths.ts'
 import { terminalEnv } from '../ptyd/terminal.ts'
 
+const { Terminal } = xtermHeadless
 const home = mkdtempSync(join(tmpdir(), 'mc-ptyd-'))
 const env = { ...process.env, MC_HOME: home, SHELL: '/bin/sh' }
 let daemonPid = 0
@@ -77,6 +79,30 @@ describe('ptyd', () => {
     await second.attach(t.id)
     const text = await replay
     for (let i = 1; i <= 8; i++) expect(text).toContain(`tick-${i}`)
+    await second.kill(t.id)
+    second.close()
+  })
+
+  it('replays a full-screen app narrowed while on the alternate screen without garbling its rows', async () => {
+    // Like OpenCode when its panel gets narrower: the alt screen's lines keep their old width in the headless
+    // mirror, and serialize addon 0.14 replayed every cell, so each row wrapped onto the next one
+    const first = await PtydClient.connect(socketPath(env))
+    const t = await first.create(home, 80, 6, `printf '\\033[?1049h'; for i in 1 2 3; do printf 'row%s-%075d' $i 0; done; printf 'ready'; sleep 30`)
+    const drawn = output(first, t.id, 'ready')
+    await first.attach(t.id)
+    await drawn
+    await first.resize(t.id, 40, 6)
+    first.close()
+
+    const second = await PtydClient.connect(socketPath(env))
+    const snapshot = new Promise<string>((resolve) => second.on('snapshot', (e: { data: string }) => resolve(e.data)))
+    await second.attach(t.id)
+    const data = await snapshot
+    const replay = new Terminal({ cols: 40, rows: 6, allowProposedApi: true })
+    await new Promise<void>((resolve) => replay.write(data, resolve))
+    const buf = replay.buffer.active
+    const rows = [0, 1, 2, 3].map((y) => buf.getLine(buf.viewportY + y)?.translateToString(true))
+    expect(rows).toEqual(['row1-'.padEnd(40, '0'), 'row2-'.padEnd(40, '0'), 'row3-'.padEnd(40, '0'), 'ready'])
     await second.kill(t.id)
     second.close()
   })

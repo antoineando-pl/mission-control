@@ -48,8 +48,18 @@ The terminal daemon and everything about embedded terminals.
     hidden while an outside session ran in the worktree; the user quit it there first.
 - **Block glyphs** (e.g. the blue-tit Claude Code mod drawn with sextants, before v37; any TUI's pixel art): the system fonts lack "Symbols for Legacy
   Computing", so the UI uses xterm.js's WebGL renderer, which draws them itself like iTerm2. Only the 6.1 beta supports
-  sextants, so it's pinned exactly. The daemon keeps the stable headless xterm, since it doesn't draw. With WebGL there
-  is no DOM text: tests read the buffer through `mcText()`.
+  sextants, so it's pinned exactly. With WebGL there is no DOM text: tests read the buffer through `mcText()`.
+  - Superseded (v54): the daemon kept the stable headless xterm (6.0) and serialize addon (0.14), since it doesn't
+    draw. See the next point.
+- **Snapshot of a full-screen app after a narrowing** (v54): an OpenCode tab often came back garbled (every other row
+  stale, bits of old lines and of the mascot over the conversation). When a terminal gets narrower while an app is on
+  the alternate screen, xterm keeps that screen's lines at their old width (xtermjs/xterm.js#6228), and serialize
+  addon 0.14 wrote every cell of them, so the attach snapshot wrapped each row onto the next one (#6229). OpenCode
+  only redraws the cells it changes, so the garbage stayed until it repainted everything. The addon's beta clamps rows
+  to the terminal's width (#6235), so ptyd now uses the 6.1 beta headless and serialize addon, and every `@xterm/*`
+  package is pinned exactly to one build of the beta (one commit: the addons peer-depend on its core). The UI keeps
+  drawing what it had; only the snapshot was wrong. Reproduced with a real `opencode` narrowed from 210 to 156
+  columns; `test/ptyd.test.ts` covers it. Takes effect when ptyd restarts.
 - **Shift+Enter is a line break** (v36): xterm.js sends a bare `\r` for Shift, Ctrl and Cmd+Enter, so the TUI
   took them as Enter and sent the message. `TerminalView` sends ESC CR for them instead: what Option+Enter sends
   already (`macOptionIsMeta`), i.e. Alt+Enter, one of opencode's `input.newline` keys (`shift+return,ctrl+return,

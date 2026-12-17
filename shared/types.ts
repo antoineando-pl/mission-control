@@ -436,6 +436,18 @@ export interface PrCheck {
   /** Required by branch protection / the merge queue */
   required: boolean
   url: string | null
+  /** v53: the GitHub Actions run it is a job of; null for other checks (status contexts, other apps) */
+  run: WorkflowRunRef | null
+}
+
+/** A GitHub Actions workflow run, as a PR check (one of its jobs) knows it */
+export interface WorkflowRunRef {
+  /** Its database id: `gh run rerun <id>` */
+  id: number
+  /** The attempt the job belongs to (2 after one re-run) */
+  attempt: number
+  /** Every job of the run ended: GitHub re-runs a run's failed jobs only then */
+  done: boolean
 }
 
 export interface PrComment {

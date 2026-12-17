@@ -25,6 +25,7 @@ const bridge: MissionControlBridge = {
     dequeue: (n) => ipcRenderer.invoke('pr:dequeue', n),
     markReady: (n) => ipcRenderer.invoke('pr:markReady', n),
     rerequestReview: (n, login) => ipcRenderer.invoke('pr:rerequestReview', n, login),
+    rerunFailedJobs: (n, head) => ipcRenderer.invoke('pr:rerunFailedJobs', n, head),
     conflicts: (n, base, head) => ipcRenderer.invoke('pr:conflicts', n, base, head),
     contextMenu: (n) => ipcRenderer.invoke('pr:contextMenu', n),
     reviewContextMenu: (n) => ipcRenderer.invoke('pr:reviewContextMenu', n),

@@ -189,3 +189,17 @@ One line per version; details live in the topic files.
 - **v51** (2026-12-09): **keyboard navigation**: ⌥Tab / ⌥⇧Tab open the next / previous worktree of the sidebar, ⌃Tab
   / ⌃⇧Tab the next / previous tab, both wrapping around; ⌘← / ⌘→ go back and forward through the worktrees and tabs
   visited, each on the tab it was left on. They work from a terminal too. → [UI](ui.md)
+- **v52** (2026-12-09): **search with ⌘K**: a Spotlight-like field finds a worktree, a review or one of your PRs by
+  PR number (`#188606`), Linear ticket (`FRO-1925` or `1925`) or name, from anywhere, terminals included (also the
+  sidebar's magnifier). ↑ ↓ or Tab ⇧Tab move through the results, Enter opens one, Esc closes; a PR number the app
+  doesn't know opens on GitHub. → [UI](ui.md)
+- **v53** (2026-12-10): **re-run failed jobs**: a "Re-run failed jobs" button next to the PR tab's failing checks
+  re-runs, in one click, the failed jobs of every GitHub Actions run of the head that ended (and the jobs that need
+  them), like github.com's. Disabled while those runs still have jobs running; the tooltip says which workflows it
+  re-runs. → [Actions](actions.md)
+- **v54** (2026-12-10): an OpenCode tab no longer comes back garbled (every other row stale) after its panel got
+  narrower: ptyd's screen snapshot wrapped each row of a full-screen app onto the next one. xterm.js's headless and
+  serialize addon move to the 6.1 beta, every `@xterm/*` package pinned to one build. Needs a ptyd restart.
+  → [terminals](terminals.md)
+- **v55** (2026-12-17): the PR tab's **Keep awake** switch is hidden (commented out); its logic stays in place.
+  → [UI](ui.md)

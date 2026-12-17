@@ -13,6 +13,7 @@ import { ago, capitalize, errorMessage } from '../lib/format.ts'
 import type { OpenCodeTarget } from '../lib/selection.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
 import { PrReviewers } from './PrReviewers.tsx'
+import { RerunFailedJobs } from './RerunFailedJobs.tsx'
 import { Icon, RefreshingNote, StatusIcon } from './Icon.tsx'
 import { UnresolvedBadges } from './UnresolvedBadges.tsx'
 
@@ -184,7 +185,10 @@ export function PrSummary({
 
       {failing.length > 0 && (
         <div className="summary-block">
-          <h4>Failing checks{refreshing && <RefreshingNote />}</h4>
+          <div className="summary-block-head">
+            <h4>Failing checks{refreshing && <RefreshingNote />}</h4>
+            <RerunFailedJobs pr={pr} onChanged={onChanged} />
+          </div>
           <ul className="summary-list">
             {(allChecks ? failing : failing.slice(0, CHECKS_SHOWN)).map((c, i) => (
               <li key={i}>

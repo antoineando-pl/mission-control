@@ -179,6 +179,26 @@ labels, the overview's area titles, the panes' eyebrows).
     worktree A on the tab it was left on, not to A's default tab. A place that can no longer be shown (a deleted
     worktree, a closed terminal) is skipped. In memory only (100 places): a restart starts afresh. In a text field
     they keep their meaning (start / end of the line); in a terminal they navigate.
+- **Search (v52, ⌘K, `web/lib/search.ts`, `SearchPalette`)**, app only: a Spotlight-like field over the snapshot, to
+  jump to a worktree without scanning a 45-row sidebar. Opened by ⌘K from anywhere, terminals included (window capture
+  phase, like ⌘\), or the sidebar's magnifier; ⌘K again, Esc or a click outside closes it and gives the focus back.
+  Not over another dialog or the lightbox; the navigation keys, Esc-to-overview and ⌘W stay off while it is open (it
+  is a `Modal`).
+  - **What it finds**: your work as the sidebar lists it (main checkout, then the current grouping's rows, stacked
+    PRs checked out nowhere included), the review worktrees, the reviews checked out nowhere, then your open PRs
+    checked out nowhere. An empty field lists them all in that order.
+  - **How it matches** (`searchResults`): every word of the query must match one of the PR number (exact, then its
+    start; `#` allowed), the Linear ticket (`FRO-1880`, `fro1880` or just `1880`), the name (exact, start, start of a
+    word, anywhere), then the branch and the PR title, ranked in that order; ties keep the listing order. A PR number
+    nothing has gets an "Open on GitHub" result, last (another team's PR, an old one).
+  - **Keys**: ↓ or Tab the next result, ↑ or ⇧Tab the previous one, both wrapping around; Enter or a click opens it.
+    The focus never leaves the field (`aria-activedescendant` on a combobox), so typing and moving mix freely.
+  - **Opening** is a click on it elsewhere: a worktree or stacked PR opens like its sidebar row (`open`), a review
+    like its sidebar entry (its worktree if checked out), your PR checked out nowhere and an unknown number on GitHub
+    (the app has no view of them). Each result leads with its stage glyph, or its author's avatar for a review, and
+    says where it opens on the right (Your work, Main checkout, Reviewing, Review, Open on GitHub).
+  - Considered: fuzzy matching (subsequences): with ticket numbers and PR numbers in every name, "1880" would match
+    half the list; whole words and prefixes rank the one meant first.
 - **Your work's groupings (v24)**: **Dev status** (the default) or **OpenCode status**, a compact toggle that reads
   "Dev | OpenCode" (the full names are its accessible names and tooltips; longer words pushed out the worktree count) (`mc.sort`:
   `'dev'` | `'opencode'`; v24–v36 stored `'claude'`, read as OpenCode status; every value stored before v24, `'stage'`, `'name'`, `'attention'`, reads as Dev status once).
@@ -653,7 +673,8 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     Redis starts empty after a sleep, `/deploy` for an uninstalled one, kubectl's error for an unknown one). Then
     **Wake up** (**Try again** after a failed wake) when a wake can help: asleep, failed, unknown
     ([actions.md](actions.md)). Not in the review view: others' PRs aren't in the PR list the pods are read for.
-  - **Keep awake** (v48): after them, a switch (green when on), off by default, for any open PR with a review app
+  - **Keep awake** (v48; hidden in v55: the switch is commented out in `ReviewAppPower.tsx`, its logic and
+    `keepAwake.ts` left in place to bring it back): after them, a switch (green when on), off by default, for any open PR with a review app
     (not an uninstalled one, unless it is on: nothing answers there). On, the app keeps it awake
     ([actions.md](actions.md)) and the state's tooltip says "Kept awake" instead of when it would sleep, the strip turns
     green (v49) and so does the sidebar row's pill (above); the sidebar
@@ -664,7 +685,8 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     of squeezing it to a column; (v49) the strip wraps its links under its controls.
   - **Summary card** (v8), for checking the status at a glance: badges (CI with the failing or pending count, review
     decision, number of conflicting files, unresolved threads, queue entry), reviewers, then only when they apply the
-    failing checks (each opens its run in the browser; 8 shown, then "show more") and the files conflicting with the
+    failing checks (each opens its run in the browser; 8 shown, then "show more"; v53: "Re-run failed jobs" at the
+    right of their heading, [actions.md](actions.md)) and the files conflicting with the
     base, fetched for it ([data-sources.md](data-sources.md)). Buttons: "address all issues"
     ([actions.md](actions.md)) and the merge queue, or "Ready for review" in its place on a draft (v26). The "Not
     queueable yet: …" line is gone: the badges already say it, and the disabled queue button's tooltip lists the

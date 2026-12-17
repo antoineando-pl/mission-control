@@ -122,6 +122,30 @@
   margin: 0;
   padding: 0;
 }
+/* A block's heading with its action at the right (v53: "Re-run failed jobs") */
+.summary-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+.summary-block-head h4 {
+  margin: 0;
+}
+button.rerun-jobs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-left: auto;
+  white-space: nowrap;
+}
+.rerun-error {
+  flex-basis: 100%;
+}
+.rerun-error .banner {
+  margin: 0;
+}
 .summary-list li {
   display: flex;
   gap: var(--sp-2);

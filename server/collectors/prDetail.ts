@@ -1,4 +1,15 @@
-import type { CheckStatus, PrCheck, PrComment, PrCommit, PrDetail, SubmittedReview, PrReviewer, ReviewAppStatus, YourReview } from '../../shared/types.ts'
+import type {
+  CheckStatus,
+  PrCheck,
+  PrComment,
+  PrCommit,
+  PrDetail,
+  SubmittedReview,
+  PrReviewer,
+  ReviewAppStatus,
+  WorkflowRunRef,
+  YourReview,
+} from '../../shared/types.ts'
 import type { Config } from '../config.ts'
 import { FAILED, isBotAuthor, requestedReviewerNames, reviewAppLinks } from './github.ts'
 import { ghGraphql } from './prs.ts'
@@ -14,7 +25,7 @@ const CHECK_CONTEXTS = `
   nodes {
     __typename
     ... on CheckRun { name status conclusion detailsUrl isRequired(pullRequestNumber: $number)
-      checkSuite { workflowRun { workflow { name } } } }
+      checkSuite { status workflowRun { databaseId runAttempt workflow { name } } } }
     ... on StatusContext { context state targetUrl isRequired(pullRequestNumber: $number) }
   }`
 
@@ -86,6 +97,13 @@ export function checkStatus(c: Raw): CheckStatus {
   return 'neutral'
 }
 
+/** The Actions run a check run is a job of (its check suite's), null for a check of another app */
+function workflowRun(c: Raw): WorkflowRunRef | null {
+  const run = c.checkSuite?.workflowRun
+  if (typeof run?.databaseId !== 'number') return null
+  return { id: run.databaseId, attempt: typeof run.runAttempt === 'number' ? run.runAttempt : 1, done: c.checkSuite.status === 'COMPLETED' }
+}
+
 export function mapCheck(c: Raw): PrCheck {
   const isRun = c.__typename === 'CheckRun'
   return {
@@ -94,6 +112,7 @@ export function mapCheck(c: Raw): PrCheck {
     status: checkStatus(c),
     required: Boolean(c.isRequired),
     url: (isRun ? c.detailsUrl : c.targetUrl) ?? null,
+    run: isRun ? workflowRun(c) : null,
   }
 }
 

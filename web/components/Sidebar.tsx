@@ -1,5 +1,6 @@
 import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
 import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/MagnifyingGlass'
 import { PlusIcon } from '@phosphor-icons/react/Plus'
 import { SidebarSimpleIcon } from '@phosphor-icons/react/SidebarSimple'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
@@ -22,7 +23,7 @@ import { StageGroupHeader } from './StageGroupHeader.tsx'
 export const SIDEBAR_REVIEWS = 6
 
 /**
- * The persistent sidebar (v20): app name, New worktree, hide; "Since you last looked" (the overview) with the count
+ * The persistent sidebar (v20): app name, search (v52), New worktree, hide; "Since you last looked" (the overview) with the count
  * of items that have a dot; "Your reviews" (violet: the reviews to do, "All N ›" for the full list, then the review
  * worktrees no review shown stands for, v32) and "Your work" (the main checkout pinned first, v33, then
  * v24's groups: by dev status, or by OpenCode status, i.e. the stage); the sync state at the bottom. Only the work
@@ -55,6 +56,7 @@ export function Sidebar({
   now,
   onRefresh,
   onNewWorktree,
+  onSearch,
   onHide,
   wakeQa,
 }: {
@@ -91,6 +93,8 @@ export function Sidebar({
   now: number
   onRefresh: () => void
   onNewWorktree: () => void
+  /** v52: opens the search (⌘K) */
+  onSearch: () => void
   onHide: () => void
   /** v46: the "Waiting for QA" group's "Wake N" (its rows' review apps); undefined in browser mode */
   wakeQa?: (rows: WorktreeRow[]) => ReactNode
@@ -104,6 +108,11 @@ export function Sidebar({
       <div className="side-top">
         <span className="wordmark">Mission Control</span>
         <span className="spacer" />
+        {hasTerminals && (
+          <button type="button" className="icon-button ghost" onClick={onSearch} title="Search a PR, a Linear ticket or a worktree (⌘K)" aria-label="Search" aria-keyshortcuts="Meta+K">
+            <Icon of={MagnifyingGlassIcon} size="md" />
+          </button>
+        )}
         {hasTerminals && (
           <button type="button" className="icon-button ghost" onClick={onNewWorktree} title="New worktree… (create it with Worktrunk)" aria-label="New worktree">
             <Icon of={PlusIcon} size="md" />

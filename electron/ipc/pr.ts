@@ -1,7 +1,7 @@
 import { clipboard, ipcMain, shell } from 'electron'
 import type { PastedImage, PrMenuAction } from '../../shared/bridge.ts'
 import type { SubmitReview } from '../../shared/types.ts'
-import { dequeuePr, enqueuePr, markPrReady, rerequestReview } from '../../server/actions/pr.ts'
+import { dequeuePr, enqueuePr, markPrReady, rerequestReview, rerunFailedJobs } from '../../server/actions/pr.ts'
 import { commentOnPr, replyToThread, setThreadResolved, submitReview } from '../../server/actions/review.ts'
 import { fetchConflicts } from '../../server/collectors/conflicts.ts'
 import { fetchPrDetail } from '../../server/collectors/prDetail.ts'
@@ -43,6 +43,13 @@ export function registerPrHandlers({ sources }: IpcContext): void {
   ipcMain.handle('pr:rerequestReview', async (_, n: number, login: string) => {
     await rerequestReview(config, n, login)
     void sources.refresh()
+  })
+  // Re-run failed jobs (v53): on the user's click, no confirmation (like github.com's); the PR list follows CI
+  ipcMain.handle('pr:rerunFailedJobs', async (_, n: number, head: string) => {
+    if (!Number.isInteger(n) || n <= 0) throw new Error(`invalid PR number ${n}`)
+    const runs = await rerunFailedJobs(config, n, head)
+    void sources.refresh()
+    return runs
   })
   // Wake review apps (v46): on the user's click, no confirmation (a request, like opening the app); only the URLs the
   // PR bodies link to, looked up by the sources

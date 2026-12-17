@@ -221,6 +221,27 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
 - Tests mock GitHub (`test/pr-detail.test.ts`, `test/rerequest.test.ts`); the smoke test never clicks it (it would
   notify a real reviewer), it only checks the button sits on the right lines.
 
+## Re-run failed jobs (v53)
+
+- A failed job is often flaky (a timeout, a runner lost): re-running it meant opening each workflow run on github.com
+  and clicking "Re-run failed jobs" there. The PR tab's summary card now has that button at the right of its "Failing
+  checks" heading, where the failures are listed.
+- **What it re-runs** (`rerunPlan`, `shared/rerun.ts`): each GitHub Actions run of the head with a failed job (failed,
+  timed out, cancelled…: `FAILED`), once per run, with `gh run rerun <id> --failed` (the failed jobs and the jobs that
+  need them, a new attempt of the same run). Only ended runs: GitHub re-runs a run's failed jobs once all its jobs
+  ended, so while some still run the button is disabled and its tooltip says why. Failed checks that aren't Actions
+  jobs (status contexts, other apps) can't be re-run from here; the tooltip counts them. No failed Actions job: no
+  button. The run ids come from the PR detail's check runs (`checkSuite { status workflowRun { databaseId
+  runAttempt } }`, `PrCheck.run`).
+- One click sends it, no confirmation, like github.com (it only costs CI time, and a run can be cancelled there). The
+  backend re-reads the PR and refuses unless it is open and still at the head shown (a push runs CI anew anyway), then
+  re-runs the runs that fresh read lists, never ids from the UI (`rerunFailedJobs`, `server/actions/pr.ts`). It tries
+  every run; if some fail, the error names them and says the others started.
+- After the click the button reads "Re-run started" until GitHub shows the runs' next attempt (`runKey`: id and
+  attempt), since the refetch right after may still list the jobs as failed; then the jobs read pending.
+- Tests mock `gh` (`test/pr-detail.test.ts`, `test/rerun.test.ts`); the smoke test never clicks it (it would start
+  real CI jobs), it only checks where it sits.
+
 ## Wake a review app (v46)
 
 - A review app sleeps after an hour without traffic (KEDA scales every pod to 0) and wakes on the next request, behind

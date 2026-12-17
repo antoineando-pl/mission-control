@@ -10,7 +10,7 @@ const thread = (isResolved: boolean): PrThread => ({
   canReply: true, canResolve: true, canUnresolve: false,
 })
 const check = (name: string, status: PrCheck['status'], workflow: string | null = null): PrCheck => ({
-  name, workflow, status, required: false, url: `https://ci.example/${name}`,
+  name, workflow, status, required: false, url: `https://ci.example/${name}`, run: null,
 })
 // Synthetic PR: only the fields the prompt reads matter
 const detail = (over: Partial<PrDetail> = {}): PrDetail =>

@@ -119,12 +119,14 @@ function ReviewAppPower({
           {state === 'failed' ? 'Try again' : 'Wake up'}
         </button>
       )}
+      {/* "Keep awake" switch hidden for now; its logic (onKeepAwake, keepAwake.ts) stays in place
       {onKeepAwake && (shown !== 'uninstalled' || keep) && (
         <label className="ra-keep" title={KEEP_AWAKE_TITLE}>
           <input type="checkbox" role="switch" checked={keep} onChange={(e) => onKeepAwake(e.target.checked)} />
           Keep awake
         </label>
       )}
+      */}
     </>
   )
 }

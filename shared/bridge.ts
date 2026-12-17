@@ -81,6 +81,11 @@ export interface MissionControlBridge {
     markReady(number: number): Promise<void>
     /** Asks a reviewer who reviewed without approving for their review again (refused unless `canRerequest` still holds) */
     rerequestReview(number: number, login: string): Promise<void>
+    /**
+     * Re-runs the failed jobs of the PR head's ended GitHub Actions runs (refused if the head isn't `expectedHeadOid`
+     * anymore); resolves with the number of runs re-run
+     */
+    rerunFailedJobs(number: number, expectedHeadOid: string): Promise<number>
     /** Fetches the base branch and the PR head, then lists the files they conflict on (`git merge-tree`) */
     conflicts(number: number, base: string, headOid: string): Promise<PrConflicts>
     /** Native context menu for an open PR without a worktree; resolves with the chosen action */

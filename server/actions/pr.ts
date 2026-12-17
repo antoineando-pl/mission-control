@@ -1,11 +1,14 @@
 import { queueBlockers } from '../../shared/merge.ts'
 import { canRerequest } from '../../shared/rerequest.ts'
+import { rerunPlan } from '../../shared/rerun.ts'
 import type { MergeQueueEntry } from '../../shared/types.ts'
 import { fetchPrDetail } from '../collectors/prDetail.ts'
 import { ghGraphql } from '../collectors/prs.ts'
 import type { Config } from '../config.ts'
+import { run } from '../lib/exec.ts'
 
-// Merge queue and draft actions. They only run on an explicit user click (with a confirmation in the UI).
+// Merge queue, draft, review request and CI re-run actions. They only run on an explicit user click (the merge queue
+// and drafts with a confirmation in the UI).
 
 const ENQUEUE = `mutation($id: ID!, $head: GitObjectID!) {
   enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) {
@@ -73,4 +76,28 @@ export async function rerequestReview(config: Config, number: number, login: str
   if (reviewer?.state === 'APPROVED') throw new Error(`${login} approved #${number} since you loaded it`)
   if (!reviewer || !canRerequest(reviewer)) throw new Error(`${login} hasn't reviewed #${number}`)
   await ghGraphql(REREQUEST, { id: pr.id, logins: [login] })
+}
+
+/**
+ * Re-runs the failed jobs (and the jobs that need them) of the PR head's ended GitHub Actions runs, like github.com's
+ * "Re-run failed jobs" on each run. Re-reads the PR first: only an open PR, only at the head the user saw (a new
+ * push runs CI anew anyway), and only the runs GitHub lists now (`rerunPlan`), never ids taken from the UI. Resolves
+ * with the number of runs re-run; if some fail, the error names them and says how many went through.
+ */
+export async function rerunFailedJobs(config: Config, number: number, expectedHeadOid: string): Promise<number> {
+  const pr = await fetchPrDetail(config, number)
+  if (pr.state !== 'OPEN') throw new Error(`#${number} is ${pr.state.toLowerCase()}`)
+  if (pr.headRefOid !== expectedHeadOid)
+    throw new Error(`#${number} has new commits since you loaded it (${pr.headRefOid.slice(0, 8)}): its CI runs again on them`)
+  const { runs } = rerunPlan(pr.checks)
+  if (!runs.length) throw new Error(`#${number} has no ended GitHub Actions run with a failed job`)
+  const failed: string[] = []
+  for (const r of runs) {
+    await run('gh', ['run', 'rerun', String(r.id), '--failed', '--repo', config.githubRepo], { timeoutMs: 60_000 }).catch(
+      (e: Error) => failed.push(`${r.workflow ?? `run ${r.id}`}: ${e.message}`),
+    )
+  }
+  if (failed.length)
+    throw new Error(`Couldn't re-run ${failed.length} of ${runs.length} workflow runs (the others started): ${failed.join('; ')}`)
+  return runs.length
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { checkStatus, mapPrDetail, requiredApprovals, sortChecks, reviewAppLinks, reviewAppStatus, timelineSince } from '../server/collectors/prDetail.ts'
+import { checkStatus, mapCheck, mapPrDetail, requiredApprovals, sortChecks, reviewAppLinks, reviewAppStatus, timelineSince } from '../server/collectors/prDetail.ts'
 import { queueBlockers } from '../shared/merge.ts'
 import type { CheckStatus, PrCheck, PrDetail } from '../shared/types.ts'
 
@@ -56,6 +56,17 @@ describe('mapPrDetail', () => {
     expect(d.checks.map((c) => `${c.status}:${c.name}`)).toEqual(['failure:tests', 'pending:deploy', 'success:lint'])
     expect(d.checks[2]!.workflow).toBe('CI')
     expect(d.checks[0]!.required).toBe(true)
+  })
+  it("keeps an Actions job's workflow run, whether it ended, and its attempt (v53)", () => {
+    const job = (status: string, runAttempt?: number) => ({
+      __typename: 'CheckRun', name: 'rspec', status: 'COMPLETED', conclusion: 'FAILURE',
+      checkSuite: { status, workflowRun: { databaseId: 42, runAttempt, workflow: { name: 'CI' } } },
+    })
+    expect(mapCheck(job('COMPLETED', 2)).run).toEqual({ id: 42, attempt: 2, done: true })
+    expect(mapCheck(job('IN_PROGRESS')).run).toEqual({ id: 42, attempt: 1, done: false })
+    // Another app's check run, a status context: no run to re-run
+    expect(mapCheck({ __typename: 'CheckRun', name: 'x', status: 'COMPLETED', conclusion: 'FAILURE', checkSuite: { workflowRun: null } }).run).toBeNull()
+    expect(mapCheck({ __typename: 'StatusContext', context: 'ci/circle', state: 'FAILURE' }).run).toBeNull()
   })
   it('separates bot reviews, and keeps every submitted review with its verdict, team and bot flag', () => {
     expect(d.reviews).toEqual([
@@ -171,7 +182,7 @@ describe('reviewers (v21)', () => {
 
 describe('sortChecks', () => {
   it('puts required checks first within a status', () => {
-    const c = (name: string, required: boolean) => ({ name, workflow: null, status: 'failure' as const, required, url: null })
+    const c = (name: string, required: boolean) => ({ name, workflow: null, status: 'failure' as const, required, url: null, run: null })
     expect(sortChecks([c('b', false), c('a', true)]).map((x) => x.name)).toEqual(['a', 'b'])
   })
 })
@@ -187,7 +198,7 @@ describe('queueBlockers', () => {
       isDraft: true,
       mergeable: 'CONFLICTING',
       reviewDecision: 'REVIEW_REQUIRED',
-      checks: [{ name: 'tests', workflow: null, status: 'failure', required: true, url: null }],
+      checks: [{ name: 'tests', workflow: null, status: 'failure', required: true, url: null, run: null }],
     }
     expect(queueBlockers(bad)).toEqual([
       'PR is a draft',
@@ -201,7 +212,23 @@ describe('queueBlockers', () => {
 })
 
 // The merge queue mutation must only ever be sent for the head the user saw, and only when queueable
-const gh = vi.hoisted(() => ({ calls: [] as { query: string; vars: object }[], pr: null as object | null }))
+const gh = vi.hoisted(() => ({
+  calls: [] as { query: string; vars: object }[],
+  pr: null as object | null,
+  /** `gh` commands other than GraphQL (v53: `gh run rerun`), never sent */
+  runs: [] as string[][],
+  /** The run id whose `gh run rerun` fails */
+  failRun: null as string | null,
+}))
+vi.mock('../server/lib/exec.ts', async (original) => ({
+  ...(await original<typeof import('../server/lib/exec.ts')>()),
+  run: async (cmd: string, args: string[]) => {
+    if (cmd !== 'gh') throw new Error(`unexpected command ${cmd}`)
+    gh.runs.push(args)
+    if (args[2] === gh.failRun) throw new Error('gh run rerun: boom')
+    return ''
+  },
+}))
 vi.mock('../server/collectors/prs.ts', () => ({
   ghGraphql: async (query: string, vars: object) => {
     gh.calls.push({ query, vars })
@@ -304,6 +331,53 @@ describe('rerequestReview', async () => {
   })
 })
 
+// Re-run failed jobs (v53): only the head's ended Actions runs GitHub lists when re-read, at the head the user saw
+describe('rerunFailedJobs', async () => {
+  const { rerunFailedJobs } = await import('../server/actions/pr.ts')
+  const config = { githubRepo: 'o/r', botReviewers: [] } as never
+  const job = (name: string, conclusion: string | null, runId: number, suite = 'COMPLETED') => ({
+    __typename: 'CheckRun', name, status: conclusion ? 'COMPLETED' : 'IN_PROGRESS', conclusion, detailsUrl: name,
+    checkSuite: { status: suite, workflowRun: { databaseId: runId, runAttempt: 1, workflow: { name: `wf${runId}` } } },
+  })
+  const withChecks = (nodes: object[], over: object = {}) =>
+    raw({ commits: { nodes: [{ commit: { statusCheckRollup: { state: 'FAILURE', contexts: { nodes } } } }] }, ...over })
+  beforeEach(() => {
+    gh.calls = []
+    gh.runs = []
+    gh.failRun = null
+  })
+
+  it('re-runs each ended run with a failed job once, in the repo, failed jobs only', async () => {
+    gh.pr = withChecks([job('rspec 1', 'FAILURE', 10), job('rspec 2', 'TIMED_OUT', 10), job('lint', 'SUCCESS', 11), job('jest', 'FAILURE', 12)])
+    expect(await rerunFailedJobs(config, 7, 'abc123')).toBe(2)
+    // In the checks' order (sorted by name: jest first)
+    expect(gh.runs).toEqual([
+      ['run', 'rerun', '12', '--failed', '--repo', 'o/r'],
+      ['run', 'rerun', '10', '--failed', '--repo', 'o/r'],
+    ])
+  })
+  it('leaves out runs still running and checks not from Actions; refuses when nothing is left', async () => {
+    const circle = { __typename: 'StatusContext', context: 'ci/circle', state: 'FAILURE', targetUrl: null }
+    gh.pr = withChecks([job('rspec', 'FAILURE', 10, 'IN_PROGRESS'), job('e2e', null, 10, 'IN_PROGRESS'), circle])
+    await expect(rerunFailedJobs(config, 7, 'abc123')).rejects.toThrow('no ended GitHub Actions run')
+    expect(gh.runs).toEqual([])
+  })
+  it('refuses when the branch moved, or on a closed PR', async () => {
+    gh.pr = withChecks([job('rspec', 'FAILURE', 10)], { headRefOid: 'def456' })
+    await expect(rerunFailedJobs(config, 7, 'abc123')).rejects.toThrow('new commits')
+    gh.pr = withChecks([job('rspec', 'FAILURE', 10)], { state: 'CLOSED' })
+    await expect(rerunFailedJobs(config, 7, 'abc123')).rejects.toThrow('closed')
+    expect(gh.runs).toEqual([])
+  })
+  it('tries every run, then names the ones that failed', async () => {
+    gh.pr = withChecks([job('rspec', 'FAILURE', 10), job('jest', 'FAILURE', 12)])
+    // The first run tried fails; the next one is still sent
+    gh.failRun = '12'
+    await expect(rerunFailedJobs(config, 7, 'abc123')).rejects.toThrow(/1 of 2 .*wf12: .*boom/)
+    expect(gh.runs.map((a) => a[2])).toEqual(['12', '10'])
+  })
+})
+
 // The review app link a CI job writes in the PR body, between two HTML comments
 describe('reviewAppLinks', () => {
   const body = [
@@ -340,7 +414,7 @@ describe('reviewAppLinks', () => {
 
 // Whether the review app runs the head commit, from its deploy job's checks on that commit
 describe('reviewAppStatus', () => {
-  const check = (name: string, status: CheckStatus): PrCheck => ({ name, workflow: 'Review app', status, required: false, url: null })
+  const check = (name: string, status: CheckStatus): PrCheck => ({ name, workflow: 'Review app', status, required: false, url: null, run: null })
   const deployed = [
     check('deploy_review_app / Setup Review App Deployment', 'success'),
     check('deploy_review_app / Create Kubernetes Review App', 'success'),

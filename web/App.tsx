@@ -27,6 +27,7 @@ import { OverviewWorkItem } from './components/OverviewWorkItem.tsx'
 import { WakeQaButton } from './components/ReviewAppPower.tsx'
 import { ReviewDetail, type ReviewView } from './components/ReviewDetail.tsx'
 import { ReviewsView } from './components/ReviewsView.tsx'
+import { SearchPalette } from './components/SearchPalette.tsx'
 import { Sidebar, SIDEBAR_REVIEWS } from './components/Sidebar.tsx'
 import { SidebarReviewRow } from './components/SidebarReviewRow.tsx'
 import { SidebarReviewWorktreeRow } from './components/SidebarReviewWorktreeRow.tsx'
@@ -40,6 +41,7 @@ import { hasTerminals } from './lib/mode.ts'
 import { opencodeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
 import { OVERVIEW, routeKey, shownRoute, type Route } from './lib/route.ts'
 import { cycle, panelTabs, REVIEW_TABS, type NavKey } from './lib/navigation.ts'
+import { searchItems, type SearchTarget } from './lib/search.ts'
 import { selectedTarget } from './lib/selection.ts'
 import { opencodeTabState, newFilesSince, sinceStrip } from './lib/since.ts'
 import {
@@ -81,6 +83,9 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useLocalStorage<boolean>('mc.sidebar', true, (v) => v !== false)
   // PR whose OpenCode review is being started, until its terminal is in the snapshot (no second start meanwhile)
   const [startingReview, setStartingReview] = useState<number | null>(null)
+  // ⌘K's search (v52) is open; the focus it took, given back when it closes without opening anything
+  const [searching, setSearching] = useState(false)
+  const focusBeforeSearch = useRef<HTMLElement | null>(null)
   const actions = useAppActions(reload)
   const { setRoute } = actions
   // What the pane can show of the stored route (browser mode, a deleted worktree: see shownRoute)
@@ -208,12 +213,24 @@ export function App() {
   }, [key])
 
   // Esc in the main pane (not in a terminal, a text field, a dialog or the lightbox) goes back to the overview;
-  // ⌘\ shows or hides the sidebar. Capture phase: the lightbox and dialogs close on the same Esc
+  // ⌘\ shows or hides the sidebar; ⌘K (v52, app only) opens or closes the search, from a terminal too. Capture
+  // phase: the lightbox and dialogs close on the same Esc, and xterm never reads ⌘K
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey && e.key === '\\') {
         e.preventDefault()
         setSidebarOpen((open) => !open)
+        return
+      }
+      if (hasTerminals && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        e.stopPropagation()
+        const open = !!document.querySelector('.search-palette')
+        // Not over another dialog or the lightbox
+        if (!open && document.querySelector('.modal-backdrop, .yarl__root')) return
+        if (!open) focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        setSearching(!open)
+        if (open) focusBeforeSearch.current?.focus({ preventScroll: true })
         return
       }
       if (e.key !== 'Escape' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
@@ -289,6 +306,18 @@ export function App() {
   const opencodeReview = (pr: ReviewRequest) => {
     if (!runningReview(pr)) startReview(pr)
     openReview(pr, 'opencode')
+  }
+  /** ⌘K's result picked: opens it as a click on it would; what the app has no view of opens on GitHub */
+  const pickSearch = (picked: SearchTarget) => {
+    setSearching(false)
+    if (picked.kind === 'worktree') {
+      if (rowKey(picked.row) === selectedKey) focusBeforeSearch.current?.focus({ preventScroll: true })
+      else actions.open(picked.row)
+    } else if (picked.kind === 'review') openReview(picked.pr)
+    else {
+      window.open(picked.kind === 'pr' ? picked.pr.url : picked.url, '_blank', 'noreferrer')
+      focusBeforeSearch.current?.focus({ preventScroll: true })
+    }
   }
   // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections
   const otherSessions = snapshot.otherSessions.filter((s) => !isReviewDir(snapshot.reviewsDir, s.cwd))
@@ -613,6 +642,10 @@ export function App() {
           now={now}
           onRefresh={() => void refresh()}
           onNewWorktree={actions.newWorktree}
+          onSearch={() => {
+            focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+            setSearching(true)
+          }}
           onHide={() => setSidebarOpen(false)}
           wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
         />
@@ -630,6 +663,24 @@ export function App() {
       </main>
       <WorktreeDialogs snapshot={snapshot} actions={actions} />
       {hasTerminals && <NavigationKeys onKey={onNavKey} />}
+      {hasTerminals && searching && (
+        <SearchPalette
+          items={searchItems({
+            // Your work as the sidebar lists it
+            work: [...(side.main ? [side.main] : []), ...(sort === 'dev' ? devGroups : sideGroups).flatMap((g) => g.rows)],
+            rows: snapshot.rows,
+            reviews: snapshot.reviewRequests,
+            orphanPrs: snapshot.orphanPrs,
+          })}
+          githubRepo={snapshot.repo.github}
+          stageOf={(row) => infoOf(row).stage}
+          onPick={pickSearch}
+          onCancel={() => {
+            setSearching(false)
+            focusBeforeSearch.current?.focus({ preventScroll: true })
+          }}
+        />
+      )}
     </div>
   )
 }
