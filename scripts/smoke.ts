@@ -6,7 +6,8 @@
 //      background service included, are in temp dirs, stopped at the end)
 //   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
 //       all issues" is clicked; a conflicting PR does fetch origin to list its files); Esc goes back to the overview
-//   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout pinned above them, then the oldest first,
+//   3b'. v62: a sticky note on that PR tab (this profile's localStorage only): ⌘P, its two lines, Esc cancelling an
+//       edit, dragged inside the tab, refused on the sidebar, kept after a reload, deleted with ×//   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout pinned above them, then the oldest first,
 //       they fold), then its OpenCode status groups (stages: Waiting and Clean up fold); the overview's groups and items
 //   3c. open "All reviews" and check every card has "Open" and "OpenCode review" (the latter not clicked: it would
 //       review a real PR); open the first PR's review view: Overview, Files (its diff, computed after a fetch of
@@ -302,6 +303,74 @@ try {
     await page.screenshot({ path: join(shots, 'mc-3b-pr-threads.png') })
   }
   await page.locator('.timeline-head button', { hasText: 'All' }).click()
+
+  step('v62: sticky notes: ⌘P, Enter / ⇧Enter, drag inside the tab, a refused drop on the sidebar, kept after a reload, ×')
+  // This profile's localStorage only (MC_USER_DATA); the note is deleted at the end of the step
+  const storedNotes = () =>
+    page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mc.notes') ?? '{}') as Record<string, { notes: { x: number; y: number; text: string }[] }>).flatMap((w) => w.notes))
+  if ((await page.locator('.sticky-note').count()) || (await storedNotes()).length) throw new Error('sticky notes before any was added')
+  // From the top of the page, where the summary card is (the threads above scrolled it down)
+  await page.locator('.pr-view').evaluate((el) => el.scrollTo(0, 0))
+  await page.keyboard.press('Meta+p')
+  await page.waitForSelector('.sticky-note .note-field:focus', { timeout: 2_000 })
+  // It opens over the summary card, at its right
+  const summaryBox = (await page.locator('.pr-summary').boundingBox())!
+  const opened = (await page.locator('.sticky-note').boundingBox())!
+  if (opened.x + opened.width > summaryBox.x + summaryBox.width || opened.y < summaryBox.y || opened.y > summaryBox.y + summaryBox.height)
+    throw new Error(`the new note is not at the right of the summary card: ${JSON.stringify(opened)}`)
+  await page.keyboard.type('Smoke note')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('second line')
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('.sticky-note .note-text', { timeout: 2_000 })
+  if ((await page.locator('.sticky-note .note-text').innerText()) !== 'Smoke note\nsecond line') throw new Error('the note did not keep its two lines')
+  // Click to edit, Esc cancels (and stays on the PR tab: the field owns Esc)
+  await page.locator('.sticky-note .note-text').click()
+  await page.keyboard.type(' not kept')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.sticky-note .note-text', { timeout: 2_000 })
+  if ((await page.locator('.sticky-note .note-text').innerText()) !== 'Smoke note\nsecond line') throw new Error('Esc did not cancel the edit')
+  if (!(await page.locator('.pr-view').count())) throw new Error('Esc in a note left the PR tab')
+  // A drag inside the tab moves it; it stays there. `to` gets the point grabbed (on the band)
+  const dragBy = async (to: (from: { x: number; y: number }) => { x: number; y: number }) => {
+    const band = (await page.locator('.sticky-note .note-band').boundingBox())!
+    const from = { x: band.x + 40, y: band.y + band.height / 2 }
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    const target = to(from)
+    await page.mouse.move(target.x, target.y, { steps: 10 })
+    return async () => {
+      await page.mouse.up()
+      await page.waitForTimeout(100)
+    }
+  }
+  const before = (await storedNotes())[0]!
+  await (await dragBy((p) => ({ x: p.x - 160, y: p.y + 180 })))()
+  const moved = (await storedNotes())[0]!
+  if (Math.abs(moved.x - before.x + 160) > 1 || Math.abs(moved.y - before.y - 180) > 1)
+    throw new Error(`the note moved by ${moved.x - before.x}, ${moved.y - before.y} instead of -160, 180`)
+  // Over the sidebar the drop is refused: the note shows it, then goes back where it was
+  const sideBox = (await page.locator('.sidebar').boundingBox())!
+  const drop = await dragBy(() => ({ x: sideBox.x + sideBox.width / 2, y: sideBox.y + sideBox.height / 2 }))
+  if (!(await page.locator('.sticky-note.floating.refused').count())) throw new Error('a note over the sidebar does not show the drop is refused')
+  await page.screenshot({ path: join(shots, 'mc-3b-pr-note-refused.png') })
+  await drop()
+  const back = (await storedNotes())[0]!
+  if (back.x !== moved.x || back.y !== moved.y) throw new Error('a note dropped on the sidebar did not go back')
+  if (await page.locator('.sticky-note.floating').count()) throw new Error('the note still floats after the drop')
+  // Kept after a reload, where it was put
+  const shownAt = (await page.locator('.sticky-note').boundingBox())!
+  await page.reload()
+  await page.waitForSelector('.pr-summary', { timeout: 30_000 })
+  await page.waitForSelector('.sticky-note .note-text', { timeout: 5_000 })
+  const reloadedAt = (await page.locator('.sticky-note').boundingBox())!
+  if (Math.abs(reloadedAt.x - shownAt.x) > 1 || Math.abs(reloadedAt.y - shownAt.y) > 1) throw new Error('the note moved after a reload')
+  await page.screenshot({ path: join(shots, 'mc-3b-pr-note.png') })
+  // × deletes it, and the worktree's entry goes
+  await page.getByRole('button', { name: 'Delete the note' }).click()
+  if (await page.locator('.sticky-note').count()) throw new Error('× did not delete the note')
+  if ((await storedNotes()).length) throw new Error('a deleted note is still stored')
+  step('the note opened at the summary card, kept its lines, moved, came back from the sidebar, survived a reload, went with ×')
   step('back to the PR tab after another tab: shown from the cache at once, refetched in the background')
   await page.locator('.view-tabs button', { hasText: /^Files/ }).click()
   await page.locator('.view-tabs button', { hasText: 'PR #' }).click()

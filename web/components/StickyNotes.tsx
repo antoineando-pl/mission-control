@@ -97,7 +97,7 @@ export function StickyNotes({ worktree, repo }: { worktree: string; repo: string
   )
 }
 
-type Drag = { pointerId: number; startX: number; startY: number; grabX: number; grabY: number; moved: boolean; fromBand: boolean }
+type Drag = { pointerId: number; startX: number; startY: number; grabX: number; grabY: number; moved: boolean; fromBand: boolean; armed: boolean }
 
 function Note({
   note,
@@ -165,15 +165,20 @@ function Note({
     cancelAnimationFrame(scrolling.current)
     scrolling.current = 0
   }
-  // Held near the tab's top or bottom edge, a drag scrolls the page under the note
+  // Held near the tab's top or bottom edge, a drag scrolls the page under the note; only once the pointer has been
+  // away from both edges in this drag, so grabbing a note that sits by an edge doesn't scroll at once
   const scrollWhileNearEdge = () => {
     const t = tab()
-    if (!t || !drag.current?.moved) return stopScrolling()
+    const d = drag.current
+    if (!t || !d?.moved) return stopScrolling()
     const r = t.getBoundingClientRect()
     const { x, y } = pointer.current
-    if (x >= r.left && x <= r.right) {
-      if (y < r.top + SCROLL_ZONE) t.scrollTop -= SCROLL_SPEED
-      else if (y > r.bottom - SCROLL_ZONE) t.scrollTop += SCROLL_SPEED
+    const nearTop = y < r.top + SCROLL_ZONE
+    const nearBottom = y > r.bottom - SCROLL_ZONE
+    if (!nearTop && !nearBottom) d.armed = true
+    if (d.armed && x >= r.left && x <= r.right) {
+      if (nearTop) t.scrollTop -= SCROLL_SPEED
+      else if (nearBottom) t.scrollTop += SCROLL_SPEED
     }
     scrolling.current = requestAnimationFrame(scrollWhileNearEdge)
   }
@@ -182,7 +187,7 @@ function Note({
     const target = e.target as HTMLElement
     if (e.button !== 0 || target.closest('button, textarea')) return
     const r = root.current!.getBoundingClientRect()
-    drag.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, grabX: e.clientX - r.left, grabY: e.clientY - r.top, moved: false, fromBand: !!target.closest('.note-band') }
+    drag.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, grabX: e.clientX - r.left, grabY: e.clientY - r.top, moved: false, fromBand: !!target.closest('.note-band'), armed: false }
     e.currentTarget.setPointerCapture(e.pointerId)
     e.preventDefault()
   }

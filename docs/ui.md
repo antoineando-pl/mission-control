@@ -324,7 +324,9 @@ worktree's).
 - **Moving**: a note is dragged by its band or its text (past 4 px; less is a click), and floats over the whole window
   while dragged (`position: fixed`, `--shadow-3`). Dropped inside the PR tab, it stays there; dropped anywhere else (the
   sidebar, the tabs, the header) its frame turns dashed while it is over it, and it glides back to where it was
-  (`RETURN_MS`, none under reduced motion). Held near the tab's top or bottom edge, the page scrolls under it. The arrow
+  (`RETURN_MS`, none under reduced motion). Held near the tab's top or bottom edge, the page scrolls under it, once the
+  pointer has left both edges in that drag (a note sitting by an edge, grabbed, must not scroll the page at once). The
+  arrow
   keys move a focused note by 8 px (⇧: 40 px, a grid square).
 - **Where it stays**: px from the top left of the PR page (`.pr-page`, centred and capped), so a note **scrolls with
   the content** and keeps its place next to the card it was put by when the window is resized. When the tab is too
