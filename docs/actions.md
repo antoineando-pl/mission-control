@@ -281,7 +281,8 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
   when last seen and no longer is: ready for review, on github.com too), closes, merges or is no longer listed. A PR
   kept while not a draft stays kept until then; one turned back into a draft goes off when it leaves draft again. The
   app's own "Ready for review" turns it off at once.
-- **Stored** in `~/.mission-control/keep-awake.json` (PR number → when switched on, whether it was a draft): a
+- **Stored** in `~/.mission-control/keep-awake.json` (PR key → when switched on, whether it was a draft; v69: a bare
+  PR number, as stored before, is the legacy repo's, [data-sources.md](data-sources.md#joins)): a
   restart keeps the switches, and a PR marked ready while the app was closed still turns its switch off at the next
   start. When each was last requested is in memory only: a restart requests them all at once.
 - Considered: requesting it when the pods say it sleeps soon (`sleepsAt`): it needs kubectl to work, whose AWS

@@ -11,6 +11,8 @@ describe('stored route', () => {
       { kind: 'worktree', path: '/r/repo.feat', view: 'opencode', terminalId: null },
       // v47: the stacked PR its PR tab shows
       { kind: 'worktree', path: '/r/repo.feat', view: 'pr', terminalId: null, pr: 190850 },
+      { kind: 'review', repo: 'repo', number: 186170, view: 'submit' },
+      // Stored before v69: no repo
       { kind: 'review', number: 186170, view: 'submit' },
       { kind: 'reviews' },
     ]
@@ -30,6 +32,7 @@ describe('stored route', () => {
       terminalId: null,
     })
     expect(parseRoute({ kind: 'review', number: 7, view: 'diff' })).toEqual({ kind: 'review', number: 7, view: 'overview' })
+    expect(parseRoute({ kind: 'review', repo: 3, number: 7, view: 'files' })).toEqual({ kind: 'review', number: 7, view: 'files' })
   })
 })
 
@@ -49,21 +52,28 @@ describe('migration from v19', () => {
 
 describe('what the pane shows', () => {
   const wt: Route = { kind: 'worktree', path: '/r/a', view: 'pr', terminalId: null }
+  const app = { hasTerminals: true, pathExists: () => true, legacyRepo: 'legacy' }
   it('shows a worktree that exists, in the app', () => {
-    expect(shownRoute(wt, { hasTerminals: true, pathExists: () => true })).toBe(wt)
+    expect(shownRoute(wt, app)).toBe(wt)
   })
   it('falls back to the overview for a deleted worktree, or in browser mode', () => {
-    expect(shownRoute(wt, { hasTerminals: true, pathExists: () => false })).toEqual(OVERVIEW)
-    expect(shownRoute(wt, { hasTerminals: false, pathExists: () => true })).toEqual(OVERVIEW)
+    expect(shownRoute(wt, { ...app, pathExists: () => false })).toEqual(OVERVIEW)
+    expect(shownRoute(wt, { ...app, hasTerminals: false })).toEqual(OVERVIEW)
   })
   it('shows the review list instead of a review view in browser mode', () => {
-    const review: Route = { kind: 'review', number: 1, view: 'files' }
-    expect(shownRoute(review, { hasTerminals: false, pathExists: () => true })).toEqual({ kind: 'reviews' })
-    expect(shownRoute(review, { hasTerminals: true, pathExists: () => true })).toBe(review)
+    const review: Route = { kind: 'review', repo: 'repo', number: 1, view: 'files' }
+    expect(shownRoute(review, { ...app, hasTerminals: false })).toEqual({ kind: 'reviews' })
+    expect(shownRoute(review, app)).toBe(review)
+  })
+  it("reads a review stored without its repo (before v69) as the legacy repo's, or the overview with none", () => {
+    const old: Route = { kind: 'review', number: 1, view: 'files' }
+    expect(shownRoute(old, app)).toEqual({ kind: 'review', repo: 'legacy', number: 1, view: 'files' })
+    expect(shownRoute(old, { ...app, legacyRepo: null })).toEqual(OVERVIEW)
   })
   it('keys a route by what it shows, not by its tab or terminal', () => {
     expect(routeKey(wt)).toBe(routeKey({ ...wt, view: 'files', terminalId: 't2' }))
-    expect(routeKey({ kind: 'review', number: 1, view: 'files' })).toBe(routeKey({ kind: 'review', number: 1, view: 'opencode' }))
-    expect(new Set([routeKey(OVERVIEW), routeKey({ kind: 'reviews' }), routeKey(wt), routeKey({ kind: 'review', number: 1, view: 'files' })]).size).toBe(4)
+    const review = (repo: string, number: number, view: 'files' | 'opencode' = 'files'): Route => ({ kind: 'review', repo, number, view })
+    expect(routeKey(review('a', 1))).toBe(routeKey(review('a', 1, 'opencode')))
+    expect(new Set([routeKey(OVERVIEW), routeKey({ kind: 'reviews' }), routeKey(wt), routeKey(review('a', 1)), routeKey(review('b', 1))]).size).toBe(5)
   })
 })

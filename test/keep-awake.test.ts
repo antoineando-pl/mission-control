@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { KeepAwake, pingDue, reconcileKept, type KeptApp } from '../server/actions/keepAwake.ts'
+import { KeepAwake, pingDue, readKept, reconcileKept, type KeptApp } from '../server/actions/keepAwake.ts'
 import type { PrKey, ReviewAppPods, ReviewAppWake } from '../shared/types.ts'
 import { pr } from './fixtures.ts'
 
@@ -75,7 +75,7 @@ describe('KeepAwake', () => {
     const keep = new KeepAwake(f, 'repo')
     keep.set(key(1), true, true, T)
     keep.set(key(2), true, true, T)
-    expect(JSON.parse(readFileSync(f, 'utf8'))).toEqual({ 1: { since: T, draft: true }, 2: { since: T, draft: true } })
+    expect(JSON.parse(readFileSync(f, 'utf8'))).toEqual({ 'repo#1': { since: T, draft: true }, 'repo#2': { since: T, draft: true } })
     const again = new KeepAwake(f, 'repo')
     expect(again.keys()).toEqual(new Set([key(1), key(2)]))
     expect(again.reconcile([pr({ number: 1, isDraft: false }), pr({ number: 2, isDraft: true })])).toEqual([key(1)])
@@ -84,16 +84,35 @@ describe('KeepAwake', () => {
     expect(new KeepAwake(f, 'repo').keys()).toEqual(new Set())
   })
 
-  it("keeps the file's bare PR numbers, all its repo's (multi-repo step 4 moves it to PR keys)", () => {
+  it("reads a file's bare PR numbers (before v69) as the legacy repo's, and writes them back as PR keys", () => {
     const f = file()
-    writeFileSync(f, JSON.stringify({ 5: { since: T, draft: true } }))
+    writeFileSync(f, JSON.stringify({ 5: { since: T, draft: true }, 'other#5': { since: T + 1, draft: false } }))
     const keep = new KeepAwake(f, 'repo')
-    expect(keep.keys()).toEqual(new Set([key(5)]))
+    expect(keep.keys()).toEqual(new Set([key(5), 'other#5']))
     keep.set(key(6), true, false, T)
-    expect(Object.keys(JSON.parse(readFileSync(f, 'utf8')))).toEqual(['5', '6'])
-    expect(() => keep.set('other#7', true, true, T)).toThrow(/only.*in repo/)
+    expect(JSON.parse(readFileSync(f, 'utf8'))).toEqual({
+      'repo#5': { since: T, draft: true },
+      'other#5': { since: T + 1, draft: false },
+      'repo#6': { since: T, draft: false },
+    })
+    expect(new KeepAwake(f, 'repo').keys()).toEqual(new Set([key(5), 'other#5', key(6)]))
+  })
+
+  it('keeps any repo\'s app awake, each by its own PR key', () => {
+    const f = file()
+    const keep = new KeepAwake(f, null)
+    keep.set('other#7', true, true, T)
+    keep.set(key(7), true, true, T)
     keep.set('other#5', false, false, T) // switching off what isn't kept does nothing
-    expect(keep.keys()).toEqual(new Set([key(5), key(6)]))
+    expect(keep.keys()).toEqual(new Set(['other#7', key(7)]))
+    expect(keep.reconcile([pr({ number: 7, isDraft: false }), pr({ repo: 'other', number: 7, isDraft: true })])).toEqual([key(7)])
+    expect(keep.keys()).toEqual(new Set(['other#7']))
+  })
+
+  it('drops bare numbers when there is no legacy repo, and keys it cannot read', () => {
+    const f = file()
+    writeFileSync(f, JSON.stringify({ 5: { since: T }, '#3': { since: T }, 'repo#x': { since: T }, 'repo#0': { since: T }, 'repo#4': { since: 'x' } }))
+    expect(readKept(f, null)).toEqual(new Map())
   })
 
   it('records each request, and reads a missing or broken file as none kept', () => {

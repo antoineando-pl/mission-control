@@ -265,3 +265,7 @@ One line per version; details live in the topic files.
   say their repo; PRs are keyed by repo and number in memory (notifications, review app wakes, OpenCode reviews, the
   PR views' cache, ⌘K), and every PR action names the repo too, checked by the app. Nothing changes on screen; stored
   keys stay as they are until step 4. → [Data sources](data-sources.md#joins)
+- **v69** (2026-12-19): **Stored keys by repo** (multi-repo, step 4): the seen state (v3), the open review's route,
+  review drafts and kept-awake review apps key PRs by repo and number, and each repo gets its own "tracking started",
+  so a repo added later flags nothing as new. What was stored before is moved to the existing repo as it is read:
+  nothing changes on screen, no draft or kept app is lost. → [UI](ui.md), [Data sources](data-sources.md#joins)

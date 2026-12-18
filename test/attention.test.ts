@@ -14,6 +14,7 @@ import {
   recordReviewsFirstSight,
   recordSight,
   reviewChangesSince,
+  upgradeSeen,
   stageOf,
   type Change,
   type SeenState,
@@ -32,12 +33,13 @@ describe('migrateSeen', () => {
   it('keeps v1 sessions and drops its thread counts', () => {
     expect(migrateSeen({ sessions: { s1: 100 }, threads: { 100: 2 } })).toEqual({ ...emptySeen, sessions: { s1: 100 } })
   })
-  it('reads v2 back as stored, and starts over on anything else', () => {
-    const v2 = seenAsIs([row({ pr: pr() })])
-    expect(migrateSeen(JSON.parse(JSON.stringify(v2)))).toEqual(JSON.parse(JSON.stringify(v2)))
+  it('reads v3 back as stored, and starts over on anything else', () => {
+    const v3 = seenAsIs([row({ pr: pr() })])
+    expect(migrateSeen(JSON.parse(JSON.stringify(v3)))).toEqual(JSON.parse(JSON.stringify(v3)))
     expect(migrateSeen(null)).toEqual(emptySeen)
     expect(migrateSeen('x')).toEqual(emptySeen)
-    expect(migrateSeen({ version: 2, sessions: { s1: 'no' }, worktrees: [] })).toEqual(emptySeen)
+    expect(migrateSeen({ version: 3, sessions: { s1: 'no' }, worktrees: [], since: { reviews: { repo: 'x' } } })).toEqual(emptySeen)
+    expect(upgradeSeen(migrateSeen({ version: 2, sessions: { s1: 'no' }, worktrees: [] }), 'repo')).toEqual(emptySeen)
   })
 })
 
@@ -45,9 +47,9 @@ describe('first sight', () => {
   const busyPr = row({ pr: withThreads(['t1', 't2'], { ci: 'FAILURE', mergeStateStatus: 'DIRTY' }), artifacts: artifacts([10, 20]) })
 
   it('on the upgrade from v1, flags nothing that was already there', () => {
-    const v1 = migrateSeen({ sessions: {}, threads: { 100: 0 } })
+    const v1 = upgradeSeen(migrateSeen({ sessions: {}, threads: { 100: 0 } }), 'repo')
     const seen = recordFirstSight(v1, [busyPr, row({ worktree: worktree({ path: '/r/b' }) })], NOW)
-    expect(seen.since.worktrees).toBe(NOW)
+    expect(seen.since.worktrees).toEqual({ repo: NOW })
     expect(seen.worktrees['/r/repo.feat']).toMatchObject({ firstSeenAt: NOW, seenAt: NOW, artifactsAt: 20 })
     expect(changesSince(busyPr, seen, NOW)).toEqual([])
     expect(stageOf(busyPr, seen)).toBe('changed') // still a red PR, but nothing new
@@ -55,15 +57,15 @@ describe('first sight', () => {
 
   it('keeps a v1 finished, unseen session flagged through the upgrade', () => {
     const r = row({ sessions: [session({ statusUpdatedAt: 200 })] })
-    const seen = recordFirstSight(migrateSeen({ sessions: { s1: 100 }, threads: {} }), [r], NOW)
+    const seen = recordFirstSight(upgradeSeen(migrateSeen({ sessions: { s1: 100 }, threads: {} }), 'repo'), [r], NOW)
     expect(kinds(changesSince(r, seen, NOW))).toEqual(['session-finished'])
     expect(stageOf(r, seen)).toBe('your-turn')
   })
 
   it('waits for worktrees, then for PRs, before recording them', () => {
     const none = { worktrees: false, prs: false, reviews: false }
-    expect(recordFirstSight(emptySeen, [], NOW, none)).toBe(emptySeen)
-    const early = recordFirstSight(emptySeen, [row()], NOW, { ...none, worktrees: true })
+    expect(recordFirstSight(emptySeen, [], NOW, { repo: none })).toBe(emptySeen)
+    const early = recordFirstSight(emptySeen, [row()], NOW, { repo: { ...none, worktrees: true } })
     expect(early.worktrees['/r/repo.feat']!.pr).toBeUndefined()
     // PRs load later: the PR present then is the baseline, not a change
     const loaded = row({ pr: pr({ ci: 'FAILURE' }) })
@@ -87,21 +89,24 @@ describe('first sight', () => {
     expect(recordFirstSight(seen, rows, 60)).toBe(seen)
   })
 
+  const repo = { id: 'repo', path: '/r/repo', name: 'repo', github: 'o/r', defaultBranch: 'main', setupCommand: null, ticketKey: null }
   it('reads which sources loaded from the snapshot', () => {
     const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
     const never: SourceStatus = { updatedAt: null, error: null, running: true }
     const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: never, reviews: never, artifacts: ok, opencodeReviews: ok, reviewApps: ok, stacks: ok }
-    const seen = recordSight(emptySeen, { rows: [row({ pr: null })], reviewRequests: [], sources, generatedAt: NOW })
+    const seen = recordSight(emptySeen, { repo, rows: [row({ pr: null })], reviewRequests: [], sources, generatedAt: NOW })
     expect(seen.worktrees['/r/repo.feat']!.pr).toBeUndefined()
-    expect(seen.since.reviews).toBeNull()
+    expect(seen.since).toEqual({ worktrees: { repo: NOW }, reviews: {}, prs: {} })
     const both = recordSight(emptySeen, {
+      repo,
       rows: [row()],
       reviewRequests: [review()],
       sources: { ...sources, prs: ok, reviews: ok },
       generatedAt: NOW,
     })
     expect(both.worktrees['/r/repo.feat']!.pr).toBeNull()
-    expect(both.reviews[200]).toEqual({ head: 'r1', seenAt: NOW })
+    expect(both.reviews['repo#200']).toEqual({ head: 'r1', seenAt: NOW })
+    expect(both.since).toEqual({ worktrees: { repo: NOW }, reviews: { repo: NOW }, prs: { repo: NOW } })
   })
 
   it('forgets worktrees and sessions absent for 30 days, not sooner', () => {
@@ -269,7 +274,7 @@ describe('changesSince', () => {
 
   it('marking seen before PRs load keeps the PR seen before', () => {
     const seen = seenAsIs([row({ pr: pr() })])
-    const marked = markRowsSeen(seen, [row()], NOW, { worktrees: true, prs: false, reviews: true })
+    const marked = markRowsSeen(seen, [row()], NOW, { repo: { worktrees: true, prs: false, reviews: true } })
     expect(marked.worktrees['/r/repo.feat']!.pr?.number).toBe(100)
     expect(kinds(changesSince(row({ pr: pr({ ci: 'FAILURE' }) }), marked, NOW))).toEqual(['ci-failed'])
   })
@@ -383,7 +388,7 @@ describe('review requests', () => {
 
   it('flags nothing before review requests were first loaded, nor what was there then', () => {
     expect(reviewChangesSince(review({ number: 9 }), emptySeen, NOW)).toEqual([])
-    expect(tracked.since.reviews).toBe(NOW - 1000)
+    expect(tracked.since.reviews).toEqual({ repo: NOW - 1000 })
     expect(reviewChangesSince(review(), tracked, NOW)).toEqual([])
     expect(recordReviewsFirstSight(tracked, [review()], NOW)).toBe(tracked)
   })
@@ -431,7 +436,9 @@ describe('review requests', () => {
   })
 
   it('forgets requests gone for 30 days', () => {
-    expect(recordReviewsFirstSight(tracked, [], NOW).reviews[200]).toBeDefined()
-    expect(recordReviewsFirstSight(tracked, [], NOW + 31 * 86_400_000).reviews[200]).toBeUndefined()
+    expect(recordReviewsFirstSight(tracked, [], NOW, ['repo']).reviews['repo#200']).toBeDefined()
+    expect(recordReviewsFirstSight(tracked, [], NOW + 31 * 86_400_000, ['repo']).reviews['repo#200']).toBeUndefined()
+    // Only the repos whose requests were read: another's are kept
+    expect(recordReviewsFirstSight(tracked, [], NOW + 31 * 86_400_000, ['other']).reviews['repo#200']).toBeDefined()
   })
 })

@@ -26,8 +26,8 @@ const names = (rows: WorktreeRow[]) => rows.map((r) => r.worktree.name)
 /** Review requests tracked since a day ago; `seenHeads` the ones opened (number -> head seen) */
 const tracked = (seenHeads: Record<number, string> = {}): SeenState => ({
   ...emptySeen,
-  since: { worktrees: NOW - 24 * H, reviews: NOW - 24 * H },
-  reviews: Object.fromEntries(Object.entries(seenHeads).map(([n, head]) => [n, { head, seenAt: NOW - 2 * H }])),
+  since: { worktrees: { repo: NOW - 24 * H }, reviews: { repo: NOW - 24 * H }, prs: {} },
+  reviews: Object.fromEntries(Object.entries(seenHeads).map(([n, head]) => [`repo#${n}`, { head, seenAt: NOW - 2 * H }])),
 })
 
 describe('reviews to do', () => {

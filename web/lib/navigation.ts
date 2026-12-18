@@ -42,7 +42,7 @@ export const REVIEW_TABS: readonly ReviewView[] = ['overview', 'files', 'submit'
 export function samePlace(a: Route, b: Route): boolean {
   if (a.kind === 'worktree' && b.kind === 'worktree')
     return a.path === b.path && a.view === b.view && a.terminalId === b.terminalId && (a.pr ?? null) === (b.pr ?? null)
-  if (a.kind === 'review' && b.kind === 'review') return a.number === b.number && a.view === b.view
+  if (a.kind === 'review' && b.kind === 'review') return (a.repo ?? null) === (b.repo ?? null) && a.number === b.number && a.view === b.view
   return a.kind === b.kind
 }
 

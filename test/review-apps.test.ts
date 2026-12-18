@@ -362,6 +362,7 @@ describe('review app notifications', () => {
     generatedAt: T,
     repo: { id: 'r', path: '/r', name: 'r', github: 'o/r', defaultBranch: 'main', setupCommand: null, ticketKey: null },
     settingsError: null,
+    legacyRepo: null,
     rows: [row({ pr: pr({ number: 7, title: 'Feature' }), reviewApp: app({ wake: w }) })],
     orphanPrs: [],
     reviewRequests: [],

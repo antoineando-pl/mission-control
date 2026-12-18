@@ -67,6 +67,9 @@ describe('history', () => {
     expect(samePlace(a, { ...a, view: 'files' })).toBe(false)
     expect(samePlace(a, { ...a, terminalId: 't2' })).toBe(false)
     expect(samePlace({ kind: 'review', number: 1, view: 'files' }, { kind: 'review', number: 1, view: 'submit' })).toBe(false)
+    expect(samePlace({ kind: 'review', repo: 'a', number: 1, view: 'files' }, { kind: 'review', repo: 'a', number: 1, view: 'files' })).toBe(true)
+    // v69: the same number in another repo is another PR
+    expect(samePlace({ kind: 'review', repo: 'a', number: 1, view: 'files' }, { kind: 'review', repo: 'b', number: 1, view: 'files' })).toBe(false)
     expect(samePlace(OVERVIEW, { kind: 'overview' })).toBe(true)
     expect(samePlace(OVERVIEW, { kind: 'reviews' })).toBe(false)
   })

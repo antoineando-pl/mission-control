@@ -194,13 +194,17 @@ in the sidebar), add a test next to the parser.
 **Anything keyed by PR** (v68: a map, a set, a cache entry, a React key, a lookup): by `prKey(p)` (shared/prKey.ts),
 never by the number alone, which another repo's PR can share; a lookup by branch stays within the PR's repo. A new
 `pr:*` call takes a `PrRef` and resolves its repo with `resolvePrRef(ref, config.repos)`, never "the" repo. Stored keys
-(`mc.seen`, `mc.route`, drafts, `keep-awake.json`, `reviews/pr-N`) still hold the bare number until multi-repo step 4.
+too (v69: `mc.seen`, `mc.route`'s review routes, `mc.reviewDraft.<prKey>`, `keep-awake.json`); a bare number stored
+before belongs to `Snapshot.legacyRepo` (the settings' `legacyRepo`), read through when it is read. Only the legacy
+repo's reviews directory stays `reviews/pr-N`, for good.
 
 **A new change kind** ("what changed since you looked"): add it to `CHANGE_KINDS` (position = priority),
 `CHANGE_TONES` and `changeLabel` in `shared/attention.ts`; if it needs something remembered, add it to `SeenPr` /
 `SeenWorktree` (filled by `seenPrOf` / `markRowsSeen`; old stored states lack it, so treat a missing field as "not
 recorded yet" and flag nothing), detect it in `changesSince` by comparing with what was seen, not with times; test it
-in `test/attention.test.ts`. The data comes from a collector field (`shared/types.ts`), never from the backend
+in `test/attention.test.ts`. `mc.seen` is v3 (v69): anything about a PR is keyed by `prKey`, and a first-load
+baseline is per repo (`since.<kind>[repo]`: a repo with no entry records everything as seen); `upgradeSeen` moves v2's
+numbers to the legacy repo. The data comes from a collector field (`shared/types.ts`), never from the backend
 remembering anything.
 
 **A stage rule**: `stageOf` in `shared/attention.ts` (first match wins; `STAGES` is the display order and

@@ -7,11 +7,11 @@ import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { prKey } from '../../shared/prKey.ts'
 import { reviewShellCommand, type ReviewContext } from '../../shared/review.ts'
 import { reviewChangesSince, type SeenState } from '../../shared/attention.ts'
-import type { ReviewRequest, SourceStatus } from '../../shared/types.ts'
+import type { RepoId, ReviewRequest, SourceStatus } from '../../shared/types.ts'
 import { useLocalStorage } from '../hooks/useLocalStorage.ts'
 import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
-import { draftKey } from '../lib/reviewDraft.ts'
+import { storedDraft } from '../lib/reviewDraft.ts'
 import { opencodeBadge, isToDo, newSinceYourReview } from '../lib/overview.ts'
 import { changeLine, type ChangeLine as Line } from '../lib/stages.ts'
 import { Avatar } from './Avatar.tsx'
@@ -231,6 +231,7 @@ export function ReviewsView({
   now,
   reviewCtx,
   seen,
+  legacyRepo,
   runningReview,
   onOpen,
   onReview,
@@ -243,6 +244,8 @@ export function ReviewsView({
   reviewCtx: ReviewContext
   /** What you already looked at: a card's unseen dot and change line */
   seen: SeenState
+  /** v69: the repo whose drafts from before v69 are stored by PR number alone */
+  legacyRepo: RepoId | null
   runningReview: (pr: ReviewRequest) => TerminalInfo | null
   onOpen: (pr: ReviewRequest) => void
   onReview: (pr: ReviewRequest) => void
@@ -256,9 +259,9 @@ export function ReviewsView({
       </p>
     )
   const shown = applyFilters(reviews, { ...defaultFilters, ...filters })
-  const hasDraft = (n: number) => {
+  const hasDraft = (pr: ReviewRequest) => {
     try {
-      const d = JSON.parse(localStorage.getItem(draftKey(n)) ?? 'null')
+      const d = JSON.parse(storedDraft(pr, legacyRepo, (k) => localStorage.getItem(k)) ?? 'null')
       return !!(d?.body?.trim() || d?.comments?.length)
     } catch {
       return false
@@ -278,7 +281,7 @@ export function ReviewsView({
               now={now}
               reviewCtx={reviewCtx}
               running={runningReview(pr)}
-              drafted={hasDraft(pr.number)}
+              drafted={hasDraft(pr)}
               changes={changeLine(reviewChangesSince(pr, seen, now), now)}
               onOpen={() => onOpen(pr)}
               onReview={() => onReview(pr)}

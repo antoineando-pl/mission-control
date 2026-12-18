@@ -120,7 +120,7 @@ export const notListedLabel = ({ stage, count }: NotListed) => `${count} ${NOT_L
 export function sinceTime(unseenRows: WorktreeRow[], unseenReviews: ReviewRequest[], seen: SeenState): number | null {
   const looks = [
     ...unseenRows.map((r) => lastLookAt(r, seen)),
-    ...unseenReviews.map((pr) => seen.reviews[pr.number]?.seenAt ?? seen.since.reviews),
+    ...unseenReviews.map((pr) => seen.reviews[prKey(pr)]?.seenAt ?? seen.since.reviews[pr.repo]),
   ].filter((t): t is number => typeof t === 'number')
   return looks.length ? Math.min(...looks) : null
 }

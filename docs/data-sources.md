@@ -285,9 +285,22 @@ keeps its fields.
   names repeat across repos), a review terminal by its command's PR number *and* URL (`isReviewOf`: the prompt held
   the URL already, so terminals started before v68 still match). The window names a PR as a `PrRef`
   (`{ repo, number }`) in every `pr:*` call; the main process checks it (`resolvePrRef`: a repo of the settings, a
-  positive integer) and works on that repo, and `wt:create` takes the repo too. Stored keys are not changed yet:
+  positive integer) and works on that repo, and `wt:create` takes the repo too. ~~Stored keys are not changed yet:
   `mc.seen`, `mc.route`, `mc.reviewDraft.N`, `keep-awake.json` and `reviews/pr-N` still hold the bare number, the
-  first repo's, converted where they are read and written (step 4 migrates them).
+  first repo's, converted where they are read and written (step 4 migrates them).~~ Superseded (v69): stored keys
+  migrate (below).
+- **Stored keys** (v69, multi-repo step 4): what is stored keys a PR by its PR key too, and a bare number stored
+  before belongs to the settings' `legacyRepo`, which the snapshot carries (`Snapshot.legacyRepo`, from `Config`).
+  - `keep-awake.json`: `{ "<repoId>#<N>": { since, draft } }` (`readKept`); a numeric key is `legacyRepo`'s (dropped
+    with none), written back as its PR key at the next save, atomically as before (temp file, rename). `KeepAwake`
+    keeps any repo's review apps: v68's refusal of another repo's is gone.
+  - In the window: `mc.seen` v3 ([ui.md](ui.md), "Seen state v3"); `mc.route`'s review routes hold `repo` (one stored
+    without it is `legacyRepo`'s, `shownRoute`; `routeKey` and `samePlace` include it); drafts are
+    `mc.reviewDraft.<prKey>`, the old `mc.reviewDraft.<N>` read for `legacyRepo`'s PRs and removed once the new key is
+    written.
+  - Reviews directories stay: the legacy repo keeps the flat `reviews/pr-N` for good (its running reviews and findings
+    stay linked), other repos get `reviews/<id>/pr-N` from their `reviewsDir`. The snapshot's one `reviewsDir` and the
+    sources' single reviews directory are step 5's (per-repo sources).
 
 ## Limits
 

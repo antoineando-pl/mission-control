@@ -693,7 +693,7 @@ tab, and its seen state (one PR per worktree path, so the other PR read as all n
   checked out there, so its glyph never says working (no OpenCode can be on a branch nobody checked out). Its right-click
   is the PR's menu ("Create worktree…" checks it out apart). Not counted in "N worktrees". A worktree's stack entries
   sit next to each other in a group, the bottom first.
-- **Seen by PR number** (`SeenState.prs`, `SeenStackPr`): a stacked PR's changes compare with what was seen of it,
+- **Seen by PR** (`SeenState.prs`, `SeenStackPr`; by PR number until v69, by PR key since): a stacked PR's changes compare with what was seen of it,
   whichever branch the worktree had then, so switching branches flags nothing. A PR new to a stack starts from what
   its worktree saw of it while alone (or, on the upgrade, as it is); one opened after that is "PR opened". Opening a
   worktree marks its row seen as before (its branch's PR included); the PR tab showing a PR checked out nowhere marks
@@ -818,8 +818,28 @@ persistent sidebar and the overview.
     never, a new worktree), the PR seen then (`SeenPr`: number, state, head, CI state, review decision, merge state,
     the approvals and change requests with their `submittedAt`, unresolved thread ids), the newest artifact mtime seen,
     and when it was last present (refreshed daily; entries absent for 30 days are dropped, as are sessions);
-  - per **review request** (PR number): the head seen and when, recorded while its review view is open;
-  - `since`: when tracking started for worktrees and for review requests.
+  - per **review request** (PR number; v69: PR key): the head seen and when, recorded while its review view is open;
+  - `since`: when tracking started for worktrees and for review requests. ~~One value each for the whole app.~~
+    Superseded (v69): per repo, see "Seen state v3" below.
+- **Seen state v3** (v69, multi-repo step 4): the same entries, keyed for several repos.
+  - `reviews` and `prs` (stacked PRs) are keyed by PR key (`<repo>#<number>`), and a `SeenPr` says its repo: a PR
+    number is unique only within a repo, so one repo's #7 seen never makes another's #7 seen.
+  - `since` is per repo: `{ worktrees, reviews, prs }`, each `Record<repoId, time>`, set the first time that repo's
+    worktrees (resp. review requests, PRs) load. **A repo with no entry records everything as seen on its first
+    load**, as the first run did: adding a repo later flags none of its worktrees as new, none of its reviews as
+    requested, none of its stacked PRs as opened. `since.prs` is that mark for stacked PRs (v47 marked it by `prs`
+    being present). Which sources have loaded is per repo too (`loadedSources` gives a `LoadedRepos`): a row's missing
+    PR means "no PR" only once its own repo's PRs have loaded.
+  - **The upgrade** (`upgradeSeen(stored, legacyRepo)`): `migrateSeen` reads v2 as stored, since which repo its
+    numbers are of only comes with the first snapshot (`Snapshot.legacyRepo`, the settings' `legacyRepo`). The window
+    reads `upgradeSeen` of what is stored (nothing reads the seen state before the first snapshot: the loading screen,
+    and the open worktree's baseline is captured from then on), and every update goes through it, so the first one
+    stores v3. It moves v2's numeric keys and its `since` to the legacy repo and gives the PRs seen that repo: the
+    same entries under PR keys, so nothing is flagged. A v3 state comes back as the same object (idempotent). With no
+    legacy repo, the numbers belong to none: dropped, and each repo starts over (nothing flagged). Checked against a
+    copy of the real seen state (94 reviews, 5 stacked PRs, 88 worktrees): the same changes and stages before and
+    after, row by row and review by review.
+  - Considered: a global `since` with PR keys only: adding a repo would flag each of its worktrees as new.
 - **First sight, and the upgrade**: the first snapshot with worktrees loaded (first run, or the upgrade from v1's
   `{sessions, threads}`) records every worktree as seen as it is, so nothing is flagged on first load; the same for
   review requests. After that, an unknown worktree is **new** (never opened, nothing of it seen) and an unknown review

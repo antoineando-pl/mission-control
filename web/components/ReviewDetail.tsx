@@ -7,17 +7,17 @@ import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { XIcon } from '@phosphor-icons/react/X'
 import { OpenCodeButton, RefreshButton } from './Buttons.tsx'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
-import type { OpenCodeReviewStatus, PrDetail, PrRef, ReviewRequest, SessionStatus } from '../../shared/types.ts'
+import type { OpenCodeReviewStatus, PrDetail, PrRef, RepoId, ReviewRequest, SessionStatus } from '../../shared/types.ts'
 import { useLocalStorage } from '../hooks/useLocalStorage.ts'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { prQueryKey } from '../lib/queryCache.ts'
 import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { opencodeBadge } from '../lib/overview.ts'
-import { draftKey, emptyDraft, type ReviewDraft } from '../lib/reviewDraft.ts'
+import { draftKey, emptyDraft, legacyDraftToDrop, storedDraft, type ReviewDraft } from '../lib/reviewDraft.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
 import { Avatar } from './Avatar.tsx'
 import { Banner } from './Banner.tsx'
@@ -137,10 +137,13 @@ export function ReviewDetail({
   opencodeStatus,
   opencodeStarting,
   onStartOpenCodeReview,
+  legacyRepo,
   embedded = false,
 }: {
   /** The PR reviewed (v68: its repo and number) */
   prRef: PrRef
+  /** v69: the repo whose drafts from before v69 are stored by PR number alone (`Snapshot.legacyRepo`) */
+  legacyRepo: RepoId | null
   now: number
   /** The review request in the snapshot (when you were asked, through which team); null once it no longer asks you */
   request: ReviewRequest | null
@@ -164,8 +167,19 @@ export function ReviewDetail({
   const [file, setFile] = useState<string | null>(null)
   const [posted, setPosted] = useState<{ url: string | null } | null>(null)
   const { repo, number } = prRef
-  // Drafts are still stored by PR number alone (multi-repo step 4 moves them to PR keys)
-  const [draft, setDraft] = useLocalStorage<ReviewDraft>(draftKey(number), emptyDraft)
+  // v69: by PR key; a draft stored before under the number alone is read, then moved once written under its key
+  const [draft, setDraft] = useLocalStorage<ReviewDraft>(draftKey(prRef), () => {
+    const raw = storedDraft(prRef, legacyRepo, (k) => localStorage.getItem(k))
+    try {
+      return raw === null ? emptyDraft : (JSON.parse(raw) as ReviewDraft)
+    } catch {
+      return emptyDraft
+    }
+  })
+  useEffect(() => {
+    const old = legacyDraftToDrop({ repo, number }, legacyRepo, (k) => localStorage.getItem(k))
+    if (old) localStorage.removeItem(old)
+  }, [repo, number, legacyRepo, draft])
 
   // Same cache entry as the worktree's PR tab: a PR opened in either shows at once in the other
   const {

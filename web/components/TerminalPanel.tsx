@@ -14,7 +14,7 @@ import { OpenCodeButton } from './Buttons.tsx'
 import { hasFailedCi, STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { prKey } from '../../shared/prKey.ts'
-import type { PrRef, PullRequest, ReviewRequest, Session, WorktreeRow } from '../../shared/types.ts'
+import type { PrRef, PullRequest, RepoId, ReviewRequest, Session, WorktreeRow } from '../../shared/types.ts'
 import { shortenHome } from '../lib/format.ts'
 import type { OpenCodeTarget } from '../lib/selection.ts'
 import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
@@ -68,6 +68,7 @@ export function TerminalPanel({
   onKeepReviewAppAwake,
   defaultBranch,
   repoPath,
+  legacyRepo,
   stackUnseen,
   onPickStackPr,
   onOpenWorktree,
@@ -112,6 +113,8 @@ export function TerminalPanel({
   defaultBranch: string
   /** v62: the repo's path, which the worktree's sticky notes are recorded with */
   repoPath: string
+  /** v69: the repo whose review drafts from before v69 are stored by PR number alone */
+  legacyRepo: RepoId | null
   /** v47: a stacked PR changed since you last looked */
   stackUnseen: (number: number) => boolean
   /** v47: shows this PR of the worktree's stack in the PR tab */
@@ -264,7 +267,7 @@ export function TerminalPanel({
 
       <ErrorBoundary key={`${path}:${current}`}>
         {current === 'pr' && pr && reviewing ? (
-          <EmbeddedReview key={prKey(pr)} prRef={pr} request={review} now={now} />
+          <EmbeddedReview key={prKey(pr)} prRef={pr} request={review} now={now} legacyRepo={legacyRepo} />
         ) : current === 'pr' && pr ? (
           <PrView
             key={prKey(pr)}
@@ -306,7 +309,17 @@ export function TerminalPanel({
 }
 
 /** A review worktree's PR tab: the review view without what the panel has already (heading, eyebrow, OpenCode) */
-function EmbeddedReview({ prRef, request, now }: { prRef: PrRef; request: ReviewRequest | null; now: number }) {
+function EmbeddedReview({
+  prRef,
+  request,
+  now,
+  legacyRepo,
+}: {
+  prRef: PrRef
+  request: ReviewRequest | null
+  now: number
+  legacyRepo: RepoId | null
+}) {
   const [view, setView] = useState<ReviewView>('overview')
   return (
     <div className="pane-scroll review-pane">
@@ -320,6 +333,7 @@ function EmbeddedReview({ prRef, request, now }: { prRef: PrRef; request: Review
         opencodeStatus={null}
         opencodeStarting={false}
         onStartOpenCodeReview={() => {}}
+        legacyRepo={legacyRepo}
         embedded
       />
     </div>

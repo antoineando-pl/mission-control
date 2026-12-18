@@ -1,5 +1,5 @@
 import { SidebarSimpleIcon } from '@phosphor-icons/react/SidebarSimple'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   changesSince,
   emptySeen,
@@ -9,8 +9,10 @@ import {
   markRowsSeen,
   migrateSeen,
   recordSight,
+  upgradeSeen,
   type SeenState,
   type Stage,
+  type StoredSeen,
 } from '../shared/attention.ts'
 import { devStatusOf, type DevStatus } from '../shared/devStatus.ts'
 import { worktreeTerminalId } from '../shared/notifications.ts'
@@ -79,7 +81,17 @@ const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="t
  */
 export function App() {
   const { snapshot, error, refresh, reload } = useSnapshot()
-  const [seen, setSeen] = useLocalStorage<SeenState>('mc.seen', emptySeen, migrateSeen)
+  const [storedSeen, setStoredSeen] = useLocalStorage<StoredSeen>('mc.seen', emptySeen, migrateSeen)
+  // v69: a v2 seen state (PR numbers) is read as v3 once the snapshot names the repo they are of, and stored so by the
+  // first update. Nothing reads it before (the loading screen). Stable: effects below depend on `setSeen`
+  const legacyRepo = snapshot ? snapshot.legacyRepo : undefined
+  const seen = legacyRepo === undefined ? emptySeen : upgradeSeen(storedSeen, legacyRepo)
+  const setSeen = useCallback(
+    (update: (s: SeenState) => SeenState) => {
+      if (legacyRepo !== undefined) setStoredSeen((prev) => update(upgradeSeen(prev, legacyRepo)))
+    },
+    [legacyRepo, setStoredSeen],
+  )
   // The sidebar's grouping: by dev status (the default, v24) or by OpenCode status (the stage)
   const [sort, setSort] = useLocalStorage<SortMode>('mc.sort', 'dev', parseSortMode)
   // Folded sidebar groups: stages (Waiting, Clean up) and dev statuses (Merged / closed by default)
@@ -102,7 +114,7 @@ export function App() {
     snapshot.rows.some((r) => r.worktree.path === p) ||
     (snapshot.otherTerminals ?? []).some((t) => t.cwd === p) ||
     snapshot.otherSessions.some((s) => s.cwd === p)
-  const route = snapshot ? shownRoute(actions.route, { hasTerminals, pathExists: worktreeExists }) : actions.route
+  const route = snapshot ? shownRoute(actions.route, { hasTerminals, pathExists: worktreeExists, legacyRepo: snapshot.legacyRepo }) : actions.route
   const selectedPath = route.kind === 'worktree' ? route.path : null
 
   // A row just clicked in the overview (marked seen) keeps its group until the pointer or the focus leaves it: its
@@ -113,13 +125,14 @@ export function App() {
   // kept while it stays open, for the "Since 9:12" strip, Files' "N new", the OpenCode tab's state, and its stage
   // (it keeps the group it was in when opened, until something happens there, another opens or it closes).
   // Captured while rendering, so the effect that marks the row seen hasn't run yet. An overview click marks it
-  // seen before it opens: that click kept the state from before
+  // seen before it opens: that click kept the state from before. Captured from the first snapshot on (the seen state
+  // is read then)
   const [baseline, setBaseline] = useState<{ path: string | null; seen: SeenState | null; dismissed: boolean }>({
     path: null,
     seen: null,
     dismissed: false,
   })
-  if (baseline.path !== selectedPath) {
+  if (snapshot && baseline.path !== selectedPath) {
     const clicked = rowPin?.path === selectedPath && Date.now() - rowPin.at < 2_000 ? rowPin.seen : null
     setBaseline({ path: selectedPath, seen: selectedPath ? (clicked ?? seen) : null, dismissed: false })
   }
@@ -144,28 +157,30 @@ export function App() {
   // The open worktree is being looked at: keep its "new" flags cleared (re-run only when new data arrives); so is the
   // stacked PR its PR tab shows (v47)
   const openRow = target?.row ?? null
-  // Before the first PR load, an open row's missing PR isn't "no PR": the PR seen is recorded once loaded
-  const prsLoaded = !!snapshot?.sources.prs.updatedAt
+  // Before the first PR load of its repo, an open row's missing PR isn't "no PR": the PR seen is recorded once loaded
+  const prsLoaded = !!(snapshot && openRow && loadedSources(snapshot)[openRow.worktree.repo]?.prs)
   useEffect(() => {
     const rows = [openRow, shownOffBranch].filter((r): r is Row => !!r)
-    if (rows.length) setSeen((prev) => markRowsSeen(prev, rows, Date.now(), { worktrees: true, reviews: true, prs: prsLoaded }))
+    const loaded = Object.fromEntries(rows.map((r) => [r.worktree.repo, { worktrees: true, reviews: true, prs: prsLoaded }]))
+    if (rows.length) setSeen((prev) => markRowsSeen(prev, rows, Date.now(), loaded))
   }, [openRow, shownOffBranch, prsLoaded, setSeen])
 
-  // The review route's PR: `mc.route` still holds its number alone, the repo shown's (multi-repo step 4 adds the repo)
-  const routeReview: PrRef | null = route.kind === 'review' ? { repo: snapshot?.repo.id ?? '', number: route.number } : null
+  // The review route's PR (shown, its repo is set: one stored before v69 is the legacy repo's)
+  const routeReview: PrRef | null = route.kind === 'review' && route.repo ? { repo: route.repo, number: route.number } : null
   // The open review view is being looked at: its request and head count as seen (again when its head moves)
   // The open review worktree's PR tab is the review too (v32)
   const reviewRef = routeReview ?? (openRow?.reviewing ? (target?.pr ?? null) : null)
   const viewedReview = reviewRef ? (snapshot?.reviewRequests.find((r) => samePr(r, reviewRef)) ?? null) : null
   // Primitives, so it re-runs on another PR or a new head, not on every snapshot
+  const viewedRepo = viewedReview?.repo ?? null
   const viewedNumber = viewedReview?.number ?? null
   const viewedHead = viewedReview?.headRefOid ?? null
   // OpenCode's findings arriving while it is open are seen too
   const viewedFindings = viewedReview?.opencodeReview.findings?.at ?? null
   useEffect(() => {
-    if (viewedNumber !== null && viewedHead !== null)
-      setSeen((prev) => markReviewSeen(prev, { number: viewedNumber, headRefOid: viewedHead }, Date.now()))
-  }, [viewedNumber, viewedHead, viewedFindings, setSeen])
+    if (viewedRepo !== null && viewedNumber !== null && viewedHead !== null)
+      setSeen((prev) => markReviewSeen(prev, { repo: viewedRepo, number: viewedNumber, headRefOid: viewedHead }, Date.now()))
+  }, [viewedRepo, viewedNumber, viewedHead, viewedFindings, setSeen])
 
   // Each entry's stage (pins applied) and what changed since it was seen, by `rowKey`
   const view = useMemo(() => {
@@ -316,8 +331,7 @@ export function App() {
   const openReview = (pr: ReviewRequest, view: ReviewView = 'overview') => {
     const worktree = view === 'overview' ? worktreeOf(pr) : null
     if (hasTerminals && worktree) actions.open(worktree)
-    // `mc.route` holds the number alone until multi-repo step 4
-    else if (hasTerminals) setRoute({ kind: 'review', number: pr.number, view })
+    else if (hasTerminals) setRoute({ kind: 'review', repo: pr.repo, number: pr.number, view })
     else window.open(pr.url, '_blank', 'noreferrer')
   }
   /** "OpenCode review": starts it unless one runs, then opens the PR's view on its OpenCode tab */
@@ -342,7 +356,7 @@ export function App() {
   const otherSessions = snapshot.otherSessions.filter((s) => !isReviewDir(reviewsDirs, s.cwd))
   const otherTerminals = snapshot.otherTerminals?.filter((t) => !isReviewDir(reviewsDirs, t.cwd)) ?? null
   const infoOf = (row: Row) => view.get(rowKey(row))!
-  const loaded = loadedSources(snapshot.sources)
+  const loaded = loadedSources(snapshot)
   const markSeen = (rows: Row[]) => setSeen((prev) => markRowsSeen(prev, rows, Date.now(), loaded))
   const markReviewsSeen = (prs: ReviewRequest[]) =>
     setSeen((prev) => prs.reduce((s, pr) => markReviewSeen(s, pr, Date.now()), prev))
@@ -390,7 +404,7 @@ export function App() {
         changes={info.changes}
         now={now}
         dueReminders={row.offBranch ? [] : dueTexts(reminders, row.worktree.path)}
-        prsLoaded={loaded.prs}
+        prsLoaded={!!loaded[row.worktree.repo]?.prs}
         selected={key === selectedKey}
         moved={moved.has(key)}
         onClick={() => {
@@ -522,6 +536,7 @@ export function App() {
         onKeepReviewAppAwake={actions.keepReviewAppAwake}
         defaultBranch={snapshot.repo.defaultBranch}
         repoPath={snapshot.repo.path}
+        legacyRepo={snapshot.legacyRepo}
         stackUnseen={(n) => workRows.some((r) => r.worktree.repo === target.row?.worktree.repo && r.pr?.number === n && !!infoOf(r).changes)}
         onPickStackPr={(n) => setRoute({ ...route, view: 'pr', pr: n === ownPr ? null : n })}
         onOpenWorktree={openStackPr}
@@ -538,11 +553,12 @@ export function App() {
           now={now}
           request={viewedReview}
           view={route.view}
-          onView={(v) => setRoute({ kind: 'review', number: route.number, view: v })}
+          onView={(v) => setRoute({ kind: 'review', ...routeReview, view: v })}
           opencodeReview={terminal}
           opencodeStatus={reviewStatus(terminal?.id)}
           opencodeStarting={startingReview === prKey(routeReview)}
           onStartOpenCodeReview={startReview}
+          legacyRepo={snapshot.legacyRepo}
         />
       </div>
     )
@@ -566,6 +582,7 @@ export function App() {
               now={now}
               reviewCtx={reviewCtx}
               seen={seen}
+              legacyRepo={snapshot.legacyRepo}
               runningReview={runningReview}
               onOpen={(pr) => openReview(pr)}
               onReview={opencodeReview}

@@ -450,6 +450,11 @@ export interface Snapshot {
   sources: Record<SourceName, SourceStatus>
   /** Why `~/.mission-control/settings.json` couldn't be used (the app then shows no repo); null when it could */
   settingsError: string | null
+  /**
+   * v69: the repo the data stored before multi-repo belongs to (bare PR numbers in `mc.seen`, `mc.route`, drafts), from
+   * the settings; null when there is none
+   */
+  legacyRepo: RepoId | null
 }
 
 // ---- PR detail (PR tab), fetched on demand for one PR ----

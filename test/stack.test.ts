@@ -150,11 +150,11 @@ describe('prompts', () => {
   })
 })
 
-describe('seen state of stacked PRs (by number)', () => {
+describe('seen state of stacked PRs (by PR key)', () => {
   it('switching branches in the worktree flags nothing', () => {
     const onTop = stackedRow(c)
     const seen = recordFirstSight(emptySeen, [onTop], NOW - 1000)
-    expect(Object.keys(seen.prs!)).toEqual(['1', '2', '3'])
+    expect(Object.keys(seen.prs)).toEqual(['repo#1', 'repo#2', 'repo#3'])
     expect(changesSince(stackedRow(b), seen, NOW)).toEqual([])
     expect(changesSince(stackedRow(a), seen, NOW)).toEqual([])
   })
@@ -174,12 +174,12 @@ describe('seen state of stacked PRs (by number)', () => {
     const before = stackedRow(b, {}, [a, b])
     const seen = recordFirstSight(emptySeen, [before], NOW - 1000)
     const now = recordFirstSight(seen, [stackedRow(b)], NOW)
-    expect(now.prs!['3']).toEqual({ pr: null, seenAt: null, presentAt: NOW })
+    expect(now.prs['repo#3']).toEqual({ pr: null, seenAt: null, presentAt: NOW })
     const alone = row({ worktree: worktree({ path: '/r/top', branch: 'me/c' }), pr: c })
     const aloneSeen = recordFirstSight(emptySeen, [alone], NOW - 1000)
     const c9 = threads(c, 't9')
     const stacked = recordFirstSight({ ...aloneSeen, prs: {} }, [stackedRow(c9, {}, [a, b, c9])], NOW)
-    expect(stacked.prs!['3']!.pr?.number).toBe(3)
+    expect(stacked.prs['repo#3']!.pr?.number).toBe(3)
     expect(changesSince(stackedRow(c9, {}, [a, b, c9]), stacked, NOW).map((x) => x.kind)).toEqual(['new-threads'])
   })
 })

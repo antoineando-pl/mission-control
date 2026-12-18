@@ -1,5 +1,6 @@
 import type { PanelView } from '../components/TerminalPanel.tsx'
 import type { ReviewView } from '../components/ReviewDetail.tsx'
+import type { RepoId } from '../../shared/types.ts'
 
 // What the main pane shows next to the sidebar (v20): one remembered route replaces v19's dashboard / split view,
 // its worktrees | reviews tab (`mc.tab`) and the open review (`mc.openReview`). Pure, tested in test/route.test.ts.
@@ -12,8 +13,11 @@ export type Route =
    * tab shows (null or missing: the branch checked out there)
    */
   | { kind: 'worktree'; path: string; view: PanelView; terminalId: string | null; pr?: number | null }
-  /** A PR asking for your review, on one of its tabs */
-  | { kind: 'review'; number: number; view: ReviewView }
+  /**
+   * A PR asking for your review, on one of its tabs; (v69) its repo, missing in a route stored before v69: the legacy
+   * repo's (`shownRoute`)
+   */
+  | { kind: 'review'; repo?: RepoId; number: number; view: ReviewView }
   /** Every PR asking for your review, with the filters */
   | { kind: 'reviews' }
 
@@ -39,7 +43,12 @@ export function parseRoute(stored: unknown): Route {
       ...(typeof r.pr === 'number' && Number.isInteger(r.pr) && r.pr > 0 ? { pr: r.pr } : {}),
     }
   if (r.kind === 'review' && typeof r.number === 'number' && Number.isInteger(r.number) && r.number > 0)
-    return { kind: 'review', number: r.number, view: REVIEW_VIEWS.includes(r.view as ReviewView) ? (r.view as ReviewView) : 'overview' }
+    return {
+      kind: 'review',
+      ...(typeof r.repo === 'string' && r.repo ? { repo: r.repo } : {}),
+      number: r.number,
+      view: REVIEW_VIEWS.includes(r.view as ReviewView) ? (r.view as ReviewView) : 'overview',
+    }
   if (r.kind === 'reviews') return { kind: 'reviews' }
   return OVERVIEW
 }
@@ -66,15 +75,20 @@ export function legacyRoute(get: (key: string) => string | null): Route {
  * A key that changes when the main pane shows something else (not on a tab or terminal switch): the focus moves
  * to the pane's heading when it changes.
  */
-export const routeKey = (r: Route) => (r.kind === 'worktree' ? `w:${r.path}` : r.kind === 'review' ? `r:${r.number}` : r.kind)
+export const routeKey = (r: Route) => (r.kind === 'worktree' ? `w:${r.path}` : r.kind === 'review' ? `r:${r.repo ?? ''}#${r.number}` : r.kind)
 
 /**
  * What the main pane can show: in browser mode (no terminals) a worktree has no panel and a review no view (both
  * need the app's IPC), so they fall back to the overview and the review list; a worktree route to a directory gone
- * from the snapshot (deleted, its terminals closed) falls back to the overview.
+ * from the snapshot (deleted, its terminals closed) falls back to the overview. A review stored without its repo
+ * (before v69) is the legacy repo's (`legacyRepo`), or, with none, the overview.
  */
-export function shownRoute(route: Route, opts: { hasTerminals: boolean; pathExists: (path: string) => boolean }): Route {
+export function shownRoute(
+  route: Route,
+  opts: { hasTerminals: boolean; pathExists: (path: string) => boolean; legacyRepo: RepoId | null },
+): Route {
   if (route.kind === 'worktree') return opts.hasTerminals && opts.pathExists(route.path) ? route : OVERVIEW
   if (route.kind === 'review' && !opts.hasTerminals) return { kind: 'reviews' }
+  if (route.kind === 'review' && !route.repo) return opts.legacyRepo ? { ...route, repo: opts.legacyRepo } : OVERVIEW
   return route
 }

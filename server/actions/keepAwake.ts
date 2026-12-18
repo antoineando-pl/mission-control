@@ -7,7 +7,8 @@ import type { PrKey, PullRequest, RepoId, ReviewAppPods, ReviewAppWake } from '.
 // request pushes its sleep back an hour) and woken as soon as its pods say it fell asleep. It turns off by itself
 // once its PR leaves draft (ready for review: QA is over), closes, or is no longer listed. Kept in a file of the
 // app's home, so a restart keeps them and a PR marked ready while the app was closed still turns its switch off.
-// v68: by PR key in memory; the file still holds bare PR numbers, all the one repo's (multi-repo step 4 migrates it).
+// v69: by PR key (`<repo>#<N>`), in memory and in the file; a bare number, as files before v69 hold, is the legacy
+// repo's (the settings' `legacyRepo`), written back as its PR key at the next save.
 
 export interface KeptApp {
   /** When it was switched on (ms) */
@@ -54,39 +55,41 @@ export function pingDue(
   return wake?.state !== 'failed' && pods?.power === 'asleep' && pods.checkedAt > attemptAt
 }
 
+/**
+ * The kept apps of the file, by PR key: `<repo>#<N>` as v69 writes them, or a bare number (before v69), `legacyRepo`'s.
+ * Unreadable: none
+ */
+export function readKept(file: string, legacyRepo: RepoId | null): Map<PrKey, KeptApp> {
+  try {
+    const data = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Partial<KeptApp>>
+    const out = new Map<PrKey, KeptApp>()
+    for (const [key, k] of Object.entries(data)) {
+      if (typeof k?.since !== 'number') continue
+      const ref = /^\d+$/.test(key) ? (legacyRepo ? { repo: legacyRepo, number: Number(key) } : null) : prRefOf(key as PrKey)
+      if (ref?.repo && Number.isInteger(ref.number) && ref.number > 0) out.set(prKey(ref), { since: k.since, draft: k.draft === true })
+    }
+    return out
+  } catch {
+    return new Map()
+  }
+}
+
 export class KeepAwake {
   private kept: Map<PrKey, KeptApp>
   /** When each kept app was last requested (ms), in memory: a restart requests them at once */
   private readonly attempts = new Map<PrKey, number>()
   private readonly file: string
-  /** The repo the file's PR numbers are of */
-  private readonly repo: RepoId
 
-  constructor(file: string, repo: RepoId) {
+  /** `legacyRepo`: the repo a bare PR number in the file is of (null: none, such keys are dropped) */
+  constructor(file: string, legacyRepo: RepoId | null) {
     this.file = file
-    this.repo = repo
-    this.kept = KeepAwake.read(file, repo)
-  }
-
-  private static read(file: string, repo: RepoId): Map<PrKey, KeptApp> {
-    try {
-      const data = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Partial<KeptApp>>
-      const out = new Map<PrKey, KeptApp>()
-      for (const [n, k] of Object.entries(data))
-        if (Number.isInteger(Number(n)) && typeof k?.since === 'number')
-          out.set(prKey({ repo, number: Number(n) }), { since: k.since, draft: k.draft === true })
-      return out
-    } catch {
-      return new Map()
-    }
+    this.kept = readKept(file, legacyRepo)
   }
 
   private save(): void {
     mkdirSync(dirname(this.file), { recursive: true })
     const tmp = `${this.file}.tmp`
-    // Bare numbers, as before v68: only the file's repo has PRs kept (`set` refuses another's)
-    const data = Object.fromEntries([...this.kept].map(([key, k]) => [prRefOf(key).number, k]))
-    writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`)
+    writeFileSync(tmp, `${JSON.stringify(Object.fromEntries(this.kept), null, 2)}\n`)
     renameSync(tmp, this.file)
   }
 
@@ -98,7 +101,6 @@ export class KeepAwake {
   /** Switches it on (for an open PR: `draft` says whether it is one) or off */
   set(key: PrKey, on: boolean, draft: boolean, now: number): void {
     if (on) {
-      if (prRefOf(key).repo !== this.repo) throw new Error(`Review apps can only be kept awake in ${this.repo}`)
       if (this.kept.has(key)) return
       this.kept.set(key, { since: now, draft })
     } else {

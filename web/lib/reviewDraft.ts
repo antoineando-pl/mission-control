@@ -1,4 +1,5 @@
-import type { DiffFile, DraftComment, ReviewFindings } from '../../shared/types.ts'
+import { prKey } from '../../shared/prKey.ts'
+import type { DiffFile, DraftComment, PrRef, RepoId, ReviewFindings } from '../../shared/types.ts'
 
 // The review being written in the Reviews tab: its body and line comments. Local until the user submits it
 // (localStorage, per PR), so nothing reaches GitHub before that click, and a reload keeps it.
@@ -16,8 +17,22 @@ export interface ReviewDraft {
 
 export const emptyDraft: ReviewDraft = { headOid: null, body: '', comments: [] }
 
-// Stored by the PR number alone, as before v68 (multi-repo step 4 moves drafts to PR keys)
-export const draftKey = (number: number) => `mc.reviewDraft.${number}`
+/** v69: stored by PR key (`mc.reviewDraft.<repo>#<N>`) */
+export const draftKey = (ref: PrRef) => `mc.reviewDraft.${prKey(ref)}`
+/** Where drafts were stored before v69: by the PR number alone, the legacy repo's */
+export const legacyDraftKey = (number: number) => `mc.reviewDraft.${number}`
+
+/**
+ * The PR's stored draft (raw), else, for the legacy repo's PRs, the one stored before v69 under its number alone (moved
+ * to its PR key once written: `dropLegacyDraft`); null when there is none
+ */
+export function storedDraft(ref: PrRef, legacyRepo: RepoId | null, get: (key: string) => string | null): string | null {
+  return get(draftKey(ref)) ?? (ref.repo === legacyRepo ? get(legacyDraftKey(ref.number)) : null)
+}
+
+/** The draft stored before v69 to remove, once the PR's own key holds it: null when there is nothing to remove */
+export const legacyDraftToDrop = (ref: PrRef, legacyRepo: RepoId | null, get: (key: string) => string | null): string | null =>
+  ref.repo === legacyRepo && get(draftKey(ref)) !== null && get(legacyDraftKey(ref.number)) !== null ? legacyDraftKey(ref.number) : null
 
 export const newId = () => Math.random().toString(36).slice(2, 10)
 

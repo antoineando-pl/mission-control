@@ -128,6 +128,8 @@ export type Config = MachineConfig & {
   editor: string
   /** Why settings.json couldn't be used (the app then runs with no repo), null when it could */
   settingsError: string | null
+  /** v69: the repo whose data from before multi-repo (bare PR numbers in stored keys) belongs to; null: none */
+  legacyRepo: RepoId | null
 }
 
 /** A repo's settings as they apply, with the GitHub name found for it */
@@ -184,5 +186,12 @@ export async function loadConfig(env = process.env): Promise<Config> {
   const repos = await Promise.all(
     settings.repos.map(async (r, i) => repoConfigOf(r, (i === 0 && env.MC_GITHUB_REPO) || (await originGithubRepo(r.path)))),
   )
-  return { ...machineConfig, repos, editor: settings.editor, artifactsDir: settings.artifactsDir, settingsError: loaded.error }
+  return {
+    ...machineConfig,
+    repos,
+    editor: settings.editor,
+    artifactsDir: settings.artifactsDir,
+    settingsError: loaded.error,
+    legacyRepo: settings.legacyRepo,
+  }
 }

@@ -1,8 +1,8 @@
 import type { PrKey, PrRef, RepoId } from './types.ts'
 
 // PR numbers are unique only within a repo (v68): in memory, a PR is keyed by its repo and number, and the `pr.*` calls
-// take both (`PrRef`). Stored keys (`mc.seen`, `mc.route`, drafts, keep-awake.json) still hold the bare number until
-// multi-repo step 4 migrates them.
+// take both (`PrRef`). v69: stored keys too (`mc.seen`, `mc.route`, drafts, keep-awake.json); a bare number stored
+// before is the settings' `legacyRepo`'s.
 
 /** `<repo>#<number>`: a PR's key in maps, sets, caches and React keys */
 export const prKey = (p: PrRef): PrKey => `${p.repo}#${p.number}`

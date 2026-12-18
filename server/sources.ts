@@ -113,7 +113,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     },
   })
   // v48: review apps kept awake (the PR tab's switch); only the Electron app requests them
-  const keepAwake = options.keepAwake && repo ? new KeepAwake(config.reviewAppKeepAwake.file, repo.id) : null
+  const keepAwake = options.keepAwake && repo ? new KeepAwake(config.reviewAppKeepAwake.file, config.legacyRepo) : null
   const freshPods = (key: PrKey, now: number) => {
     const p = reviewApps.value.get(key)
     return p && now - p.checkedAt <= PODS_STALE_MS ? p : null
@@ -161,6 +161,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
         reviewsDir,
         canonicalReviewsDir,
         settingsError: config.settingsError,
+        legacyRepo: config.legacyRepo,
         stuckAfterMs: config.stuckAfterMs,
         terminals,
         sources: {

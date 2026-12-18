@@ -1,5 +1,6 @@
+import { prKey, prRefOf } from './prKey.ts'
 import { findingsOnOlderCommit } from './review.ts'
-import type { CiState, PullRequest, ReviewRequest, Session, Snapshot, SourceName, SourceStatus, WorktreeRow } from './types.ts'
+import type { CiState, PrKey, PullRequest, RepoId, ReviewRequest, Session, Snapshot, WorktreeRow } from './types.ts'
 
 // What changed since the user last looked, and each worktree's stage.
 // Pure functions: the UI keeps the seen state (localStorage `mc.seen`) and passes it in; the backend stays stateless.
@@ -14,6 +15,8 @@ export const isWorking = (s: Pick<Session, 'status' | 'subagentsRunning'>) => s.
 
 /** A PR as the user last saw it (an open PR, or the merged / closed one of a branch without an open PR). */
 export interface SeenPr {
+  /** v69: its repo (v2 entries got the legacy repo's in the upgrade) */
+  repo: RepoId
   number: number
   state: PullRequest['state']
   head: string
@@ -47,7 +50,7 @@ export interface SeenReview {
 }
 
 /**
- * v47: a stacked PR as the user last saw it, by PR number rather than worktree: switching branches in a worktree
+ * v47: a stacked PR as the user last saw it, by PR key rather than worktree: switching branches in a worktree
  * changes its PR, and a stack's PR checked out nowhere has no worktree of its own
  */
 export interface SeenStackPr {
@@ -59,28 +62,44 @@ export interface SeenStackPr {
   presentAt: number
 }
 
-/** What the user has already looked at (v2, v18). */
+/** What the user has already looked at (v2, v18; v3, v69: PR keys and one `since` per repo). */
 export interface SeenState {
-  version: 2
+  version: 3
   /** sessionId -> ms timestamp the user last looked at the session */
   sessions: Record<string, number>
   /** worktree path (git's) -> what was seen there */
   worktrees: Record<string, SeenWorktree>
-  /** PR number -> the review request seen */
+  /** PR key -> the review request seen */
+  reviews: Record<PrKey, SeenReview>
+  /** v47: PR key -> the stacked PR seen */
+  prs: Record<PrKey, SeenStackPr>
+  /**
+   * When tracking started in each repo (ms): the first snapshot with its worktrees (resp. review requests, PRs)
+   * loaded. Everything present then counts as seen, so the first run, the upgrade from v1 or a repo added later flags
+   * nothing. A repo has no entry until then. `prs` (v47's stacked PRs) is only that mark: a repo's stacked PRs are
+   * all seen as they are the first time its PRs load
+   */
+  since: { worktrees: Record<RepoId, number>; reviews: Record<RepoId, number>; prs: Record<RepoId, number> }
+}
+
+/** A PR as v2 recorded it: no repo */
+type SeenPrV2 = Omit<SeenPr, 'repo'>
+
+/** `mc.seen` as v18–v68 stored it: PR numbers as keys, one `since` for the whole app. Read, then upgraded (`upgradeSeen`) */
+export interface SeenStateV2 {
+  version: 2
+  sessions: Record<string, number>
+  worktrees: Record<string, Omit<SeenWorktree, 'pr'> & { pr?: SeenPrV2 | null }>
   reviews: Record<string, SeenReview>
-  /**
-   * v47: PR number -> the stacked PR seen. Missing until PRs were first loaded with v47: then every stacked PR counts
-   * as seen as it is, so the upgrade flags nothing
-   */
-  prs?: Record<string, SeenStackPr>
-  /**
-   * When tracking started (ms): the first snapshot with worktrees (resp. review requests) loaded. Everything
-   * present then counts as seen, so the first run (or the upgrade from v1) flags nothing. Null until then.
-   */
+  /** Missing until PRs were first loaded with v47 */
+  prs?: Record<string, Omit<SeenStackPr, 'pr'> & { pr: SeenPrV2 | null }>
   since: { worktrees: number | null; reviews: number | null }
 }
 
-export const emptySeen: SeenState = { version: 2, sessions: {}, worktrees: {}, reviews: {}, since: { worktrees: null, reviews: null } }
+/** What `mc.seen` holds once read: v3, or v2 until the first snapshot names its repo (`upgradeSeen`) */
+export type StoredSeen = SeenState | SeenStateV2
+
+export const emptySeen: SeenState = { version: 3, sessions: {}, worktrees: {}, reviews: {}, prs: {}, since: { worktrees: {}, reviews: {}, prs: {} } }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const numbers = (v: unknown): Record<string, number> =>
@@ -89,21 +108,67 @@ const numbers = (v: unknown): Record<string, number> =>
 /**
  * Reads `mc.seen` whatever its version. v1 (`{sessions, threads}`, v6–v17) keeps its sessions (a finished, unseen
  * session stays flagged) and drops its thread counts: v2 tracks thread ids, recorded at the first sight after the
- * upgrade like everything else. Anything unreadable starts over (nothing flagged, see `since`).
+ * upgrade like everything else. v2 is read as stored: which repo its PR numbers are of comes with the first snapshot
+ * (`upgradeSeen`). Anything unreadable starts over (nothing flagged, see `since`).
  */
-export function migrateSeen(raw: unknown): SeenState {
+export function migrateSeen(raw: unknown): StoredSeen {
   if (!isObject(raw)) return emptySeen
   const sessions = numbers(raw.sessions)
-  if (raw.version !== 2) return { ...emptySeen, sessions }
+  if (raw.version !== 2 && raw.version !== 3) return { ...emptySeen, sessions }
   const since = isObject(raw.since) ? raw.since : {}
+  const worktrees = isObject(raw.worktrees) ? (raw.worktrees as SeenState['worktrees']) : {}
+  const reviews = isObject(raw.reviews) ? (raw.reviews as SeenState['reviews']) : {}
+  if (raw.version === 3)
+    return {
+      version: 3,
+      sessions,
+      worktrees,
+      reviews,
+      prs: isObject(raw.prs) ? (raw.prs as SeenState['prs']) : {},
+      since: { worktrees: numbers(since.worktrees), reviews: numbers(since.reviews), prs: numbers(since.prs) },
+    }
   const num = (v: unknown) => (typeof v === 'number' ? v : null)
   return {
     version: 2,
     sessions,
-    worktrees: isObject(raw.worktrees) ? (raw.worktrees as SeenState['worktrees']) : {},
-    reviews: isObject(raw.reviews) ? (raw.reviews as SeenState['reviews']) : {},
-    ...(isObject(raw.prs) ? { prs: raw.prs as NonNullable<SeenState['prs']> } : {}),
+    worktrees,
+    reviews,
+    ...(isObject(raw.prs) ? { prs: raw.prs as NonNullable<SeenStateV2['prs']> } : {}),
     since: { worktrees: num(since.worktrees), reviews: num(since.reviews) },
+  }
+}
+
+/**
+ * v69: v2's seen state as v3. Its PR numbers and its `since` were `legacyRepo`'s (the one repo before multi-repo), so
+ * everything seen stays seen and nothing is flagged. With no legacy repo they belong to none: dropped, so each repo's
+ * first load records everything as seen. A v3 state comes back as is (the same object)
+ */
+export function upgradeSeen(stored: StoredSeen, legacyRepo: RepoId | null): SeenState {
+  if (stored.version === 3) return stored
+  const repo = legacyRepo
+  const rekey = <T>(rec: Record<string, T> | undefined): Record<PrKey, T> => {
+    const out: Record<PrKey, T> = {}
+    if (repo) for (const [n, v] of Object.entries(rec ?? {})) if (/^\d+$/.test(n)) out[prKey({ repo, number: Number(n) })] = v
+    return out
+  }
+  const withRepo = (pr: SeenPrV2 | null): SeenPr | null => pr && { repo: repo!, ...pr }
+  const worktrees: SeenState['worktrees'] = {}
+  for (const [path, w] of Object.entries(stored.worktrees))
+    // A worktree's PR of no known repo: not recorded yet, recorded as it is at the next sight
+    worktrees[path] = { ...w, pr: w.pr === undefined || (w.pr && !repo) ? undefined : withRepo(w.pr) }
+  const prs: SeenState['prs'] = {}
+  for (const [key, p] of Object.entries(rekey(stored.prs)) as [PrKey, NonNullable<SeenStateV2['prs']>[string]][])
+    prs[key] = { ...p, pr: withRepo(p.pr) }
+  const { since } = stored
+  const mark = (at: number | null): Record<RepoId, number> => (repo && at !== null ? { [repo]: at } : {})
+  return {
+    version: 3,
+    sessions: stored.sessions,
+    worktrees,
+    reviews: rekey(stored.reviews),
+    prs,
+    // v2 marked its stacked PRs tracked by having `prs`
+    since: { worktrees: mark(since.worktrees), reviews: mark(since.reviews), prs: stored.prs ? mark(since.worktrees ?? 0) : {} },
   }
 }
 
@@ -113,12 +178,23 @@ export interface Loaded {
   prs: boolean
   reviews: boolean
 }
+/** v69: what has loaded in each repo; a repo missing from it has nothing loaded */
+export type LoadedRepos = Record<RepoId, Loaded>
 export const allLoaded: Loaded = { worktrees: true, prs: true, reviews: true }
-export const loadedSources = (sources: Record<SourceName, SourceStatus>): Loaded => ({
-  worktrees: sources.worktrees.updatedAt !== null,
-  prs: sources.prs.updatedAt !== null,
-  reviews: sources.reviews.updatedAt !== null,
-})
+/** Everything loaded in the repos of these rows */
+export const allLoadedIn = (rows: Pick<WorktreeRow, 'worktree'>[]): LoadedRepos => Object.fromEntries(rows.map((r) => [r.worktree.repo, allLoaded]))
+/** What has loaded in the snapshot's repo (one repo until per-repo sources, multi-repo step 5: the snapshot's sources) */
+export function loadedSources(snapshot: Pick<Snapshot, 'repo' | 'sources'>): LoadedRepos {
+  const { sources } = snapshot
+  if (!snapshot.repo.id) return {}
+  return {
+    [snapshot.repo.id]: {
+      worktrees: sources.worktrees.updatedAt !== null,
+      prs: sources.prs.updatedAt !== null,
+      reviews: sources.reviews.updatedAt !== null,
+    },
+  }
+}
 
 /** A row's PR as the seen state records it */
 export function seenPrOf(row: WorktreeRow): SeenPr | null {
@@ -128,6 +204,7 @@ export function seenPrOf(row: WorktreeRow): SeenPr | null {
 
 function seenPrFrom(pr: PullRequest): SeenPr {
   return {
+    repo: pr.repo,
     number: pr.number,
     state: pr.state,
     head: pr.headRefOid,
@@ -139,37 +216,42 @@ function seenPrFrom(pr: PullRequest): SeenPr {
   }
 }
 
-/** v47: the row's PR is in its stack, so its seen state is kept by number (`SeenState.prs`) */
+/** v47: the row's PR is in its stack, so its seen state is kept by PR key (`SeenState.prs`) */
 const stackedPr = (row: WorktreeRow): PullRequest | null =>
   row.pr && !row.reviewing && row.stack?.entries.some((e) => e.pr.number === row.pr!.number) ? row.pr : null
 
-/** The PR seen for this row: by number for a stacked PR, else its worktree's; undefined: not recorded yet */
+/** The PR seen for this row: by PR key for a stacked PR, else its worktree's; undefined: not recorded yet */
 function seenPrFor(row: WorktreeRow, seen: SeenState): SeenPr | null | undefined {
   const stacked = stackedPr(row)
-  if (stacked) return seen.prs?.[stacked.number]?.pr
+  if (stacked) return seen.prs[prKey(stacked)]?.pr
   return seen.worktrees[row.worktree.path]?.pr
 }
 
 /** When the user last looked at this row: its stacked PR for a stack's PR checked out nowhere, else its worktree */
 export function lastLookAt(row: WorktreeRow, seen: SeenState): number | null {
-  if (row.offBranch && row.pr) return seen.prs?.[row.pr.number]?.seenAt ?? seen.since.worktrees
+  const since = seen.since.worktrees[row.worktree.repo] ?? null
+  if (row.offBranch && row.pr) return seen.prs[prKey(row.pr)]?.seenAt ?? since
   const w = seen.worktrees[row.worktree.path]
-  return w ? (w.seenAt ?? w.firstSeenAt) : seen.since.worktrees
+  return w ? (w.seenAt ?? w.firstSeenAt) : since
 }
 
 const DAY = 86_400_000
 /** Entries absent from the snapshots for this long are dropped (worktree removed, review done, session ended) */
 const FORGET_AFTER = 30 * DAY
 
+/** `marks` with `now` for each of `repos` */
+const marked = (marks: Record<RepoId, number>, repos: RepoId[], now: number) =>
+  repos.length ? { ...marks, ...Object.fromEntries(repos.map((r) => [r, now])) } : marks
+
 /**
  * Records first sight, so only what happens while the app runs gets flagged: sessions seen for the first time
- * (otherwise every idle session would be "new" on first load), and worktrees. The first time worktrees are loaded
- * (first run, upgrade from v1), every worktree is recorded as seen as it is; after that, an unknown worktree is
- * new (never opened, nothing of it seen). A worktree's PR and artifacts are recorded once their source has
- * loaded (`loaded`, `row.artifacts`). Entries long absent are dropped. Returns the same object when nothing
- * changed.
+ * (otherwise every idle session would be "new" on first load), and worktrees. The first time a repo's worktrees are
+ * loaded (first run, upgrade from v1, a repo added), each of them is recorded as seen as it is; after that, an
+ * unknown worktree is new (never opened, nothing of it seen). A worktree's PR and artifacts are recorded once their
+ * source has loaded (`loaded`, per repo; `row.artifacts`). Entries long absent are dropped. Returns the same object
+ * when nothing changed.
  */
-export function recordFirstSight(seen: SeenState, rows: WorktreeRow[], now: number, loaded: Loaded = allLoaded): SeenState {
+export function recordFirstSight(seen: SeenState, rows: WorktreeRow[], now: number, loaded: LoadedRepos = allLoadedIn(rows)): SeenState {
   let changed = false
   const sessions = { ...seen.sessions }
   const present = new Set<string>()
@@ -188,17 +270,21 @@ export function recordFirstSight(seen: SeenState, rows: WorktreeRow[], now: numb
       changed = true
     }
   }
-  if (!loaded.worktrees) return changed ? { ...seen, sessions } : seen
+  const repos = Object.keys(loaded).filter((r) => loaded[r]!.worktrees)
+  if (!repos.length) return changed ? { ...seen, sessions } : seen
 
-  const init = seen.since.worktrees === null
+  // The repos whose worktrees load for the first time
+  const fresh = repos.filter((r) => seen.since.worktrees[r] === undefined)
   const worktrees = { ...seen.worktrees }
   const paths = new Set(rows.map((r) => r.worktree.path))
   for (const row of rows) {
+    const repo = row.worktree.repo
+    if (!loaded[repo]?.worktrees) continue
     const prev = worktrees[row.worktree.path]
-    const pr = loaded.prs ? seenPrOf(row) : undefined
+    const pr = loaded[repo].prs ? seenPrOf(row) : undefined
     const artifactsAt = row.artifacts ? row.artifacts.newestMs : undefined
     if (!prev) {
-      worktrees[row.worktree.path] = init
+      worktrees[row.worktree.path] = fresh.includes(repo)
         ? { firstSeenAt: now, seenAt: now, pr, artifactsAt, presentAt: now }
         : { firstSeenAt: now, seenAt: null, pr: null, artifactsAt: null, presentAt: now }
       changed = true
@@ -219,82 +305,99 @@ export function recordFirstSight(seen: SeenState, rows: WorktreeRow[], now: numb
       changed = true
     }
   }
-  const next = !changed && !init ? seen : { ...seen, sessions, worktrees, since: init ? { ...seen.since, worktrees: now } : seen.since }
-  return loaded.prs ? recordStackPrsFirstSight(next, rows, now) : next
+  const next =
+    !changed && !fresh.length
+      ? seen
+      : { ...seen, sessions, worktrees, since: { ...seen.since, worktrees: marked(seen.since.worktrees, fresh, now) } }
+  const withPrs = repos.filter((r) => loaded[r]!.prs)
+  return withPrs.length ? recordStackPrsFirstSight(next, rows, now, withPrs) : next
 }
 
 /**
- * v47: first sight of stacked PRs, by number: as seen in their worktree while alone there (before another PR was
- * stacked on them, or before v47); else, the first time PRs are loaded with v47, as they are (the upgrade flags
- * nothing); else never seen: "PR opened". Entries long absent are dropped. Same object when nothing changed.
+ * v47: first sight of stacked PRs, by PR key: as seen in their worktree while alone there (before another PR was
+ * stacked on them, or before v47); else, the first time their repo's PRs are loaded (with v47, or since the repo was
+ * added), as they are (nothing flagged); else never seen: "PR opened". Only `repos`' (their PRs loaded). Entries
+ * long absent are dropped. Same object when nothing changed.
  */
-function recordStackPrsFirstSight(seen: SeenState, rows: WorktreeRow[], now: number): SeenState {
-  const stacked = new Map<number, PullRequest>()
-  for (const row of rows) if (!row.reviewing) for (const e of row.stack?.entries ?? []) stacked.set(e.pr.number, e.pr)
-  const init = seen.prs === undefined
-  let changed = init
+function recordStackPrsFirstSight(seen: SeenState, rows: WorktreeRow[], now: number, repos: RepoId[]): SeenState {
+  const stacked = new Map<PrKey, PullRequest>()
+  for (const row of rows)
+    if (!row.reviewing && repos.includes(row.worktree.repo)) for (const e of row.stack?.entries ?? []) stacked.set(prKey(e.pr), e.pr)
+  const fresh = repos.filter((r) => seen.since.prs[r] === undefined)
+  let changed = fresh.length > 0
   const prs = { ...seen.prs }
-  for (const [n, pr] of stacked) {
-    const prev = prs[n]
+  for (const [key, pr] of stacked) {
+    const prev = prs[key]
     if (!prev) {
-      const before = Object.values(seen.worktrees).find((w) => w.pr?.number === n)
-      prs[n] = before?.pr
+      const before = Object.values(seen.worktrees).find((w) => w.pr?.repo === pr.repo && w.pr.number === pr.number)
+      prs[key] = before?.pr
         ? { pr: before.pr, seenAt: before.seenAt, presentAt: now }
-        : init
+        : fresh.includes(pr.repo)
           ? { pr: seenPrFrom(pr), seenAt: now, presentAt: now }
           : { pr: null, seenAt: null, presentAt: now }
       changed = true
     } else if (prev.presentAt < now - DAY) {
-      prs[n] = { ...prev, presentAt: now }
+      prs[key] = { ...prev, presentAt: now }
       changed = true
     }
   }
-  for (const [n, p] of Object.entries(prs)) {
-    if (!stacked.has(Number(n)) && p.presentAt < now - FORGET_AFTER) {
-      delete prs[n]
+  for (const [key, p] of Object.entries(prs) as [PrKey, SeenStackPr][]) {
+    if (!stacked.has(key) && p.presentAt < now - FORGET_AFTER) {
+      delete prs[key]
       changed = true
     }
   }
-  return changed ? { ...seen, prs } : seen
+  return changed ? { ...seen, prs, since: { ...seen.since, prs: marked(seen.since.prs, fresh, now) } } : seen
 }
 
 /**
- * First sight of review requests: the first time they are loaded, each is recorded as seen; after that, an
- * unknown one is a new request. Entries absent for a while are dropped. Same object when nothing changed.
+ * First sight of review requests: the first time a repo's are loaded (`repos`: those whose review requests have
+ * loaded), each is recorded as seen; after that, an unknown one is a new request. Entries of those repos absent for
+ * a while are dropped. Same object when nothing changed.
  */
-export function recordReviewsFirstSight(seen: SeenState, reviews: ReviewRequest[], now: number): SeenState {
-  const init = seen.since.reviews === null
-  let changed = init
+export function recordReviewsFirstSight(
+  seen: SeenState,
+  reviews: ReviewRequest[],
+  now: number,
+  repos: RepoId[] = [...new Set(reviews.map((r) => r.repo))],
+): SeenState {
+  const fresh = repos.filter((r) => seen.since.reviews[r] === undefined)
+  let changed = fresh.length > 0
   const next = { ...seen.reviews }
-  if (init) for (const r of reviews) next[r.number] ??= { head: r.headRefOid, seenAt: now }
-  const listed = new Set(reviews.map((r) => String(r.number)))
-  for (const [n, r] of Object.entries(next)) {
-    if (!listed.has(n) && r.seenAt < now - FORGET_AFTER) {
-      delete next[n]
+  for (const r of reviews) if (fresh.includes(r.repo)) next[prKey(r)] ??= { head: r.headRefOid, seenAt: now }
+  const listed = new Set(reviews.map(prKey))
+  for (const [key, r] of Object.entries(next) as [PrKey, SeenReview][]) {
+    if (!listed.has(key) && repos.includes(prRefOf(key).repo) && r.seenAt < now - FORGET_AFTER) {
+      delete next[key]
       changed = true
     }
   }
   if (!changed) return seen
-  return { ...seen, reviews: next, since: init ? { ...seen.since, reviews: now } : seen.since }
+  return { ...seen, reviews: next, since: { ...seen.since, reviews: marked(seen.since.reviews, fresh, now) } }
 }
 
-/** Both first sights for a snapshot, each once its sources have loaded. */
-export function recordSight(seen: SeenState, snapshot: Pick<Snapshot, 'rows' | 'reviewRequests' | 'sources' | 'generatedAt'>): SeenState {
-  const loaded = loadedSources(snapshot.sources)
+/** Both first sights for a snapshot, each once its sources have loaded in each repo. */
+export function recordSight(
+  seen: SeenState,
+  snapshot: Pick<Snapshot, 'repo' | 'rows' | 'reviewRequests' | 'sources' | 'generatedAt'>,
+): SeenState {
+  const loaded = loadedSources(snapshot)
   const next = recordFirstSight(seen, snapshot.rows, snapshot.generatedAt, loaded)
-  return loaded.reviews ? recordReviewsFirstSight(next, snapshot.reviewRequests, snapshot.generatedAt) : next
+  const repos = Object.keys(loaded).filter((r) => loaded[r]!.reviews)
+  return repos.length ? recordReviewsFirstSight(next, snapshot.reviewRequests, snapshot.generatedAt, repos) : next
 }
 
 /** The user looked at these rows (opened, or "mark seen"): everything in them now counts as seen. */
-export function markRowsSeen(seen: SeenState, rows: WorktreeRow[], now: number, loaded: Loaded = allLoaded): SeenState {
+export function markRowsSeen(seen: SeenState, rows: WorktreeRow[], now: number, loaded: LoadedRepos = allLoadedIn(rows)): SeenState {
   const sessions = { ...seen.sessions }
   const worktrees = { ...seen.worktrees }
   const prs = { ...seen.prs }
   let prsChanged = false
   for (const row of rows) {
-    const stacked = loaded.prs ? stackedPr(row) : null
+    const prsLoaded = !!loaded[row.worktree.repo]?.prs
+    const stacked = prsLoaded ? stackedPr(row) : null
     if (stacked) {
-      prs[stacked.number] = { pr: seenPrFrom(stacked), seenAt: now, presentAt: now }
+      prs[prKey(stacked)] = { pr: seenPrFrom(stacked), seenAt: now, presentAt: now }
       prsChanged = true
     }
     // A stack's PR checked out nowhere is only its PR: the worktree it opens in holds another branch
@@ -305,7 +408,7 @@ export function markRowsSeen(seen: SeenState, rows: WorktreeRow[], now: number, 
       firstSeenAt: prev?.firstSeenAt ?? now,
       seenAt: now,
       // Before PRs are loaded, a row without one says nothing: keep what was seen
-      pr: loaded.prs ? seenPrOf(row) : prev?.pr,
+      pr: prsLoaded ? seenPrOf(row) : prev?.pr,
       artifactsAt: row.artifacts ? row.artifacts.newestMs : prev?.artifactsAt,
       presentAt: now,
     }
@@ -314,9 +417,9 @@ export function markRowsSeen(seen: SeenState, rows: WorktreeRow[], now: number, 
 }
 
 /** The user looked at this review request (its review view was open). */
-export const markReviewSeen = (seen: SeenState, review: Pick<ReviewRequest, 'number' | 'headRefOid'>, now: number): SeenState => ({
+export const markReviewSeen = (seen: SeenState, review: Pick<ReviewRequest, 'repo' | 'number' | 'headRefOid'>, now: number): SeenState => ({
   ...seen,
-  reviews: { ...seen.reviews, [review.number]: { head: review.headRefOid, seenAt: now } },
+  reviews: { ...seen.reviews, [prKey(review)]: { head: review.headRefOid, seenAt: now } },
 })
 
 // ---- Changes since the user last looked ----
@@ -524,12 +627,13 @@ export const isUnseen = (row: WorktreeRow, seen: SeenState) => changesSince(row,
 /**
  * What changed in a review request since the user last opened it: OpenCode's review reported findings (v21), a new
  * request (or, asked by name, asked again since), new commits since it was seen, said "since your review" when you
- * reviewed an older commit. Nothing before review requests were first loaded.
+ * reviewed an older commit. Nothing before its repo's review requests were first loaded.
  */
 export function reviewChangesSince(review: ReviewRequest, seen: SeenState, now: number): Change[] {
-  if (seen.since.reviews === null) return []
+  const since = seen.since.reviews[review.repo]
+  if (since === undefined) return []
   const out: Change[] = []
-  const entry = seen.reviews[review.number]
+  const entry = seen.reviews[prKey(review)]
   const asked = time(review.requestedAt)
   // Through a team, a later request can be another team's: only a request by name tells "asked again"
   if (!entry || (review.direct && asked !== undefined && asked > entry.seenAt))
@@ -541,7 +645,7 @@ export function reviewChangesSince(review: ReviewRequest, seen: SeenState, now: 
   // Findings reported after the user last opened it (or, never opened, after reviews were first tracked)
   const opencode = review.opencodeReview
   const f = opencode?.state === 'findings' ? opencode.findings : null
-  if (f && f.at !== null && f.at > (entry?.seenAt ?? seen.since.reviews))
+  if (f && f.at !== null && f.at > (entry?.seenAt ?? since))
     out.push({ kind: 'opencode-findings', at: f.at, count: f.count, older: findingsOnOlderCommit(f, review.headRefOid) || undefined })
   return clamp(out, now)
 }

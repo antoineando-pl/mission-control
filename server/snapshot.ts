@@ -7,6 +7,7 @@ import type {
   ReviewAppPods,
   ReviewAppWake,
   ReviewRequest,
+  RepoId,
   Session,
   Snapshot,
   SourceName,
@@ -57,6 +58,8 @@ export interface SnapshotInput {
   sources: Record<SourceName, SourceStatus>
   /** Why settings.json couldn't be used; missing: it could */
   settingsError?: string | null
+  /** v69: the repo of the data stored before multi-repo (the settings' `legacyRepo`); missing: none */
+  legacyRepo?: RepoId | null
   now: number
 }
 
@@ -195,5 +198,6 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     otherTerminals: input.terminals ? otherTerminals : null,
     sources: input.sources,
     settingsError: input.settingsError ?? null,
+    legacyRepo: input.legacyRepo ?? null,
   }
 }

@@ -742,7 +742,8 @@ try {
   const seeded = await page.evaluate(async () => {
     const snap = await window.mc!.snapshot()
     const seen = JSON.parse(localStorage.getItem('mc.seen') ?? 'null')
-    if (!seen?.worktrees) return null
+    // v69: the app stores v3 (PR keys, `since` per repo) once it has read a snapshot; seeded as such
+    if (seen?.version !== 3 || !seen.worktrees || !seen.since?.reviews?.[snap.repo.id]) return null
     let finished = 0
     let prs = 0
     snap.rows.forEach((r, i) => {
@@ -758,12 +759,12 @@ try {
       }
     })
     const [first, second] = snap.reviewRequests
-    if (first) delete seen.reviews[first.number]
-    if (second) seen.reviews[second.number] = { head: 'seeded-older-head', seenAt: Date.now() - 3_600_000 }
+    if (first) delete seen.reviews[`${first.repo}#${first.number}`]
+    if (second) seen.reviews[`${second.repo}#${second.number}`] = { head: 'seeded-older-head', seenAt: Date.now() - 3_600_000 }
     localStorage.setItem('mc.seen', JSON.stringify(seen))
     return { finished, prs, reviews: Math.min(2, snap.reviewRequests.length) }
   })
-  if (!seeded) throw new Error('no seen state to seed')
+  if (!seeded) throw new Error('no v3 seen state to seed')
   step(`seeded ${seeded.finished} finished session(s), ${seeded.prs} PR(s), ${seeded.reviews} review(s)`)
   await page.reload()
   await showAllRows(page)
@@ -949,7 +950,8 @@ try {
     throw new Error(`${e}\nits seen entry and artifacts: ${JSON.stringify(state)}`)
   })
   const stripText = (await sinceStrip.innerText()).replace(/\s+/g, ' ').trim()
-  if (!/^Since \d/.test(stripText) || !stripText.includes('3 files saved')) throw new Error(`toast: "${stripText}"`)
+  // "Since 9:12", or "Since Fri 23:12" when the hour before crosses midnight
+  if (!/^Since (\w{3} )?\d/.test(stripText) || !stripText.includes('3 files saved')) throw new Error(`toast: "${stripText}"`)
   const filesTab = page.locator('.view-tabs button', { hasText: 'Files' })
   if (!(await filesTab.innerText()).includes('3 new')) throw new Error(`Files tab: "${await filesTab.innerText()}"`)
   step(`toast: "${stripText}"; tabs: "${(await page.locator('.view-tabs').innerText()).replace(/\s+/g, ' ')}"`)
