@@ -347,7 +347,8 @@ Decisions and their reasons live in [docs/](docs/README.md), one file per topic:
 - A new or changed decision (what and why) is in its topic file, edited in place; a replaced one is marked
   "Superseded (vN)" with the reason. If a CLAUDE.md rule above changed, update it too.
 - A user-visible change has its line in `docs/changelog.md`.
-- Its row in the Notion "Mission Control issue list" is set to Done with the PR link.
+- Its row in the Notion "Mission Control issue list" is set to Done with the commit (no PRs on this project: work is
+  committed straight to `main`).
 
 Not-yet-built work and improvement ideas go in that issue list (data source
 `collection://4242276c-03bf-8033-bffb-000b2fd6e08f`, properties Name, Description, Status, PR), not in `docs/`.
