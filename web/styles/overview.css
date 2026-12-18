@@ -88,17 +88,7 @@
   height: var(--icon-md);
   overflow: visible;
 }
-.glyph .g-ring {
-  fill: currentColor;
-  stroke: var(--ink);
-  stroke-width: 1.6px;
-}
-.glyph .g-ink {
-  fill: var(--ink);
-}
-.glyph .g-mark {
-  stroke: var(--ink);
-}
+/* Their ring, ink and marks (.g-ring, .g-ink, .g-mark) are shared with the status stickers, in base.css (v64) */
 .g-your-turn {
   color: var(--accent);
 }

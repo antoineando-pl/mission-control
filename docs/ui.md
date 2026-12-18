@@ -395,6 +395,38 @@ only; not discoverable).
 - Not yet: reminders counted from an event ("2h after the review app is awake", "after it's merged"), in the Notion
   issue list.
 
+### Icons in the new look (v64)
+
+Icons left from before v56 looked thin and generic next to the ink frames: 0.9 px line icons in grey or a status
+tone, a grey rail, a generic spinner. Proposals in `tmp/artifacts/Icons in the new look/`; Antoine picked the rail A,
+the status card B, the review app C, the tabs B.
+
+- **Every icon is Phosphor bold** (`components/Icon.tsx`'s default; `weight?: 'bold' | 'fill'`, `IconWeight`): its
+  stroke matches DM Sans next to 2 px frames. `fill` only says "chosen": the open tab's icon (the worktree view's
+  tabs and the OpenCode tab's terminal bar). Caveat: `GitPullRequest`'s fill barely differs from its bold.
+- **A status shown by an icon alone is a status sticker** (`components/StatusSticker.tsx`, `<StatusSticker kind size?
+  label?>`; `lib/statusSticker.ts`: `STICKER_KINDS`, `STICKER_LABELS`, `checkSticker`, `reviewSticker`;
+  `test/statusSticker.test.ts`), built like the stage glyphs (their `.g-ring` / `.g-ink` / `.g-mark` rules now in
+  base.css, shared): a disc in the status fill (pass `--green-solid`; fail and conflict `--red-solid`; pending and
+  waiting `--amber-solid`; skipped and neutral white), an ink ring, an ink mark different per status, so status is
+  never colour alone. Its word goes black: the sticker carries the colour. Used by the checks' counts, rows and "Show
+  all" list, each reviewer's verdict ("No response" and "Nobody picked it up" are waiting; "Commented" stays a bold
+  bubble), the review head's verdict on the conversation, the PR tab's CI-failed and conflicts icons. `StatusIcon`
+  takes a `sticker` as well as an icon, both turning into the ink asterisk while refreshing.
+- **Inside something already framed and filled** (a badge, a pill, a button, a toast) the icon stays the bold glyph
+  in the text's colour: the frame does the sticker's job. **Neutral icons** (people, bot, comment, link out) are bold
+  in the text's colour; team and bot marks are avatar discs (`--avatar-0`); "Required" is a white badge, black text.
+- **The conversation's rail** is ink (`.timeline::before`), a commit a 12 px white bead with a 2 px ink ring (the
+  `GitCommit` icon went).
+- **The review app** (`ReviewAppGlyph` in `components/ReviewAppPower.tsx`; shapes in `lib/stickers.ts`
+  `GLYPH_SHAPES`, the mapping `REVIEW_APP_GLYPHS` in `lib/reviewApp.ts`): awake a green sun shape, asleep a white
+  moon shape, both with an ink outline like the merge queue's stickers (option C, picked over the recommended discs
+  for its character); waking the amber asterisk turning, checking the ink one; never `CircleNotch` (the Preview
+  button's "deploying" too). The same in the PR tab's strip, the sidebar row (14 px) and "Waking N". The state's word
+  is black; "Didn't wake up" stays red, and the rare states (uninstalled, unknown) keep their icon. At 14 px the sun
+  reads a little like a gear.
+- **Working is the asterisk**, never a spinner icon.
+
 ### Look (v17)
 
 **Superseded (v56)** where it conflicts: soft grey borders and hairline shadows, the light grey canvas, white

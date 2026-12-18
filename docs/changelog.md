@@ -247,3 +247,7 @@ One line per version; details live in the topic files.
   foot. Click it to type another time or pick one (In 1 hour, Tomorrow 9:00, Monday 9:00). When it's due: a macOS
   notification, the note rings, an amber bell in the sidebar, and a Reminders list at the top of the overview, with
   Done and Snooze 1 h. → [UI](ui.md)
+- **v64** (2026-12-18): **Icons in the new look**: every icon is bold, and the open tab's icon filled. A status shown
+  by an icon alone is a sticker (a status-coloured disc, ink ring and mark): the checks, the reviewers' verdicts, the
+  PR tab's CI and conflicts. The conversation's rail is ink with white commit beads. The review app is a green sun or
+  a moon shape, and the amber asterisk while it wakes up. → [UI](ui.md)

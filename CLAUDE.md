@@ -228,9 +228,12 @@ through `usePolling`, paths on screen through `shortenHome`; CSS in the `web/sty
 Colours, spacing, radius, shadows, durations and icon sizes come from the tokens in `web/styles/base.css` (no raw
 hex in area CSS; add a token there instead). The look is neo-brutalism (v56, `docs/ui.md`): frames are
 `var(--bw) solid var(--border)` (black, 2 px), shadows hard (`--shadow-1/2/3`), a fill takes black text
-(`--text-on-solid`) and each hue has a separate text tone; fonts are bundled, never fetched. Icons are Phosphor regular through `<Icon of={…Icon} />`
+(`--text-on-solid`) and each hue has a separate text tone; fonts are bundled, never fetched. Icons are Phosphor **bold**
+(v64) through `<Icon of={…Icon} />` (`weight="fill"` only for what is chosen: the open tab)
 (`components/Icon.tsx`, one import per icon: `@phosphor-icons/react/X`), decorative next to a word, with a
-`label` when the icon alone carries the meaning; no text glyphs or emoji as icons. Violet (`--review*`) only
+`label` when the icon alone carries the meaning; a status shown by an icon alone is a `<StatusSticker kind>` (v64:
+a disc in the status fill, an ink ring, an ink mark), never a coloured line icon; working is the asterisk, never a
+spinner icon; no text glyphs or emoji as icons. Violet (`--review*`) only
 means reviews, orange (`--opencode*`) only OpenCode. A review leads with its author's `<Avatar>`, a worktree with its
 `<StageGlyph>`. A new main pane view is a `Route` kind (`web/lib/route.ts`, `parseRoute` and `shownRoute`
 included) whose header has an `h1.pane-heading` with `tabIndex={-1}` (the focus lands there on a route change) and

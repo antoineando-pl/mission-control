@@ -1,33 +1,22 @@
-import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
 import { CaretDownIcon } from '@phosphor-icons/react/CaretDown'
 import { CaretUpIcon } from '@phosphor-icons/react/CaretUp'
-import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
-import { CircleIcon } from '@phosphor-icons/react/Circle'
-import { ClockIcon } from '@phosphor-icons/react/Clock'
-import { MinusCircleIcon } from '@phosphor-icons/react/MinusCircle'
-import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { useId, useState, type ReactNode } from 'react'
 import type { PrCheck } from '../../shared/types.ts'
 import { checkCounts, otherChecks } from '../lib/checks.ts'
+import { checkSticker, STICKER_LABELS } from '../lib/statusSticker.ts'
 import { Button } from './Buttons.tsx'
 import { Icon, RefreshingNote } from './Icon.tsx'
-
-const CHECK_ICON: Record<PrCheck['status'], PhosphorIcon> = {
-  failure: XCircleIcon,
-  pending: ClockIcon,
-  success: CheckCircleIcon,
-  skipped: MinusCircleIcon,
-  neutral: CircleIcon,
-}
+import { StatusSticker } from './StatusSticker.tsx'
 
 /** Failing checks shown before "Show N more" */
 const FAILING_SHOWN = 8
 
 function CheckRow({ c }: { c: PrCheck }) {
+  const kind = checkSticker(c.status)
   return (
     <li className={`check check-${c.status}`}>
-      <Icon of={CHECK_ICON[c.status]} size="xs" className="check-icon" label={c.status} />
+      <StatusSticker kind={kind} className="check-icon" label={STICKER_LABELS[kind]} />
       {c.url ? (
         <a href={c.url} target="_blank" rel="noreferrer">
           {c.workflow ? <span className="faint">{c.workflow} / </span> : null}
@@ -39,7 +28,7 @@ function CheckRow({ c }: { c: PrCheck }) {
           {c.name}
         </span>
       )}
-      {c.required && <span className="badge faint">Required</span>}
+      {c.required && <span className="badge required">Required</span>}
     </li>
   )
 }
@@ -50,46 +39,47 @@ function FailingRow({ c }: { c: PrCheck }) {
     <li>
       {c.url ? (
         <a className="failed-check" href={c.url} target="_blank" rel="noreferrer" title="Open in the browser">
-          <Icon of={XCircleIcon} className="bad" label="failed:" /> {c.workflow && <span className="faint">{c.workflow} / </span>}
-          {c.name} <Icon of={ArrowSquareOutIcon} size="xs" className="faint" />
+          <StatusSticker kind="fail" label="Failed" /> {c.workflow && <span className="faint">{c.workflow} / </span>}
+          {c.name} <Icon of={ArrowSquareOutIcon} size="xs" />
         </a>
       ) : (
         <span>
-          <Icon of={XCircleIcon} className="bad" label="failed:" /> {c.workflow && <span className="faint">{c.workflow} / </span>}
+          <StatusSticker kind="fail" label="Failed" /> {c.workflow && <span className="faint">{c.workflow} / </span>}
           {c.name}
         </span>
       )}
-      {c.required && <span className="badge faint">Required</span>}
+      {c.required && <span className="badge required">Required</span>}
     </li>
   )
 }
 
-/** "✕ 1 failing ✓ 113 passed ⊖ 9 skipped": each count in words with its icon, only the ones there are */
+/** "✕ 1 failing ✓ 113 passed ⊖ 9 skipped": each count in words with its sticker (v64: black words, the sticker carries
+ * the colour), only the ones there are */
 function Counts({ checks }: { checks: PrCheck[] }) {
   const n = checkCounts(checks)
   return (
     <span className="check-counts">
       {n.failing > 0 && (
-        <span className="bad">
-          <Icon of={XCircleIcon} size="xs" />
+        <span>
+          <StatusSticker kind="fail" />
           {n.failing} failing
         </span>
       )}
       {n.pending > 0 && (
-        <span className="warn-text">
-          <Icon of={ClockIcon} size="xs" />
+        <span>
+          <StatusSticker kind="pending" />
           {n.pending} pending
         </span>
       )}
       {n.passed > 0 && (
-        <span className="good-text">
-          <Icon of={CheckCircleIcon} size="xs" />
+        <span>
+          <StatusSticker kind="pass" />
           {n.passed} passed
         </span>
       )}
       {n.skipped > 0 && (
-        <span className="muted">
-          <Icon of={MinusCircleIcon} size="xs" />
+        <span>
+          <StatusSticker kind="skipped" />
           {n.skipped} skipped
         </span>
       )}

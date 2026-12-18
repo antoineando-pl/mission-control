@@ -742,15 +742,13 @@ button.sync > .ic {
   color: var(--text);
 }
 /* The row's review app (v46): a sun while awake, a spinner while it wakes; v49: kept awake, its state in a solid green
-   pill, as the PR tab's switch when on */
+   pill, as the PR tab's switch when on. v64: the green sun shape and the amber asterisk (ReviewAppGlyph), which carry
+   their own colour */
 .side-ra {
   display: inline-flex;
   align-items: center;
   color: var(--text-3);
   font-size: var(--fs-xs);
-}
-.side-ra.ra-awake {
-  color: var(--green);
 }
 .side-ra.kept {
   padding: 2px 6px;

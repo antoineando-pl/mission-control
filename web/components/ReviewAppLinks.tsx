@@ -1,9 +1,9 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
-import { CircleNotchIcon } from '@phosphor-icons/react/CircleNotch'
 import { GlobeIcon } from '@phosphor-icons/react/Globe'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import type { PrDetail, ReviewAppStatus } from '../../shared/types.ts'
 import { Icon } from './Icon.tsx'
+import { InkAsterisk } from './Stickers.tsx'
 
 /** What the button says when the review app isn't on the head commit: a word on it, a sentence in its tooltip */
 const NOT_CURRENT: Record<Exclude<ReviewAppStatus, 'current'>, { word: string; why: string }> = {
@@ -15,7 +15,7 @@ const NOT_CURRENT: Record<Exclude<ReviewAppStatus, 'current'>, { word: string; w
 /**
  * The PR's review app (v27): the links a CI job wrote in its body ("Preview", …), as buttons among the header's
  * actions (v31, they were faint links ending the meta line). Always clickable; when its deploy job's checks say it
- * doesn't run the head commit (`reviewAppStatus`), a warning (or a spinner while deploying), an amber or red tint and
+ * doesn't run the head commit (`reviewAppStatus`), a warning (or v64 the ink asterisk while deploying), an amber or red tint and
  * a word say so. Nothing while the PR has none (not deployed yet, or no review app).
  */
 export function ReviewAppLinks({ links, status }: { links: PrDetail['reviewApp']; status: PrDetail['reviewAppStatus'] }) {
@@ -32,7 +32,7 @@ export function ReviewAppLinks({ links, status }: { links: PrDetail['reviewApp']
           title={`${stale ? `${stale.why}. ` : status === 'current' ? 'Deployed for the latest commit. ' : ''}Open ${l.url}`}
         >
           {status === 'deploying' ? (
-            <Icon of={CircleNotchIcon} className="review-app-spin" />
+            <InkAsterisk />
           ) : (
             <Icon of={stale ? WarningIcon : GlobeIcon} />
           )}

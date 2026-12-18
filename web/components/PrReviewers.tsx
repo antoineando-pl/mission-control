@@ -1,20 +1,17 @@
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/ArrowsClockwise'
 import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
-import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
-import { HourglassIcon } from '@phosphor-icons/react/Hourglass'
-import { MinusCircleIcon } from '@phosphor-icons/react/MinusCircle'
 import { RobotIcon } from '@phosphor-icons/react/Robot'
 import { UsersThreeIcon } from '@phosphor-icons/react/UsersThree'
-import { XCircleIcon } from '@phosphor-icons/react/XCircle'
-import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { canRerequest } from '../../shared/rerequest.ts'
 import type { PrDetail, PrReviewer } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
+import { reviewSticker, type StickerKind } from '../lib/statusSticker.ts'
 import { Avatar } from './Avatar.tsx'
 import { Banner } from './Banner.tsx'
 import { Button } from './Buttons.tsx'
 import { Icon, StatusIcon } from './Icon.tsx'
+import { StatusSticker } from './StatusSticker.tsx'
 
 const time = (iso: string | null) => {
   const t = iso ? Date.parse(iso) : NaN
@@ -29,17 +26,23 @@ export function approvalsLine(reviewers: Pick<PrReviewer, 'kind' | 'state'>[], r
   return required ? `${approved} of ${required} approved` : `${approved} approved`
 }
 
-const STATES: Record<string, { text: string; icon: PhosphorIcon; tone: string }> = {
-  APPROVED: { text: 'Approved', icon: CheckCircleIcon, tone: 'good-text' },
-  CHANGES_REQUESTED: { text: 'Changes requested', icon: XCircleIcon, tone: 'bad' },
-  COMMENTED: { text: 'Commented', icon: ChatCircleIcon, tone: '' },
-  DISMISSED: { text: 'Dismissed', icon: MinusCircleIcon, tone: 'muted' },
+const STATES: Record<string, string> = {
+  APPROVED: 'Approved',
+  CHANGES_REQUESTED: 'Changes requested',
+  COMMENTED: 'Commented',
+  DISMISSED: 'Dismissed',
 }
 
-/** Their state in words with its icon: their latest review, else "No response" ("Nobody picked it up" for a team) */
-function stateOf(r: PrReviewer) {
-  if (r.state && STATES[r.state]) return STATES[r.state]!
-  return { text: r.kind === 'team' ? 'Nobody picked it up' : 'No response', icon: HourglassIcon, tone: 'warn-text' }
+/**
+ * Their state in words with its sticker (v64, `reviewSticker`; the words black, the sticker carries the colour): their
+ * latest review, else "No response" ("Nobody picked it up" for a team). A comment isn't a verdict: a bold bubble.
+ */
+function stateOf(r: PrReviewer): { text: string; sticker: StickerKind | null } {
+  const known = r.state ? STATES[r.state] : undefined
+  return {
+    text: known ?? (r.kind === 'team' ? 'Nobody picked it up' : 'No response'),
+    sticker: reviewSticker(known ? r.state : null),
+  }
 }
 
 /** When: "25m ago", "asked 6d ago", "team · asked 6d ago", "bot · 6d ago · not counted"; "asked again 2d ago" too */
@@ -127,8 +130,8 @@ export function PrReviewers({ pr, now, refreshing = false, onChanged }: { pr: Pr
                 )}
                 <span className="reviewer-name">{r.name ?? r.login}</span>
               </span>
-              <span className={`reviewer-state with-icon ${state.tone}`}>
-                <Icon of={state.icon} />
+              <span className="reviewer-state with-icon">
+                {state.sticker ? <StatusSticker kind={state.sticker} /> : <Icon of={ChatCircleIcon} />}
                 {state.text}
               </span>
               <span className="reviewer-when faint">{whenOf(r, now)}</span>

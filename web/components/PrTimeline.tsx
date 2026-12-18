@@ -1,15 +1,12 @@
-import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
-import { GitCommitIcon } from '@phosphor-icons/react/GitCommit'
-import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { useState } from 'react'
 import type { PrCommit, PrDetail, SubmittedReview, PrThread } from '../../shared/types.ts'
 import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { buildTimeline, hiddenLabel, reviewVerb, unresolvedThreads, type TimelineItem } from '../lib/timeline.ts'
 import { Avatar } from './Avatar.tsx'
-import { Icon } from './Icon.tsx'
 import { Age, AuthorName, Comment, CommentBox, GhHtml, Thread } from './PrComments.tsx'
 import { SegmentedControl } from './SegmentedControl.tsx'
+import { StatusSticker } from './StatusSticker.tsx'
 
 // The PR's conversation as github.com's timeline (v41), in the PR tab and the review view: a box to comment, then
 // comments, reviews holding their threads, and commits, newest first; or only the unresolved threads.
@@ -31,8 +28,8 @@ function ReviewItem({ review, threads, prAuthor, onChanged, onShowFile }: Shared
       <div className="tl-head">
         <Avatar login={review.author} size="sm" />
         <AuthorName login={review.author} isBot={review.isBot} prAuthor={prAuthor} />
-        {tone === 'approved' && <Icon of={CheckCircleIcon} className="good-text" />}
-        {tone === 'changes' && <Icon of={XCircleIcon} className="bad" />}
+        {tone === 'approved' && <StatusSticker kind="pass" />}
+        {tone === 'changes' && <StatusSticker kind="fail" />}
         <span className="muted">{reviewVerb(review.state)}</span>
         {review.onBehalfOf.length > 0 && <span className="faint">on behalf of {review.onBehalfOf.join(', ')}</span>}
         <Age at={review.createdAt} url={review.url} />
@@ -70,9 +67,7 @@ function CommitsItem({ commits }: { commits: PrCommit[] }) {
     <div className="tl-commits">
       {shown.map((c) => (
         <div key={c.oid} className="tl-commit">
-          <span className="tl-commit-mark">
-            <Icon of={GitCommitIcon} />
-          </span>
+          <span className="tl-commit-mark" aria-hidden="true" />
           <Avatar login={c.author} size="sm" />
           <a className="tl-commit-title" href={c.url} target="_blank" rel="noreferrer" title={`${c.headline} · ${c.author}`}>
             {c.headline}

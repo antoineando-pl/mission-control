@@ -1,27 +1,39 @@
 import { AlarmIcon } from '@phosphor-icons/react/Alarm'
-import { CircleNotchIcon } from '@phosphor-icons/react/CircleNotch'
 import { CloudSlashIcon } from '@phosphor-icons/react/CloudSlash'
-import { HourglassSimpleIcon } from '@phosphor-icons/react/HourglassSimple'
-import { MoonIcon } from '@phosphor-icons/react/Moon'
 import { QuestionIcon } from '@phosphor-icons/react/Question'
-import { SunIcon } from '@phosphor-icons/react/Sun'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
-import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { canWake, qaWakeTargets, qaWaking, REVIEW_APP_LABELS, reviewAppState, type ReviewAppState } from '../../shared/reviewApp.ts'
 import type { PrDetail, ReviewApp, WorktreeRow } from '../../shared/types.ts'
-import { reviewAppWhy } from '../lib/reviewApp.ts'
-import { Icon } from './Icon.tsx'
+import { REVIEW_APP_GLYPHS, reviewAppWhy } from '../lib/reviewApp.ts'
+import { GLYPH_SHAPES } from '../lib/stickers.ts'
+import { Icon, type IconSize } from './Icon.tsx'
 import { ReviewAppLinks } from './ReviewAppLinks.tsx'
+import { AsteriskSpinner, InkAsterisk } from './Stickers.tsx'
 
-export const REVIEW_APP_ICONS: Record<ReviewAppState, PhosphorIcon> = {
-  awake: SunIcon,
-  waking: CircleNotchIcon,
-  asleep: MoonIcon,
-  uninstalled: CloudSlashIcon,
-  failed: WarningIcon,
-  checking: HourglassSimpleIcon,
-  unknown: QuestionIcon,
+const STATE_ICONS = { uninstalled: CloudSlashIcon, failed: WarningIcon, unknown: QuestionIcon }
+
+/**
+ * A review app's state as a glyph (v64, `REVIEW_APP_GLYPHS`): awake a green sun shape and asleep a white moon shape,
+ * both ink-outlined like the merge queue's stickers; waking the amber asterisk turning, checking the ink one; the rarer
+ * states a Phosphor icon. Decorative next to the state's word; `label` names it when it stands alone (the sidebar).
+ */
+export function ReviewAppGlyph({ state, size = 'md', label }: { state: ReviewAppState; size?: IconSize; label?: string }) {
+  const glyph = REVIEW_APP_GLYPHS[state]
+  const sized = `ic${size === 'sm' ? '' : ` ic-${size}`} ra-glyph`
+  if ('icon' in glyph) return <Icon of={STATE_ICONS[glyph.icon]} size={size} label={label} />
+  if ('asterisk' in glyph)
+    return glyph.asterisk === 'amber' ? <AsteriskSpinner className={sized} label={label} /> : <InkAsterisk size={size} label={label} />
+  const shape = GLYPH_SHAPES[glyph.shape]
+  const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true, focusable: false }
+  return (
+    <svg className={`${sized} ra-shape`} viewBox="-7.5 -7.5 15 15" style={{ color: `var(${shape.colour})` }} {...a11y}>
+      {label && <title>{label}</title>}
+      {shape.paths.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  )
 }
 
 /**
@@ -99,7 +111,7 @@ function ReviewAppPower({
   return (
     <>
       <span className={`ra-power ra-${shown}`} title={why} role="status">
-        <Icon of={REVIEW_APP_ICONS[shown]} className={shown === 'waking' ? 'ra-spin' : undefined} />
+        <ReviewAppGlyph state={shown} />
         <span>
           <span className="sr-only">Review app: </span>
           {REVIEW_APP_LABELS[shown]}
@@ -145,7 +157,7 @@ export function WakeQaButton({ rows, now, onWake }: { rows: WorktreeRow[]; now: 
   if (asking || (!targets.length && waking)) {
     return (
       <span className="group-action ra-group-waking" role="status" title="About 2 minutes: a notification tells when each is up">
-        <Icon of={CircleNotchIcon} size="xs" className="ra-spin" />
+        <ReviewAppGlyph state="waking" size="xs" />
         Waking{waking ? ` ${waking}` : '…'}
       </span>
     )

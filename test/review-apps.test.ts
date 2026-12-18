@@ -4,9 +4,10 @@ import { kubeErrorMessage, parseReviewAppPods } from '../server/collectors/revie
 import { mapPullRequest } from '../server/collectors/prs.ts'
 import { buildSnapshot } from '../server/snapshot.ts'
 import { detectNotifications } from '../shared/notifications.ts'
-import { canWake, PODS_STALE_MS, qaWakeTargets, qaWaking, reviewAppState } from '../shared/reviewApp.ts'
+import { canWake, PODS_STALE_MS, qaWakeTargets, qaWaking, REVIEW_APP_LABELS, reviewAppState } from '../shared/reviewApp.ts'
 import type { ReviewApp, ReviewAppPods, ReviewAppWake, SourceStatus } from '../shared/types.ts'
-import { reviewAppWhy } from '../web/lib/reviewApp.ts'
+import { REVIEW_APP_GLYPHS, reviewAppWhy } from '../web/lib/reviewApp.ts'
+import { GLYPH_SHAPES } from '../web/lib/stickers.ts'
 import { pr, row, worktree } from './fixtures.ts'
 
 const T = Date.parse('2026-12-08T09:00:00Z')
@@ -168,6 +169,23 @@ describe('reviewAppWhy', () => {
     expect(kept).toContain('Kept awake')
     expect(kept).not.toContain('sleeps around')
     expect(reviewAppWhy(app({ keepAwake: true, pods: pods('uninstalled') }), 'uninstalled', T)).not.toContain('Kept awake')
+  })
+})
+
+describe('REVIEW_APP_GLYPHS (v64)', () => {
+  it('awake a sun shape, asleep a moon shape, waking the amber asterisk, checking the ink one, the rest an icon', () => {
+    expect(REVIEW_APP_GLYPHS.awake).toEqual({ shape: 'sun' })
+    expect(REVIEW_APP_GLYPHS.asleep).toEqual({ shape: 'moon' })
+    expect(REVIEW_APP_GLYPHS.waking).toEqual({ asterisk: 'amber' })
+    expect(REVIEW_APP_GLYPHS.checking).toEqual({ asterisk: 'ink' })
+    for (const s of ['uninstalled', 'failed', 'unknown'] as const) expect(REVIEW_APP_GLYPHS[s]).toEqual({ icon: s })
+    // Every state has one, and a label to go with it (never shape or colour alone)
+    for (const s of Object.keys(REVIEW_APP_LABELS) as (keyof typeof REVIEW_APP_LABELS)[]) {
+      expect(REVIEW_APP_GLYPHS[s]).toBeDefined()
+      expect(REVIEW_APP_LABELS[s]).toBeTruthy()
+    }
+    // Shapes exist
+    for (const g of Object.values(REVIEW_APP_GLYPHS)) if ('shape' in g) expect(GLYPH_SHAPES[g.shape]).toBeDefined()
   })
 })
 

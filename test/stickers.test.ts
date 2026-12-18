@@ -1,7 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { BURST, BURST_MS, SHAPES, STICKER_COLOURS, STICKER_MS, stickerAt, stickerKeyframes } from '../web/lib/stickers.ts'
+import { BURST, BURST_MS, GLYPH_SHAPES, SHAPES, STICKER_COLOURS, STICKER_MS, stickerAt, stickerKeyframes } from '../web/lib/stickers.ts'
 
 describe('stickers (v58)', () => {
+  it('glyph shapes (v64): coloured with a status fill or white, inside their 15 px box give or take the outline', () => {
+    expect(GLYPH_SHAPES.sun.colour).toBe('--green-solid')
+    expect(GLYPH_SHAPES.moon.colour).toBe('--surface')
+    for (const { paths } of Object.values(GLYPH_SHAPES)) {
+      for (const d of paths) {
+        expect(d).toMatch(/^M.*Z$/)
+        // Absolute points only (relative arcs' radii are small anyway): none past the box by more than the outline
+        const numbers = d
+          .replace(/a[^A-Za-z]*/g, '')
+          .match(/-?\d+(\.\d+)?/g)!
+          .map(Number)
+        for (const n of numbers) expect(Math.abs(n)).toBeLessThanOrEqual(7.5)
+      }
+    }
+    // The sun: eight rays, so sixteen points
+    expect(GLYPH_SHAPES.sun.paths[0].split('L')).toHaveLength(16)
+  })
+
   it('the burst: ten stickers of known shapes, in the burst colours (never violet nor orange)', () => {
     expect(BURST).toHaveLength(10)
     for (const s of BURST) {

@@ -118,9 +118,17 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
   - Labels in sentence case.
 - **Corners:** 5 px on frames, 4 px on the smallest pieces.
 - **Graph paper** (40 px grey grid) behind the PR tab only.
-- **Icons:**
-  - Phosphor regular through `<Icon of={…Icon} />` (`components/Icon.tsx`), one import per icon.
+- **Icons** (v64, `docs/ui.md` "Icons in the new look"):
+  - Phosphor **bold** through `<Icon of={…Icon} />` (`components/Icon.tsx`), one import per icon. `weight="fill"` only
+    says "chosen" (the open tab).
   - Decorative next to a word; given a `label` when the icon alone carries the meaning.
+  - A status shown by an icon alone is a **status sticker** (`<StatusSticker kind>`, `lib/statusSticker.ts`): a disc in
+    the status fill, an ink ring, an ink mark different per status. Its word stays black: the sticker carries the
+    colour. Inside something already framed and filled (a badge, a pill, a button, a toast) the icon stays a bold
+    glyph in the text's colour.
+  - Neutral icons (people, bot, comment, link out) are bold in the text's colour, never a status tone.
+  - Working is the asterisk (amber in what you asked for, ink when a value is fetched again), never a spinner icon.
+  - The review app's state is the sun and moon shapes (`ReviewAppGlyph`), like the merge queue's stickers.
   - No text glyphs (▼ ◌ ✓) and no emoji as icons.
 - **Tokens only:**
   - Colours, spacing, radius, shadows, durations and icon sizes come from `base.css`.

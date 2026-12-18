@@ -166,7 +166,7 @@
      after --tape-delay, so a fast refetch doesn't flash it */
   --tape-height: 4px;
   --tape-delay: 200ms;
-  /* Icons (Phosphor regular, components/Icon.tsx) */
+  /* Icons (Phosphor bold since v64, components/Icon.tsx; status stickers, StatusSticker.tsx) */
   --icon-xs: 12px;
   --icon-sm: 14px;
   --icon-md: 16px;
@@ -294,7 +294,7 @@ h2:not(:where(.gh-html *)) {
   flex: 1;
 }
 
-/* Icons: Phosphor regular (components/Icon.tsx); CSS sizes win over the SVG's own width/height */
+/* Icons: Phosphor bold (v64; components/Icon.tsx); CSS sizes win over the SVG's own width/height */
 .ic {
   flex-shrink: 0;
   display: inline-block;
@@ -320,6 +320,46 @@ h2:not(:where(.gh-html *)) {
 }
 .with-icon > .ic {
   margin-right: 2px;
+}
+/* Stickers drawn in code: the stage glyphs (StageGlyph, overview.css) and v64's status stickers (StatusSticker). A
+   disc in the status' fill (`color`), a 1.6/16 ink ring, an ink mark: the ring keeps them 3:1 on every background */
+:is(.glyph, .status-sticker) .g-ring {
+  fill: currentColor;
+  stroke: var(--ink);
+  stroke-width: 1.6px;
+}
+:is(.glyph, .status-sticker) .g-ink {
+  fill: var(--ink);
+}
+:is(.glyph, .status-sticker) .g-mark {
+  stroke: var(--ink);
+}
+.status-sticker {
+  overflow: visible;
+  /* A disc reads a little lower than a glyph's strokes: centred on the text's x-height */
+  vertical-align: -0.2em;
+}
+.status-sticker .g-mark {
+  fill: none;
+  stroke-width: 1.8px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Two classes: beats `button > .ic { color: inherit }` and the like, so the fill stays the status' */
+.status-sticker.ss-pass {
+  color: var(--green-solid);
+}
+.status-sticker.ss-fail,
+.status-sticker.ss-conflict {
+  color: var(--red-solid);
+}
+.status-sticker.ss-pending,
+.status-sticker.ss-waiting {
+  color: var(--amber-solid);
+}
+.status-sticker.ss-skipped,
+.status-sticker.ss-neutral {
+  color: var(--surface);
 }
 
 /* Buttons (v56, neo-brutalism): a 2 px ink frame, 5 px corners, semibold label. Every <button> starts from it; area

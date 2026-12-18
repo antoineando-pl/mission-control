@@ -492,18 +492,18 @@ button.checks-all {
 .check-icon {
   align-self: center;
 }
-.check-failure .check-icon {
-  color: var(--red);
-}
-.check-pending .check-icon {
-  color: var(--amber);
-}
-.check-success .check-icon {
-  color: var(--green);
-}
 .check-skipped,
 .check-neutral {
   color: var(--text-3);
+}
+/* A required check (v64): white with black text, so it reads as a fact about the check rather than a faint aside */
+.badge.required {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  line-height: 16px;
+  padding: 0 5px;
+  color: var(--text);
+  background: var(--surface);
 }
 /* The conversation (v61): its heading, the All | Unresolved filter and the box to comment are one card, then the
    timeline's own cards follow. The timeline (v41, PrTimeline), like github.com's: cards on a rail, newest first. The
@@ -534,7 +534,8 @@ button.checks-all {
   top: calc(-1 * var(--sp-4));
   bottom: 0;
   width: 2px;
-  background: var(--divider);
+  /* v64: ink, like every frame it joins */
+  background: var(--ink);
 }
 .tl-item {
   position: relative;
@@ -633,14 +634,17 @@ button.checks-all {
 .tl-commit + .tl-commit {
   border-top: 1px solid var(--divider);
 }
-/* On the rail (left: 19px of the timeline), left of the list's frame */
+/* v64: a white bead with an ink ring, threaded on the rail (left: 19px of the timeline, centred on its 2 px), left of
+   the list's frame: the stage glyphs' and the unseen dot's shape */
 .tl-commit-mark {
   position: absolute;
-  left: calc(12px - 32px - var(--bw));
-  display: inline-flex;
-  padding: 2px 0;
-  color: var(--text-3);
+  left: calc(20px - 6px - 32px - var(--bw));
+  top: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
   background: var(--surface);
+  border: var(--bw) solid var(--ink);
 }
 .tl-commit-title {
   min-width: 0;
@@ -1094,15 +1098,17 @@ button.reply-field {
   white-space: nowrap;
   font-weight: var(--fw-medium);
 }
+/* A team's or a bot's mark (v64): an avatar disc like a person's (`--avatar-0`), its glyph in ink */
 .reviewer-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--hover);
-  color: var(--text-2);
+  background: var(--avatar-0);
+  color: var(--ink);
 }
 .reviewer-bot .reviewer-name {
   color: var(--text-2);
@@ -1187,9 +1193,6 @@ button.review-app-failed:active {
 .review-app-state::before {
   content: '· ';
 }
-button.review-app > .review-app-spin {
-  animation: spin var(--spin-live) linear infinite;
-}
 
 /* The review app (v49: its own strip; v61: the header card's bottom band), under the title row: its state, wake,
    switch and links read as one thing, apart from the PR's age and refresh. Green while kept awake */
@@ -1222,22 +1225,17 @@ button.review-app > .review-app-spin {
 .ra-strip button.review-app:hover {
   background: var(--accent-subtle);
 }
-/* Whether the review app is awake (v46): the state in a word, and "Wake up" when it can help */
+/* Whether the review app is awake (v46): the state in a word, and "Wake up" when it can help. v64: the word in black,
+   its glyph carries the colour (ReviewAppGlyph); a failed wake, a bare warning icon, stays red */
 .ra-power {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: 6px;
   white-space: nowrap;
-  color: var(--text-2);
+  color: var(--text);
 }
 .ra-power > .ic {
   color: inherit;
-}
-.ra-power.ra-awake {
-  color: var(--green);
-}
-.ra-power.ra-waking {
-  color: var(--text-2);
 }
 .ra-power.ra-failed {
   color: var(--red);
@@ -1245,8 +1243,33 @@ button.review-app > .review-app-spin {
 button.ra-wake {
   white-space: nowrap;
 }
-.ra-spin {
-  animation: spin var(--spin-live) linear infinite;
+/* v64: the review app's glyph (ReviewAppGlyph), at the icon sizes (.ic, .ic-xs, .ic-md). The sun and the moon are
+   shapes in their colour with a thin ink outline, drawn a bit past their box so they match the asterisk */
+.ra-shape {
+  overflow: visible;
+  vertical-align: -0.2em;
+}
+.ra-shape path {
+  fill: currentColor;
+  stroke: var(--ink);
+  stroke-width: 1.4px;
+  stroke-linejoin: round;
+}
+/* The waking asterisk at the icon's size, not a busy button's; amber even in .ra-power, whose icons take its colour */
+.ra-glyph.asterisk-spinner {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  margin-right: 0;
+  vertical-align: -0.2em;
+  color: var(--amber-solid);
+}
+.ra-glyph.asterisk-spinner.ic-md {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+.ra-glyph.asterisk-spinner.ic-xs {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
 }
 /* v48: "Keep awake", a switch after the state; green when on, as the awake sun */
 .ra-keep {

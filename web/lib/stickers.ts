@@ -37,6 +37,20 @@ export const SHAPES = {
 export type ShapeName = keyof typeof SHAPES
 
 /**
+ * v64: shapes drawn at icon size, in a 15 px box centred on 0,0 (viewBox `-7.5 -7.5 15 15`): filled in a colour with a
+ * thin ink outline, the review app's state (its sun, its moon). They reach a bit past the box, so they look as big as
+ * the asterisk that takes their place while it wakes.
+ */
+export const GLYPH_SHAPES = {
+  /** Awake: an eight-ray sun with a ringed core, green */
+  sun: { colour: '--green-solid', paths: [polygon(polar(16, (i) => (i % 2 ? 4.9 : 7.3))), 'M-2.2 0a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z'] },
+  /** Asleep: a crescent moon, white */
+  moon: { colour: '--surface', paths: ['M1.6 -6.4A6.6 6.6 0 1 0 6.4 2.3A5.2 5.2 0 0 1 1.6 -6.4Z'] },
+} as const satisfies Record<string, { colour: string; paths: readonly string[] }>
+
+export type GlyphShapeName = keyof typeof GLYPH_SHAPES
+
+/**
  * The burst's colours: CSS custom properties from base.css. Not violet nor orange: those only mean reviews and
  * OpenCode
  */

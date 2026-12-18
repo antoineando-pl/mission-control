@@ -2,8 +2,6 @@ import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
 import { PlusIcon } from '@phosphor-icons/react/Plus'
 import { StopCircleIcon } from '@phosphor-icons/react/StopCircle'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
-import { WarningIcon } from '@phosphor-icons/react/Warning'
-import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
 import { CheckIcon } from '@phosphor-icons/react/Check'
 import { GitBranchIcon } from '@phosphor-icons/react/GitBranch'
@@ -28,6 +26,7 @@ import { restackPrompt, stackFixPrompt } from '../../shared/stack.ts'
 import { ReviewDetail, type ReviewView } from './ReviewDetail.tsx'
 import { SinceToast } from './SinceToast.tsx'
 import { StageGlyph } from './StageGlyph.tsx'
+import { StatusSticker } from './StatusSticker.tsx'
 import { TerminalView } from './TerminalView.tsx'
 import { Toasts } from './Toast.tsx'
 
@@ -132,6 +131,8 @@ export function TerminalPanel({
   // The PR tab falls back to OpenCode when the branch has no PR (anymore)
   const current: PanelView = view === 'pr' && !pr ? 'opencode' : view
   const tab = (v: PanelView) => ({ role: 'tab', 'aria-selected': current === v, className: current === v ? 'on' : '', onClick: () => onView(v) }) as const
+  // v64: the open tab's icon in Phosphor's fill weight, "chosen" said by shape too
+  const weight = (v: PanelView) => (current === v ? 'fill' : 'bold')
   const selected = terminals.find((t) => t.id === selectedId) ?? terminals[0] ?? null
   const live = terminals.filter((t) => !t.exited).length
 
@@ -216,11 +217,11 @@ export function TerminalPanel({
         <nav className="view-tabs" role="tablist" aria-label="Worktree views">
           {pr ? (
             <button type="button" {...tab('pr')} title={pr.title}>
-              <Icon of={GitPullRequestIcon} />
+              <Icon of={GitPullRequestIcon} weight={weight('pr')} />
               {reviewing ? 'Review' : 'PR'} #{pr.number}
               {pr.state !== 'OPEN' && <span className="faint"> {pr.state.toLowerCase()}</span>}
-              {hasFailedCi(pr) && <Icon of={XCircleIcon} className="bad" label="CI failed" />}
-              {pr.mergeStateStatus === 'DIRTY' && <Icon of={WarningIcon} className="bad" label="Conflicts" />}
+              {hasFailedCi(pr) && <StatusSticker kind="fail" label="CI failed" />}
+              {pr.mergeStateStatus === 'DIRTY' && <StatusSticker kind="conflict" label="Conflicts" />}
               {pr.unresolvedThreads > 0 && (
                 <span className="warn-text with-icon">
                   <Icon of={ChatCircleIcon} label="Unresolved threads:" />
@@ -237,14 +238,14 @@ export function TerminalPanel({
             )
           )}
           <button type="button" {...tab('opencode')}>
-            <Icon of={TerminalWindowIcon} />
+            <Icon of={TerminalWindowIcon} weight={weight('opencode')} />
             OpenCode{live > 1 ? <span className="faint"> {live}</span> : null}
             {since.opencodeState && (
               <span className={`tab-state ${since.opencodeState === 'Waiting for you' ? 'accent-state' : ''}`}>{since.opencodeState}</span>
             )}
           </button>
           <button type="button" {...tab('files')}>
-            <Icon of={ImageSquareIcon} />
+            <Icon of={ImageSquareIcon} weight={weight('files')} />
             Files
             {newFiles > 0 ? (
               <span className="new-pill">{newFiles} new</span>
@@ -354,7 +355,7 @@ function OpenCodeTab({
               onClick={() => onSelect(t.id)}
               title={`${t.command ?? 'shell'} · pid ${t.pid}${t.exited ? ` · exited (${t.exitCode})` : ''}`}
             >
-              <Icon of={TerminalWindowIcon} />
+              <Icon of={TerminalWindowIcon} weight={t.id === selected?.id ? 'fill' : 'bold'} />
               {label(t)}
             </button>
           ))}

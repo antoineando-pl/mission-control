@@ -1,8 +1,27 @@
 import { REVIEW_APP_LABELS, type ReviewAppState } from '../../shared/reviewApp.ts'
 import type { ReviewApp } from '../../shared/types.ts'
 import { ago } from './format.ts'
+import type { GlyphShapeName } from './stickers.ts'
 
-// What the UI says about a review app (v46): its state's tooltip. Pure, tested in test/review-app.test.ts.
+// What the UI says about a review app (v46): its state's tooltip, and (v64) its glyph. Pure, tested in
+// test/review-apps.test.ts.
+
+/**
+ * v64: how a state is drawn (components/ReviewAppPower.tsx's ReviewAppGlyph): awake a green sun shape and asleep a
+ * white moon shape (lib/stickers.ts' GLYPH_SHAPES), waking the amber asterisk turning (a wake you asked for runs),
+ * checking the ink asterisk (Kubernetes is read); the rarer states keep a Phosphor icon
+ */
+export type ReviewAppGlyphKind = { shape: GlyphShapeName } | { asterisk: 'amber' | 'ink' } | { icon: 'uninstalled' | 'failed' | 'unknown' }
+
+export const REVIEW_APP_GLYPHS: Record<ReviewAppState, ReviewAppGlyphKind> = {
+  awake: { shape: 'sun' },
+  asleep: { shape: 'moon' },
+  waking: { asterisk: 'amber' },
+  checking: { asterisk: 'ink' },
+  uninstalled: { icon: 'uninstalled' },
+  failed: { icon: 'failed' },
+  unknown: { icon: 'unknown' },
+}
 
 const clock = (ms: number) => {
   const d = new Date(ms)

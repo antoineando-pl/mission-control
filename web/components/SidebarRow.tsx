@@ -10,7 +10,7 @@ import type { WorktreeRow } from '../../shared/types.ts'
 import { ago } from '../lib/format.ts'
 import { nameBreaks, rowName, shortChange, steadyLine, type ChangeLine } from '../lib/stages.ts'
 import { Icon } from './Icon.tsx'
-import { REVIEW_APP_ICONS } from './ReviewAppPower.tsx'
+import { ReviewAppGlyph } from './ReviewAppPower.tsx'
 import { ChangeIcon, StageGlyph, UnseenDot } from './StageGlyph.tsx'
 
 /** The name, wrapping only after `-` and `_` (CSS clamps it to 2 lines; the full name is in the tooltip) */
@@ -30,7 +30,8 @@ export function WrappedName({ name }: { name: string }) {
  * entry with nothing new is one faint line ("Merged · 2d"); v57: so is one with nothing to say but "No PR" ("No PR · 7d"),
  * and line 2 is the PR's tag in monospace, one chip (the change or blocker it leads with) and "+N" for the others.
  * The main checkout (pinned above the groups, v33) has a
- * house icon and leads its line with its branch. A sun (v46) when its review app is awake, a spinner while it wakes;
+ * house icon and leads its line with its branch. A sun (v46; v64: the green sun shape) when its review app is awake,
+ * the amber asterisk while it wakes;
  * kept awake (v49), its state in a green pill, whatever it is. v63: an amber bell while one of its sticky notes' reminders is
  * due (the note's text in the tooltip).
  * v47: a stacked PR says its place ("2/3"); one checked out nowhere is named by its branch, its place dashed.
@@ -127,7 +128,7 @@ export function SidebarRow({
           )}
           {app && (kept || app === 'awake' || app === 'waking') && (
             <span className={`side-ra ra-${app} ${kept ? 'kept' : ''}`} title={appLabel ?? undefined}>
-              <Icon of={REVIEW_APP_ICONS[app]} size="xs" className={app === 'waking' ? 'ra-spin' : undefined} label={appLabel ?? undefined} />
+              <ReviewAppGlyph state={app} size="sm" label={appLabel ?? undefined} />
             </span>
           )}
           {dueReminders.length > 0 && (

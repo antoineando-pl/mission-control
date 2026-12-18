@@ -7,11 +7,16 @@ import type { IconSize } from './Icon.tsx'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
-/** The asterisk turning in a button while it waits (static under reduced motion, as every CSS animation) */
-export function AsteriskSpinner() {
+/**
+ * The asterisk turning in a button while it waits (static under reduced motion, as every CSS animation). v64: also
+ * the review app's "Waking up" (`className` sizes it there, `label` names it when no word next to it does)
+ */
+export function AsteriskSpinner({ className, label }: { className?: string; label?: string }) {
   const { d } = SHAPES.asterisk
+  const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true }
   return (
-    <svg className="sticker asterisk-spinner" viewBox="-20 -20 40 40" aria-hidden="true">
+    <svg className={`sticker asterisk-spinner${className ? ` ${className}` : ''}`} viewBox="-20 -20 40 40" {...a11y}>
+      {label && <title>{label}</title>}
       <path className="st-ink" d={d} transform="translate(2.5 2.5)" />
       <path className="st-ink" d={d} />
       <path className="st-colour" d={d} />
