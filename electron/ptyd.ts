@@ -1,6 +1,6 @@
 // Connection to the terminal daemon (ptyd): started if its socket doesn't answer, re-established if it
 // goes away. Terminals live in ptyd, so quitting or restarting the app never kills them.
-import { app } from 'electron'
+import { appRoot } from './appEnv.ts'
 import type { PtyEvent } from '../shared/bridge.ts'
 import { PROTOCOL_VERSION, type TerminalInfo } from '../shared/ptyd-protocol.ts'
 import { connectOrStart, type PtydClient } from '../ptyd/client.ts'
@@ -27,7 +27,7 @@ export class PtydConnection {
       // this launch's: no MC_DEV_URL from `npm run dev`, no npm_* from `npm start`. MC_HOME locates it.
       const client = await connectOrStart({
         node: process.env.MC_NODE ?? 'node',
-        projectRoot: app.getAppPath(),
+        projectRoot: appRoot,
         env: userEnv(process.env, ['MC_HOME']),
       })
       const hello = await client.hello()

@@ -6,7 +6,9 @@ app restarts.
 
 ```sh
 npm install
-npm start
+npm run app   # installs Mission Control.app, then open it from Spotlight; run it again to update
 ```
+
+`npm start` runs it from the checkout instead.
 
 Requires macOS, Node 24, `git` and an authenticated `gh`. See [CLAUDE.md](CLAUDE.md) for architecture and how to extend, and [docs/](docs/README.md) for the decisions behind it.

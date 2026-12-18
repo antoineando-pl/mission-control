@@ -1,6 +1,7 @@
 // Electron main process: runs the collectors, connects to the terminal daemon (ptyd) and bridges both
 // to the window over IPC (handlers in ipc/, one module per area). Terminals live in ptyd, so quitting or
 // restarting the app never kills them.
+import { appRoot } from './appEnv.ts'
 import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 import { config } from '../server/config.ts'
@@ -42,7 +43,7 @@ function createWindow() {
     if (!devUrl || !url.startsWith(devUrl)) event.preventDefault()
   })
   if (devUrl) void win.loadURL(devUrl)
-  else void win.loadFile(join(app.getAppPath(), 'dist/index.html'))
+  else void win.loadFile(join(appRoot, 'dist/index.html'))
   if (inactive) win.once('ready-to-show', () => win?.showInactive())
   win.on('closed', () => (win = null))
 }

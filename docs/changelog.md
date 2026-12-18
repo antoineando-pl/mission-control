@@ -251,3 +251,6 @@ One line per version; details live in the topic files.
   by an icon alone is a sticker (a status-coloured disc, ink ring and mark): the checks, the reviewers' verdicts, the
   PR tab's CI and conflicts. The conversation's rail is ink with white commit beads. The review app is a green sun or
   a moon shape, and the amber asterisk while it wakes up. → [UI](ui.md)
+- **v65** (2026-12-18): **An installed app**: `npm run app` installs `Mission Control.app` (in ~/Applications when
+  /Applications isn't writable), opened from Spotlight or the Dock with its own icon, no terminal needed. Run it again
+  to update. → [Overview](overview.md)

@@ -25,6 +25,29 @@ opencode's local background service ([data-sources.md](data-sources.md)).
   iteration; the collectors are plain Node modules, so wrapping them was cheap.
 - **Browser mode** (`npm run web`, Hono on 127.0.0.1:4242) remains as a read-only view without terminals: the same
   sidebar and overview (v20), no worktree panel, reviews open on GitHub.
+- **Installed app** (v65, `npm run app`): `Mission Control.app` in /Applications, or ~/Applications when the account
+  can't write there (Antoine's isn't an admin), so Spotlight and the Dock open it without a terminal.
+  - **The bundle is a launcher; the app is a copy beside it.** The bundle (@electron/packager, ad-hoc signed: unsigned,
+    macOS refuses its notifications) only holds Electron and an `index.cjs` that requires
+    `~/.mission-control/app/dist-electron/main.cjs`. `npm run app` builds and rsyncs the app there (dist/,
+    dist-electron/, ptyd/, shared/, the daemon's node-pty and xterm). Why: an ad-hoc signature changes with every byte
+    of the bundle, and macOS ties what it allowed the app (reading Documents, the Keychain's "Mission Control Safe
+    Storage", notifications) to that signature, so a bundle holding the app would ask again after each update. The
+    launcher is only rebuilt when Electron, its code or the icon change (a hash in its package.json), which needs the
+    app quit. Not a symlink to the checkout: codesign refuses links out of a bundle, and the installed app would change
+    whenever an agent builds the checkout (smoke tests do).
+  - **A copy, not the checkout**: what runs is what `npm run app` installed, so work in progress, `npm run dev` and the
+    smoke test never change it. rsync renames new files over old ones, so a running ptyd started from the copy keeps
+    the node-pty it loaded; while the app runs, the web build's old chunks stay until the next update.
+  - **The login shell's environment** (`electron/appEnv.ts`, `server/lib/shellEnv.ts`): launchd starts apps with a bare
+    PATH (no gh, wt, kubectl, opencode, node), so the installed app (`app.isPackaged`) reads `$SHELL -ilc 'env -0'`
+    before config.ts reads the environment, as a terminal tab would; without it, the usual tool directories are
+    added. ptyd and its terminals inherit it. The first launch may ask whether the app can read Documents (a profile
+    sourcing a file there, jeancaisse itself).
+  - **Same profile**: the launcher's package.json keeps `name` and `productName`, and `app.setName` makes the
+    userData directory "Mission Control" in both, so `npm start` and the installed app share localStorage (seen state,
+    notes, drafts). Never run both at once.
+  - The icon is the sidebar's logo (`assets/icon.svg`, drawn into `assets/icon.icns` by `scripts/app-icon.ts`).
 - **Not built on herdr**: herdr exposes what's needed (`terminal session observe`, `agent list` with blocked/done
   states, `events.subscribe`), but the app is meant to replace it, and its protocol (v22) is private. herdr stayed an
   investigation.

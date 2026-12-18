@@ -1,0 +1,138 @@
+// Installs Mission Control as a macOS app (v65): Mission Control.app in /Applications, or ~/Applications when the
+// account can't write there (not an admin), found by Spotlight, the Dock, Finder. Run it again to update the app to
+// this checkout.
+//
+//   npm run app
+//
+// The bundle is only a launcher, which starts the copy of the app in ~/.mission-control/app (dist/, dist-electron/,
+// ptyd/ and the daemon's modules), so an update leaves the bundle as it is: macOS keeps what it allowed it (Documents,
+// the Keychain, notifications), which an ad-hoc signed bundle loses whenever its contents change. The launcher is only
+// rebuilt when Electron, the launcher itself or the icon change, which needs the app quit.
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { accessSync, constants, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { packager } from '@electron/packager'
+import { mcHome } from '../ptyd/paths.ts'
+
+const NAME = 'Mission Control'
+const BUNDLE_ID = 'com.mission-control.app'
+const root = join(import.meta.dirname, '..')
+const writable = (dir: string) => {
+  try {
+    accessSync(dir, constants.W_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+const appDir = process.env.MC_APP_DIR ?? (writable('/Applications') ? '/Applications' : join(homedir(), 'Applications'))
+const bundle = join(appDir, `${NAME}.app`)
+const installDir = join(mcHome(), 'app')
+const icon = join(root, 'assets/icon.icns')
+const electronVersion: string = JSON.parse(readFileSync(join(root, 'node_modules/electron/package.json'), 'utf8')).version
+
+/** What runs ptyd and the window: everything else is bundled into dist-electron/ or dist/ */
+const COPIED = ['package.json', 'dist', 'dist-electron', 'ptyd', 'shared', 'node_modules/node-pty', 'node_modules/@xterm/headless', 'node_modules/@xterm/addon-serialize']
+
+const LAUNCHER = `// Mission Control's launcher (scripts/app.ts): starts the app \`npm run app\` copied to ~/.mission-control/app.
+const { app, dialog } = require('electron')
+const { homedir } = require('node:os')
+const { join } = require('node:path')
+const root = join(process.env.MC_HOME || join(homedir(), '.mission-control'), 'app')
+try {
+  require(join(root, 'dist-electron', 'main.cjs'))
+} catch (e) {
+  app.whenReady().then(() => {
+    dialog.showErrorBox('Mission Control could not start', \`\${root}: \${e && e.message}\\n\\nRun npm run app in the mission-control checkout.\`)
+    app.quit()
+  })
+}
+`
+
+const step = (what: string) => console.log(`\n· ${what}`)
+const sh = (cmd: string, args: string[], cwd = root) => execFileSync(cmd, args, { cwd, stdio: 'inherit' })
+
+/** The installed app's main process, if it runs */
+function running(): boolean {
+  try {
+    execFileSync('pgrep', ['-f', `${bundle}/Contents/MacOS/`], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+const launcherId = createHash('sha256').update(electronVersion).update(LAUNCHER).update(readFileSync(icon)).digest('hex').slice(0, 16)
+const installedId = (() => {
+  try {
+    return JSON.parse(readFileSync(join(bundle, 'Contents/Resources/app/package.json'), 'utf8')).launcherId as string
+  } catch {
+    return null
+  }
+})()
+const isRunning = running()
+if (installedId !== launcherId && isRunning) {
+  console.error(`${NAME}'s launcher needs rebuilding (Electron ${electronVersion}, its icon or its code changed): quit the app, then run npm run app again.`)
+  process.exit(1)
+}
+
+step('building')
+sh('node', ['scripts/build-electron.ts'])
+sh(join(root, 'node_modules/.bin/vite'), ['build', '--logLevel', 'warn'])
+
+step(`copying the app to ${installDir}`)
+mkdirSync(installDir, { recursive: true })
+for (const path of COPIED) {
+  const dest = join(installDir, path)
+  mkdirSync(dirname(dest), { recursive: true })
+  // rsync replaces a file by renaming a new one over it: a running ptyd keeps the node-pty it loaded. While the app
+  // runs, the web build's old chunks stay, for the window to load what it still asks for until it is relaunched
+  const isDir = !path.endsWith('.json')
+  const del = isDir && !(isRunning && path === 'dist') ? ['--delete'] : []
+  sh('rsync', ['-a', ...del, '--exclude', 'prebuilds/win32-*', `${join(root, path)}${isDir ? '/' : ''}`, isDir ? `${dest}/` : dest])
+}
+
+if (installedId === launcherId) {
+  console.log(`\n${bundle} is up to date`)
+} else {
+  step(`building ${bundle} (Electron ${electronVersion})`)
+  const work = mkdtempSync(join(tmpdir(), 'mc-app-'))
+  try {
+    const src = join(work, 'launcher')
+    mkdirSync(src)
+    writeFileSync(join(src, 'index.cjs'), LAUNCHER)
+    // name and productName as in this checkout's package.json: Electron names the profile (localStorage: seen state,
+    // notes, drafts) after them, and app.setName makes it "Mission Control" in both
+    writeFileSync(join(src, 'package.json'), `${JSON.stringify({ name: 'mission-control', productName: NAME, version: '1.0.0', main: 'index.cjs', launcherId }, null, 2)}\n`)
+    const [built] = await packager({
+      dir: src,
+      out: join(work, 'out'),
+      name: NAME,
+      platform: 'darwin',
+      arch: process.arch === 'arm64' ? 'arm64' : 'x64',
+      electronVersion,
+      appBundleId: BUNDLE_ID,
+      appCategoryType: 'public.app-category.developer-tools',
+      icon,
+      asar: false,
+      prune: false,
+      quiet: true,
+    })
+    const app = join(built!, `${NAME}.app`)
+    // Unsigned after packaging, macOS would refuse its notifications (and Apple silicon to run it)
+    sh('codesign', ['--force', '--deep', '--sign', '-', app])
+    sh('codesign', ['--verify', '--deep', '--strict', app])
+    rmSync(bundle, { recursive: true, force: true })
+    sh('ditto', [app, bundle])
+    // Spotlight and the Dock pick it up at once
+    execFileSync('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister', ['-f', bundle])
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+  console.log(`\ninstalled ${bundle}`)
+}
+
+if (isRunning) console.log(`${NAME} is running: quit and reopen it (⌘Q, then Spotlight) to use this build.`)
+else console.log(`Open it from Spotlight (⌘Space, "${NAME}"), or: open "${bundle}"`)

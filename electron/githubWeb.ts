@@ -2,10 +2,11 @@
 // (v22, server/actions/imageUpload.ts). The cookies live in their own persistent session, apart from the app's
 // window, which never loads remote pages. Signing in happens in a plain window (no preload, no Node) the user
 // drives; the app only reads the upload token from its pages.
-import { app, BrowserWindow, session } from 'electron'
+import { BrowserWindow, session } from 'electron'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { PastedImage } from '../shared/bridge.ts'
+import { appRoot } from './appEnv.ts'
 import { ghGraphql } from '../server/collectors/prs.ts'
 import type { Config } from '../server/config.ts'
 import { GITHUB, parseUploadPage, uploadImage, uploadMarkers, type Fetch } from '../server/actions/imageUpload.ts'
@@ -23,7 +24,7 @@ let repositoryId: number | null = null
  * When no page gave a token: what each one said about uploads (token values hidden), to see where GitHub moved it.
  * In the app's own tmp/artifacts, overwritten on each failed lookup.
  */
-const reportDir = () => join(app.getAppPath(), 'tmp', 'artifacts', 'Image upload debug')
+const reportDir = () => join(appRoot, 'tmp', 'artifacts', 'Image upload debug')
 const report: { at: string; pages: object[] } = { at: '', pages: [] }
 async function saveReport(): Promise<void> {
   await mkdir(reportDir(), { recursive: true })

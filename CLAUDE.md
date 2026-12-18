@@ -13,6 +13,7 @@ to github.com like its own page does.
 
 ```sh
 npm install        # also fixes node-pty's spawn-helper permissions (scripts/postinstall.ts)
+npm run app        # installs Mission Control.app (~/Applications here) to open from Spotlight; again to update (v65)
 npm start          # builds and launches the Electron app
 npm run dev        # Electron + vite hot reload for web/ (restart it for electron/ or server/ changes)
 npm run web        # sidebar + overview only, in a browser at http://127.0.0.1:4242 (no terminals)
@@ -116,6 +117,8 @@ server/index.ts          Browser mode HTTP server (GET /api/snapshot).
 server/lib/              exec (`run`), Source, userEnv, paths (`isInside`), launchAgent (login agent, v29).
 ptyd/                    Terminal daemon + its client (client.ts, used by Electron, tests and smoke).
 electron/main.ts         Window and startup; ptyd.ts keeps the daemon connection (reconnects, terminal list).
+electron/appEnv.ts       Imported first (v65): the login shell's environment in the installed app, `appRoot` (where
+                         dist/ and ptyd/ are). scripts/app.ts builds and installs the app (launcher bundle + copy).
 electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty), registered in ipc/index.ts.
 electron/menu.ts         popupMenu: native context menus that resolve with the item picked (or null).
 electron/notifications.ts  Notifications (v39): polls the snapshot, shows native notifications, opens the worktree on
@@ -241,6 +244,9 @@ the `.pane-head` class (room for the sidebar's show button); Esc in it goes back
 
 ## Rules
 
+- **`npm run app` updates the user's installed app** (v65): run it only when asked. It never needs the app quit
+  except to rebuild the launcher (it says so), and never touches ptyd. Test it with `MC_HOME=<tmp> MC_APP_DIR=<tmp>`,
+  then `lsregister -u` that bundle so Spotlight forgets it.
 - **Collectors don't change anything the user works on.** They read local files, run git commands that leave
   branches, index and worktrees alone, and query GitHub and opencode's local service (GET only). No writes to opencode's config or data, no PR mutations. `git fetch` is
   allowed (v8: the PR tab fetches the base branch and the PR head to list conflicting files; v11: the Reviews tab does
