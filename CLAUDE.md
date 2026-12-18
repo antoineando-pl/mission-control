@@ -76,7 +76,8 @@ shared/reviewApp.ts      Review apps (v46): one state from the pods and the wake
 shared/notifications.ts  macOS notifications (v39, `detectNotifications`): what a snapshot brings that needs me (OpenCode
                          asking a question / for approval, done, failed; my PR approved; v46: a review app I woke up),
                          against the previous one's state. Pure, unit-tested; electron/notifications.ts shows them and
-                         holds the menu toggles.
+                         holds the menu toggles. v63: a sticky note's reminder (`reminderNotification`) is sent by the
+                         window (`app:remind`, web/hooks/useReminderAlerts.ts), which holds the notes.
 shared/ptyd-protocol.ts  Daemon wire protocol + PROTOCOL_VERSION.
 shared/bridge.ts         window.mc API (Electron only; undefined in browser mode).
 server/config.ts         Every user/machine-specific value (repo path, GitHub repo, bots, intervals).
@@ -151,7 +152,9 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          description is cut; test/pr-cards.test.ts; components/PrChecks.tsx and PrSections.tsx);
                          notes (v62: the PR tab's sticky notes, stored per worktree in `mc.notes`, where they open, what
                          a drop accepts, pruned with deleted worktrees; test/notes.test.ts; hooks/useNotes.ts is their
-                         store, components/StickyNotes.tsx draws them).
+                         store, components/StickyNotes.tsx draws them); reminders (v63: a note's day and time read from
+                         its text with chrono-node and a working day's defaults, kept while its words stay the same,
+                         due, snoozed; test/reminders.test.ts; components/NoteReminder.tsx shows one on its note).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews: imported in this order by
                          main.tsx, which matters (equal-specificity rules of different areas override each other).
 test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): never commit real company data.

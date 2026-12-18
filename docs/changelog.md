@@ -242,3 +242,8 @@ One line per version; details live in the topic files.
   ⇧Enter breaks the line, Esc cancels, click to edit, × deletes). Drag it anywhere in the tab and it stays there,
   scrolling with the page; dropped outside the tab it glides back. Notes belong to the worktree, survive restarts and
   go with the worktree when it is deleted. → [UI](ui.md)
+- **v63** (2026-12-18): **Reminders on sticky notes**: a note that says when ("Ping Maria on tuesday afternoon",
+  "check in 2h", "eod") becomes a reminder as you type: the words are underlined and the time pops in at the note's
+  foot. Click it to type another time or pick one (In 1 hour, Tomorrow 9:00, Monday 9:00). When it's due: a macOS
+  notification, the note rings, an amber bell in the sidebar, and a Reminders list at the top of the overview, with
+  Done and Snooze 1 h. → [UI](ui.md)

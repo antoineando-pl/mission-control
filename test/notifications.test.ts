@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detectNotifications, type NotifyState } from '../shared/notifications.ts'
+import { detectNotifications, parseReminderNotice, reminderNotification, type NotifyState } from '../shared/notifications.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { Session, Snapshot, SourceStatus, WorktreeRow } from '../shared/types.ts'
 import { pr, row, session } from './fixtures.ts'
@@ -154,5 +154,27 @@ describe('detectNotifications: PR approved', () => {
     expect(run(stacked('REVIEW_REQUIRED'), stacked('APPROVED'))).toMatchObject([
       { subtitle: 'me/bottom', target: { kind: 'worktree', path: '/r/repo.feat', view: 'pr', pr: 7 } },
     ])
+  })
+})
+
+describe('notifications: sticky note reminders (v63)', () => {
+  const notice = { path: '/r/repo.feat', worktree: 'feat', terminalId: 't1', text: 'Ping Maria on tuesday afternoon' }
+
+  it('opens the worktree’s PR tab, where the note is', () => {
+    expect(reminderNotification(notice)).toEqual({
+      kind: 'reminder',
+      title: 'Reminder',
+      subtitle: 'feat',
+      body: 'Ping Maria on tuesday afternoon',
+      target: { kind: 'worktree', path: '/r/repo.feat', view: 'pr', terminalId: 't1' },
+    })
+  })
+
+  it('checks what the window sends', () => {
+    expect(parseReminderNotice({ ...notice, extra: 1 })).toEqual(notice)
+    expect(parseReminderNotice({ ...notice, terminalId: null })).toEqual({ ...notice, terminalId: null })
+    expect(parseReminderNotice({ ...notice, text: 3 })).toBeNull()
+    expect(parseReminderNotice({ path: '/r' })).toBeNull()
+    expect(parseReminderNotice(null)).toBeNull()
   })
 })

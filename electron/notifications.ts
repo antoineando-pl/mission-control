@@ -1,11 +1,12 @@
 // macOS notifications (v39): every few seconds, the snapshot goes through `detectNotifications` (shared/notifications.ts)
 // and what it brings shows as a native notification; clicking one opens its worktree. The app menu's Notifications
 // menu turns each kind on or off, remembered in `<userData>/notifications.json`. Nothing is shown for the worktree the
-// focused window shows, and nothing at all for the smoke test's app (MC_INACTIVE).
+// focused window shows, and nothing at all for the smoke test's app (MC_INACTIVE). v63: sticky note reminders come
+// from the window (`app:remind`), which holds the notes.
 import { app, BrowserWindow, ipcMain, Notification, shell, type MenuItemConstructorOptions } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { detectNotifications, NOTIFY_KINDS, NOTIFY_LABELS, type AppNotification, type NotifyKind, type NotifyState } from '../shared/notifications.ts'
+import { detectNotifications, NOTIFY_KINDS, NOTIFY_LABELS, parseReminderNotice, reminderNotification, type AppNotification, type NotifyKind, type NotifyState } from '../shared/notifications.ts'
 import type { Snapshot } from '../shared/types.ts'
 
 type Enabled = Record<NotifyKind, boolean>
@@ -74,6 +75,13 @@ export function startNotifications(opts: { snapshot: () => Snapshot; window: () 
     }
   }
   setInterval(tick, opts.interval)
+
+  // v63: the window says when a sticky note's reminder comes due (the notes live in its storage)
+  ipcMain.on('app:remind', (_, notice: unknown) => {
+    const n = parseReminderNotice(notice)
+    if (!n || opts.disabled || !Notification.isSupported() || !enabled.reminder) return
+    show(reminderNotification(n))
+  })
 
   return {
     menu: () => ({

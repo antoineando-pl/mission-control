@@ -1436,17 +1436,22 @@ button.stack-entry:hover {
   color: var(--text-2);
   cursor: grab;
 }
-.note-band .note-delete {
+.note-band-actions {
+  display: flex;
+  align-items: center;
+}
+.note-band .icon-button {
   padding: 2px;
   background: transparent;
   border-color: transparent;
 }
-.note-band .note-delete:hover {
+.note-band .icon-button:hover {
   background: transparent;
   border-color: var(--border);
 }
 .note-text,
-.note-field {
+.note-field,
+.note-mirror {
   display: block;
   width: 100%;
   min-height: calc(3 * var(--lh-base) + 2 * var(--sp-2));
@@ -1499,4 +1504,215 @@ button.stack-entry:hover {
 .sticky-note.refused .note-band,
 .sticky-note.refused .note-text {
   cursor: no-drop;
+}
+
+/* v63: a note's reminder (components/NoteReminder.tsx). The words its time was read from get a 2 px ink underline,
+   drawn left to right when they are just found while writing (on a copy of the text behind the transparent
+   textarea, which can't style a part of its text); its time sits in a small chip at the foot of the note */
+.note-write {
+  position: relative;
+}
+.note-write .note-field {
+  position: relative;
+}
+.note-mirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+.note-when-words {
+  background: linear-gradient(var(--ink), var(--ink)) no-repeat 0 100% / 100% var(--bw);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.note-when-words.draw {
+  animation: underline-draw var(--dur-slow) var(--ease-out) both;
+}
+@keyframes underline-draw {
+  from {
+    background-size: 0 var(--bw);
+  }
+}
+.note-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--sp-3) calc(var(--sp-2) + var(--sp-0-5));
+}
+/* The chip: white, a thin ink frame, flat (a badge you can click, not an action button) */
+.note-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 22px;
+  padding: 0 7px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  box-shadow: none;
+  transform-origin: 20% 50%;
+}
+.note-chip:hover {
+  background: var(--hover);
+}
+.note-chip:active {
+  background: var(--press);
+}
+.note-chip strong {
+  font-weight: var(--fw-bold);
+}
+.note-chip .note-bell {
+  margin: 0;
+  transform-origin: 50% 10%;
+}
+/* Just read, changed or set: it pops in once the underline is drawn, its bell swinging */
+.note-chip.fresh {
+  animation:
+    fade-in 1ms linear var(--dur-fast) both,
+    pop-in var(--dur-slow) var(--ease-pop) var(--dur-fast) both;
+}
+.note-chip.fresh .note-bell {
+  animation: bell-swing var(--dur-ring) linear calc(var(--dur-fast) + var(--dur-instant)) both;
+}
+/* Due: amber, "Due", its bell ringing once */
+.note-chip.due {
+  color: var(--text-on-solid);
+  background: var(--amber-solid);
+}
+.note-chip.due:hover,
+.note-chip.due:active {
+  background: var(--amber-solid-hover);
+}
+.note-chip.due .note-bell {
+  animation: bell-ring var(--dur-ring) linear var(--dur-base) both;
+}
+@keyframes bell-swing {
+  8% {
+    transform: rotate(13deg);
+  }
+  25% {
+    transform: rotate(-7.5deg);
+  }
+  42% {
+    transform: rotate(4deg);
+  }
+  58% {
+    transform: rotate(-2.3deg);
+  }
+  75% {
+    transform: rotate(1.2deg);
+  }
+}
+@keyframes bell-ring {
+  8% {
+    transform: rotate(17deg);
+  }
+  25% {
+    transform: rotate(-10deg);
+  }
+  42% {
+    transform: rotate(5.5deg);
+  }
+  58% {
+    transform: rotate(-3deg);
+  }
+  75% {
+    transform: rotate(1.5deg);
+  }
+}
+/* Done and Snooze, on their own row under the due chip */
+.note-due-actions {
+  flex-basis: 100%;
+  display: flex;
+  gap: var(--sp-1);
+}
+/* Its "When" field, in the note where the chip was: a white card in the paper */
+.note-when {
+  margin: 0 var(--sp-2) calc(var(--sp-2) + var(--sp-0-5));
+  padding: var(--sp-2);
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+}
+.note-when:focus {
+  outline: none;
+}
+.note-when-row {
+  display: flex;
+  gap: 6px;
+}
+.note-when-field {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  font: var(--fw-regular) var(--fs-sm) / var(--lh-sm) var(--font-ui);
+  color: var(--text);
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-sm);
+}
+.note-when-field::placeholder {
+  color: var(--text-3);
+}
+.note-when-field:focus {
+  outline: none;
+  box-shadow: var(--shadow-1);
+}
+.note-when-result {
+  margin: 5px 0 6px;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+.note-when-result.unread {
+  color: var(--text-3);
+  font-weight: var(--fw-regular);
+}
+.note-when-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+/* The presets: small flat tags, a thin frame, pressed by tint, not into a shadow */
+.note-when .note-preset {
+  height: 20px;
+  padding: 0 6px;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  white-space: nowrap;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  box-shadow: none;
+}
+.note-when .note-preset:hover,
+.note-when .note-preset:active {
+  transform: none;
+}
+.note-when .note-preset:hover {
+  background: var(--hover);
+}
+.note-when .note-preset:active {
+  background: var(--press);
+}
+.note-when .note-when-remove {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+.note-when .note-when-remove:hover {
+  color: var(--text);
+  transform: none;
 }

@@ -13,7 +13,8 @@ import { StageGlyph } from './StageGlyph.tsx'
  * "Since you last looked" (v20), the main pane when nothing is selected: your reviews first (the day starts with
  * them), then your work by stage (Your turn, Changed, Ready to merge, and whatever else changed), "Not listed" for
  * the quiet rest, then what runs elsewhere. Stacked on a laptop; two columns once the pane is wide (reviews the
- * narrower), with "elsewhere" under the reviews so the shorter column doesn't leave a hole.
+ * narrower), with "elsewhere" under the reviews so the shorter column doesn't leave a hole. v63: the sticky notes'
+ * reminders on top, across both columns, while there is one.
  */
 export function Overview({
   now,
@@ -31,6 +32,7 @@ export function Overview({
   onMarkWorkSeen,
   onReveal,
   elsewhere,
+  reminders,
 }: {
   now: number
   /** Items with an unseen dot (the sidebar's count) */
@@ -52,6 +54,8 @@ export function Overview({
   onReveal: (stage: Stage) => void
   /** Open PRs without a worktree, sessions and terminals outside the repo */
   elsewhere: ReactNode
+  /** v63: the sticky notes' reminders, above everything; null when there is none */
+  reminders: ReactNode
 }) {
   const workItems = work.reduce((n, g) => n + g.rows.length, 0)
   const items = reviews.length + workItems
@@ -88,7 +92,8 @@ export function Overview({
       </header>
       <div className="pane-scroll">
         {items === 0 ? (
-          <div className="ov-areas">
+          <div className={`ov-areas ${reminders ? 'has-reminders' : ''}`}>
+            {reminders}
             <section className="ov-empty" aria-label="All caught up">
               <h2 className="ov-empty-title">All caught up</h2>
               <p className="muted">
@@ -106,7 +111,8 @@ export function Overview({
             <div className="ov-elsewhere">{elsewhere}</div>
           </div>
         ) : (
-          <div className="ov-areas">
+          <div className={`ov-areas ${reminders ? 'has-reminders' : ''}`}>
+            {reminders}
             <section className="ov-area area-review" aria-labelledby="ov-reviews">
               <header className="area-head">
                 <span className="area-ic">

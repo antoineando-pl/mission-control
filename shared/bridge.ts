@@ -1,5 +1,5 @@
 // API the Electron preload exposes to the UI as `window.mc`. Absent in browser mode.
-import type { NotifyTarget } from './notifications.ts'
+import type { NotifyTarget, ReminderNotice } from './notifications.ts'
 import type { TerminalInfo } from './ptyd-protocol.ts'
 import type {
   Artifacts,
@@ -70,6 +70,8 @@ export interface MissionControlBridge {
     setShown(path: string | null): void
     /** v39: a notification was clicked: show its worktree's tab. Returns the unsubscribe function */
     onOpen(listener: (target: WorktreeTarget) => void): () => void
+    /** v63: a sticky note's reminder came due: its macOS notification (unless turned off, or its worktree is shown) */
+    remind(notice: ReminderNotice): void
   }
   pr: {
     /** Full PR data for the PR tab (checks, reviews, threads, comments, merge queue) */

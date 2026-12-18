@@ -759,3 +759,13 @@ button.sync > .ic {
   background: var(--green-solid);
   color: var(--text-on-solid);
 }
+/* v63: one of its sticky notes' reminders is due: an amber bell, in a pill like the kept-awake one */
+.side-remind {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--amber-solid);
+  color: var(--text-on-solid);
+}

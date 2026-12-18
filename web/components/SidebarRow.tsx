@@ -1,3 +1,4 @@
+import { BellRingingIcon } from '@phosphor-icons/react/BellRinging'
 import { HouseSimpleIcon } from '@phosphor-icons/react/HouseSimple'
 import { StackIcon } from '@phosphor-icons/react/Stack'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
@@ -30,7 +31,8 @@ export function WrappedName({ name }: { name: string }) {
  * and line 2 is the PR's tag in monospace, one chip (the change or blocker it leads with) and "+N" for the others.
  * The main checkout (pinned above the groups, v33) has a
  * house icon and leads its line with its branch. A sun (v46) when its review app is awake, a spinner while it wakes;
- * kept awake (v49), its state in a green pill, whatever it is.
+ * kept awake (v49), its state in a green pill, whatever it is. v63: an amber bell while one of its sticky notes' reminders is
+ * due (the note's text in the tooltip).
  * v47: a stacked PR says its place ("2/3"); one checked out nowhere is named by its branch, its place dashed.
  */
 export function SidebarRow({
@@ -39,6 +41,7 @@ export function SidebarRow({
   unseen,
   changes,
   now,
+  dueReminders = [],
   prsLoaded,
   selected,
   moved = false,
@@ -51,6 +54,8 @@ export function SidebarRow({
   unseen: boolean
   changes: ChangeLine | null
   now: number
+  /** v63: the texts of its sticky notes whose reminder is due, the longest due first */
+  dueReminders?: string[]
   /** PRs were loaded: before, a row without one isn't "No PR" */
   prsLoaded: boolean
   selected: boolean
@@ -75,6 +80,7 @@ export function SidebarRow({
   const position = stackPosition(row)
   const stackTitle = position ? `PR ${position} of a stack${row.offBranch ? `, checked out nowhere: opens in ${worktree.name}` : ''}` : null
   const name = rowName(row)
+  const reminderLabel = dueReminders.length > 1 ? `${dueReminders.length} reminders due` : 'Reminder due'
   const title = [
     worktree.isMain ? `${worktree.name} (main checkout)` : name,
     worktree.branch ?? '(detached)',
@@ -83,6 +89,7 @@ export function SidebarRow({
     `${STAGE_LABELS[stage]}: ${line.text}`,
     ...(changes ? [changes.title] : []),
     ...(appLabel ? [appLabel] : []),
+    ...dueReminders.map((text) => `Reminder due: ${text}`),
   ].join('\n')
   const age = line.at !== undefined ? ago(line.at, now) : null
   return (
@@ -121,6 +128,11 @@ export function SidebarRow({
           {app && (kept || app === 'awake' || app === 'waking') && (
             <span className={`side-ra ra-${app} ${kept ? 'kept' : ''}`} title={appLabel ?? undefined}>
               <Icon of={REVIEW_APP_ICONS[app]} size="xs" className={app === 'waking' ? 'ra-spin' : undefined} label={appLabel ?? undefined} />
+            </span>
+          )}
+          {dueReminders.length > 0 && (
+            <span className="side-remind" title={reminderLabel}>
+              <Icon of={BellRingingIcon} size="xs" label={reminderLabel} />
             </span>
           )}
           {unseen && <UnseenDot />}

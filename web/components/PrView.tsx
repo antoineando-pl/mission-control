@@ -79,7 +79,7 @@ export function PrView({
   if (!pr && !fromSkeleton) setFromSkeleton(true)
 
   // v62: over the page, the skeleton's too, so the notes don't pop in once the PR arrives
-  const stickyNotes = notes && <StickyNotes worktree={notes.worktree} repo={notes.repo} />
+  const stickyNotes = notes && <StickyNotes worktree={notes.worktree} repo={notes.repo} now={now} />
 
   if (!pr)
     return (

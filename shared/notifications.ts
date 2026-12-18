@@ -5,9 +5,10 @@ import type { PullRequest, Session, Snapshot, WorktreeRow } from './types.ts'
 // macOS notifications (v39): what needs you right now. OpenCode asking a question or for an approval, finishing its
 // work or stopping on an error (only sessions in Mission Control's terminals), your PR becoming approved, and (v46) a
 // review app you woke being up. Pure: the Electron main process keeps the state between snapshots (in memory, nothing
-// stored) and shows the result.
+// stored) and shows the result. v63: a sticky note's reminder coming due is the one kind not read from the snapshot:
+// the notes live in the window's storage, so the window tells when one is due (`ReminderNotice`, `app:remind`).
 
-export const NOTIFY_KINDS = ['question', 'permission', 'done', 'error', 'approved', 'reviewApp'] as const
+export const NOTIFY_KINDS = ['question', 'permission', 'done', 'error', 'approved', 'reviewApp', 'reminder'] as const
 export type NotifyKind = (typeof NOTIFY_KINDS)[number]
 
 /** The app menu's toggles (Notifications ▸ …) */
@@ -18,6 +19,7 @@ export const NOTIFY_LABELS: Record<NotifyKind, string> = {
   error: 'OpenCode error',
   approved: 'PR approved',
   reviewApp: 'Review app woke up',
+  reminder: 'Note reminders',
 }
 
 /** Where clicking a notification leads: a worktree's tab (or another directory's terminal; v47: a stacked PR), or a URL */
@@ -80,6 +82,31 @@ function yourPrs(snap: Snapshot): { pr: PullRequest; row: WorktreeRow | null; na
 
 const sessionLabel = (s: Session) => s.title || s.lastPrompt || s.name
 const more = (n: number) => (n > 1 ? ` (+${n - 1} more)` : '')
+
+/** v63: a sticky note's reminder came due (sent by the window, `app:remind`): its worktree and the note's text */
+export interface ReminderNotice {
+  path: string
+  worktree: string
+  terminalId: string | null
+  text: string
+}
+
+/** What the window sent, if it is a reminder notice (it crosses the IPC boundary: checked, not trusted) */
+export function parseReminderNotice(n: unknown): ReminderNotice | null {
+  const o = n as Partial<ReminderNotice> | null
+  if (!o || typeof o.path !== 'string' || typeof o.worktree !== 'string' || typeof o.text !== 'string') return null
+  if (o.terminalId !== null && typeof o.terminalId !== 'string') return null
+  return { path: o.path, worktree: o.worktree, terminalId: o.terminalId, text: o.text }
+}
+
+/** Its notification: the note's text, opening the worktree's PR tab, where the note is */
+export const reminderNotification = (n: ReminderNotice): AppNotification => ({
+  kind: 'reminder',
+  title: 'Reminder',
+  subtitle: n.worktree,
+  body: n.text,
+  target: { kind: 'worktree', path: n.path, view: 'pr', terminalId: n.terminalId },
+})
 
 /** The terminal a worktree opens on: its running opencode terminal if any, else its first live one, else its first */
 export function worktreeTerminalId(row: WorktreeRow): string | null {

@@ -22,6 +22,7 @@ import { OrphanPrs, OtherSessions, OtherTerminals } from './components/Elsewhere
 import { Icon } from './components/Icon.tsx'
 import { NavigationKeys } from './components/NavigationKeys.tsx'
 import { Overview } from './components/Overview.tsx'
+import { OverviewReminders } from './components/OverviewReminders.tsx'
 import { OverviewReviewItem } from './components/OverviewReviewItem.tsx'
 import { OverviewWorkItem } from './components/OverviewWorkItem.tsx'
 import { WakeQaButton } from './components/ReviewAppPower.tsx'
@@ -36,9 +37,11 @@ import { TerminalPanel } from './components/TerminalPanel.tsx'
 import { WorktreeDialogs } from './components/WorktreeDialogs.tsx'
 import { useAppActions } from './hooks/useAppActions.ts'
 import { useLocalStorage } from './hooks/useLocalStorage.ts'
-import { pruneNotes } from './hooks/useNotes.ts'
+import { pruneNotes, useAllNotes } from './hooks/useNotes.ts'
+import { useReminderAlerts } from './hooks/useReminderAlerts.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
 import { hasTerminals } from './lib/mode.ts'
+import { dueTexts, reminderItems } from './lib/reminderList.ts'
 import { opencodeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
 import { OVERVIEW, routeKey, shownRoute, type Route } from './lib/route.ts'
 import { cycle, panelTabs, REVIEW_TABS, type NavKey } from './lib/navigation.ts'
@@ -66,7 +69,7 @@ import {
 } from './lib/stages.ts'
 
 /** Where Esc never means "back to the overview": terminals, text fields, dialogs and the lightbox handle it */
-const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root'
+const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root, .note-when'
 
 /**
  * One layout (v20): the persistent sidebar (your reviews, your work by stage) and the main pane, which shows the
@@ -88,6 +91,7 @@ export function App() {
   const [searching, setSearching] = useState(false)
   const focusBeforeSearch = useRef<HTMLElement | null>(null)
   const actions = useAppActions(reload)
+  const notes = useAllNotes()
   const { setRoute } = actions
   // What the pane can show of the stored route (browser mode, a deleted worktree: see shownRoute)
   const worktreesLoaded = !!snapshot?.sources.worktrees.updatedAt
@@ -260,6 +264,8 @@ export function App() {
   // Notifications (v39): the main process skips the shown worktree's while the window is focused; a click opens its tab
   useEffect(() => window.mc?.app.setShown(selectedPath), [selectedPath])
   useEffect(() => window.mc?.app.onOpen((target) => setRoute(target)), [setRoute])
+  // v63: sticky note reminders coming due, for their macOS notification
+  useReminderAlerts(snapshot?.rows ?? null, snapshot?.generatedAt ?? null)
 
   // v62: a worktree deleted outside the app (wt remove, wt merge) takes its sticky notes with it, once git's list of
   // worktrees has been read without error
@@ -353,6 +359,8 @@ export function App() {
   const unseenReviews = reviewItems.filter((i) => i.changes).map((i) => i.pr)
   const unseen = unseenRows.length + unseenReviews.length
   const work = overviewWork(groups, (r) => !!infoOf(r).changes)
+  // v63: the sticky notes' reminders of the listed worktrees (the overview's list, the sidebar's bell)
+  const reminders = reminderItems(notes, snapshot.rows, now)
 
   /** Shows a stage's group in the sidebar: opens the sidebar, unfolds the group, scrolls to its header */
   const reveal = (stage: Stage) => {
@@ -377,6 +385,7 @@ export function App() {
         unseen={!!info.changes}
         changes={info.changes}
         now={now}
+        dueReminders={row.offBranch ? [] : dueTexts(reminders, row.worktree.path)}
         prsLoaded={loaded.prs}
         selected={key === selectedKey}
         moved={moved.has(key)}
@@ -596,6 +605,19 @@ export function App() {
         onMarkWorkSeen={unseenRows.length ? () => markSeen(work.groups.flatMap((g) => g.rows)) : undefined}
         onReveal={reveal}
         elsewhere={elsewhere}
+        reminders={
+          reminders.length > 0 && (
+            <OverviewReminders
+              items={reminders}
+              now={now}
+              onOpen={
+                hasTerminals
+                  ? (item) => setRoute({ kind: 'worktree', path: item.path, view: 'pr', terminalId: worktreeTerminalId(item.row) })
+                  : undefined
+              }
+            />
+          )
+        }
       />
     )
   }

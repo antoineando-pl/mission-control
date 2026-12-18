@@ -540,6 +540,17 @@
   .ov-elsewhere {
     grid-area: elsewhere;
   }
+  /* v63: the reminders across both columns, on top */
+  .ov-areas.has-reminders {
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      'reminders reminders'
+      'reviews work'
+      'elsewhere work';
+  }
+  .area-reminders {
+    grid-area: reminders;
+  }
 }
 .ov-area {
   display: flex;
@@ -589,6 +600,13 @@
 }
 .area-review .area-ic .ic {
   color: var(--review);
+}
+/* v63: the reminders in the sticky notes' own paper, framed in ink (violet and orange keep their meanings) */
+.area-reminders .area-ic,
+.area-reminders .area-count {
+  background: var(--note-paper);
+  color: var(--text);
+  border: 1px solid var(--border);
 }
 .ib-sub {
   color: var(--text-3);
@@ -768,6 +786,73 @@
 .ov-action button {
   font-size: var(--fs-sm);
   padding: 1px 8px;
+}
+/* v63: a reminder: its bell's tile, the note's text (2 lines at most), when · its worktree, then Done / Snooze when due */
+.ov-reminder {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+}
+.remind-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+}
+.ov-reminder.due .remind-tile {
+  background: var(--amber-solid);
+  color: var(--text-on-solid);
+}
+.ov-reminder .ov-body {
+  gap: 1px;
+  padding-top: 1px;
+}
+.remind-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: var(--fw-medium);
+  white-space: pre-line;
+}
+.ov-reminder button.remind-text,
+.ov-reminder button.remind-text:hover,
+.ov-reminder button.remind-text:active {
+  font: inherit;
+  font-weight: var(--fw-medium);
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  transform: none;
+}
+.ov-reminder button.remind-text:focus-visible {
+  outline: none;
+}
+.remind-when {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.remind-due {
+  font-weight: var(--fw-semibold);
+  color: var(--amber);
+}
+.remind-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: var(--sp-3);
+  align-self: center;
 }
 .ov-quiet {
   margin: 0;

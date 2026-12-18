@@ -18,6 +18,7 @@ const bridge: MissionControlBridge = {
       ipcRenderer.on('app:open', handler)
       return () => ipcRenderer.off('app:open', handler)
     },
+    remind: (notice) => ipcRenderer.send('app:remind', notice),
   },
   pr: {
     detail: (n) => ipcRenderer.invoke('pr:detail', n),

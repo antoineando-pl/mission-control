@@ -186,6 +186,9 @@
      warning tint); as wide as NOTE_WIDTH (web/lib/notes.ts) */
   --note-paper: #fff7a1;
   --note-width: 224px;
+  /* v63, a note's reminder: a due chip's hover, and how long its bell swings (it rings once, then settles) */
+  --amber-solid-hover: #f0b400;
+  --dur-ring: 650ms;
   color-scheme: light;
 }
 

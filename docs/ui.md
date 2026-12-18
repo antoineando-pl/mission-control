@@ -313,8 +313,9 @@ cut when long, the review app in the header card, the same cards in the review v
 
 A scratchpad for whatever is in your head about a PR while working on it ("ask Marie about the VAT rounding"), next
 to the PR, and still there when you come back. Not a reminder system: nothing shows in the sidebar or the overview,
-nothing notifies, nothing is due. Only on your own worktrees' PR tab (not the Reviews tab's PRs, nor a review
-worktree's).
+nothing notifies, nothing is due. **Superseded (v63)** for notes that say when: those become reminders (below), which
+show in the sidebar and the overview and notify; a note without a day or a time is still only that. Only on your own
+worktrees' PR tab (not the Reviews tab's PRs, nor a review worktree's).
 
 - **⌘P adds a note**, being written, in the empty space at the right of the summary card (its top right, under the
   status line); the next ones open 24 px down and to the left of the previous (`newNotePosition`), up to 8 steps, so
@@ -345,6 +346,54 @@ worktree's).
   it"; being written, its field is described as "Enter saves, Shift+Enter for a new line, Esc cancels"; × is "Delete
   the note". Saving or cancelling gives the focus back to the note. Without a ring, a note focused from the keyboard
   doesn't show it.
+
+### Reminders on sticky notes (v63)
+
+A note that says when ("Ping Maria on tuesday afternoon about this", "check in 2h") reminds you then, with no date
+picker: the day and time are read from its text as it is written. Antoine picked A + A of the prototype
+(`tmp/artifacts/Note reminders proposals/`): B (the time in the note's top band, a blue marker) crowded the band you
+drag the note by; C (the words as a framed token, a time tag in the text) changed how your text looks and moved it
+while typing; a day-and-hour picker or scrolling on the time were turned down for changing it by hand (fixed hours
+only; not discoverable).
+
+- **Reading** (`web/lib/reminders.ts`, pure, `test/reminders.test.ts`): chrono-node (English, offline, deterministic;
+  an AI model was turned down: slower, not repeatable, the notes sent away), plus a working day's defaults: a day
+  without a time is 9:00, "morning" 9:00, "afternoon" 14:00, "evening" 18:00, "tonight" 20:00, an hour without am/pm
+  from 1 to 7 is the afternoon's ("at 3" is 15:00), a time alone is today's or tomorrow's, "next week" is Monday 9:00,
+  "eod" / "end of day" 18:00, "eow" / "end of week" Friday 17:00, "after lunch" 14:00. Slashed dates are day first
+  (22/12). Not read: a month or "sat" / "sun" alone, words glued to an identifier ("mon-123"), a duration that
+  doesn't say it is to come ("took 1 day", "cache for 1h"; "in 2h", "2h later", "next week" are). A time already
+  past makes no reminder.
+- **Re-read on every edit**, once the typing pauses (~400 ms) and on save, at the time of the edit
+  (`reminderFor`): while the words read stay the same, the reminder is kept as it was (so "in 2h" doesn't move each
+  time the note is edited, and a dismissed one doesn't come back); other words make a new one, even over a time set by
+  hand (the text is newer); words gone take a reminder read from them, not one set by hand.
+- **Stored on the note** (`mc.notes`): `{ at, phrase, manual?, done?, notified? }`, the words it was read from, set
+  by hand, dismissed, its notification sent.
+- **On the note** (`components/StickyNotes.tsx`, `NoteReminder.tsx`, pr.css): the words read get a 2 px ink
+  underline, drawn left to right when they newly appear while writing (a mirror layer behind the transparent
+  textarea draws it: a textarea can't style a range); the saved note shows it still. The time pops in at the note's
+  foot in a white chip ("Tue 14:00", a bell), 140 ms after the underline, its bell swinging once (`--dur-ring`): only
+  when a time was just read, changed or set, never when a note merely shows. The note grows by that line (it floats
+  over the page: nothing else moves). A note without a reminder has a quiet bell next to its ×, "Add a reminder".
+- **Changing it by hand**: the chip (or that bell) opens a field in the note: a day or a time in words ("wed 10am"),
+  read as typed ("Wed 10:00", "Already passed", "Not understood"), Enter or Set takes it; presets In 1 hour,
+  Tomorrow 9:00, Monday 9:00; "Remove the reminder" dismisses it. Esc or leaving it closes it, the focus back on the
+  chip. Set by hand, the underline goes: the time no longer comes from the words.
+- **Due on the note**: the chip turns `--amber-solid` with a ringing bell, "Due 14:00" (`dueLabel`), its bell rings
+  once when it shows due (opening the tab included); Done and Snooze 1 h on the row under it, not while writing.
+- **Overview** (`components/OverviewReminders.tsx`, `lib/reminderList.ts`): a Reminders area above Your reviews (both
+  columns when wide), only while there is one: its tile and count on the notes' paper, "1 due · from your sticky
+  notes"; due ones first (amber tile, "Due today 14:00" · the worktree, Done and Snooze 1 h always shown), then the
+  upcoming ones, quieter. A click opens the worktree's PR tab (not in browser mode, where Done and Snooze still
+  work). No bell swings there: the ring stays on the note.
+- **Sidebar**: an amber pill with a ringing bell on a worktree's row while one of its reminders is due ("Reminder
+  due", the notes' texts in the row's tooltip); nothing for upcoming ones.
+- Reduced motion: nothing moves, the underline and the chip just appear (all CSS).
+- **When it's due**: a macOS notification (see Notifications), and on the note, the overview and the sidebar as above.
+  Done dismisses it, Snooze 1 h sets it an hour from now (by hand).
+- Not yet: reminders counted from an event ("2h after the review app is awake", "after it's merged"), in the Notion
+  issue list.
 
 ### Look (v17)
 
@@ -1130,6 +1179,12 @@ and shows what is new with Electron's `Notification` (title, the worktree as sub
   alice, bob"); again if a push dismissed the approvals and they came back; (v46) a **review app you woke** is up
   ("Review app awake", "#123 title") or **didn't wake up** (its error), once per wake: waking takes about 2 minutes,
   long enough to look elsewhere. Opens the worktree's PR tab.
+- **(v63) A sticky note's reminder comes due** ("Reminder", the worktree, the note's text): the one kind not read from
+  the snapshot. The notes live in the window's localStorage, so the window checks them on every snapshot
+  (`web/hooks/useReminderAlerts.ts`, `toNotify`) and sends the due ones to the main process (`app:remind`, checked by
+  `parseReminderNotice`), which shows them like the others (toggle "Note reminders"). Each is told once, marked
+  `notified` on the note, so one that came due while the app was closed is told when it opens. Opens the worktree's PR
+  tab, where the note is.
 - **What doesn't**: an interrupted run (Esc: you were there); OpenCode sessions outside Mission Control's terminals
   (herdr, iTerm, the service in the background, OpenCode reviews started elsewhere), the user's choice: those are
   not what this app watches; a PR you review; anything already there at startup. The first snapshot with sessions

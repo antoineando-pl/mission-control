@@ -2,8 +2,18 @@
 // tab, and it stays where it was put, per worktree, across restarts, until the worktree is deleted. Stored in
 // localStorage (`mc.notes`, hooks/useNotes.ts). Pure, tested in test/notes.test.ts.
 
-/** A note: its text and where its top left corner sits, in px from the PR page's top left (`.pr-page`) */
-export type StickyNote = { id: string; x: number; y: number; text: string }
+/**
+ * v63: a note's reminder (lib/reminders.ts): when, read from its text as it was written, or set by hand.
+ * - `phrase`: the words it was last read from ("on tuesday afternoon"), null when the text holds none. While they stay
+ *   the same, editing the note keeps the time (a "in 2h" doesn't move each time the note is edited).
+ * - `manual`: the time was set by hand (picked, typed in its field, snoozed): it no longer comes from the words.
+ * - `done`: dismissed. It doesn't come back while its words stay the same.
+ * - `notified`: its macOS notification went (once per time).
+ */
+export type Reminder = { at: number; phrase: string | null; manual?: true; done?: true; notified?: true }
+
+/** A note: its text, where its top left corner sits, in px from the PR page's top left (`.pr-page`), its reminder (v63) */
+export type StickyNote = { id: string; x: number; y: number; text: string; reminder?: Reminder }
 
 /** A worktree's notes, and the repo it belongs to (only that repo's snapshot can tell it was deleted) */
 export type WorktreeNotes = { repo: string; notes: StickyNote[] }
@@ -25,6 +35,19 @@ const isNote = (n: unknown): n is StickyNote => {
   return !!o && typeof o.id === 'string' && typeof o.text === 'string' && Number.isFinite(o.x) && Number.isFinite(o.y)
 }
 
+/** A stored reminder, or none when it isn't one */
+function parseReminder(r: unknown): Reminder | undefined {
+  const o = r as Partial<Reminder> | null
+  if (!o || typeof o !== 'object' || !Number.isFinite(o.at) || (o.phrase !== null && typeof o.phrase !== 'string')) return undefined
+  return {
+    at: o.at!,
+    phrase: o.phrase,
+    ...(o.manual === true && { manual: true }),
+    ...(o.done === true && { done: true }),
+    ...(o.notified === true && { notified: true }),
+  }
+}
+
 /** What localStorage holds, tolerating anything: invalid entries go, and so do notes left empty (the app quit while one was being written) */
 export function parseNotes(stored: unknown): NotesStore {
   const store: NotesStore = {}
@@ -33,7 +56,14 @@ export function parseNotes(stored: unknown): NotesStore {
     const e = entry as Partial<WorktreeNotes> | null
     if (!e || typeof e.repo !== 'string' || !Array.isArray(e.notes)) continue
     const notes = e.notes.filter(isNote).filter((n) => n.text.trim() !== '')
-    if (notes.length) store[path] = { repo: e.repo, notes: notes.map(({ id, x, y, text }) => ({ id, x, y, text })) }
+    if (notes.length)
+      store[path] = {
+        repo: e.repo,
+        notes: notes.map(({ id, x, y, text, reminder }) => {
+          const r = parseReminder(reminder)
+          return r ? { id, x, y, text, reminder: r } : { id, x, y, text }
+        }),
+      }
   }
   return store
 }
