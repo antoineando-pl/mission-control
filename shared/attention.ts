@@ -1,6 +1,6 @@
 import { prKey, prRefOf } from './prKey.ts'
 import { findingsOnOlderCommit } from './review.ts'
-import type { CiState, PrKey, PullRequest, RepoId, ReviewRequest, Session, Snapshot, WorktreeRow } from './types.ts'
+import type { CiState, PrKey, PullRequest, RepoId, ReviewRequest, Session, Snapshot, SourceStatus, WorktreeRow } from './types.ts'
 
 // What changed since the user last looked, and each worktree's stage.
 // Pure functions: the UI keeps the seen state (localStorage `mc.seen`) and passes it in; the backend stays stateless.
@@ -183,17 +183,18 @@ export type LoadedRepos = Record<RepoId, Loaded>
 export const allLoaded: Loaded = { worktrees: true, prs: true, reviews: true }
 /** Everything loaded in the repos of these rows */
 export const allLoadedIn = (rows: Pick<WorktreeRow, 'worktree'>[]): LoadedRepos => Object.fromEntries(rows.map((r) => [r.worktree.repo, allLoaded]))
-/** What has loaded in the snapshot's repo (one repo until per-repo sources, multi-repo step 5: the snapshot's sources) */
-export function loadedSources(snapshot: Pick<Snapshot, 'repo' | 'sources'>): LoadedRepos {
-  const { sources } = snapshot
-  if (!snapshot.repo.id) return {}
-  return {
-    [snapshot.repo.id]: {
-      worktrees: sources.worktrees.updatedAt !== null,
-      prs: sources.prs.updatedAt !== null,
-      reviews: sources.reviews.updatedAt !== null,
-    },
-  }
+/**
+ * What has loaded in each repo (v70: from its own sources). A repo without GitHub runs no prs nor reviews source:
+ * nothing to wait for, they count as loaded
+ */
+export function loadedSources(snapshot: Pick<Snapshot, 'repos'>): LoadedRepos {
+  const has = (s: SourceStatus | undefined) => !s || s.updatedAt !== null
+  return Object.fromEntries(
+    snapshot.repos.map((r) => [
+      r.id,
+      { worktrees: r.sources.worktrees?.updatedAt != null, prs: has(r.sources.prs), reviews: has(r.sources.reviews) },
+    ]),
+  )
 }
 
 /** A row's PR as the seen state records it */
@@ -379,7 +380,7 @@ export function recordReviewsFirstSight(
 /** Both first sights for a snapshot, each once its sources have loaded in each repo. */
 export function recordSight(
   seen: SeenState,
-  snapshot: Pick<Snapshot, 'repo' | 'rows' | 'reviewRequests' | 'sources' | 'generatedAt'>,
+  snapshot: Pick<Snapshot, 'repos' | 'rows' | 'reviewRequests' | 'generatedAt'>,
 ): SeenState {
   const loaded = loadedSources(snapshot)
   const next = recordFirstSight(seen, snapshot.rows, snapshot.generatedAt, loaded)

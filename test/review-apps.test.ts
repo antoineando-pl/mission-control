@@ -8,7 +8,7 @@ import { canWake, PODS_STALE_MS, qaWakeTargets, qaWaking, REVIEW_APP_LABELS, rev
 import type { ReviewApp, ReviewAppPods, ReviewAppWake, SourceStatus } from '../shared/types.ts'
 import { REVIEW_APP_GLYPHS, reviewAppWhy } from '../web/lib/reviewApp.ts'
 import { GLYPH_SHAPES } from '../web/lib/stickers.ts'
-import { pr, row, worktree } from './fixtures.ts'
+import { pr, repoInfo, repoInput, row, worktree } from './fixtures.ts'
 
 const T = Date.parse('2026-12-08T09:00:00Z')
 const HOUR = 3_600_000
@@ -322,22 +322,26 @@ describe('the PR list and the snapshot', () => {
     const failing: SourceStatus = { updatedAt: 1, error: 'AWS session expired', running: false }
     const open = pr({ number: 7, headRefName: 'me/fro-12-feat', reviewAppUrl: 'https://feat-pr7.example-staging.com' })
     const build = (key: 'repo#7' | 'other#7') => buildSnapshot({
-      repo: { id: 'repo', path: '/r/repo', name: 'repo', github: 'o/repo', defaultBranch: 'main', setupCommand: null, ticketKey: null },
-      linear: { workspace: 'ws', pattern: /\b(fro)-(\d+)\b/i },
-      worktrees: [worktree(), worktree({ path: '/r/repo.other', branch: 'me/other' })],
-      gitStatus: new Map(),
-      sessions: [],
-      prs: { viewer: 'me', open: [open, pr({ number: 8, headRefName: 'me/other' })], byBranch: new Map() },
-      reviewRequests: [],
-      artifacts: new Map(),
+      repos: [
+        {
+          info: repoInput({ id: 'repo', path: '/r/repo', github: 'o/repo', defaultBranch: 'main', reviewsDir: '/tmp/mc/reviews' }),
+          linear: { workspace: 'ws', pattern: /\b(fro)-(\d+)\b/i },
+          worktrees: [worktree(), worktree({ path: '/r/repo.other', branch: 'me/other' })],
+          gitStatus: new Map(),
+          prs: { viewer: 'me', open: [open, pr({ number: 8, headRefName: 'me/other' })], byBranch: new Map() },
+          reviewRequests: [],
+          artifacts: new Map(),
+          reviewAppPods: new Map([[key, pods('asleep')]]),
+          reviewAppWakes: new Map([[key, wake('waking')]]),
+          sources: { worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, reviewApps: failing, stacks: ok },
+        },
+      ],
       opencodeReviews: new Map(),
-      reviewAppPods: new Map([[key, pods('asleep')]]),
-      reviewAppWakes: new Map([[key, wake('waking')]]),
       reviewAppKept: new Set([key]),
-      reviewsDir: '/tmp/mc/reviews',
+      sessions: [],
       stuckAfterMs: 600_000,
       terminals: null,
-      sources: { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, opencodeReviews: ok, reviewApps: failing, stacks: ok },
+      sources: { sessions: ok, opencodeReviews: ok },
       now: T,
     })
     const snap = build('repo#7')
@@ -360,6 +364,7 @@ describe('review app notifications', () => {
   const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, opencodeReviews: ok, reviewApps: ok, stacks: ok }
   const snap = (w: ReviewAppWake | null) => ({
     generatedAt: T,
+    repos: [repoInfo({ id: 'r', path: '/r', name: 'r', github: 'o/r', defaultBranch: 'main' })],
     repo: { id: 'r', path: '/r', name: 'r', github: 'o/r', defaultBranch: 'main', setupCommand: null, ticketKey: null },
     settingsError: null,
     legacyRepo: null,

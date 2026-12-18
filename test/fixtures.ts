@@ -1,5 +1,29 @@
-import type { ArtifactSummary, PullRequest, ReviewRequest, Session, Worktree, WorktreeRow } from '../shared/types.ts'
+import type { ArtifactSummary, PullRequest, RepoInfo, ReviewRequest, Session, SourceStatus, Worktree, WorktreeRow } from '../shared/types.ts'
 import type { RepoConfig } from '../server/config.ts'
+
+const loadedSource: SourceStatus = { updatedAt: 1, error: null, running: false }
+
+/** A repo as the snapshot shows it (v70): on GitHub, every source loaded */
+export const repoInfo = (over: Partial<RepoInfo> = {}): RepoInfo => ({
+  id: 'repo',
+  name: 'repo',
+  path: '/r/repo',
+  github: 'o/r',
+  defaultBranch: 'master',
+  reviewsDir: '/mc/reviews',
+  setupCommand: null,
+  ticketKey: null,
+  features: { prs: true, linear: false, reviewApps: false, setupCommand: null },
+  sources: { worktrees: loadedSource, gitStatus: loadedSource, prs: loadedSource, reviews: loadedSource, artifacts: loadedSource, reviewApps: loadedSource, stacks: loadedSource },
+  error: null,
+  ...over,
+})
+
+/** A repo's info as `buildSnapshot` takes it (v70): no statuses yet */
+export const repoInput = (over: Partial<RepoInfo> = {}): Omit<RepoInfo, 'sources' | 'error'> => {
+  const { sources: _sources, error: _error, ...info } = repoInfo(over)
+  return info
+}
 
 /** A repo as the collectors and actions get it: on GitHub, every other feature off */
 export const repoConfig = (over: Partial<RepoConfig> = {}): RepoConfig => ({

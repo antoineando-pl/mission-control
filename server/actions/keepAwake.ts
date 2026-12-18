@@ -19,14 +19,23 @@ export interface KeptApp {
 
 /**
  * The kept apps the PR list leaves on: off once the PR left draft (it was one when last seen, it no longer is), is no
- * longer open, or isn't listed (`prs`: every PR listed, open or not). Pure
+ * longer open, or isn't listed (`prs`: every PR listed, open or not). v70: `repos`, the repos whose PR list `prs` holds
+ * (loaded): another repo's kept apps are left as they are. Pure
  */
-export function reconcileKept(kept: Map<PrKey, KeptApp>, prs: PullRequest[]): { kept: Map<PrKey, KeptApp>; changed: boolean } {
+export function reconcileKept(
+  kept: Map<PrKey, KeptApp>,
+  prs: PullRequest[],
+  repos?: ReadonlySet<RepoId>,
+): { kept: Map<PrKey, KeptApp>; changed: boolean } {
   const byKey = new Map<PrKey, PullRequest>()
   for (const p of prs) if (!byKey.has(prKey(p)) || p.state === 'OPEN') byKey.set(prKey(p), p)
   const out = new Map<PrKey, KeptApp>()
   let changed = false
   for (const [key, k] of kept) {
+    if (repos && !repos.has(prRefOf(key).repo)) {
+      out.set(key, k)
+      continue
+    }
     const pr = byKey.get(key)
     if (!pr || pr.state !== 'OPEN' || (k.draft && !pr.isDraft)) {
       changed = true
@@ -110,9 +119,9 @@ export class KeepAwake {
     this.save()
   }
 
-  /** Turns off those the PR list says are done (`reconcileKept`); returns their keys */
-  reconcile(prs: PullRequest[]): PrKey[] {
-    const { kept, changed } = reconcileKept(this.kept, prs)
+  /** Turns off those the PR list says are done (`reconcileKept`, over `repos` when given); returns their keys */
+  reconcile(prs: PullRequest[], repos?: ReadonlySet<RepoId>): PrKey[] {
+    const { kept, changed } = reconcileKept(this.kept, prs, repos)
     if (!changed) return []
     const off = [...this.kept.keys()].filter((k) => !kept.has(k))
     this.kept = kept

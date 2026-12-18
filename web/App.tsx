@@ -19,7 +19,7 @@ import { worktreeTerminalId } from '../shared/notifications.ts'
 import { isReviewDir, isReviewOf, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
 import { rowKey, stackRows } from '../shared/stack.ts'
 import { prKey, samePr } from '../shared/prKey.ts'
-import type { PrKey, PrRef, ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
+import type { PrKey, PrRef, RepoId, ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
 import { AppBanners } from './components/AppBanners.tsx'
 import { OrphanPrs, OtherSessions, OtherTerminals } from './components/ElsewhereSections.tsx'
 import { Icon } from './components/Icon.tsx'
@@ -44,6 +44,7 @@ import { pruneNotes, useAllNotes } from './hooks/useNotes.ts'
 import { useReminderAlerts } from './hooks/useReminderAlerts.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
 import { hasTerminals } from './lib/mode.ts'
+import { notesToPrune } from './lib/notes.ts'
 import { dueTexts, reminderItems } from './lib/reminderList.ts'
 import { opencodeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
 import { OVERVIEW, routeKey, shownRoute, type Route } from './lib/route.ts'
@@ -107,7 +108,8 @@ export function App() {
   const notes = useAllNotes()
   const { setRoute } = actions
   // What the pane can show of the stored route (browser mode, a deleted worktree: see shownRoute)
-  const worktreesLoaded = !!snapshot?.sources.worktrees.updatedAt
+  // v70: every repo's worktrees listed (a route to a worktree of a repo still loading isn't dropped)
+  const worktreesLoaded = !!snapshot?.repos.every((r) => r.sources.worktrees?.updatedAt != null)
   const worktreeExists = (p: string) =>
     !snapshot ||
     !worktreesLoaded ||
@@ -286,22 +288,21 @@ export function App() {
   useReminderAlerts(snapshot?.rows ?? null, snapshot?.generatedAt ?? null)
 
   // v62: a worktree deleted outside the app (wt remove, wt merge) takes its sticky notes with it, once git's list of
-  // worktrees has been read without error
+  // worktrees has been read without error (v70: in each repo, by its own worktrees source)
   useEffect(() => {
-    const listed = snapshot?.sources.worktrees
-    if (!snapshot || !listed || listed.updatedAt === null || listed.error) return
-    pruneNotes(snapshot.repo.path, new Set(snapshot.rows.map((r) => r.worktree.path)))
+    if (snapshot) for (const { repo, livePaths } of notesToPrune(snapshot)) pruneNotes(repo, livePaths)
   }, [snapshot])
 
   if (!snapshot) return <div className="loading">{error ?? 'Loading…'}</div>
 
   const now = snapshot.generatedAt
-  // OpenCode reviews read the main checkout's objects from their own empty directory (shared/review.ts)
-  const mainRow = snapshot.rows.find((r) => r.worktree.isMain) ?? null
-  const reviewCtx: ReviewContext = {
-    repoPath: mainRow?.worktree.path ?? snapshot.repo.path,
-    githubRepo: snapshot.repo.github,
-    reviewsDir: snapshot.reviewsDir,
+  // v70: a row's or review's own repo
+  const repoInfo = (id: RepoId) => snapshot.repos.find((r) => r.id === id) ?? null
+  // OpenCode reviews read their repo's main checkout's objects from their own empty directory (shared/review.ts)
+  const reviewCtxOf = (pr: Pick<ReviewRequest, 'repo'>): ReviewContext => {
+    const repo = repoInfo(pr.repo)
+    const mainRow = snapshot.rows.find((r) => r.worktree.isMain && r.worktree.repo === repo?.id) ?? null
+    return { repoPath: mainRow?.worktree.path ?? repo?.path ?? '', githubRepo: repo?.github ?? '', reviewsDir: repo?.reviewsDir ?? '' }
   }
   const terminals = [...snapshot.rows.flatMap((r) => r.terminals), ...(snapshot.otherTerminals ?? [])]
   /** The PR's live OpenCode review terminal */
@@ -318,7 +319,7 @@ export function App() {
   const startReview = (pr: ReviewTarget) => {
     if (startingReview !== null) return
     setStartingReview(prKey(pr))
-    void actions.startReview(pr, reviewCtx).finally(() => setStartingReview(null))
+    void actions.startReview(pr, reviewCtxOf(pr)).finally(() => setStartingReview(null))
   }
   // Worktrees on someone else's PR are reviews, not your work (v32): listed under "Your reviews", never in the work.
   // v47: with an entry for each stacked PR checked out in no worktree
@@ -351,8 +352,8 @@ export function App() {
       focusBeforeSearch.current?.focus({ preventScroll: true })
     }
   }
-  // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections
-  const reviewsDirs = [snapshot.reviewsDir]
+  // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections (every repo's)
+  const reviewsDirs = snapshot.repos.map((r) => r.reviewsDir)
   const otherSessions = snapshot.otherSessions.filter((s) => !isReviewDir(reviewsDirs, s.cwd))
   const otherTerminals = snapshot.otherTerminals?.filter((t) => !isReviewDir(reviewsDirs, t.cwd)) ?? null
   const infoOf = (row: Row) => view.get(rowKey(row))!
@@ -534,8 +535,8 @@ export function App() {
         review={viewedReview}
         onWakeReviewApps={actions.wakeReviewApps}
         onKeepReviewAppAwake={actions.keepReviewAppAwake}
-        defaultBranch={snapshot.repo.defaultBranch}
-        repoPath={snapshot.repo.path}
+        defaultBranch={(target.row ? repoInfo(target.row.worktree.repo)?.defaultBranch : null) ?? snapshot.repo.defaultBranch}
+        repoPath={(target.row ? repoInfo(target.row.worktree.repo)?.path : null) ?? snapshot.repo.path}
         legacyRepo={snapshot.legacyRepo}
         stackUnseen={(n) => workRows.some((r) => r.worktree.repo === target.row?.worktree.repo && r.pr?.number === n && !!infoOf(r).changes)}
         onPickStackPr={(n) => setRoute({ ...route, view: 'pr', pr: n === ownPr ? null : n })}
@@ -544,7 +545,9 @@ export function App() {
     )
   } else if (route.kind === 'review' && routeReview) {
     // Its URL, for a request no longer listed (you reviewed it): its review terminal holds it
-    const terminal = reviewTerminal(viewedReview ?? { number: route.number, url: `https://github.com/${snapshot.repo.github}/pull/${route.number}` })
+    const terminal = reviewTerminal(
+      viewedReview ?? { number: route.number, url: `https://github.com/${repoInfo(routeReview.repo)?.github ?? ''}/pull/${route.number}` },
+    )
     main = (
       <div className="pane-scroll review-pane">
         <ReviewDetail
@@ -580,7 +583,7 @@ export function App() {
               reviews={snapshot.reviewRequests}
               source={snapshot.sources.reviews}
               now={now}
-              reviewCtx={reviewCtx}
+              reviewCtxOf={reviewCtxOf}
               seen={seen}
               legacyRepo={snapshot.legacyRepo}
               runningReview={runningReview}
@@ -606,7 +609,7 @@ export function App() {
             item={item}
             now={now}
             terminal={reviewTerminal(item.pr)}
-            reviewCtx={reviewCtx}
+            reviewCtx={reviewCtxOf(item.pr)}
             starting={startingReview === prKey(item.pr)}
             onOpen={() => openReview(item.pr)}
             onOpenCodeReview={() => opencodeReview(item.pr)}

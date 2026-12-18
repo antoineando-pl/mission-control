@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { clampNote, dropsInside, NOTE_CASCADE, newNotePosition, parseNotes, prunedNotes, withNotes, type NotesStore, type StickyNote } from '../web/lib/notes.ts'
+import { clampNote, dropsInside, NOTE_CASCADE, newNotePosition, notesToPrune, parseNotes, prunedNotes, withNotes, type NotesStore, type StickyNote } from '../web/lib/notes.ts'
+import { repoInfo, row, worktree } from './fixtures.ts'
 
 const note = (id: string, x = 0, y = 0, text = `note ${id}`): StickyNote => ({ id, x, y, text })
 
@@ -36,6 +37,22 @@ describe('sticky notes: deleted worktrees', () => {
 
   it('keeps another repo’s notes, and returns the same store when nothing goes', () => {
     expect(prunedNotes(store, '/scratch', new Set(['/scratch/x']))).toBe(store)
+  })
+
+  it('v70: prunes each repo only once its own worktrees were read without error', () => {
+    const ok = { updatedAt: 1, error: null, running: false }
+    const rows = [row({ worktree: worktree({ repo: 'a', path: '/r/a' }) }), row({ worktree: worktree({ repo: 'b', path: '/s/b' }) })]
+    const repos = [
+      repoInfo({ id: 'a', path: '/r/a', sources: { worktrees: ok } }),
+      repoInfo({ id: 'b', path: '/s/b', sources: { worktrees: ok } }),
+      // Still loading, and failing: their rows are missing, not deleted
+      repoInfo({ id: 'c', path: '/t/c', sources: { worktrees: { updatedAt: null, error: null, running: true } } }),
+      repoInfo({ id: 'd', path: '/u/d', sources: { worktrees: { updatedAt: 1, error: 'not a git repository', running: false } } }),
+    ]
+    expect(notesToPrune({ repos, rows })).toEqual([
+      { repo: '/r/a', livePaths: new Set(['/r/a']) },
+      { repo: '/s/b', livePaths: new Set(['/s/b']) },
+    ])
   })
 })
 

@@ -15,20 +15,17 @@ import {
   type SeenStateV2,
 } from '../shared/attention.ts'
 import { buildStacks, stackRows } from '../shared/stack.ts'
-import type { ReviewRequest, Snapshot, SourceStatus, WorktreeRow } from '../shared/types.ts'
-import { artifacts, pr, review, row, session, worktree } from './fixtures.ts'
+import type { ReviewRequest, Snapshot, WorktreeRow } from '../shared/types.ts'
+import { artifacts, pr, repoInfo, review, row, session, worktree } from './fixtures.ts'
 
 // v69: `mc.seen` v2 (PR numbers, one `since`) to v3 (PR keys, `since` per repo). Synthetic data only.
 
 const NOW = Date.parse('2026-12-18T12:00:00Z')
 const H = 3_600_000
-const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
-const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, opencodeReviews: ok, reviewApps: ok, stacks: ok }
-const repoInfo = (id: string) => ({ id, path: `/r/${id}`, name: id, github: `o/${id}`, defaultBranch: 'master', setupCommand: null, ticketKey: null })
 const snap = (rows: WorktreeRow[], reviewRequests: ReviewRequest[], at: number, repo = 'repo') =>
-  ({ repo: repoInfo(repo), rows, reviewRequests, sources, generatedAt: at }) as Pick<
+  ({ repos: [repoInfo({ id: repo, path: `/r/${repo}`, name: repo, github: `o/${repo}` })], rows, reviewRequests, generatedAt: at }) as Pick<
     Snapshot,
-    'repo' | 'rows' | 'reviewRequests' | 'sources' | 'generatedAt'
+    'repos' | 'rows' | 'reviewRequests' | 'generatedAt'
   >
 
 // A stack master ← #1 ← #2 ← #3, checked out at the top, in `repo`

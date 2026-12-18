@@ -67,8 +67,10 @@ export const machineConfig = {
     /** v47: local git about stacked PRs (restack needed, a branch started on a stack): a few ms per check */
     stacks: 15_000,
   },
-  /** Parallel `git status` runs (each takes seconds on a large repo) */
+  /** Parallel `git status` runs (each takes seconds on a large repo), v70: over every repo together */
   gitStatusConcurrency: 3,
+  /** v70: each repo's sources start this long after the previous one's, to spread the GitHub requests */
+  repoStartStaggerMs: 3_000,
   /**
    * v35: an active OpenCode session that wrote nothing for this long is stuck (one command that doesn't end, a
    * permission it waits for). Working, it writes every few seconds: each tool call, its result, each reply.
@@ -114,7 +116,7 @@ export interface RepoConfig {
 }
 
 export type Config = MachineConfig & {
-  /** In the settings' order; multi-repo step 2 still reads only the first (`firstRepo`) */
+  /** In the settings' order, each with its own sources (v70) */
   repos: RepoConfig[]
   /**
    * Where OpenCode saves files for the user to look at (screenshots, reports, HTML), relative to the worktree, one
@@ -150,10 +152,10 @@ export function repoConfigOf(repo: RepoSettings, github: string | null): RepoCon
   }
 }
 
-/** The repo the app shows while it shows one (multi-repo step 2); null when none is set up */
+/** The repo shown while the app shows one; null when none is set up */
 export const firstRepo = (config: Pick<Config, 'repos'>): RepoConfig | null => config.repos[0] ?? null
 
-/** The repo an action works on; throws when none is set up */
+/** The first repo; throws when none is set up */
 export function theRepo(config: Pick<Config, 'repos'>): RepoConfig {
   const repo = firstRepo(config)
   if (!repo) throw new Error('No repository is set up')

@@ -22,7 +22,7 @@ export function registerWorktreeHandlers({ sources, ptyd, config }: IpcContext):
   ipcMain.handle('wt:create', async (_, req: NewWorktree) => {
     const repo = repoOf(req?.repo, config.repos)
     const result = await createWorktree(repo, req)
-    await sources.refreshWorktrees()
+    await sources.refreshWorktrees(repo.id)
     // Use git's path for the new worktree: wt may report it through another symlink (/private/var vs /var),
     // and rows, terminals and sessions are all matched by path. Within its repo: branch names repeat across repos
     const path = sources.worktrees().find((w) => w.repo === repo.id && w.branch === result.branch)?.path ?? result.path
@@ -41,7 +41,7 @@ export function registerWorktreeHandlers({ sources, ptyd, config }: IpcContext):
         for (const t of terminalsIn(path)) await client.kill(t.id).catch(() => undefined)
       },
     })
-    await sources.refreshWorktrees()
+    await sources.refreshWorktrees(worktree.repo)
     void sources.refreshSessions()
     return result
   })

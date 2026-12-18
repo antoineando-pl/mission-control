@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import type { Worktree, WorktreeGitStatus } from '../../shared/types.ts'
 import type { RepoConfig } from '../config.ts'
-import { mapLimit, run } from '../lib/exec.ts'
+import { run, type Limiter } from '../lib/exec.ts'
 
 // Two speeds: `git worktree list` is instant and runs often; `git status` takes seconds per worktree
 // on a large repo, so it runs in the background less often and its result is merged in when ready.
@@ -144,18 +144,19 @@ export async function worktreeGitStatus(path: string, base: string): Promise<Wor
   return { ...parseStatus(status), behindBase: behind ?? 0, aheadOfBase: ahead ?? 0, checkedAt: Date.now() }
 }
 
-export async function collectGitStatus(
-  worktrees: Worktree[],
-  base: string,
-  concurrency: number,
-): Promise<Map<string, WorktreeGitStatus>> {
+/** Every worktree's status, through `limit` (v70: one limiter shared by every repo, so they never run more at once) */
+export async function collectGitStatus(worktrees: Worktree[], base: string, limit: Limiter): Promise<Map<string, WorktreeGitStatus>> {
   const out = new Map<string, WorktreeGitStatus>()
-  await mapLimit(worktrees, concurrency, async (w) => {
-    try {
-      out.set(w.path, await worktreeGitStatus(w.path, base))
-    } catch {
-      // keep going; a single broken worktree should not hide the others
-    }
-  })
+  await Promise.all(
+    worktrees.map((w) =>
+      limit(async () => {
+        try {
+          out.set(w.path, await worktreeGitStatus(w.path, base))
+        } catch {
+          // keep going; a single broken worktree should not hide the others
+        }
+      }),
+    ),
+  )
   return out
 }

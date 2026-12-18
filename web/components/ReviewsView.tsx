@@ -229,7 +229,7 @@ export function ReviewsView({
   reviews,
   source,
   now,
-  reviewCtx,
+  reviewCtxOf,
   seen,
   legacyRepo,
   runningReview,
@@ -240,8 +240,8 @@ export function ReviewsView({
   reviews: ReviewRequest[]
   source: SourceStatus
   now: number
-  /** Where OpenCode reviews run and what they read */
-  reviewCtx: ReviewContext
+  /** Where a PR's OpenCode review runs and what it reads (v70: its own repo's) */
+  reviewCtxOf: (pr: ReviewRequest) => ReviewContext
   /** What you already looked at: a card's unseen dot and change line */
   seen: SeenState
   /** v69: the repo whose drafts from before v69 are stored by PR number alone */
@@ -279,7 +279,7 @@ export function ReviewsView({
               key={prKey(pr)}
               pr={pr}
               now={now}
-              reviewCtx={reviewCtx}
+              reviewCtx={reviewCtxOf(pr)}
               running={runningReview(pr)}
               drafted={hasDraft(pr)}
               changes={changeLine(reviewChangesSince(pr, seen, now), now)}

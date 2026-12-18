@@ -87,7 +87,7 @@ shared/ptyd-protocol.ts  Daemon wire protocol + PROTOCOL_VERSION.
 shared/bridge.ts         window.mc API (Electron only; undefined in browser mode).
 server/config.ts         What is machine-wide (intervals, opencode's service, timings), `RepoConfig` (one repo's settings as
                          they apply, v67: what collectors and actions take) and `loadConfig`, which joins them (v66;
-                         called once at start, never at import). The app still shows the first repo (`firstRepo`).
+                         called once at start, never at import). v70: every repo is read (server/sources.ts).
 server/settings.ts       The repos and preferences as data (v66): `~/.mission-control/settings.json`, validated, written
                          atomically, never over a file it can't read (a banner says so); env overrides for tests.
                          settings/legacy.ts seeds the first file with jeancaisse's former values (removed later).
@@ -119,8 +119,15 @@ server/collectors/       One file per data source; parsing functions are exporte
                          `artifacts` source: a per-worktree summary (count, newest files) for "N new files"
   files.ts               file contents for the Files tab's viewer (`files:read`); thumbnails (Quick Look) and
                          Quick Look itself are in electron/ipc/files.ts
-server/sources.ts        Starts all collectors (Source<T>: periodic refresh, keeps last good value + error).
-server/snapshot.ts       Pure join of sources + terminals into rows. An OpenCode TUI belongs to a terminal when
+server/sources.ts        Starts all collectors (Source<T>: periodic refresh, keeps last good value + error). v70: one
+                         `repoSources` per repo (worktrees, gitStatus, prs, reviews, stacks, artifacts, reviewApps + its
+                         waker; no GitHub: no prs/reviews/stacks/reviewApps), started a few seconds apart, sharing one
+                         `git status` limiter (3); global `sessions`, `opencodeReviews` and `KeepAwake`; `setRepos`
+                         starts and stops repos with no restart.
+server/snapshot.ts       Pure join of sources + terminals into rows (v70: `buildSnapshot({ repos, … })`, `Snapshot.repos`
+                         with each repo's own statuses; `Snapshot.sources` the aggregate, `aggregateSources`). Sessions
+                         and terminals go to the deepest worktree across every repo; PR by branch, review heads and the
+                         default branch are per repo. An OpenCode TUI belongs to a terminal when
                          its parent PID is the terminal's shell.
 server/index.ts          Browser mode HTTP server (GET /api/snapshot).
 server/lib/              exec (`run`), Source, userEnv, paths (`isInside`), launchAgent (login agent, v29).
@@ -232,7 +239,12 @@ the code.
 
 **A new data source**: `server/collectors/<name>.ts` with a pure parser + `collect<Name>(config)`, a `Source` in
 `server/sources.ts` with an interval in `config.intervals`, its name in `SourceName` (shows in the freshness footer and
-error banner), join it in `buildSnapshot`.
+error banner), join it in `buildSnapshot`. v70: decide whether it is **per repo** or **global**. Per repo (it reads one
+repo: git, its GitHub PRs), it goes in `repoSources`, takes that repo's `RepoConfig`, its name in `RepoSourceName` and
+`REPO_SOURCES` (server/snapshot.ts, so `RepoInfo.sources` and the aggregate carry it), its value in `RepoSnapshotInput`;
+one that needs GitHub is only created when the repo has a GitHub name. Global (one for the machine: opencode's service),
+it goes in `startSources` next to `sessions`, reading every repo it needs through `repos`, and in `SnapshotInput.sources`.
+Never let one repo's failure throw out of another's source.
 
 **A new notification kind**: add it to `NOTIFY_KINDS` and `NOTIFY_LABELS` (its menu toggle) in
 `shared/notifications.ts`, detect it in `detectNotifications` against the previous state (never on first sight: a

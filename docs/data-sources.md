@@ -4,12 +4,12 @@ Where each piece of data comes from, how it is joined, and the known limits.
 
 ## Sources
 
-Which repo is read (v66): the first one in `~/.mission-control/settings.json` ([overview.md](overview.md)), through
-`loadConfig`. v67: every collector and action takes that repo's `RepoConfig` (its path, GitHub name, bots, review
+Which repos are read (v66): those in `~/.mission-control/settings.json` ([overview.md](overview.md)), through
+`loadConfig`; v70: every one of them, each with its own sources (see [Repos](#repos)). v67: every collector and action takes that repo's `RepoConfig` (its path, GitHub name, bots, review
 apps, Linear, setup command, reviews directory; a switched-off feature is null) rather than the app's config, so the
-same code can run once per repo later. Its GitHub owner/name comes from `git remote get-url origin` (https or ssh; none for other hosts). With no
-GitHub name (or its pull requests switched off) the `prs` and `reviews` sources return nothing without calling gh;
-with no repo set up, no git command runs at all (`git -C ''` would read the current directory). A Linear key, the
+same code can run once per repo. Its GitHub owner/name comes from `git remote get-url origin` (https or ssh; none for other hosts). With no
+GitHub name (or its pull requests switched off) the repo runs no `prs`, `reviews`, `stacks` nor `reviewApps` source
+(v70; before, they returned nothing without calling gh); with no repo set up, no git command runs at all. A Linear key, the
 review apps' body block, deploy check, kube context and sign-in hint are per-repo settings; a feature switched off
 keeps its fields.
 
@@ -299,8 +299,51 @@ keeps its fields.
     `mc.reviewDraft.<prKey>`, the old `mc.reviewDraft.<N>` read for `legacyRepo`'s PRs and removed once the new key is
     written.
   - Reviews directories stay: the legacy repo keeps the flat `reviews/pr-N` for good (its running reviews and findings
-    stay linked), other repos get `reviews/<id>/pr-N` from their `reviewsDir`. The snapshot's one `reviewsDir` and the
-    sources' single reviews directory are step 5's (per-repo sources).
+    stay linked), other repos get `reviews/<id>/pr-N` from their `reviewsDir`. ~~The snapshot's one `reviewsDir` and
+    the sources' single reviews directory are step 5's (per-repo sources).~~ Done (v70): each repo's review requests
+    are matched in its own reviews directory, and `Snapshot.reviewsDir` is a deprecated alias of the first repo's.
+
+## Repos
+
+v70 (multi-repo step 5). The snapshot shows every repo of the settings, in their order; nothing new shows on screen
+while only one is set up.
+
+- **Per-repo sources** (`repoSources`, server/sources.ts): each repo runs its own `worktrees`, `gitStatus`,
+  `artifacts`, and with a GitHub name `prs`, `reviews`, `stacks` and `reviewApps`, plus its own review app waker. They
+  read that repo only, so one that breaks (path gone: "`<path>` not found" without running git; not a git repo; gh
+  failing on it) fails alone, keeping its last good values: the others render and refresh on time. Its default branch
+  and git email are read before its first listing, in its own sources, so a slow or broken repo delays no other.
+- **Global sources**: `sessions` (one opencode service for every directory) and `opencodeReviews` (one session list,
+  over every repo's review requests, each in its own reviews directory). A session's PR links (`Session.prNumbers`)
+  are read for the GitHub repo of the worktree it runs in (`collectSessions(config, githubAt)`, one repo per
+  session): a list of every repo's names would mix their numbers. One `KeepAwake` (one file, one timer) over every
+  repo's PRs: each repo's kept apps are reconciled only once its own PR list has loaded, and requested through its
+  repo's waker.
+- **The snapshot** (`buildSnapshot({ repos, … })`): `repos: RepoInfo[]` (id, name, path, GitHub name, default branch,
+  reviews directory, setup command, ticket key, the features as they apply, its own sources' statuses and `error`:
+  why its worktrees can't be read). Rows, orphan PRs and review requests stay flat lists, each item naming its repo.
+  Sessions and terminals go to the deepest worktree across every repo (a repo's checkout can sit inside another's);
+  outside every repo they're `otherSessions` / `otherTerminals`. The PR by branch, the review heads, stacks and the
+  default branch are per repo: the same branch name (`main`, `dev-server`) exists in several. `Snapshot.repo` and
+  `reviewsDir` stay as deprecated aliases of `repos[0]` until step 11.
+- **The aggregate** (`Snapshot.sources`, `aggregateSources`): per source name over the repos running it, every repo's
+  error (prefixed by its repo's name when more than one is set up), the oldest data among those loaded (null while none
+  has), running while one runs; a name no repo runs is up to date. So the footer, the banners and the notifications
+  read one status as before, and a repo still loading never holds the others' back (a PR approved in one repo
+  notifies while another's gh fails). What waits for a repo reads that repo's own statuses (`RepoInfo.sources`): "PRs
+  loaded" (`loadedSources`, a repo without GitHub counting as loaded at once), pruning sticky notes (`notesToPrune`:
+  each repo once its own worktrees read without error), the stored route's worktree check (every repo listed).
+- **Load**: one `git status` limiter (`limiter(config.gitStatusConcurrency)`, 3) shared by every repo, so jeancaisse's
+  ~30 s pass and another repo's never run more than three at once between them; a slot passes straight from a run
+  that ends to the next in line. Repos start `config.repoStartStaggerMs` (3 s) apart, to spread the GitHub requests
+  (the first at once: one repo starts as before). Two repos double the GitHub queries at most. `wt list` (~25 s) is
+  still not used: `git worktree list` stays.
+- **`setRepos(repos)`**: the settings' repos to read, with no restart. A new repo's sources start (each new one a
+  stagger after the previous), a removed one's stop (a pending start is cancelled), a changed one (any setting) starts
+  over, the others go on untouched; the order is the new one. Step 6's settings IPC calls it; for now only tests do.
+  `refresh` and `refreshWorktrees` take an optional repo id (a PR action refreshes its repo, `wt:create` and
+  `wt:remove` theirs).
+- `npm run probe [source] [--repo <id>]` runs over each repo (or the one named), then the global sources.
 
 ## Limits
 

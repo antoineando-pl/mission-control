@@ -1,71 +1,118 @@
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
-import type { ArtifactSummary, PrKey, PrRef, PullRequest, ReviewAppPods, ReviewRequest, Session, Snapshot, Worktree, WorktreeGitStatus } from '../shared/types.ts'
+import type {
+  ArtifactSummary,
+  PrKey,
+  PrRef,
+  PullRequest,
+  RepoId,
+  RepoSourceName,
+  ReviewAppPods,
+  ReviewRequest,
+  Session,
+  Snapshot,
+  SourceStatus,
+  Worktree,
+  WorktreeGitStatus,
+} from '../shared/types.ts'
 import { reviewDirOf, type ReviewSession } from '../shared/review.ts'
-import { prKey } from '../shared/prKey.ts'
+import { prKey, prRefOf } from '../shared/prKey.ts'
 import { ReviewAppWaker } from './actions/reviewApp.ts'
 import { KeepAwake } from './actions/keepAwake.ts'
 import { PODS_STALE_MS } from '../shared/reviewApp.ts'
 import { collectArtifactSummaries } from './collectors/artifacts.ts'
-import { collectOpenCodeReviews } from './collectors/opencodeReviews.ts'
+import { collectOpenCodeReviews, type ReviewedPr } from './collectors/opencodeReviews.ts'
 import { collectPrs, type PrData } from './collectors/prs.ts'
 import { collectReviewAppPods } from './collectors/reviewApps.ts'
 import { collectReviewRequests } from './collectors/reviews.ts'
 import { collectStackGit, emptyStackGit, type StackGit } from './collectors/stacks.ts'
 import { collectSessions, serverOf } from './collectors/sessions.ts'
 import { canonical } from './collectors/opencode.ts'
+import { existsSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from './collectors/worktrees.ts'
-import { firstRepo, type Config } from './config.ts'
+import type { Config, RepoConfig } from './config.ts'
+import { limiter, type Limiter } from './lib/exec.ts'
 import { Source } from './lib/source.ts'
-import { buildSnapshot } from './snapshot.ts'
+import { buildSnapshot, worktreeFor, type RepoSnapshotInput } from './snapshot.ts'
+
+const emptyPrs = (): PrData => ({ viewer: null, open: [], byBranch: new Map(), mergedBases: new Map() })
+
+/** A path as opencode names it (realpath), for one that may not exist yet: its nearest existing parent's */
+async function canonicalPath(path: string): Promise<string> {
+  const parent = dirname(path)
+  if (existsSync(path) || parent === path) return canonical(path)
+  return join(await canonicalPath(parent), basename(path))
+}
 
 /**
- * Starts every collector on its own schedule. Used by both the Electron app and the browser server;
- * `snapshot()` only joins cached values, so it is cheap to call often. `keepAwake` (v48, the app only): keeps the
- * review apps switched on awake
+ * v70: one repo's collectors: worktrees, git status, artifacts, and with a GitHub name its PRs, reviews, stacks and
+ * review apps (and their waker). Everything reads that repo only, so a broken one (path gone, gh failing) fails alone.
+ * Created stopped: `start` starts them, `stop` stops them for good
  */
-export async function startSources(config: Config, options: { keepAwake?: boolean } = {}) {
-  // Multi-repo step 2: one repo still, the first. None set up: nothing of a repo is read
-  const repo = firstRepo(config)
-  const [base, email] = repo ? await Promise.all([defaultBranch(repo.path), gitUserEmail(repo.path)]) : ['main', null]
-  const reviewsDir = repo?.reviewsDir ?? join(config.home, 'reviews')
-  // opencode names directories canonically; the reviews directory's parent exists (the app's home)
-  const canonicalReviewsDir = join(await canonical(dirname(reviewsDir)), basename(reviewsDir))
+export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter) {
+  const iv = config.intervals
+  let base = 'main'
+  let email: string | null = null
+  let canonicalReviewsDir = repo.reviewsDir
+  // Its default branch and your email there, read once before its first listing
+  let ready: Promise<void> | null = null
+  const init = () =>
+    (ready ??= (async () => {
+      ;[base, email, canonicalReviewsDir] = await Promise.all([
+        defaultBranch(repo.path),
+        gitUserEmail(repo.path),
+        canonicalPath(repo.reviewsDir),
+      ])
+    })())
 
-  const worktrees = new Source<Worktree[]>('worktrees', [], async () => (repo ? listWorktrees(repo, base, email) : []), config.intervals.worktrees)
-  const sessions = new Source<Session[]>('sessions', [], () => collectSessions(config, repo?.github ?? null), config.intervals.sessions)
+  const worktrees = new Source<Worktree[]>(
+    'worktrees',
+    [],
+    async () => {
+      if (!existsSync(repo.path)) throw new Error(`${repo.path} not found`)
+      await init()
+      return listWorktrees(repo, base, email)
+    },
+    iv.worktrees,
+  )
   const gitStatus: Source<Map<string, WorktreeGitStatus>> = new Source(
     'gitStatus',
     new Map(),
     async (): Promise<Map<string, WorktreeGitStatus>> => {
       await worktrees.refresh()
       // Merge so a worktree that failed this pass keeps its previous status
-      const fresh = await collectGitStatus(worktrees.value, base, config.gitStatusConcurrency)
+      const fresh = await collectGitStatus(worktrees.value, base, gitLimit)
       return new Map([...gitStatus.value, ...fresh])
     },
-    config.intervals.gitStatus,
+    iv.gitStatus,
   )
-  const prs = new Source<PrData>(
-    'prs',
-    { viewer: null, open: [], byBranch: new Map(), mergedBases: new Map() },
-    async () => {
-      if (!worktrees.status.updatedAt) await worktrees.refresh()
-      const branches = worktrees.value.map((w) => w.branch).filter((b): b is string => b !== null)
-      return repo ? collectPrs(repo, branches, base) : { viewer: null, open: [], byBranch: new Map(), mergedBases: new Map() }
-    },
-    config.intervals.prs,
-  )
+  const github = repo.github
+  const prs = github
+    ? new Source<PrData>(
+        'prs',
+        emptyPrs(),
+        async () => {
+          if (!worktrees.status.updatedAt) await worktrees.refresh()
+          await init()
+          const branches = worktrees.value.map((w) => w.branch).filter((b): b is string => b !== null)
+          return collectPrs(repo, branches, base)
+        },
+        iv.prs,
+      )
+    : null
   // v47: local git about stacked PRs (restack needed, branches started on a stack), from the PRs and worktrees known
-  const stacks = new Source<StackGit>(
-    'stacks',
-    emptyStackGit(),
-    async () => {
-      if (!prs.status.updatedAt) await prs.refresh()
-      return repo ? collectStackGit(repo.path, prs.value, worktrees.value, base) : emptyStackGit()
-    },
-    config.intervals.stacks,
-  )
-  const reviews = new Source<ReviewRequest[]>('reviews', [], async () => (repo ? collectReviewRequests(repo) : []), config.intervals.reviews)
+  const stacks = prs
+    ? new Source<StackGit>(
+        'stacks',
+        emptyStackGit(),
+        async () => {
+          if (!prs.status.updatedAt) await prs.refresh()
+          return collectStackGit(repo.path, prs.value, worktrees.value, base)
+        },
+        iv.stacks,
+      )
+    : null
+  const reviews = github ? new Source<ReviewRequest[]>('reviews', [], () => collectReviewRequests(repo), iv.reviews) : null
   const artifacts = new Source<Map<string, ArtifactSummary>>(
     'artifacts',
     new Map(),
@@ -73,135 +120,226 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
       if (!worktrees.status.updatedAt) await worktrees.refresh()
       return collectArtifactSummaries(worktrees.value.map((w) => w.path), config.artifactsDir)
     },
-    config.intervals.artifacts,
+    iv.artifacts,
   )
-  // Its own local source rather than part of `reviews`: that one polls GitHub every 2 min, findings must show within
-  // seconds of OpenCode writing them. Only the PRs asking for your review are looked at
-  const opencodeReviews = new Source<Map<PrKey, ReviewSession>>(
-    'opencodeReviews',
-    new Map(),
-    async () =>
-      collectOpenCodeReviews(
-        await serverOf(config),
-        reviews.value.map((r) => ({ key: prKey(r), dir: reviewDirOf(reviewsDir, r.number), number: r.number })),
-      ),
-    config.intervals.opencodeReviews,
-  )
+  const prsValue = () => prs?.value ?? emptyPrs()
   // v46: the open PRs' review apps (those with a link in their body): their pods, read from Kubernetes
   const reviewAppPrs = () => {
-    const open = [...prs.value.open, ...prs.value.byBranch.values()].filter((p) => p.state === 'OPEN' && p.reviewAppUrl)
-    return new Map<PrKey, PullRequest>(open.map((p) => [prKey(p), p]))
+    const { open, byBranch } = prsValue()
+    return new Map<PrKey, PullRequest>([...open, ...byBranch.values()].filter((p) => p.state === 'OPEN' && p.reviewAppUrl).map((p) => [prKey(p), p]))
   }
-  const reviewApps = new Source<Map<PrKey, ReviewAppPods>>(
-    'reviewApps',
-    new Map(),
-    async () => {
-      if (!prs.status.updatedAt) await prs.refresh()
-      if (!repo) return new Map()
-      // The cluster names them by PR number: one repo's, keyed back by PR key
-      const numbers = [...reviewAppPrs().values()].filter((p) => p.repo === repo.id).map((p) => p.number).sort((a, b) => a - b)
-      const pods = await collectReviewAppPods(repo, numbers)
-      return new Map([...pods].map(([n, p]) => [prKey({ repo: repo.id, number: n }), p]))
-    },
-    config.intervals.reviewApps,
-  )
+  const reviewApps = prs
+    ? new Source<Map<PrKey, ReviewAppPods>>(
+        'reviewApps',
+        new Map(),
+        async () => {
+          if (!prs.status.updatedAt) await prs.refresh()
+          // The cluster names them by PR number: this repo's, keyed back by PR key
+          const numbers = [...reviewAppPrs().values()].map((p) => p.number).sort((a, b) => a - b)
+          const pods = await collectReviewAppPods(repo, numbers)
+          return new Map([...pods].map(([n, p]) => [prKey({ repo: repo.id, number: n }), p]))
+        },
+        iv.reviewApps,
+      )
+    : null
   // Wakes asked for (on a click); once one ends, the pods are read again so both agree
   const waker = new ReviewAppWaker(config.reviewAppWake, {
     onChange: () => {
       for (const w of waker.states().values()) if (w.state === 'waking') return
-      void reviewApps.refresh(true)
+      void reviewApps?.refresh(true)
     },
   })
-  // v48: review apps kept awake (the PR tab's switch); only the Electron app requests them
-  const keepAwake = options.keepAwake && repo ? new KeepAwake(config.reviewAppKeepAwake.file, config.legacyRepo) : null
-  const freshPods = (key: PrKey, now: number) => {
-    const p = reviewApps.value.get(key)
-    return p && now - p.checkedAt <= PODS_STALE_MS ? p : null
+  const named = { worktrees, gitStatus, prs, reviews, artifacts, reviewApps, stacks } satisfies Record<RepoSourceName, Source<unknown> | null>
+  const all = Object.values(named).filter((s) => s !== null) as Source<unknown>[]
+  let startTimer: NodeJS.Timeout | null = null
+  let stopped = false
+
+  return {
+    repo,
+    /** Starts its sources after `delayMs` (0: now) */
+    start(delayMs = 0) {
+      const go = () => {
+        startTimer = null
+        if (!stopped) all.forEach((s) => s.start())
+      }
+      if (delayMs > 0) startTimer = setTimeout(go, delayMs)
+      else go()
+    },
+    stop() {
+      stopped = true
+      if (startTimer) clearTimeout(startTimer)
+      all.forEach((s) => s.stop())
+    },
+    /** Which of its sources exist (the others aren't run for this repo) */
+    sourceNames: () => (Object.keys(named) as RepoSourceName[]).filter((n) => named[n]),
+    input: (): RepoSnapshotInput => ({
+      info: {
+        id: repo.id,
+        name: repo.name,
+        path: repo.path,
+        github,
+        defaultBranch: base,
+        reviewsDir: repo.reviewsDir,
+        setupCommand: repo.setupCommand,
+        ticketKey: repo.linear?.key ?? null,
+        features: { prs: !!github, linear: !!repo.linear, reviewApps: !!github && !!repo.reviewApps, setupCommand: repo.setupCommand },
+      },
+      linear: repo.linear,
+      worktrees: worktrees.value,
+      gitStatus: gitStatus.value,
+      prs: prsValue(),
+      reviewRequests: reviews?.value ?? [],
+      artifacts: artifacts.value,
+      reviewAppPods: reviewApps?.value,
+      reviewAppWakes: waker.states(),
+      stackGit: stacks?.value,
+      canonicalReviewsDir,
+      sources: Object.fromEntries(
+        Object.entries(named).flatMap(([n, s]) => (s ? [[n, s.status]] : [])),
+      ) as Partial<Record<RepoSourceName, SourceStatus>>,
+    }),
+    worktrees: () => worktrees.value,
+    /** Its review requests' OpenCode review directories (`reviewDirOf`, under its own reviews directory) */
+    reviewedPrs: (): ReviewedPr[] => (reviews?.value ?? []).map((r) => ({ key: prKey(r), dir: reviewDirOf(repo.reviewsDir, r.number), number: r.number })),
+    /** Every PR listed, once its PRs have loaded; null before (or without GitHub) */
+    listedPrs: (): PullRequest[] | null => (prs?.status.updatedAt ? [...prs.value.open, ...prs.value.byBranch.values()] : null),
+    reviewAppPrs,
+    freshPods: (key: PrKey, now: number) => {
+      const p = reviewApps?.value.get(key)
+      return p && now - p.checkedAt <= PODS_STALE_MS ? p : null
+    },
+    waker,
+    refresh: () => Promise.all(all.map((s) => s.refresh())).then(() => undefined),
+    refreshWorktrees: async () => {
+      await worktrees.refresh(true)
+      void gitStatus.refresh(true)
+      void prs?.refresh(true)
+      void artifacts.refresh(true)
+    },
   }
+}
+
+export type RepoSources = ReturnType<typeof repoSources>
+
+/** Same settings: its sources go on as they are (a RegExp compares by its source) */
+const sameRepo = (a: RepoConfig, b: RepoConfig) =>
+  JSON.stringify(a, (_, v: unknown) => (v instanceof RegExp ? String(v) : v)) === JSON.stringify(b, (_, v: unknown) => (v instanceof RegExp ? String(v) : v))
+
+/**
+ * Starts every collector on its own schedule. Used by both the Electron app and the browser server;
+ * `snapshot()` only joins cached values, so it is cheap to call often. `keepAwake` (v48, the app only): keeps the
+ * review apps switched on awake. v70: one `RepoSources` per repo (`setRepos`), started `repoStartStaggerMs` apart,
+ * sharing one `git status` limiter; sessions, OpenCode reviews and the kept review apps are global
+ */
+export async function startSources(config: Config, options: { keepAwake?: boolean } = {}) {
+  const gitLimit = limiter(config.gitStatusConcurrency)
+  let repos: RepoSources[] = []
+  const repoById = (id: RepoId) => repos.find((r) => r.repo.id === id) ?? null
+
+  /**
+   * v70: the repos to read, in the settings' order: a new or changed repo's sources start (each new one
+   * `repoStartStaggerMs` after the previous), a removed or changed one's stop; the others go on untouched
+   */
+  const setRepos = (next: RepoConfig[]) => {
+    const current = new Map(repos.map((r) => [r.repo.id, r]))
+    let started = 0
+    repos = next.map((repo) => {
+      const kept = current.get(repo.id)
+      if (kept && sameRepo(kept.repo, repo)) {
+        current.delete(repo.id)
+        return kept
+      }
+      const r = repoSources(repo, config, gitLimit)
+      r.start(started++ * config.repoStartStaggerMs)
+      return r
+    })
+    for (const r of current.values()) r.stop()
+  }
+
+  // A session's GitHub repo, for the PR links in its messages: the repo of the worktree it runs in
+  const githubAt = (cwd: string) => {
+    const w = worktreeFor(cwd, repos.flatMap((r) => r.worktrees()))
+    return w ? (repoById(w.repo)?.repo.github ?? null) : null
+  }
+  const sessions = new Source<Session[]>('sessions', [], () => collectSessions(config, githubAt), config.intervals.sessions)
+  // Its own local source rather than part of `reviews`: that one polls GitHub every 2 min, findings must show within
+  // seconds of OpenCode writing them. Only the PRs asking for your review are looked at, in every repo
+  const opencodeReviews = new Source<Map<PrKey, ReviewSession>>(
+    'opencodeReviews',
+    new Map(),
+    async () => collectOpenCodeReviews(await serverOf(config), repos.flatMap((r) => r.reviewedPrs())),
+    config.intervals.opencodeReviews,
+  )
+  // v48: review apps kept awake (the PR tab's switch); only the Electron app requests them. One file and one timer
+  // over every repo's PRs, each requested through its repo's waker
+  const keepAwake = options.keepAwake ? new KeepAwake(config.reviewAppKeepAwake.file, config.legacyRepo) : null
   const keepAwakeTick = () => {
     if (!keepAwake) return
-    if (prs.status.updatedAt) keepAwake.reconcile([...prs.value.open, ...prs.value.byBranch.values()])
-    const known = reviewAppPrs()
-    const wakes = waker.states()
+    // Only the repos whose PR list has loaded say which of theirs are done
+    const listed = repos.flatMap((r) => {
+      const prs = r.listedPrs()
+      return prs ? [{ id: r.repo.id, prs }] : []
+    })
+    if (listed.length) keepAwake.reconcile(listed.flatMap((l) => l.prs), new Set(listed.map((l) => l.id)))
     const now = Date.now()
-    const due = keepAwake.due(now, config.reviewAppKeepAwake.pingMs, (k) => ({ pods: freshPods(k, now), wake: wakes.get(k) ?? null }))
+    const repoOfKey = (k: PrKey) => repoById(prRefOf(k).repo)
+    const due = keepAwake.due(now, config.reviewAppKeepAwake.pingMs, (k) => ({
+      pods: repoOfKey(k)?.freshPods(k, now) ?? null,
+      wake: repoOfKey(k)?.waker.states().get(k) ?? null,
+    }))
     for (const k of due) {
-      const url = known.get(k)?.reviewAppUrl
-      if (url) waker.ping(k, url).catch((e: unknown) => console.error(`[keepAwake] ${k}: ${e instanceof Error ? e.message : e}`))
+      const r = repoOfKey(k)
+      const url = r?.reviewAppPrs().get(k)?.reviewAppUrl
+      if (r && url) r.waker.ping(k, url).catch((e: unknown) => console.error(`[keepAwake] ${k}: ${e instanceof Error ? e.message : e}`))
     }
   }
   const keepAwakeTimer = keepAwake ? setInterval(keepAwakeTick, config.reviewAppKeepAwake.tickMs) : null
-  const all = [worktrees, sessions, gitStatus, prs, reviews, artifacts, opencodeReviews, reviewApps, stacks]
-  all.forEach((s) => s.start())
+  const globals = [sessions, opencodeReviews]
+  setRepos(config.repos)
+  globals.forEach((s) => s.start())
+  const reviewAppPr = (ref: PrRef) => repoById(ref.repo)?.reviewAppPrs().get(prKey(ref)) ?? null
 
   return {
     snapshot: (terminals: TerminalInfo[] | null = null): Snapshot =>
       buildSnapshot({
-        repo: {
-          id: repo?.id ?? '',
-          path: repo?.path ?? '',
-          name: repo?.name ?? '',
-          github: repo?.github ?? '',
-          defaultBranch: base,
-          setupCommand: repo?.setupCommand ?? null,
-          ticketKey: repo?.linear?.key ?? null,
-        },
-        linear: repo?.linear ?? null,
-        worktrees: worktrees.value,
-        gitStatus: gitStatus.value,
+        repos: repos.map((r) => r.input()),
         sessions: sessions.value,
-        prs: prs.value,
-        reviewRequests: reviews.value,
-        artifacts: artifacts.value,
         opencodeReviews: opencodeReviews.value,
-        reviewAppPods: reviewApps.value,
-        reviewAppWakes: waker.states(),
         reviewAppKept: keepAwake?.keys(),
-        stackGit: stacks.value,
-        reviewsDir,
-        canonicalReviewsDir,
         settingsError: config.settingsError,
         legacyRepo: config.legacyRepo,
         stuckAfterMs: config.stuckAfterMs,
         terminals,
-        sources: {
-          sessions: sessions.status,
-          worktrees: worktrees.status,
-          gitStatus: gitStatus.status,
-          prs: prs.status,
-          reviews: reviews.status,
-          artifacts: artifacts.status,
-          opencodeReviews: opencodeReviews.status,
-          reviewApps: reviewApps.status,
-          stacks: stacks.status,
-        },
+        sources: { sessions: sessions.status, opencodeReviews: opencodeReviews.status },
         now: Date.now(),
       }),
-    /** Re-runs every collector now. Read-only: it only re-reads local files, git and GitHub. */
-    refresh: () => Promise.all(all.map((s) => s.refresh())).then(() => undefined),
+    setRepos,
+    /** The repos read, in the settings' order */
+    repos: () => repos.map((r) => r.repo),
+    /** Re-runs every collector now (one repo's and the global ones, with `repo`). Read-only: it only re-reads local files, git and GitHub. */
+    refresh: (repo?: RepoId) =>
+      Promise.all([...globals.map((s) => s.refresh()), ...repos.filter((r) => !repo || r.repo.id === repo).map((r) => r.refresh())]).then(
+        () => undefined,
+      ),
     /** Faster refresh of local sessions only, e.g. right after a terminal was created */
     refreshSessions: () => sessions.refresh(),
     /**
-     * Re-lists worktrees after creating or removing one, then refreshes their git status and PRs. Always a
-     * fresh run: one that started before the change would return the old list.
+     * Re-lists worktrees after creating or removing one (in `repo`, else every repo), then refreshes their git status
+     * and PRs. Always a fresh run: one that started before the change would return the old list.
      */
-    refreshWorktrees: async () => {
-      await worktrees.refresh(true)
-      void gitStatus.refresh(true)
-      void prs.refresh(true)
-      void artifacts.refresh(true)
+    refreshWorktrees: async (repo?: RepoId) => {
+      await Promise.all(repos.filter((r) => !repo || r.repo.id === repo).map((r) => r.refreshWorktrees()))
     },
-    /** Current worktree list (git's paths, which can differ from other tools' through symlinks) */
-    worktrees: () => worktrees.value,
+    /** Every repo's worktrees (git's paths, which can differ from other tools' through symlinks); each names its repo */
+    worktrees: () => repos.flatMap((r) => r.worktrees()),
     /**
      * v46, on the user's click: wakes the review apps of these open PRs, at the URL their body links to (looked up
      * here, never taken from the UI). Returns how many wakes started (one already running isn't started again)
      */
     wakeReviewApps: (refs: PrRef[]): number => {
-      const known = reviewAppPrs()
-      const unknown = refs.filter((r) => !known.has(prKey(r)))
+      const unknown = refs.filter((r) => !reviewAppPr(r))
       if (unknown.length) throw new Error(`No review app link on ${unknown.map((r) => `#${r.number}`).join(', ')}`)
-      return refs.filter((r) => waker.wake(prKey(r), known.get(prKey(r))!.reviewAppUrl!).started).length
+      return refs.filter((r) => repoById(r.repo)!.waker.wake(prKey(r), reviewAppPr(r)!.reviewAppUrl!).started).length
     },
     /**
      * v48, on the user's click: keeps this open PR's review app awake, or stops. Switched on, it is requested at once
@@ -210,13 +348,14 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     keepReviewAppAwake: (ref: PrRef, on: boolean): void => {
       if (!keepAwake) throw new Error('Keeping review apps awake only works in the app')
       if (!on) return keepAwake.set(prKey(ref), false, false, Date.now())
-      const pr = reviewAppPrs().get(prKey(ref))
+      const pr = reviewAppPr(ref)
       if (!pr) throw new Error(`No review app link on #${ref.number}`)
       keepAwake.set(prKey(ref), true, pr.isDraft, Date.now())
       keepAwakeTick()
     },
     stop: () => {
-      all.forEach((s) => s.stop())
+      globals.forEach((s) => s.stop())
+      repos.forEach((r) => r.stop())
       if (keepAwakeTimer) clearInterval(keepAwakeTimer)
     },
   }

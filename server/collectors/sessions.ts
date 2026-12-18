@@ -236,8 +236,11 @@ export async function toSession(
 export const serverOf = (config: Pick<MachineConfig, 'opencodeUrl' | 'opencodePassword' | 'opencodeStateDir'>) =>
   findServer({ url: config.opencodeUrl, password: config.opencodePassword, stateDir: config.opencodeStateDir })
 
-/** Every live session; `githubRepo`: the repo whose PR links in their messages are read (none: null) */
-export async function collectSessions(config: MachineConfig, githubRepo: string | null): Promise<Session[]> {
+/**
+ * Every live session. `githubAt`: the GitHub repo of a directory (v70: the repo whose worktree it is in, null: none),
+ * whose PR links in that session's messages are read
+ */
+export async function collectSessions(config: MachineConfig, githubAt: (cwd: string) => string | null): Promise<Session[]> {
   const [server, tuis] = await Promise.all([serverOf(config), tuiProcesses()])
   // opencode never started its service: no session anywhere (a TUI starts it)
   if (!server) return []
@@ -247,6 +250,8 @@ export async function collectSessions(config: MachineConfig, githubRepo: string 
   const links = linkSessions(tuis, roots, new Set([...active, ...subagents.keys()]))
   messages.prune(links.flatMap((l) => (l.session ? [l.session.id] : [])))
   return Promise.all(
-    links.map((l) => toSession(server, l, active, version, githubRepo, l.session ? (subagents.get(l.session.id) ?? 0) : 0)),
+    links.map((l) =>
+      toSession(server, l, active, version, githubAt(l.tui?.dir ?? l.session?.location?.directory ?? ''), l.session ? (subagents.get(l.session.id) ?? 0) : 0),
+    ),
   )
 }

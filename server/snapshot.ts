@@ -3,6 +3,8 @@ import type {
   Linear,
   PrKey,
   PullRequest,
+  RepoInfo,
+  RepoSourceName,
   ReviewApp,
   ReviewAppPods,
   ReviewAppWake,
@@ -27,40 +29,78 @@ import { prKey } from '../shared/prKey.ts'
 
 // Pure join of the collector outputs into what the UI renders. No I/O here, so it is easy to test.
 
-export interface SnapshotInput {
-  repo: Snapshot['repo']
+/** v70: one repo's part of the snapshot, from its own sources (server/sources.ts `RepoSources`) */
+export interface RepoSnapshotInput {
+  info: Omit<RepoInfo, 'sources' | 'error'>
   /** Linear links, null when the repo has them off */
   linear: { workspace: string; pattern: RegExp } | null
   worktrees: Worktree[]
   gitStatus: Map<string, WorktreeGitStatus>
-  sessions: Session[]
   prs: PrData
   reviewRequests: ReviewRequest[]
   /** Artifacts summary per worktree path; missing until the artifacts source looked at it */
   artifacts: Map<string, ArtifactSummary>
-  /** PR key (`prKey`) -> its latest OpenCode review session (opencodeReviews source) */
-  opencodeReviews: Map<PrKey, ReviewSession>
   /** v46: PR key -> its review app's pods (reviewApps source) */
   reviewAppPods?: Map<PrKey, ReviewAppPods>
   /** v46: PR key -> the wake you asked for, running or recently ended */
   reviewAppWakes?: Map<PrKey, ReviewAppWake>
-  /** v48: the PRs whose review app is kept awake */
-  reviewAppKept?: Set<PrKey>
   /** v47: local git about stacked PRs (stacks source); missing: none known */
   stackGit?: StackGit
-  reviewsDir: string
-  /** The same directory as opencode names it (canonical: `/private/var/…` for `/var/…`), to match review sessions; `reviewsDir` when unset */
+  /** Its reviews directory as opencode names it (canonical: `/private/var/…` for `/var/…`), to match review sessions; `info.reviewsDir` when unset */
   canonicalReviewsDir?: string
+  /** The statuses of the sources it runs */
+  sources: Partial<Record<RepoSourceName, SourceStatus>>
+}
+
+export interface SnapshotInput {
+  /** In the settings' order */
+  repos: RepoSnapshotInput[]
+  sessions: Session[]
+  /** PR key (`prKey`) -> its latest OpenCode review session (opencodeReviews source) */
+  opencodeReviews: Map<PrKey, ReviewSession>
+  /** v48: the PRs whose review app is kept awake */
+  reviewAppKept?: Set<PrKey>
   /** An active session quiet for this long is stuck (`config.stuckAfterMs`) */
   stuckAfterMs: number
   /** Mission Control terminals; null when unavailable (browser mode) */
   terminals: TerminalInfo[] | null
-  sources: Record<SourceName, SourceStatus>
+  /** The global sources' statuses */
+  sources: Pick<Record<SourceName, SourceStatus>, 'sessions' | 'opencodeReviews'>
   /** Why settings.json couldn't be used; missing: it could */
   settingsError?: string | null
   /** v69: the repo of the data stored before multi-repo (the settings' `legacyRepo`); missing: none */
   legacyRepo?: RepoId | null
   now: number
+}
+
+export const REPO_SOURCES: RepoSourceName[] = ['worktrees', 'gitStatus', 'prs', 'reviews', 'artifacts', 'reviewApps', 'stacks']
+
+/**
+ * v70: each repo source's status over the repos running it: every repo's error (prefixed by its name when more than
+ * one repo is set up), the oldest data of those that loaded (null: none has), running while one runs. A source no repo
+ * runs (no repo on GitHub, none set up) has nothing to read: up to date at `now`
+ */
+export function aggregateSources(
+  global: SnapshotInput['sources'],
+  repos: Pick<RepoInfo, 'name' | 'sources'>[],
+  now: number,
+): Record<SourceName, SourceStatus> {
+  const out = { ...global } as Record<SourceName, SourceStatus>
+  for (const name of REPO_SOURCES) {
+    const runs = repos.flatMap((r) => (r.sources[name] ? [{ repo: r.name, s: r.sources[name] }] : []))
+    if (!runs.length) {
+      out[name] = { updatedAt: now, error: null, running: false }
+      continue
+    }
+    const errors = runs.filter((r) => r.s.error).map((r) => (repos.length > 1 ? `${r.repo}: ${r.s.error}` : r.s.error!))
+    const loaded = runs.flatMap((r) => (r.s.updatedAt === null ? [] : [r.s.updatedAt]))
+    out[name] = {
+      updatedAt: loaded.length ? Math.min(...loaded) : null,
+      error: errors.length ? errors.join('; ') : null,
+      running: runs.some((r) => r.s.running),
+    }
+  }
+  return out
 }
 
 /** The worktree containing `cwd`, picking the deepest one (worktrees can be nested in the main checkout). */
@@ -94,37 +134,22 @@ export function stuckSince(s: Session, now: number, after: number): number | nul
   return quiet > 0 && now - quiet >= after ? quiet : null
 }
 
-export function buildSnapshot(input: SnapshotInput): Snapshot {
-  const { worktrees, prs } = input
-  const terminals = input.terminals ?? []
-  // An OpenCode session belongs to a terminal when the terminal's shell is its parent process
-  const terminalByPid = new Map(terminals.filter((t) => !t.exited).map((t) => [t.pid, t.id]))
-  const sessions = input.sessions.map((s) => ({
-    ...s,
-    terminalId: (s.ppid && terminalByPid.get(s.ppid)) || null,
-    stuckSince: stuckSince(s, input.now, input.stuckAfterMs),
-  }))
-  const terminalsByPath = new Map<string, TerminalInfo[]>()
-  const otherTerminals: TerminalInfo[] = []
-  for (const t of terminals) {
-    const w = worktreeFor(t.cwd, worktrees)
-    if (w) terminalsByPath.set(w.path, [...(terminalsByPath.get(w.path) ?? []), t])
-    else otherTerminals.push(t)
-  }
+/** One repo's rows, orphan PRs and review requests; sessions and terminals already placed in its worktrees by path */
+function repoPart(
+  repo: RepoSnapshotInput,
+  input: SnapshotInput,
+  placed: { sessions: Map<string, Session[]>; terminals: Map<string, TerminalInfo[]> },
+  sessions: Session[],
+  terminals: TerminalInfo[],
+): Pick<Snapshot, 'rows' | 'orphanPrs' | 'reviewRequests'> {
+  const { worktrees, prs, info } = repo
+  // By branch within this repo only: the same branch name (main, dev-server) exists in several repos
   const openByBranch = new Map<string, PullRequest>(prs.open.map((p) => [p.headRefName, p]))
-  const sessionsByPath = new Map<string, Session[]>()
-  const otherSessions: Session[] = []
-  for (const s of sessions) {
-    const w = worktreeFor(s.cwd, worktrees)
-    if (w) sessionsByPath.set(w.path, [...(sessionsByPath.get(w.path) ?? []), s])
-    else otherSessions.push(s)
-  }
-
   const branchesWithWorktree = new Set<string>()
   // A worktree on someone else's PR is a review: by a review request's head (before the PRs are loaded), or by the
   // PR's author (still true once you reviewed and GitHub no longer asks you). A merged or closed PR only while the
   // worktree is on its last commit: the branch lookup goes by name, and a new branch can reuse an old PR's name
-  const reviewHeads = new Set(input.reviewRequests.map((r) => r.headRefName))
+  const reviewHeads = new Set(repo.reviewRequests.map((r) => r.headRefName))
   const theirs = (p: PullRequest | null) => !!p?.author && !!prs.viewer && p.author !== prs.viewer
   // v34: a branch you committed to (`Worktree.mine`) is your work, whoever opened
   // its PR or asked for your review
@@ -136,21 +161,21 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     p?.reviewAppUrl
       ? {
           url: p.reviewAppUrl,
-          pods: input.reviewAppPods?.get(prKey(p)) ?? null,
-          podsError: input.sources.reviewApps?.error ?? null,
-          podsPending: !input.sources.reviewApps?.updatedAt && !input.sources.reviewApps?.error,
-          wake: input.reviewAppWakes?.get(prKey(p)) ?? null,
+          pods: repo.reviewAppPods?.get(prKey(p)) ?? null,
+          podsError: repo.sources.reviewApps?.error ?? null,
+          podsPending: !repo.sources.reviewApps?.updatedAt && !repo.sources.reviewApps?.error,
+          wake: repo.reviewAppWakes?.get(prKey(p)) ?? null,
           keepAwake: input.reviewAppKept?.has(prKey(p)) ?? false,
         }
       : null
-  const linearOf = (texts: (string | null | undefined)[]) => (input.linear ? linearFor(texts, input.linear.workspace, input.linear.pattern) : null)
+  const linearOf = (texts: (string | null | undefined)[]) => (repo.linear ? linearFor(texts, repo.linear.workspace, repo.linear.pattern) : null)
   // v47: your open PRs stacked on each other, by the worktrees on them
   const stacks = buildStacks({
     prs: prs.open,
-    defaultBranch: input.repo.defaultBranch,
-    worktrees: worktrees.filter((w) => !w.isMain && w.branch !== input.repo.defaultBranch),
-    joins: input.stackGit?.joins ?? new Map(),
-    restacks: input.stackGit?.restacks ?? new Map(),
+    defaultBranch: info.defaultBranch,
+    worktrees: worktrees.filter((w) => !w.isMain && w.branch !== info.defaultBranch),
+    joins: repo.stackGit?.joins ?? new Map(),
+    restacks: repo.stackGit?.restacks ?? new Map(),
     reviewAppOf,
     linearOf: (p) => linearOf([p.headRefName, p.title]),
   })
@@ -158,20 +183,20 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     if (w.branch) branchesWithWorktree.add(w.branch)
     // On the default branch, no PR (v33): one whose head is named "master" comes from a fork, never from your work
     // there (the main checkout read "Closed 1133d" and sat in Clean up)
-    const branch = w.branch === input.repo.defaultBranch ? null : w.branch
+    const branch = w.branch === info.defaultBranch ? null : w.branch
     const latest = branch ? prs.byBranch.get(branch) : undefined
     // Prefer the search result for open PRs; fall back to the branch lookup (covers PRs by others).
     const pr = (branch && openByBranch.get(branch)) || (latest?.state === 'OPEN' ? latest : null)
     const closedPr = !pr && latest && latest.state !== 'OPEN' ? latest : null
     const reviewing = isReview(w, pr ?? closedPr)
     return {
-      worktree: { ...w, git: input.gitStatus.get(w.path) ?? null },
-      sessions: (sessionsByPath.get(w.path) ?? []).sort((a, b) => b.statusUpdatedAt - a.statusUpdatedAt),
+      worktree: { ...w, git: repo.gitStatus.get(w.path) ?? null },
+      sessions: (placed.sessions.get(w.path) ?? []).sort((a, b) => b.statusUpdatedAt - a.statusUpdatedAt),
       pr,
       closedPr,
       linear: linearOf([w.branch, pr?.title, closedPr?.title]),
-      terminals: (terminalsByPath.get(w.path) ?? []).sort((a, b) => a.createdAt - b.createdAt),
-      artifacts: input.artifacts.get(w.path) ?? null,
+      terminals: (placed.terminals.get(w.path) ?? []).sort((a, b) => a.createdAt - b.createdAt),
+      artifacts: repo.artifacts.get(w.path) ?? null,
       reviewing,
       reviewApp: reviewAppOf(pr),
       // Reviews are someone else's PRs: never on one of your stacks
@@ -179,24 +204,69 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     }
   })
   const stacked = hostedStackPrs(new Set(rows.flatMap((r) => (r.stack ? [r.stack] : []))))
-
+  const reviewsDirs = [info.reviewsDir, repo.canonicalReviewsDir ?? info.reviewsDir]
   return {
-    generatedAt: input.now,
-    repo: input.repo,
     rows,
     orphanPrs: prs.open.filter((p) => !branchesWithWorktree.has(p.headRefName) && !stacked.has(prKey(p))),
-    reviewRequests: input.reviewRequests.map((r) => {
-      // Its review runs in its own directory: the sessions there, and the terminal started for it
-      const dirs = [reviewDirOf(input.reviewsDir, r.number), reviewDirOf(input.canonicalReviewsDir ?? input.reviewsDir, r.number)]
+    reviewRequests: repo.reviewRequests.map((r) => {
+      // Its review runs in its own directory, under its repo's reviews directory: the sessions there, and the terminal started for it
+      const dirs = reviewsDirs.map((d) => reviewDirOf(d, r.number))
       // A session whose subagents still work is still reviewing
       const statuses = sessions.filter((s) => dirs.includes(s.cwd)).map((s) => (isWorking(s) ? 'busy' : s.status))
       const running = terminals.some((t) => !t.exited && isReviewOf(t.command, r))
       return { ...r, opencodeReview: opencodeReviewStatus(input.opencodeReviews.get(prKey(r)) ?? null, statuses, running) }
     }),
-    reviewsDir: input.reviewsDir,
+  }
+}
+
+export function buildSnapshot(input: SnapshotInput): Snapshot {
+  const terminals = input.terminals ?? []
+  // An OpenCode session belongs to a terminal when the terminal's shell is its parent process
+  const terminalByPid = new Map(terminals.filter((t) => !t.exited).map((t) => [t.pid, t.id]))
+  const sessions = input.sessions.map((s) => ({
+    ...s,
+    terminalId: (s.ppid && terminalByPid.get(s.ppid)) || null,
+    stuckSince: stuckSince(s, input.now, input.stuckAfterMs),
+  }))
+  // v70: the deepest worktree across every repo (one repo's checkout can sit inside another's); none: elsewhere
+  const worktrees = input.repos.flatMap((r) => r.worktrees)
+  const placed = { sessions: new Map<string, Session[]>(), terminals: new Map<string, TerminalInfo[]>() }
+  const otherTerminals: TerminalInfo[] = []
+  for (const t of terminals) {
+    const w = worktreeFor(t.cwd, worktrees)
+    if (w) placed.terminals.set(w.path, [...(placed.terminals.get(w.path) ?? []), t])
+    else otherTerminals.push(t)
+  }
+  const otherSessions: Session[] = []
+  for (const s of sessions) {
+    const w = worktreeFor(s.cwd, worktrees)
+    if (w) placed.sessions.set(w.path, [...(placed.sessions.get(w.path) ?? []), s])
+    else otherSessions.push(s)
+  }
+
+  const parts = input.repos.map((r) => repoPart(r, input, placed, sessions, terminals))
+  const repos: RepoInfo[] = input.repos.map((r) => ({ ...r.info, sources: r.sources, error: r.sources.worktrees?.error ?? null }))
+  const first = repos[0]
+
+  return {
+    generatedAt: input.now,
+    repos,
+    repo: {
+      id: first?.id ?? '',
+      path: first?.path ?? '',
+      name: first?.name ?? '',
+      github: first?.github ?? '',
+      defaultBranch: first?.defaultBranch ?? 'main',
+      setupCommand: first?.setupCommand ?? null,
+      ticketKey: first?.ticketKey ?? null,
+    },
+    rows: parts.flatMap((p) => p.rows),
+    orphanPrs: parts.flatMap((p) => p.orphanPrs),
+    reviewRequests: parts.flatMap((p) => p.reviewRequests),
+    reviewsDir: first?.reviewsDir ?? '',
     otherSessions,
     otherTerminals: input.terminals ? otherTerminals : null,
-    sources: input.sources,
+    sources: aggregateSources(input.sources, repos, input.now),
     settingsError: input.settingsError ?? null,
     legacyRepo: input.legacyRepo ?? null,
   }

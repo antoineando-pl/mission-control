@@ -47,3 +47,24 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) =>
   await Promise.all(workers)
   return results
 }
+
+/** Runs what it is given with at most `limit` at once, across every caller holding it */
+export type Limiter = <T>(fn: () => Promise<T>) => Promise<T>
+
+/** v70: one limit shared by several callers (every repo's `git status`), queued in order */
+export function limiter(limit: number): Limiter {
+  let running = 0
+  const waiting: (() => void)[] = []
+  return async (fn) => {
+    if (running < limit) running++
+    // A slot is handed over by the run that ends, so a caller arriving meanwhile can't take it too
+    else await new Promise<void>((resolve) => waiting.push(resolve))
+    try {
+      return await fn()
+    } finally {
+      const next = waiting.shift()
+      if (next) next()
+      else running--
+    }
+  }
+}

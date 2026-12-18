@@ -7,6 +7,7 @@ import {
   emptySeen,
   isReviewUnseen,
   isUnseen,
+  loadedSources,
   markReviewSeen,
   markRowsSeen,
   migrateSeen,
@@ -20,7 +21,7 @@ import {
   type SeenState,
 } from '../shared/attention.ts'
 import type { SourceStatus, WorktreeRow } from '../shared/types.ts'
-import { artifacts, pr, review, row, session, withThreads, worktree } from './fixtures.ts'
+import { artifacts, pr, repoInfo, review, row, session, withThreads, worktree } from './fixtures.ts'
 
 const NOW = Date.parse('2026-11-26T12:00:00Z')
 const kinds = (changes: Change[]) => changes.map((c) => c.kind)
@@ -89,24 +90,41 @@ describe('first sight', () => {
     expect(recordFirstSight(seen, rows, 60)).toBe(seen)
   })
 
-  const repo = { id: 'repo', path: '/r/repo', name: 'repo', github: 'o/r', defaultBranch: 'main', setupCommand: null, ticketKey: null }
-  it('reads which sources loaded from the snapshot', () => {
+  it('reads which sources loaded from the snapshot, in each repo', () => {
     const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
     const never: SourceStatus = { updatedAt: null, error: null, running: true }
-    const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: never, reviews: never, artifacts: ok, opencodeReviews: ok, reviewApps: ok, stacks: ok }
-    const seen = recordSight(emptySeen, { repo, rows: [row({ pr: null })], reviewRequests: [], sources, generatedAt: NOW })
+    const sources = { worktrees: ok, gitStatus: ok, prs: never, reviews: never, artifacts: ok, reviewApps: ok, stacks: ok }
+    const seen = recordSight(emptySeen, { repos: [repoInfo({ id: 'repo', sources })], rows: [row({ pr: null })], reviewRequests: [], generatedAt: NOW })
     expect(seen.worktrees['/r/repo.feat']!.pr).toBeUndefined()
     expect(seen.since).toEqual({ worktrees: { repo: NOW }, reviews: {}, prs: {} })
     const both = recordSight(emptySeen, {
-      repo,
+      repos: [repoInfo({ id: 'repo', sources: { ...sources, prs: ok, reviews: ok } })],
       rows: [row()],
       reviewRequests: [review()],
-      sources: { ...sources, prs: ok, reviews: ok },
       generatedAt: NOW,
     })
     expect(both.worktrees['/r/repo.feat']!.pr).toBeNull()
     expect(both.reviews['repo#200']).toEqual({ head: 'r1', seenAt: NOW })
     expect(both.since).toEqual({ worktrees: { repo: NOW }, reviews: { repo: NOW }, prs: { repo: NOW } })
+  })
+
+  it("v70: each repo's loading reads its own sources; a repo without GitHub has its PRs and reviews loaded", () => {
+    const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
+    const never: SourceStatus = { updatedAt: null, error: null, running: true }
+    const gh = repoInfo({ id: 'gh', sources: { worktrees: ok, prs: never, reviews: ok } })
+    const local = repoInfo({ id: 'local', github: null, sources: { worktrees: ok, gitStatus: ok, artifacts: ok } })
+    const loading = repoInfo({ id: 'loading', sources: { worktrees: never } })
+    expect(loadedSources({ repos: [gh, local, loading] })).toEqual({
+      gh: { worktrees: true, prs: false, reviews: true },
+      local: { worktrees: true, prs: true, reviews: true },
+      loading: { worktrees: false, prs: true, reviews: true },
+    })
+    // The repo without GitHub records its rows' PR ("none") at once; the other waits for its PRs
+    const rows = [row({ worktree: worktree({ repo: 'gh', path: '/r/gh.feat' }), pr: null }), row({ worktree: worktree({ repo: 'local', path: '/r/local.feat' }), pr: null })]
+    const seen = recordSight(emptySeen, { repos: [gh, local], rows, reviewRequests: [], generatedAt: NOW })
+    expect(seen.worktrees['/r/gh.feat']!.pr).toBeUndefined()
+    expect(seen.worktrees['/r/local.feat']!.pr).toBeNull()
+    expect(seen.since.prs).toEqual({ local: NOW })
   })
 
   it('forgets worktrees and sessions absent for 30 days, not sooner', () => {

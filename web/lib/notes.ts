@@ -2,6 +2,8 @@
 // tab, and it stays where it was put, per worktree, across restarts, until the worktree is deleted. Stored in
 // localStorage (`mc.notes`, hooks/useNotes.ts). Pure, tested in test/notes.test.ts.
 
+import type { Snapshot } from '../../shared/types.ts'
+
 /**
  * v63: a note's reminder (lib/reminders.ts): when, read from its text as it was written, or set by hand.
  * - `phrase`: the words it was last read from ("on tuesday afternoon"), null when the text holds none. While they stay
@@ -87,6 +89,16 @@ export function prunedNotes(store: NotesStore, repo: string, livePaths: Readonly
   const next = { ...store }
   for (const path of gone) delete next[path]
   return next
+}
+
+/**
+ * v70: what to prune in each repo: its main checkout and the worktrees git lists there, only once its own worktrees
+ * source read without error (a repo still loading or failing lists none, which isn't "all deleted")
+ */
+export function notesToPrune(snapshot: Pick<Snapshot, 'repos' | 'rows'>): { repo: string; livePaths: Set<string> }[] {
+  return snapshot.repos
+    .filter((r) => r.sources.worktrees?.updatedAt != null && !r.sources.worktrees.error)
+    .map((r) => ({ repo: r.path, livePaths: new Set(snapshot.rows.filter((row) => row.worktree.repo === r.id).map((row) => row.worktree.path)) }))
 }
 
 /**

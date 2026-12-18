@@ -269,3 +269,8 @@ One line per version; details live in the topic files.
   review drafts and kept-awake review apps key PRs by repo and number, and each repo gets its own "tracking started",
   so a repo added later flags nothing as new. What was stored before is moved to the existing repo as it is read:
   nothing changes on screen, no draft or kept app is lost. → [UI](ui.md), [Data sources](data-sources.md#joins)
+- **v70** (2026-12-19): **Per-repo sources** (multi-repo, step 5): every repo of the settings is read, each with its
+  own worktrees, git status, files and (on GitHub) PRs, reviews, stacks and review apps, so a broken repo fails alone
+  and says why; sessions, OpenCode reviews and kept-awake apps cover every repo, and `git status` never runs more than
+  three at once across them. The snapshot lists the repos; the footer and banners read their worst status. The
+  settings still hold jeancaisse only, so nothing changes on screen. → [Data sources](data-sources.md#repos)

@@ -340,6 +340,31 @@ export interface SourceStatus {
 }
 
 export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews' | 'artifacts' | 'opencodeReviews' | 'reviewApps' | 'stacks'
+/** v70: the sources each repo runs for itself (server/sources.ts `RepoSources`); `sessions` and `opencodeReviews` are global */
+export type RepoSourceName = Exclude<SourceName, 'sessions' | 'opencodeReviews'>
+
+/** v70: one repo of the settings as the snapshot shows it, in the settings' order */
+export interface RepoInfo {
+  id: RepoId
+  name: string
+  /** Its main checkout */
+  path: string
+  /** owner/name on GitHub; null: no PRs nor reviews */
+  github: string | null
+  defaultBranch: string
+  /** Parent of the empty per-PR directories its OpenCode reviews run in */
+  reviewsDir: string
+  /** The command a new worktree's setup tab runs; null: no setup tab */
+  setupCommand: string | null
+  /** Its Linear ticket key in lower case; null: Linear off */
+  ticketKey: string | null
+  /** Its features as they apply: prs is false without a GitHub name */
+  features: { prs: boolean; linear: boolean; reviewApps: boolean; setupCommand: string | null }
+  /** Its own sources' statuses: only those it runs (a repo without GitHub has no prs, reviews, stacks nor reviewApps) */
+  sources: Partial<Record<RepoSourceName, SourceStatus>>
+  /** Why its worktrees can't be read (path gone, not a git repo); null when they can */
+  error: string | null
+}
 
 /** What a worktree's artifacts directory holds, for "N new files" (the Files tab lists them in full). */
 export interface ArtifactSummary {
@@ -430,10 +455,11 @@ export interface Stack {
 
 export interface Snapshot {
   generatedAt: number
+  /** v70: every repo of the settings, in their order; rows, PRs and reviews each name theirs */
+  repos: RepoInfo[]
   /**
-   * The repo shown (multi-repo step 2: the first one of the settings): its id, main checkout and name (empty when none
-   * is set up), GitHub owner/name (empty: no PRs), the command a new worktree's setup tab runs (null: no setup tab), its
-   * Linear ticket key in lower case (null: Linear off)
+   * @deprecated v70, until multi-repo step 11: `repos[0]`, as before multi-repo (empty when none is set up; github
+   * empty: no PRs). Anything about one row or review reads its own repo in `repos`
    */
   repo: { id: RepoId; path: string; name: string; github: string; defaultBranch: string; setupCommand: string | null; ticketKey: string | null }
   rows: WorktreeRow[]
@@ -441,12 +467,17 @@ export interface Snapshot {
   orphanPrs: PullRequest[]
   /** Open PRs asking for your review (Reviews tab) */
   reviewRequests: ReviewRequest[]
-  /** Parent of the empty per-PR directories OpenCode reviews run in */
+  /** @deprecated v70, until multi-repo step 11: `repos[0].reviewsDir` (empty when none is set up) */
   reviewsDir: string
-  /** Live sessions running outside the repo's worktrees */
+  /** Live sessions running outside every repo's worktrees */
   otherSessions: Session[]
-  /** Terminals outside the repo's worktrees; null when terminals are unavailable (browser mode) */
+  /** Terminals outside every repo's worktrees; null when terminals are unavailable (browser mode) */
   otherTerminals: TerminalInfo[] | null
+  /**
+   * Every source's status, v70: a repo source's over every repo running it (`aggregateSources`): its errors (each
+   * prefixed by its repo's name when more than one repo is set up), the oldest data, running if any runs. Each repo's
+   * own are in `repos[].sources`
+   */
   sources: Record<SourceName, SourceStatus>
   /** Why `~/.mission-control/settings.json` couldn't be used (the app then shows no repo); null when it could */
   settingsError: string | null

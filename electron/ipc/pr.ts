@@ -36,13 +36,13 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   ipcMain.handle('pr:enqueue', async (_, pr: unknown, head: string) => {
     const { ref, repo } = resolve(pr)
     const entry = await enqueuePr(repo, ref.number, head)
-    void sources.refresh()
+    void sources.refresh(repo.id)
     return entry
   })
   ipcMain.handle('pr:dequeue', async (_, pr: unknown) => {
     const { ref, repo } = resolve(pr)
     await dequeuePr(repo, ref.number)
-    void sources.refresh()
+    void sources.refresh(repo.id)
   })
   // Draft to ready for review: user-confirmed in the UI
   ipcMain.handle('pr:markReady', async (_, pr: unknown) => {
@@ -50,19 +50,19 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
     await markPrReady(repo, ref.number)
     // v48: no longer a draft, so no longer kept awake (the PR list would tell within a few minutes)
     sources.keepReviewAppAwake(ref, false)
-    void sources.refresh()
+    void sources.refresh(repo.id)
   })
   // Re-request a review (v44): on the user's click, no confirmation (like github.com's)
   ipcMain.handle('pr:rerequestReview', async (_, pr: unknown, login: string) => {
     const { ref, repo } = resolve(pr)
     await rerequestReview(repo, ref.number, login)
-    void sources.refresh()
+    void sources.refresh(repo.id)
   })
   // Re-run failed jobs (v53): on the user's click, no confirmation (like github.com's); the PR list follows CI
   ipcMain.handle('pr:rerunFailedJobs', async (_, pr: unknown, head: string) => {
     const { ref, repo } = resolve(pr)
     const runs = await rerunFailedJobs(repo, ref.number, head)
-    void sources.refresh()
+    void sources.refresh(repo.id)
     return runs
   })
   // Wake review apps (v46): on the user's click, no confirmation (a request, like opening the app); only the URLs the
@@ -99,7 +99,7 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   ipcMain.handle('pr:submitReview', async (_, req: SubmitReview) => {
     const { repo } = resolve({ repo: req?.repo, number: req?.number })
     const res = await submitReview(repo, req)
-    void sources.refresh()
+    void sources.refresh(repo.id)
     return res
   })
   ipcMain.handle('pr:replyToThread', (_, id: string, body: string) => replyToThread(id, body))
