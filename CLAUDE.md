@@ -81,8 +81,9 @@ shared/notifications.ts  macOS notifications (v39, `detectNotifications`): what 
                          window (`app:remind`, web/hooks/useReminderAlerts.ts), which holds the notes.
 shared/ptyd-protocol.ts  Daemon wire protocol + PROTOCOL_VERSION.
 shared/bridge.ts         window.mc API (Electron only; undefined in browser mode).
-server/config.ts         What is machine-wide (intervals, opencode's service, timings) and `loadConfig`, which joins it with
-                         the first repo of settings.json (v66; called once at start, never at import).
+server/config.ts         What is machine-wide (intervals, opencode's service, timings), `RepoConfig` (one repo's settings as
+                         they apply, v67: what collectors and actions take) and `loadConfig`, which joins them (v66;
+                         called once at start, never at import). The app still shows the first repo (`firstRepo`).
 server/settings.ts       The repos and preferences as data (v66): `~/.mission-control/settings.json`, validated, written
                          atomically, never over a file it can't read (a banner says so); env overrides for tests.
                          settings/legacy.ts seeds the first file with jeancaisse's former values (removed later).
@@ -106,7 +107,7 @@ server/collectors/       One file per data source; parsing functions are exporte
   github.ts              GraphQL pieces prs.ts and prDetail.ts read the same way (failed states, bot authors, the
                          PR body's review app links)
   reviewApps.ts          whether each open PR's review app is awake (source `reviewApps`, 60 s, v46): KEDA's
-                         ScaledObjects and the pods, one read-only `kubectl` call (`config.reviewAppKube`), never HTTP
+                         ScaledObjects and the pods, one read-only `kubectl` call (the repo's `reviewApps.kube`), never HTTP
   stacks.ts              stacked PRs' local git (source `stacks`, 15 s, v47): which need a restack, which branches
                          without a PR sit on a stack (`merge-base --is-ancestor`, `for-each-ref --merged`)
   artifacts.ts           Files tab: what OpenCode saved in `<worktree>/tmp/artifacts/<intent>/` (`config.artifactsDir`),
@@ -211,8 +212,10 @@ just clicked, read against the seen state from before it was looked at, never a 
 `stageOf`.
 
 **A repo-specific value** (v66): a field of `RepoSettings` (`server/settings.ts`: parsed with a default, so older
-files still load), mapped to the collectors in `repoFieldsOf` (`server/config.ts`), tested in `test/settings.test.ts`.
-Never a constant naming a repo, a company or a person in the code.
+files still load), mapped to what collectors and actions get in `repoConfigOf` (`server/config.ts`, v67: a switched-off
+feature is null), tested in `test/settings.test.ts`. A collector or action takes the `RepoConfig` (or the part it
+needs, `Pick<RepoConfig, 'path'>`), never the whole `Config`. Never a constant naming a repo, a company or a person in
+the code.
 
 **A new data source**: `server/collectors/<name>.ts` with a pure parser + `collect<Name>(config)`, a `Source` in
 `server/sources.ts` with an interval in `config.intervals`, its name in `SourceName` (shows in the freshness footer and

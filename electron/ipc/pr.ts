@@ -12,41 +12,44 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { serverOf } from '../../server/collectors/sessions.ts'
 import { canonical } from '../../server/collectors/opencode.ts'
+import { theRepo } from '../../server/config.ts'
 import { attachImage } from '../githubWeb.ts'
 import { popupMenu } from '../menu.ts'
 import type { IpcContext } from './context.ts'
 
 /** PR tab and Reviews tab data, the merge queue, posting reviews and comments, and the PR menus. */
 export function registerPrHandlers({ sources, config }: IpcContext): void {
-  ipcMain.handle('pr:detail', (_, n: number) => fetchPrDetail(config, n))
+  // Multi-repo step 2: the repo shown, the first one of the settings
+  const repo = () => theRepo(config)
+  ipcMain.handle('pr:detail', (_, n: number) => fetchPrDetail(repo(), n))
   // Fetches origin (base branch + PR head): asked by the PR tab only when GitHub reports conflicts
-  ipcMain.handle('pr:conflicts', (_, n: number, base: string, head: string) => fetchConflicts(config, n, base, head))
+  ipcMain.handle('pr:conflicts', (_, n: number, base: string, head: string) => fetchConflicts(repo(), n, base, head))
   // Merge queue: user-confirmed in the UI; the PR list is refreshed so badges follow
   ipcMain.handle('pr:enqueue', async (_, n: number, head: string) => {
-    const entry = await enqueuePr(config, n, head)
+    const entry = await enqueuePr(repo(), n, head)
     void sources.refresh()
     return entry
   })
   ipcMain.handle('pr:dequeue', async (_, n: number) => {
-    await dequeuePr(config, n)
+    await dequeuePr(repo(), n)
     void sources.refresh()
   })
   // Draft to ready for review: user-confirmed in the UI
   ipcMain.handle('pr:markReady', async (_, n: number) => {
-    await markPrReady(config, n)
+    await markPrReady(repo(), n)
     // v48: no longer a draft, so no longer kept awake (the PR list would tell within a few minutes)
     sources.keepReviewAppAwake(n, false)
     void sources.refresh()
   })
   // Re-request a review (v44): on the user's click, no confirmation (like github.com's)
   ipcMain.handle('pr:rerequestReview', async (_, n: number, login: string) => {
-    await rerequestReview(config, n, login)
+    await rerequestReview(repo(), n, login)
     void sources.refresh()
   })
   // Re-run failed jobs (v53): on the user's click, no confirmation (like github.com's); the PR list follows CI
   ipcMain.handle('pr:rerunFailedJobs', async (_, n: number, head: string) => {
     if (!Number.isInteger(n) || n <= 0) throw new Error(`invalid PR number ${n}`)
-    const runs = await rerunFailedJobs(config, n, head)
+    const runs = await rerunFailedJobs(repo(), n, head)
     void sources.refresh()
     return runs
   })
@@ -63,23 +66,23 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   })
   // Reviews tab. Reads: the diff (fetches origin like pr:conflicts), OpenCode's findings (its review sessions, from opencode's service)
   ipcMain.handle('pr:diff', (_, n: number, base: string, head: string, since: string | null) =>
-    fetchPrDiff(config, n, base, head, since),
+    fetchPrDiff(repo(), n, base, head, since),
   )
-  ipcMain.handle('pr:findings', async (_, n: number) => findReviewFindings(await serverOf(config), [reviewDirOf(config.reviewsDir, n)], n))
+  ipcMain.handle('pr:findings', async (_, n: number) => findReviewFindings(await serverOf(config), [reviewDirOf(repo().reviewsDir, n)], n))
   // The empty directory an OpenCode review runs in, created on the user's click (in the app's own state directory),
   // with the opencode.json that denies posting, writing and reading the checkout (rewritten each time: it is ours)
   ipcMain.handle('pr:reviewDir', async (_, n: number) => {
     if (!Number.isInteger(n) || n <= 0) throw new Error(`invalid PR number ${n}`)
-    const dir = reviewDirOf(config.reviewsDir, n)
+    const dir = reviewDirOf(repo().reviewsDir, n)
     await mkdir(dir, { recursive: true })
     // opencode matches a read against the file's canonical path: the rule names the repo the same way
-    const repo = await canonical(config.repoPath)
-    await writeFile(join(dir, REVIEW_CONFIG_FILE), `${JSON.stringify(reviewConfig(repo), null, 2)}\n`)
+    const checkout = await canonical(repo().path)
+    await writeFile(join(dir, REVIEW_CONFIG_FILE), `${JSON.stringify(reviewConfig(checkout), null, 2)}\n`)
     return dir
   })
   // Posting, each on the user's click (a review after a confirmation); lists refreshed so cards and badges follow
   ipcMain.handle('pr:submitReview', async (_, req: SubmitReview) => {
-    const res = await submitReview(config, req)
+    const res = await submitReview(repo(), req)
     void sources.refresh()
     return res
   })
@@ -90,7 +93,7 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   })
   ipcMain.handle('pr:comment', (_, prId: string, body: string) => commentOnPr(prId, body))
   // An image pasted or dropped into a comment box: uploaded at once, like on github.com (shown nowhere until posted)
-  ipcMain.handle('pr:uploadImage', (_, n: number, image: PastedImage) => attachImage(config, n, image))
+  ipcMain.handle('pr:uploadImage', (_, n: number, image: PastedImage) => attachImage(repo(), n, image))
   ipcMain.handle('pr:reviewContextMenu', (event, number: number) => {
     const pr = sources.snapshot().reviewRequests.find((p) => p.number === number)
     if (!pr) return null

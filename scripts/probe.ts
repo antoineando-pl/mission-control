@@ -8,10 +8,12 @@ import { collectReviewRequests } from '../server/collectors/reviews.ts'
 import { collectSessions, serverOf } from '../server/collectors/sessions.ts'
 import { collectStackGit } from '../server/collectors/stacks.ts'
 import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from '../server/collectors/worktrees.ts'
-import { loadConfig } from '../server/config.ts'
+import { loadConfig, theRepo } from '../server/config.ts'
 import { buildStacks } from '../shared/stack.ts'
 
 const config = await loadConfig()
+// The first repo of the settings, as the app shows it
+const repo = theRepo(config)
 const only = process.argv[2]
 const timed = async <T>(label: string, fn: () => Promise<T>): Promise<T> => {
   const t = Date.now()
@@ -20,23 +22,23 @@ const timed = async <T>(label: string, fn: () => Promise<T>): Promise<T> => {
   return result
 }
 
-const [base, email] = await Promise.all([defaultBranch(config.repoPath), gitUserEmail(config.repoPath)])
-const worktrees = await timed('worktrees', () => listWorktrees(config, base, email))
+const [base, email] = await Promise.all([defaultBranch(repo.path), gitUserEmail(repo.path)])
+const worktrees = await timed('worktrees', () => listWorktrees(repo, base, email))
 if (!only || only === 'worktrees') {
   const status = await timed('git status', () => collectGitStatus(worktrees, base, config.gitStatusConcurrency))
   console.log(JSON.stringify(worktrees.map((w) => ({ ...w, git: status.get(w.path) ?? null })), null, 2))
 }
 if (!only || only === 'sessions') {
-  console.log(JSON.stringify(await timed('sessions', () => collectSessions(config)), null, 2))
+  console.log(JSON.stringify(await timed('sessions', () => collectSessions(config, repo.github)), null, 2))
 }
 if (!only || only === 'prs' || only === 'reviewApps' || only === 'stacks') {
   const branches = worktrees.map((w) => w.branch).filter((b): b is string => b !== null)
-  const prs = await timed('prs', () => collectPrs(config, branches, base))
+  const prs = await timed('prs', () => collectPrs(repo, branches, base))
   if (only !== 'reviewApps' && only !== 'stacks')
     console.log(JSON.stringify({ open: prs.open, byBranch: Object.fromEntries(prs.byBranch), mergedBases: Object.fromEntries(prs.mergedBases ?? []) }, null, 2))
   if (!only || only === 'stacks') {
     // v47: local git (restacks, branches started on a stack), then the stacks as the snapshot joins them
-    const git = await timed('stacks', () => collectStackGit(config.repoPath, prs, worktrees, base))
+    const git = await timed('stacks', () => collectStackGit(repo.path, prs, worktrees, base))
     const stacks = buildStacks({
       prs: prs.open,
       defaultBranch: base,
@@ -57,7 +59,7 @@ if (!only || only === 'prs' || only === 'reviewApps' || only === 'stacks') {
     // Read-only: Kubernetes, never the apps' URLs (a request would wake them)
     const all = [...prs.open, ...prs.byBranch.values()].filter((p) => p.state === 'OPEN' && p.reviewAppUrl)
     const numbers = [...new Set(all.map((p) => p.number))].sort((a, b) => a - b)
-    const pods = await timed('reviewApps', () => collectReviewAppPods(config, numbers))
+    const pods = await timed('reviewApps', () => collectReviewAppPods(repo, numbers))
     console.log(JSON.stringify(Object.fromEntries([...pods].map(([n, p]) => [n, { url: all.find((x) => x.number === n)?.reviewAppUrl, ...p }])), null, 2))
   }
 }
@@ -66,13 +68,13 @@ if (!only || only === 'artifacts') {
   console.log(JSON.stringify(Object.fromEntries(summaries), null, 2))
 }
 if (!only || only === 'reviews' || only === 'opencodeReviews') {
-  const reviews = await timed('reviews', () => collectReviewRequests(config))
+  const reviews = await timed('reviews', () => collectReviewRequests(repo))
   if (only !== 'opencodeReviews') console.log(JSON.stringify(reviews, null, 2))
   if (!only || only === 'opencodeReviews') {
     const numbers = reviews.map((r) => r.number)
-    const found = await timed('opencodeReviews', async () => collectOpenCodeReviews(await serverOf(config), config.reviewsDir, numbers))
+    const found = await timed('opencodeReviews', async () => collectOpenCodeReviews(await serverOf(config), repo.reviewsDir, numbers))
     // Again: what each 5 s refresh costs once the sessions' messages are cached
-    await timed('opencodeReviews (cached)', async () => collectOpenCodeReviews(await serverOf(config), config.reviewsDir, numbers))
+    await timed('opencodeReviews (cached)', async () => collectOpenCodeReviews(await serverOf(config), repo.reviewsDir, numbers))
     console.log(JSON.stringify(Object.fromEntries(found), null, 2))
   }
 }

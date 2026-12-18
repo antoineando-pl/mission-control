@@ -199,16 +199,16 @@ function textsOf(m: OcMessage): string[] {
   return out
 }
 
-/** Parses a session's messages (oldest first) into the fields the dashboard shows. */
-export function parseMessages(messages: OcMessage[], githubRepo: string): MessagesInfo {
+/** Parses a session's messages (oldest first) into the fields the dashboard shows; PR links of `githubRepo` only */
+export function parseMessages(messages: OcMessage[], githubRepo: string | null): MessagesInfo {
   const info: MessagesInfo = { lastPrompt: null, lastActivityAt: null, prNumbers: [], pendingTool: null, lastRun: null }
   const prs = new Set<number>()
-  const prUrl = new RegExp(`https://github\\.com/${escapeRe(githubRepo)}/pull/(\\d+)`, 'g')
+  const prUrl = new RegExp(`https://github\\.com/${escapeRe(githubRepo ?? '')}/pull/(\\d+)`, 'g')
   for (const m of messages) {
     const at = Math.max(m.time?.completed ?? 0, m.time?.created ?? 0)
     if (at && (info.lastActivityAt === null || at > info.lastActivityAt)) info.lastActivityAt = at
     if (m.type === 'user' && typeof m.text === 'string' && m.text.trim()) info.lastPrompt = m.text.trim()
-    for (const t of textsOf(m)) for (const match of t.matchAll(prUrl)) prs.add(Number(match[1]))
+    if (githubRepo) for (const t of textsOf(m)) for (const match of t.matchAll(prUrl)) prs.add(Number(match[1]))
     for (const p of m.content ?? []) {
       if (p?.type !== 'tool' || typeof p.name !== 'string') continue
       const t = Math.max(p.time?.completed ?? 0, p.time?.ran ?? 0, p.time?.created ?? 0)

@@ -1,6 +1,6 @@
 import { realpath } from 'node:fs/promises'
 import type { ProcessRef, RemovalPlan, RemovalResult, UncommittedFile, Worktree } from '../../shared/types.ts'
-import type { Config } from '../config.ts'
+import type { RepoConfig } from '../config.ts'
 import { run } from '../lib/exec.ts'
 import { isInside } from '../lib/paths.ts'
 import { runWt } from './worktree.ts'
@@ -139,7 +139,7 @@ export function wtRemoveArgs(repoPath: string, worktreePath: string): string[] {
  * with Worktrunk (hooks included, e.g. the project's pre-remove rubocop stop).
  */
 export async function removeWorktree(
-  config: Config,
+  repo: Pick<RepoConfig, 'path'>,
   worktree: Worktree,
   opts: {
     protectedPids: number[]
@@ -161,6 +161,6 @@ export async function removeWorktree(
     throw new Error(
       `Changed since you confirmed, so nothing was removed (its processes are stopped): ${changes.slice(0, 10).join(', ')}${changes.length > 10 ? `, and ${changes.length - 10} more` : ''}. Reopen the dialog to review.`,
     )
-  await runWt(config, wtRemoveArgs(config.repoPath, worktree.path))
+  await runWt(repo, wtRemoveArgs(repo.path, worktree.path))
   return { killed: procs.length, survivors }
 }

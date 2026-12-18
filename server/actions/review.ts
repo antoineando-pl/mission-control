@@ -1,6 +1,6 @@
 import type { DraftComment, ReviewEvent, SubmitReview } from '../../shared/types.ts'
 import { ghGraphql } from '../collectors/prs.ts'
-import type { Config } from '../config.ts'
+import { githubOf, type RepoConfig } from '../config.ts'
 
 // Posting to a PR from the Reviews tab: submitting a review (with its line comments), replying to a thread,
 // resolving one, commenting on the conversation. Only on an explicit user click; submitting a review is confirmed
@@ -70,12 +70,13 @@ const thread = (c: DraftComment) => ({
  * re-read first: refused if the branch moved, or if your pending review (one started on github.com) isn't the
  * one the user was shown, since submitting it posts its comments too.
  */
-export async function submitReview(config: Config, req: SubmitReview): Promise<{ url: string | null }> {
+export async function submitReview(repo: RepoConfig, req: SubmitReview): Promise<{ url: string | null }> {
   checkSubmission(req)
-  const [owner, name] = config.githubRepo.split('/') as [string, string]
+  const github = githubOf(repo)
+  const [owner, name] = github.split('/') as [string, string]
   const data = (await ghGraphql(STATE, { owner, name, number: req.number })) as any
   const pr = data?.repository?.pullRequest
-  if (!pr) throw new Error(`PR #${req.number} not found in ${config.githubRepo}`)
+  if (!pr) throw new Error(`PR #${req.number} not found in ${github}`)
   if (pr.state !== 'OPEN') throw new Error(`#${req.number} is ${String(pr.state).toLowerCase()}`)
   if (pr.headRefOid !== req.expectedHeadOid)
     throw new Error(`#${req.number} has new commits since you loaded it (${String(pr.headRefOid).slice(0, 8)}): reload and check again`)

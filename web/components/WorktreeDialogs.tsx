@@ -22,6 +22,8 @@ export function WorktreeDialogs({ snapshot, actions }: { snapshot: Snapshot; act
           repoName={snapshot.repo.path.split('/').pop() ?? 'repo'}
           defaultBranch={snapshot.repo.defaultBranch}
           branchPrefix={commonPrefix(snapshot.rows.map((r) => r.worktree.branch))}
+          setupCommand={snapshot.repo.setupCommand}
+          ticketKey={snapshot.repo.ticketKey}
           pr={creatingWorktree.pr}
           onCreate={actions.createWorktree}
           onCancel={actions.cancelNewWorktree}

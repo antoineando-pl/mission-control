@@ -14,7 +14,7 @@ import { collectSessions, serverOf } from './collectors/sessions.ts'
 import { canonical } from './collectors/opencode.ts'
 import { basename, dirname, join } from 'node:path'
 import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from './collectors/worktrees.ts'
-import type { Config } from './config.ts'
+import { firstRepo, type Config } from './config.ts'
 import { Source } from './lib/source.ts'
 import { buildSnapshot } from './snapshot.ts'
 
@@ -24,14 +24,15 @@ import { buildSnapshot } from './snapshot.ts'
  * review apps switched on awake
  */
 export async function startSources(config: Config, options: { keepAwake?: boolean } = {}) {
-  // No repo set up: nothing is read (`git -C ''` would read the current directory)
-  const hasRepo = config.repoPath !== ''
-  const [base, email] = hasRepo ? await Promise.all([defaultBranch(config.repoPath), gitUserEmail(config.repoPath)]) : ['main', null]
+  // Multi-repo step 2: one repo still, the first. None set up: nothing of a repo is read
+  const repo = firstRepo(config)
+  const [base, email] = repo ? await Promise.all([defaultBranch(repo.path), gitUserEmail(repo.path)]) : ['main', null]
+  const reviewsDir = repo?.reviewsDir ?? join(config.home, 'reviews')
   // opencode names directories canonically; the reviews directory's parent exists (the app's home)
-  const canonicalReviewsDir = join(await canonical(dirname(config.reviewsDir)), basename(config.reviewsDir))
+  const canonicalReviewsDir = join(await canonical(dirname(reviewsDir)), basename(reviewsDir))
 
-  const worktrees = new Source<Worktree[]>('worktrees', [], async () => (hasRepo ? listWorktrees(config, base, email) : []), config.intervals.worktrees)
-  const sessions = new Source<Session[]>('sessions', [], () => collectSessions(config), config.intervals.sessions)
+  const worktrees = new Source<Worktree[]>('worktrees', [], async () => (repo ? listWorktrees(repo, base, email) : []), config.intervals.worktrees)
+  const sessions = new Source<Session[]>('sessions', [], () => collectSessions(config, repo?.github ?? null), config.intervals.sessions)
   const gitStatus: Source<Map<string, WorktreeGitStatus>> = new Source(
     'gitStatus',
     new Map(),
@@ -49,7 +50,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     async () => {
       if (!worktrees.status.updatedAt) await worktrees.refresh()
       const branches = worktrees.value.map((w) => w.branch).filter((b): b is string => b !== null)
-      return collectPrs(config, branches, base)
+      return repo ? collectPrs(repo, branches, base) : { viewer: null, open: [], byBranch: new Map(), mergedBases: new Map() }
     },
     config.intervals.prs,
   )
@@ -59,11 +60,11 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     emptyStackGit(),
     async () => {
       if (!prs.status.updatedAt) await prs.refresh()
-      return hasRepo ? collectStackGit(config.repoPath, prs.value, worktrees.value, base) : emptyStackGit()
+      return repo ? collectStackGit(repo.path, prs.value, worktrees.value, base) : emptyStackGit()
     },
     config.intervals.stacks,
   )
-  const reviews = new Source<ReviewRequest[]>('reviews', [], () => collectReviewRequests(config), config.intervals.reviews)
+  const reviews = new Source<ReviewRequest[]>('reviews', [], async () => (repo ? collectReviewRequests(repo) : []), config.intervals.reviews)
   const artifacts = new Source<Map<string, ArtifactSummary>>(
     'artifacts',
     new Map(),
@@ -78,7 +79,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
   const opencodeReviews = new Source<Map<number, ReviewSession>>(
     'opencodeReviews',
     new Map(),
-    async () => collectOpenCodeReviews(await serverOf(config), config.reviewsDir, reviews.value.map((r) => r.number)),
+    async () => collectOpenCodeReviews(await serverOf(config), reviewsDir, reviews.value.map((r) => r.number)),
     config.intervals.opencodeReviews,
   )
   // v46: the open PRs' review apps (those with a link in their body): their pods, read from Kubernetes
@@ -91,7 +92,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     new Map(),
     async () => {
       if (!prs.status.updatedAt) await prs.refresh()
-      return collectReviewAppPods(config, [...reviewAppPrs().keys()].sort((a, b) => a - b))
+      return repo ? collectReviewAppPods(repo, [...reviewAppPrs().keys()].sort((a, b) => a - b)) : new Map()
     },
     config.intervals.reviewApps,
   )
@@ -127,8 +128,15 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
   return {
     snapshot: (terminals: TerminalInfo[] | null = null): Snapshot =>
       buildSnapshot({
-        repo: { path: config.repoPath, github: config.githubRepo, defaultBranch: base },
-        linear: { workspace: config.linearWorkspace, pattern: config.linearKeyPattern },
+        repo: {
+          path: repo?.path ?? '',
+          name: repo?.name ?? '',
+          github: repo?.github ?? '',
+          defaultBranch: base,
+          setupCommand: repo?.setupCommand ?? null,
+          ticketKey: repo?.linear?.key ?? null,
+        },
+        linear: repo?.linear ?? null,
         worktrees: worktrees.value,
         gitStatus: gitStatus.value,
         sessions: sessions.value,
@@ -140,7 +148,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
         reviewAppWakes: waker.states(),
         reviewAppKept: keepAwake?.numbers(),
         stackGit: stacks.value,
-        reviewsDir: config.reviewsDir,
+        reviewsDir,
         canonicalReviewsDir,
         settingsError: config.settingsError,
         stuckAfterMs: config.stuckAfterMs,

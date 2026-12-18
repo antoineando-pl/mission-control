@@ -4,7 +4,7 @@ import { rerunPlan } from '../../shared/rerun.ts'
 import type { MergeQueueEntry } from '../../shared/types.ts'
 import { fetchPrDetail } from '../collectors/prDetail.ts'
 import { ghGraphql } from '../collectors/prs.ts'
-import type { Config } from '../config.ts'
+import { githubOf, type RepoConfig } from '../config.ts'
 import { run } from '../lib/exec.ts'
 
 // Merge queue, draft, review request and CI re-run actions. They only run on an explicit user click (the merge queue
@@ -25,8 +25,8 @@ const DEQUEUE = `mutation($id: ID!) {
  * refuses if the branch moved since, so a commit nobody reviewed on screen is never queued. The PR is
  * re-read first so stale UI state can't queue a PR that became unmergeable.
  */
-export async function enqueuePr(config: Config, number: number, expectedHeadOid: string): Promise<MergeQueueEntry | null> {
-  const pr = await fetchPrDetail(config, number)
+export async function enqueuePr(repo: RepoConfig, number: number, expectedHeadOid: string): Promise<MergeQueueEntry | null> {
+  const pr = await fetchPrDetail(repo, number)
   if (pr.headRefOid !== expectedHeadOid)
     throw new Error(`#${number} has new commits since you loaded it (${pr.headRefOid.slice(0, 8)}): reload and check again`)
   const blockers = queueBlockers(pr)
@@ -37,8 +37,8 @@ export async function enqueuePr(config: Config, number: number, expectedHeadOid:
   return data.enqueuePullRequest?.mergeQueueEntry ?? null
 }
 
-export async function dequeuePr(config: Config, number: number): Promise<void> {
-  const pr = await fetchPrDetail(config, number)
+export async function dequeuePr(repo: RepoConfig, number: number): Promise<void> {
+  const pr = await fetchPrDetail(repo, number)
   if (!pr.mergeQueue.entry) throw new Error(`#${number} is not in the merge queue`)
   await ghGraphql(DEQUEUE, { id: pr.id })
 }
@@ -51,8 +51,8 @@ const MARK_READY = `mutation($id: ID!) {
  * Marks a draft PR ready for review (GitHub then requests its code owners' reviews). Re-reads the PR first: only an
  * open draft can be marked, so a stale tab can't act on a PR that changed since.
  */
-export async function markPrReady(config: Config, number: number): Promise<void> {
-  const pr = await fetchPrDetail(config, number)
+export async function markPrReady(repo: RepoConfig, number: number): Promise<void> {
+  const pr = await fetchPrDetail(repo, number)
   if (pr.state !== 'OPEN') throw new Error(`#${number} is ${pr.state.toLowerCase()}`)
   if (!pr.isDraft) throw new Error(`#${number} is already ready for review`)
   await ghGraphql(MARK_READY, { id: pr.id })
@@ -68,8 +68,8 @@ const REREQUEST = `mutation($id: ID!, $logins: [String!]) {
  * reviewer who reviewed without approving and isn't asked already (`canRerequest`), so a stale tab can't re-ask
  * someone who approved since.
  */
-export async function rerequestReview(config: Config, number: number, login: string): Promise<void> {
-  const pr = await fetchPrDetail(config, number)
+export async function rerequestReview(repo: RepoConfig, number: number, login: string): Promise<void> {
+  const pr = await fetchPrDetail(repo, number)
   if (pr.state !== 'OPEN') throw new Error(`#${number} is ${pr.state.toLowerCase()}`)
   const reviewer = pr.reviewers.find((r) => r.kind === 'user' && r.login === login)
   if (reviewer?.requested) throw new Error(`${login} is already asked for a review`)
@@ -84,8 +84,8 @@ export async function rerequestReview(config: Config, number: number, login: str
  * push runs CI anew anyway), and only the runs GitHub lists now (`rerunPlan`), never ids taken from the UI. Resolves
  * with the number of runs re-run; if some fail, the error names them and says how many went through.
  */
-export async function rerunFailedJobs(config: Config, number: number, expectedHeadOid: string): Promise<number> {
-  const pr = await fetchPrDetail(config, number)
+export async function rerunFailedJobs(repo: RepoConfig, number: number, expectedHeadOid: string): Promise<number> {
+  const pr = await fetchPrDetail(repo, number)
   if (pr.state !== 'OPEN') throw new Error(`#${number} is ${pr.state.toLowerCase()}`)
   if (pr.headRefOid !== expectedHeadOid)
     throw new Error(`#${number} has new commits since you loaded it (${pr.headRefOid.slice(0, 8)}): its CI runs again on them`)
@@ -93,7 +93,7 @@ export async function rerunFailedJobs(config: Config, number: number, expectedHe
   if (!runs.length) throw new Error(`#${number} has no ended GitHub Actions run with a failed job`)
   const failed: string[] = []
   for (const r of runs) {
-    await run('gh', ['run', 'rerun', String(r.id), '--failed', '--repo', config.githubRepo], { timeoutMs: 60_000 }).catch(
+    await run('gh', ['run', 'rerun', String(r.id), '--failed', '--repo', githubOf(repo)], { timeoutMs: 60_000 }).catch(
       (e: Error) => failed.push(`${r.workflow ?? `run ${r.id}`}: ${e.message}`),
     )
   }

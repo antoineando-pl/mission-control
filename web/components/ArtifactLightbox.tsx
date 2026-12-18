@@ -84,7 +84,7 @@ export function ArtifactLightbox({
                     <button type="button" onClick={() => onQuickLook(file)} title="Opens it in macOS Quick Look (PDF, video…)">
                       Quick Look
                     </button>
-                    <button type="button" onClick={() => onOpenInEditor(file)} title="Open the worktree in your editor with this file (MC_EDITOR)">
+                    <button type="button" onClick={() => onOpenInEditor(file)} title="Open the worktree in your editor with this file (the editor in your settings)">
                       Open in editor
                     </button>
                     <button type="button" className="icon-button" onClick={onClose} title="Close (Esc)" aria-label="Close">

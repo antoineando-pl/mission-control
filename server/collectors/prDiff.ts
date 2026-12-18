@@ -1,5 +1,5 @@
 import type { DiffFile, DiffHunk, PrDiff } from '../../shared/types.ts'
-import type { Config } from '../config.ts'
+import type { RepoConfig } from '../config.ts'
 import { OID, fetchPrRefs, repoGit } from './prFetch.ts'
 
 // The Reviews tab's "Files" view: a PR's changes, computed locally after fetching the base and the PR head
@@ -99,29 +99,29 @@ const DIFF_ARGS = ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext
  * also show in the second, on the PR's files only.
  */
 export async function fetchPrDiff(
-  config: Config,
+  repo: Pick<RepoConfig, 'path'>,
   number: number,
   base: string,
   headOid: string,
   sinceOid: string | null = null,
 ): Promise<PrDiff> {
   if (sinceOid !== null && !OID.test(sinceOid)) throw new Error(`invalid commit ${sinceOid}`)
-  const fetchedAt = await fetchPrRefs(config, number, base, headOid)
+  const fetchedAt = await fetchPrRefs(repo, number, base, headOid)
   const range = `origin/${base}...${headOid}`
   let text: string
-  if (!sinceOid) text = await repoGit(config, [...DIFF_ARGS, range], 120_000)
+  if (!sinceOid) text = await repoGit(repo, [...DIFF_ARGS, range], 120_000)
   else {
-    await ensureCommit(config, sinceOid)
-    const paths = (await repoGit(config, ['diff', '--name-only', '-z', '--no-renames', range], 60_000)).split('\0').filter(Boolean)
-    text = paths.length ? await repoGit(config, [...DIFF_ARGS, sinceOid, headOid, '--', ...paths.map((p) => `:(literal)${p}`)], 120_000) : ''
+    await ensureCommit(repo, sinceOid)
+    const paths = (await repoGit(repo, ['diff', '--name-only', '-z', '--no-renames', range], 60_000)).split('\0').filter(Boolean)
+    text = paths.length ? await repoGit(repo, [...DIFF_ARGS, sinceOid, headOid, '--', ...paths.map((p) => `:(literal)${p}`)], 120_000) : ''
   }
   return { base, headOid, sinceOid, files: parseUnifiedDiff(text), fetchedAt }
 }
 
 /** Your reviewed commit is usually still in the object store; else fetched by id (gone after a force-push + gc). */
-async function ensureCommit(config: Config, oid: string): Promise<void> {
-  const has = () => repoGit(config, ['cat-file', '-e', `${oid}^{commit}`], 10_000).then(() => true, () => false)
+async function ensureCommit(repo: Pick<RepoConfig, 'path'>, oid: string): Promise<void> {
+  const has = () => repoGit(repo, ['cat-file', '-e', `${oid}^{commit}`], 10_000).then(() => true, () => false)
   if (await has()) return
-  await repoGit(config, ['fetch', '--no-tags', '--no-write-fetch-head', 'origin', oid], 120_000).catch(() => undefined)
+  await repoGit(repo, ['fetch', '--no-tags', '--no-write-fetch-head', 'origin', oid], 120_000).catch(() => undefined)
   if (!(await has())) throw new Error(`the commit of your last review (${oid.slice(0, 8)}) is no longer on GitHub (force-pushed?)`)
 }

@@ -1,5 +1,5 @@
 import type { ReviewAppPods } from '../../shared/types.ts'
-import type { Config } from '../config.ts'
+import type { RepoConfig } from '../config.ts'
 import { run } from '../lib/exec.ts'
 
 // v46: whether each review app is awake, read from the review apps' Kubernetes cluster with the user's kubectl: the
@@ -68,17 +68,17 @@ export function kubeErrorMessage(message: string, signInHint: string | null = nu
   return message
 }
 
-/** The review apps of these PRs, from the cluster in `config.reviewAppKube`; none read when it is off */
-export async function collectReviewAppPods(config: Config, numbers: number[]): Promise<Map<number, ReviewAppPods>> {
-  const kube = config.reviewAppKube
+/** The review apps of these PRs, from the repo's review apps cluster; none read when it has none */
+export async function collectReviewAppPods(repo: RepoConfig, numbers: number[]): Promise<Map<number, ReviewAppPods>> {
+  const kube = repo.reviewApps?.kube
   if (!kube || !numbers.length) return new Map()
   const selector = `group in (${numbers.map((n) => `pr${n}-group`).join(',')})`
   const args = ['--context', kube.context, '-n', kube.namespace, 'get', 'scaledobjects.keda.sh,pods', '-l', selector, '-o', 'json', '--request-timeout=20s']
   let out: string
   try {
-    out = await run('kubectl', args, { cwd: config.repoPath, timeoutMs: 30_000 })
+    out = await run('kubectl', args, { cwd: repo.path, timeoutMs: 30_000 })
   } catch (e) {
-    throw new Error(kubeErrorMessage(e instanceof Error ? e.message : String(e), config.reviewAppSignInHint))
+    throw new Error(kubeErrorMessage(e instanceof Error ? e.message : String(e), repo.reviewApps?.signInHint ?? null))
   }
   return parseReviewAppPods(JSON.parse(out), numbers, Date.now())
 }

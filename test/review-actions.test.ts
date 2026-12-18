@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SubmitReview } from '../shared/types.ts'
+import { repoConfig } from './fixtures.ts'
 
 // GitHub is mocked: a review is only ever sent for the head and pending review the user saw, never from a test
 const gh = vi.hoisted(() => ({ calls: [] as { query: string; vars: any }[], pr: null as object | null }))
@@ -16,7 +17,7 @@ vi.mock('../server/collectors/prs.ts', () => ({
 const { submitReview, replyToThread, setThreadResolved, commentOnPr, checkSubmission } = await import('../server/actions/review.ts')
 
 const HEAD = 'a'.repeat(40)
-const config = { githubRepo: 'o/r' } as never
+const config = repoConfig()
 const state = (over: object = {}) => ({ id: 'PR_1', state: 'OPEN', headRefOid: HEAD, viewerDidAuthor: false, pendingReviews: { nodes: [] }, ...over })
 const req = (over: Partial<SubmitReview> = {}): SubmitReview => ({
   number: 7,

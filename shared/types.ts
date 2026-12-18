@@ -134,7 +134,7 @@ export interface PrReview {
   state: 'APPROVED' | 'CHANGES_REQUESTED' | (string & {})
   /** ISO time it was submitted */
   submittedAt: string | null
-  /** A GitHub bot, a `config.botReviewers` login, or a deleted account: not counted as an approver */
+  /** A GitHub bot, a `botReviewers` (repo settings) login, or a deleted account: not counted as an approver */
   isBot: boolean
 }
 
@@ -190,7 +190,7 @@ export interface PullRequest {
   unresolvedThreadIds: string[]
   updatedAt: string
   /**
-   * v46: the review app's URL, the first link the CI job wrote in the PR body (`config.reviewAppBlock`, as the PR
+   * v46: the review app's URL, the first link the CI job wrote in the PR body (`reviewApps.bodyBlock` (repo settings), as the PR
    * tab's buttons); null while it wrote none (never deployed, or no review app)
    */
   reviewAppUrl: string | null
@@ -409,7 +409,12 @@ export interface Stack {
 
 export interface Snapshot {
   generatedAt: number
-  repo: { path: string; github: string; defaultBranch: string }
+  /**
+   * The repo shown (multi-repo step 2: the first one of the settings): its main checkout and name (empty when none is
+   * set up), GitHub owner/name (empty: no PRs), the command a new worktree's setup tab runs (null: no setup tab), its
+   * Linear ticket key in lower case (null: Linear off)
+   */
+  repo: { path: string; name: string; github: string; defaultBranch: string; setupCommand: string | null; ticketKey: string | null }
   rows: WorktreeRow[]
   /** Open PRs whose branch is not checked out in any worktree, nor (v47) in a stack one of them is on */
   orphanPrs: PullRequest[]
@@ -454,7 +459,7 @@ export interface WorkflowRunRef {
 
 export interface PrComment {
   author: string
-  /** A GitHub app or a `config.botReviewers` login (v41: tagged "Bot" in the timeline) */
+  /** A GitHub app or a `botReviewers` (repo settings) login (v41: tagged "Bot" in the timeline) */
   isBot: boolean
   /** GitHub-rendered, sanitized HTML */
   bodyHTML: string
@@ -523,7 +528,7 @@ export interface PrReviewer {
   login: string
   /** A user's display name ("Marie Fontaine"), for their avatar's initials */
   name: string | null
-  /** 'bot': a GitHub bot or a `config.botReviewers` login, never counted as an approver */
+  /** 'bot': a GitHub bot or a `botReviewers` (repo settings) login, never counted as an approver */
   kind: 'user' | 'team' | 'bot'
   /** In the PR's review requests now (asked and not reviewed since, or asked again) */
   requested: boolean
@@ -584,11 +589,11 @@ export interface PrDetail {
    */
   requiredApprovals: number | null
   /**
-   * Links of the review app a CI job wrote in the PR body (v27, `config.reviewAppBlock`): https only, in the block's
+   * Links of the review app a CI job wrote in the PR body (v27, `reviewApps.bodyBlock` (repo settings)): https only, in the block's
    * order; empty when the PR has none
    */
   reviewApp: { label: string; url: string }[]
-  /** Whether the review app runs the head commit (v31, from `config.reviewAppCheck`'s checks); null: not configured */
+  /** Whether the review app runs the head commit (v31, from the repo's `reviewApps.deployCheck` checks); null: not configured */
   reviewAppStatus: ReviewAppStatus | null
   /** Submitted reviews (v41: every one, with or without a body; was `reviewBodies`), oldest first */
   submittedReviews: SubmittedReview[]

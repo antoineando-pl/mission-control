@@ -258,3 +258,6 @@ One line per version; details live in the topic files.
   `~/.mission-control/settings.json`, written from today's values on first run, so nothing changes on screen. The
   GitHub repo is read from `origin`. A settings file that can't be read is left alone and named in a banner.
   → [Overview](overview.md)
+- **v67** (2026-12-18): **One repo's config** (multi-repo, step 2): collectors and actions take one repo's settings,
+  not the app's config. The New worktree dialog's setup tab runs the repo's setup command (its label shows that
+  command) and its branch placeholder uses the repo's Linear key. → [Actions](actions.md)

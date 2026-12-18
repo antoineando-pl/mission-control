@@ -5,7 +5,9 @@ Where each piece of data comes from, how it is joined, and the known limits.
 ## Sources
 
 Which repo is read (v66): the first one in `~/.mission-control/settings.json` ([overview.md](overview.md)), through
-`loadConfig`. Its GitHub owner/name comes from `git remote get-url origin` (https or ssh; none for other hosts). With no
+`loadConfig`. v67: every collector and action takes that repo's `RepoConfig` (its path, GitHub name, bots, review
+apps, Linear, setup command, reviews directory; a switched-off feature is null) rather than the app's config, so the
+same code can run once per repo later. Its GitHub owner/name comes from `git remote get-url origin` (https or ssh; none for other hosts). With no
 GitHub name (or its pull requests switched off) the `prs` and `reviews` sources return nothing without calling gh;
 with no repo set up, no git command runs at all (`git -C ''` would read the current directory). A Linear key, the
 review apps' body block, deploy check, kube context and sign-in hint are per-repo settings; a feature switched off
@@ -119,11 +121,11 @@ keeps its fields.
 - **Review app** (v27): jeancaisse's `deploy_review_app` job writes the PR's review app in its body, between
   `<!--- start of review_app -->` and `<!--- end of review_app -->` ("🔗 [Preview](https://pr187215.pennylane-staging.com)").
   GitHub has no field for it (no deployment on the PR, no check with that URL), so the PR detail query reads `body`
-  and `reviewAppLinks` takes that block's https markdown links (`config.reviewAppBlock`, the repo's `reviewApps.bodyBlock`
+  and `reviewAppLinks` takes that block's https markdown links (the repo's `reviewApps.bodyBlock`
   setting since v66). No block, no link.
   - **Up to date?** (v31): the body keeps the link of an earlier deploy, so it says nothing about the commit.
     `reviewAppStatus` reads the deploy job's check runs on the head commit, already in the PR detail's checks
-    (`config.reviewAppCheck`, `deploy_review_app`: its runs are named `deploy_review_app / Create Kubernetes Review
+    (`reviewApps.deployCheck` (repo settings), `deploy_review_app`: its runs are named `deploy_review_app / Create Kubernetes Review
     App`, `… / Update PR Body`…). A failure makes it `failed`, then a running job `deploying`, then a success
     `current`; no run, or all skipped, `outdated` (nothing deployed this commit).
   - **In the PR list** (v46, `PullRequest.reviewAppUrl`): the `prs` query reads `body` too (a few KB per PR), and keeps
@@ -134,7 +136,7 @@ keeps its fields.
   interceptor counts every request as traffic, so polling the URLs would keep every review app awake and spare it from
   the 7-day cleanup. One read-only call for the open PRs that have a review app link:
   `kubectl --context ra -n review-apps get scaledobjects.keda.sh,pods -l 'group in (pr<N>-group,…)' -o json`
-  (`config.reviewAppKube`; ~2–3 s for 35 PRs), run in the main checkout so its `.tool-versions` picks kubectl.
+  (`reviewApps.kube` (repo settings); ~2–3 s for 35 PRs), run in the main checkout so its `.tool-versions` picks kubectl.
   `parseReviewAppPods`: no ScaledObject `pr<N>-rollout` is **uninstalled** (never deployed, or removed after 7 idle days
   or once its image expired: `/deploy` brings it back); a web pod (`app=pr<N>`, `pr<N>-rollout-…`) running with every
   container ready is **awake**; a web pod not ready, or KEDA's `Active` condition with no pod yet, is **starting**;
@@ -155,7 +157,7 @@ keeps its fields.
     `prs` poll): `reviewRequests` (users, teams, bots, with a user's `name`), `latestReviews` (comments included,
     pending left out) and the last 50 `ReviewRequestedEvent`s of the timeline, merged by `mapReviewers` into
     `PrDetail.reviewers` (`PrReviewer`: kind, asked now, when last asked, latest review state and time). Someone
-    asked then removed isn't listed. Bots are GitHub `Bot`s and `config.botReviewers`. **Approvals required**
+    asked then removed isn't listed. Bots are GitHub `Bot`s and `botReviewers` (repo settings). **Approvals required**
     (`requiredApprovals`): the highest `requiredApprovingReviewCount` of the base ref's `rules` (rulesets, how
     jeancaisse protects master: 2) and its `branchProtectionRule` (null there); null when neither says, or when
     GitHub refuses to show them (partial data is kept, so the rest of the PR still loads). Cost: still **1 point**,
@@ -186,7 +188,7 @@ keeps its fields.
   comments, 50 reviews (`submittedReviews`: every submitted one, with or without text, its verdict, `onBehalfOf` teams;
   was only the ones with text, `reviewBodies`) and 50 commits (an alias, `timelineCommits`, next to the head commit's
   checks), each comment's `isMinimized` / `minimizedReason`, the author's `__typename` (a `Bot` is tagged, like
-  `config.botReviewers`), and per thread the review its first comment belongs to (`pullRequestReview { id }`) and
+  `botReviewers` (repo settings)), and per thread the review its first comment belongs to (`pullRequestReview { id }`) and
   `resolvedBy`. Separate connections merged in the UI (`web/lib/timeline.ts`) rather than `timelineItems`: the
   comments and reviews were already read, and the merge decides what github.com hides (a reply's empty review). Each
   list GitHub cut is complete only from its oldest node: `timelineSince` is the latest of those dates, the timeline

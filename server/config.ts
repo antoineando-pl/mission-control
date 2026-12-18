@@ -7,8 +7,8 @@ import {
   loadSettings,
   ticketPattern,
   withEnvOverrides,
+  type RepoId,
   type RepoSettings,
-  type Settings,
 } from './settings.ts'
 import { legacySettings } from './settings/legacy.ts'
 
@@ -19,6 +19,8 @@ const home = homedir()
  * The repos and the user's preferences are data, in settings.json (server/settings.ts); `loadConfig` joins both.
  */
 export const machineConfig = {
+  /** The app's own directory (`~/.mission-control`, `MC_HOME`): settings, reviews, keep-awake */
+  home: mcHome(),
   port: Number(process.env.PORT ?? 4242),
   /**
    * v46: waking a review app (server/actions/reviewApp.ts, on a click): one request, then one every `pollMs` until it
@@ -77,34 +79,43 @@ export const machineConfig = {
 
 export type MachineConfig = typeof machineConfig
 
-/** What the collectors and actions read about the repo, from its settings (multi-repo step 1: the first repo) */
-export interface RepoFields {
-  /** Main checkout of the repo whose worktrees are listed; empty when no repo is set up */
-  repoPath: string
-  /** owner/name on GitHub, read from `origin` (`MC_GITHUB_REPO` overrides it); empty: no PRs nor reviews read */
-  githubRepo: string
-  linearWorkspace: string
-  /** Ticket key in branch names / PR titles, e.g. fro-1901 or [FRO-1901]; matches nothing with Linear off */
-  linearKeyPattern: RegExp
+/**
+ * One repo as the collectors and actions see it (multi-repo step 2): its settings as they apply, a feature switched
+ * off being null
+ */
+export interface RepoConfig {
+  id: RepoId
+  /** Shown name: the settings' name, else its id */
+  name: string
+  /** Its main checkout */
+  path: string
+  /** owner/name on GitHub, read from `origin` (`MC_GITHUB_REPO` overrides the first repo's); null: no PRs nor reviews */
+  github: string | null
+  /** Linear links: its workspace, the ticket ids' pattern (`fro-1901`, `[FRO-1901]`) and the first key, lower case */
+  linear: { workspace: string; pattern: RegExp; key: string } | null
   /** Review authors counted as bots (in addition to GitHub Bot accounts) */
   botReviewers: string[]
   /**
-   * The PR body's block a CI job fills with the PR's review app (v27): links between `<!--- start of <block> -->` and
-   * `<!--- end of <block> -->`. Shown in the PR tab's header. null: review apps off
+   * Review apps: the PR body's block a CI job fills with their links (v27, between `<!--- start of <block> -->` and
+   * `<!--- end of <block> -->`), the CI job that deploys them (v31: whether one runs the commit shown; null: links
+   * only), their Kubernetes cluster (v46, read-only with your own kubectl, run in `path` so its .tool-versions picks
+   * the version; null: no awake / asleep state) and what to say when its cloud session expired
    */
-  reviewAppBlock: string | null
-  /** The CI job that deploys that review app (v31): whether it runs the commit shown. null: links only, no status */
-  reviewAppCheck: string | null
-  /**
-   * v46: the review apps' Kubernetes cluster, read with your own kubectl (its context, the namespace) to tell whether
-   * each worktree's review app is awake (server/collectors/reviewApps.ts). kubectl runs in `repoPath` (its
-   * .tool-versions picks its version). null: off
-   */
-  reviewAppKube: { context: string; namespace: string } | null
-  /** Said after an expired cloud session's kubectl error */
-  reviewAppSignInHint: string | null
+  reviewApps: {
+    bodyBlock: string
+    deployCheck: string | null
+    kube: { context: string; namespace: string } | null
+    signInHint: string | null
+  } | null
+  /** The command a new worktree's setup tab runs; null: no setup tab */
+  setupCommand: string | null
   /** OpenCode reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`) */
   reviewsDir: string
+}
+
+export type Config = MachineConfig & {
+  /** In the settings' order; multi-repo step 2 still reads only the first (`firstRepo`) */
+  repos: RepoConfig[]
   /**
    * Where OpenCode saves files for the user to look at (screenshots, reports, HTML), relative to the worktree, one
    * subfolder per intent. The Files tab lists it.
@@ -115,37 +126,42 @@ export interface RepoFields {
    * `<editor> <worktree> -g <file>` opens the worktree's window with the file.
    */
   editor: string
+  /** Why settings.json couldn't be used (the app then runs with no repo), null when it could */
+  settingsError: string | null
 }
 
-export type Config = MachineConfig &
-  RepoFields & {
-    /** Why settings.json couldn't be used (the app then runs with no repo), null when it could */
-    settingsError: string | null
-  }
-
-/** The repo's fields from its settings and the GitHub name found for it */
-export function repoFieldsOf(
-  repo: RepoSettings | null,
-  githubRepo: string | null,
-  settings: Pick<Settings, 'editor' | 'artifactsDir'>,
-  home: string,
-): RepoFields {
-  const ra = repo?.reviewApps.enabled ? repo.reviewApps : null
-  const linear = repo?.linear.enabled ? repo.linear : null
+/** A repo's settings as they apply, with the GitHub name found for it */
+export function repoConfigOf(repo: RepoSettings, github: string | null): RepoConfig {
+  const keys = repo.linear.ticketKeys.map((k) => k.trim().toLowerCase()).filter(Boolean)
+  const ra = repo.reviewApps
   return {
-    repoPath: repo?.path ?? '',
-    githubRepo: repo?.prs.enabled ? (githubRepo ?? '') : '',
-    linearWorkspace: linear?.workspace ?? '',
-    linearKeyPattern: ticketPattern(linear?.ticketKeys ?? []),
-    botReviewers: repo?.prs.botReviewers ?? [],
-    reviewAppBlock: ra?.bodyBlock || null,
-    reviewAppCheck: ra?.deployCheck ?? null,
-    reviewAppKube: ra?.kube ?? null,
-    reviewAppSignInHint: ra?.signInHint ?? null,
-    reviewsDir: repo?.reviewsDir ?? join(home, 'reviews'),
-    artifactsDir: settings.artifactsDir,
-    editor: settings.editor,
+    id: repo.id,
+    name: repo.name || repo.id,
+    path: repo.path,
+    github: repo.prs.enabled ? github : null,
+    linear: repo.linear.enabled && keys.length ? { workspace: repo.linear.workspace, pattern: ticketPattern(keys), key: keys[0]! } : null,
+    botReviewers: repo.prs.botReviewers,
+    reviewApps:
+      ra.enabled && ra.bodyBlock ? { bodyBlock: ra.bodyBlock, deployCheck: ra.deployCheck, kube: ra.kube, signInHint: ra.signInHint } : null,
+    setupCommand: repo.newWorktrees.setupTab && repo.newWorktrees.setupCommand.trim() ? repo.newWorktrees.setupCommand.trim() : null,
+    reviewsDir: repo.reviewsDir,
   }
+}
+
+/** The repo the app shows while it shows one (multi-repo step 2); null when none is set up */
+export const firstRepo = (config: Pick<Config, 'repos'>): RepoConfig | null => config.repos[0] ?? null
+
+/** The repo an action works on; throws when none is set up */
+export function theRepo(config: Pick<Config, 'repos'>): RepoConfig {
+  const repo = firstRepo(config)
+  if (!repo) throw new Error('No repository is set up')
+  return repo
+}
+
+/** The repo's owner/name on GitHub, for what needs its pull requests; throws when it has none */
+export function githubOf(repo: RepoConfig): string {
+  if (!repo.github) throw new Error(`${repo.name} has no GitHub repository (or its pull requests are switched off)`)
+  return repo.github
 }
 
 /** owner/name of the repo's `origin` on GitHub, null when it has none or it is elsewhere */
@@ -158,18 +174,15 @@ export async function originGithubRepo(repoPath: string): Promise<string | null>
 }
 
 /**
- * The config the app runs with: the machine's, and the first repo of `<mcHome>/settings.json` (written from the
+ * The config the app runs with: the machine's, and the repos of `<mcHome>/settings.json` (written from the
  * pre-settings values on first run), with the env overrides applied. Called once at start, never at import
  */
 export async function loadConfig(env = process.env): Promise<Config> {
   const mc = mcHome(env)
   const loaded = loadSettings(mc, () => legacySettings(mc))
   const settings = withEnvOverrides(loaded.settings, env, mc)
-  const repo = settings.repos[0] ?? null
-  const github = env.MC_GITHUB_REPO || (repo ? await originGithubRepo(repo.path) : null)
-  return {
-    ...machineConfig,
-    ...repoFieldsOf(repo, github, settings, mc),
-    settingsError: loaded.error,
-  }
+  const repos = await Promise.all(
+    settings.repos.map(async (r, i) => repoConfigOf(r, (i === 0 && env.MC_GITHUB_REPO) || (await originGithubRepo(r.path)))),
+  )
+  return { ...machineConfig, repos, editor: settings.editor, artifactsDir: settings.artifactsDir, settingsError: loaded.error }
 }

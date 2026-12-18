@@ -25,10 +25,12 @@ const build = (over: {
   /** Your commits on feat's branch (v34) */
   mine?: number
   stackGit?: StackGit
+  /** null: Linear off for the repo */
+  linear?: null
 }) =>
   buildSnapshot({
-    repo: { path: '/r/repo', github: 'o/repo', defaultBranch: 'main' },
-    linear: { workspace: 'ws', pattern: /\b(fro)-(\d+)\b/i },
+    repo: { path: '/r/repo', name: 'repo', github: 'o/repo', defaultBranch: 'main', setupCommand: null, ticketKey: null },
+    linear: over.linear === null ? null : { workspace: 'ws', pattern: /\b(fro)-(\d+)\b/i },
     worktrees: [main, { ...feat, mine: over.mine ?? 0 }, nested],
     gitStatus: new Map([['/r/repo.feat', { dirty: true, aheadOfBase: 1, behindBase: 2, unpushed: 0, checkedAt: 1 }]]),
     sessions: over.sessions ?? [],
@@ -89,6 +91,11 @@ describe('buildSnapshot', () => {
     expect(row.pr?.number).toBe(100)
     expect(row.linear?.id).toBe('FRO-12')
     expect(snap.otherSessions.map((s) => s.sessionId)).toEqual(['s2'])
+  })
+
+  it('links no Linear ticket when the repo has Linear off', () => {
+    const row = build({ open: [pr()], linear: null }).rows.find((r) => r.worktree.path === '/r/repo.feat')!
+    expect(row.linear).toBeNull()
   })
 
   it('attaches the artifacts summary of each worktree, null until it was looked at', () => {

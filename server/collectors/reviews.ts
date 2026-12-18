@@ -1,6 +1,6 @@
 import type { CiState, ReviewRequest } from '../../shared/types.ts'
 import { NO_OPENCODE_REVIEW } from '../../shared/review.ts'
-import type { Config } from '../config.ts'
+import type { RepoConfig } from '../config.ts'
 import { yourReview } from './prDetail.ts'
 import { ghGraphql } from './prs.ts'
 
@@ -92,7 +92,7 @@ export function mapReviewsResponse(data: any): ReviewRequest[] {
     .sort((a: ReviewRequest, b: ReviewRequest) => Number(b.direct) - Number(a.direct) || b.updatedAt.localeCompare(a.updatedAt))
 }
 
-export async function collectReviewRequests(config: Config): Promise<ReviewRequest[]> {
-  if (!config.githubRepo) return []
-  return mapReviewsResponse(await ghGraphql(buildReviewsQuery(config.githubRepo)))
+export async function collectReviewRequests(repo: RepoConfig): Promise<ReviewRequest[]> {
+  if (!repo.github) return []
+  return mapReviewsResponse(await ghGraphql(buildReviewsQuery(repo.github)))
 }

@@ -1,9 +1,19 @@
 import type { ArtifactSummary, PullRequest, ReviewRequest, Session, Worktree, WorktreeRow } from '../shared/types.ts'
-import { machineConfig, repoFieldsOf, type Config } from '../server/config.ts'
-import { emptySettings } from '../server/settings.ts'
+import type { RepoConfig } from '../server/config.ts'
 
-/** The config with no repo set up, for collectors given a scratch repo (`{ ...testConfig(), repoPath }`) */
-export const testConfig = (over: Partial<Config> = {}): Config => ({ ...machineConfig, ...repoFieldsOf(null, null, emptySettings(), '/mc'), settingsError: null, ...over })
+/** A repo as the collectors and actions get it: on GitHub, every other feature off */
+export const repoConfig = (over: Partial<RepoConfig> = {}): RepoConfig => ({
+  id: 'repo',
+  name: 'repo',
+  path: '/r/repo',
+  github: 'o/r',
+  linear: null,
+  botReviewers: [],
+  reviewApps: null,
+  setupCommand: null,
+  reviewsDir: '/mc/reviews/repo',
+  ...over,
+})
 
 export const session = (over: Partial<Session> = {}): Session => ({
   pid: 1,

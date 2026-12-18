@@ -4,9 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fetchConflicts, parseMergeTree } from '../server/collectors/conflicts.ts'
-import { testConfig } from './fixtures.ts'
-
-const config = testConfig()
 
 describe('parseMergeTree', () => {
   it('skips the tree oid and dedupes paths', () => {
@@ -54,7 +51,7 @@ describe('fetchConflicts', () => {
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
   it('fetches the base and the PR ref, then lists the conflicting files', async () => {
-    const res = await fetchConflicts({ ...config, repoPath: clone }, 7, 'main', head)
+    const res = await fetchConflicts({ path: clone }, 7, 'main', head)
     expect(res.files).toEqual(['a.txt'])
     expect(res).toMatchObject({ base: 'main', headOid: head })
     // origin/main moved to the new base commit
@@ -62,7 +59,7 @@ describe('fetchConflicts', () => {
   })
 
   it('rejects arguments git could read as options', () => {
-    const c = { ...config, repoPath: clone }
+    const c = { path: clone }
     expect(() => fetchConflicts(c, 7, '--upload-pack=x', head)).toThrow('invalid base')
     expect(() => fetchConflicts(c, 7, 'main', 'HEAD')).toThrow('invalid head')
     expect(() => fetchConflicts(c, -1, 'main', head)).toThrow('invalid PR')

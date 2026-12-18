@@ -1143,7 +1143,7 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   - **Unresolved threads, people apart from bots** (v42, `UnresolvedBadges`, also in the review view's status line):
     "3 unresolved" in amber for the threads people opened, then a grey robot badge "2 from bots" ("2 unresolved from
     bots" alone) for those a bot opened. A thread is a bot's when its first comment is (a GitHub app or a
-    `config.botReviewers` login): a person replying doesn't change who asked. Bot remarks (linters, AI reviewers)
+    `botReviewers` (repo settings) login): a person replying doesn't change who asked. Bot remarks (linters, AI reviewers)
     pile up and can wait, a reviewer's can't, so one number hid what mattered. "Address all issues" still covers both.
   - **Reviewers** (v21, `PrReviewers`, replaces the reviewer badges and "Asked: …"): "Review requested 5d ago ·
     nobody approved yet · 2 approvals needed" (the first request among people and teams; "1 of 2 approved"; the count

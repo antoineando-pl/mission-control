@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { repoFieldsOf } from '../server/config.ts'
+import { githubOf, repoConfigOf, theRepo } from '../server/config.ts'
 import {
   defaultRepo,
   emptySettings,
@@ -207,9 +207,7 @@ describe('ticketPattern', () => {
   })
 })
 
-describe('repoFieldsOf', () => {
-  const general = { editor: 'code', artifactsDir: 'tmp/artifacts' }
-
+describe('repoConfigOf', () => {
   it('gives switched-off features no effect', () => {
     const r = defaultRepo('app', '/r/app', home)
     r.prs.enabled = false
@@ -221,33 +219,33 @@ describe('repoFieldsOf', () => {
       signInHint: null,
     }
     r.linear = { enabled: false, workspace: 'acme', ticketKeys: ['abc'] }
-    const f = repoFieldsOf(r, 'acme/app', general, home)
-    expect(f).toMatchObject({
-      githubRepo: '',
-      reviewAppBlock: null,
-      reviewAppCheck: null,
-      reviewAppKube: null,
-    })
-    expect('abc-1'.match(f.linearKeyPattern)).toBeNull()
+    r.newWorktrees = { setupTab: false, setupCommand: 'make setup' }
+    expect(repoConfigOf(r, 'acme/app')).toMatchObject({ github: null, reviewApps: null, linear: null, setupCommand: null })
   })
 
   it('gives switched-on features their fields', () => {
     mkdirSync(join(home, 'checkout/.git'), { recursive: true })
     const legacy = legacySettings(home, join(home, 'checkout'))!
-    const f = repoFieldsOf(legacy.repos[0]!, 'acme/app', legacy, home)
-    expect(f).toMatchObject({
-      repoPath: join(home, 'checkout'),
-      githubRepo: 'acme/app',
-      reviewsDir: join(home, 'reviews'),
-    })
-    expect(f.reviewAppKube).not.toBeNull()
-    expect(f.linearKeyPattern.test(legacy.repos[0]!.linear.ticketKeys[0] + '-1')).toBe(true)
+    const c = repoConfigOf(legacy.repos[0]!, 'acme/app')
+    expect(c).toMatchObject({ path: join(home, 'checkout'), name: c.id, github: 'acme/app', reviewsDir: join(home, 'reviews') })
+    expect(c.reviewApps?.kube).not.toBeNull()
+    expect(c.setupCommand).toBe(legacy.repos[0]!.newWorktrees.setupCommand)
+    expect(c.linear?.pattern.test(`${c.linear.key}-1`)).toBe(true)
   })
 
-  it('has no repo path nor GitHub repo with no repo set up', () => {
-    expect(repoFieldsOf(null, null, general, home)).toMatchObject({
-      repoPath: '',
-      githubRepo: '',
-    })
+  it('has no GitHub repo when origin is elsewhere, its name when set, no Linear without a key', () => {
+    const r = { ...defaultRepo('app', '/r/app', home), name: 'My app' }
+    r.linear = { enabled: true, workspace: 'acme', ticketKeys: [] }
+    r.newWorktrees = { setupTab: true, setupCommand: '  ' }
+    expect(repoConfigOf(r, null)).toMatchObject({ github: null, name: 'My app', linear: null, setupCommand: null })
+  })
+})
+
+describe('theRepo, githubOf', () => {
+  it('say when there is no repo, or no GitHub repo', () => {
+    expect(() => theRepo({ repos: [] })).toThrow('No repository')
+    const r = repoConfigOf(defaultRepo('app', '/r/app', home), null)
+    expect(theRepo({ repos: [r] })).toBe(r)
+    expect(() => githubOf(r)).toThrow('app has no GitHub repository')
   })
 })

@@ -18,10 +18,10 @@ export function editorArgs(root: string, rel: string): string[] {
   return rel ? [root, '-g', resolveInside(root, rel)] : [root]
 }
 
-export async function openInEditor(config: Config, root: string, rel: string): Promise<void> {
+export async function openInEditor(config: Pick<Config, 'editor'>, root: string, rel: string): Promise<void> {
   await run(config.editor, editorArgs(root, rel), { env: userEnv(process.env), timeoutMs: 20_000 }).catch((e: Error & { code?: string }) => {
     if (e.code === 'ENOENT' || /ENOENT/.test(e.message))
-      throw new Error(`Editor command "${config.editor}" not found; set MC_EDITOR (e.g. code, cursor) and restart the app`)
+      throw new Error(`Editor command "${config.editor}" not found; set "editor" in ~/.mission-control/settings.json (e.g. code, cursor) and restart the app`)
     throw e
   })
 }

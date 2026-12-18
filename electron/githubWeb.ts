@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import type { PastedImage } from '../shared/bridge.ts'
 import { appRoot } from './appEnv.ts'
 import { ghGraphql } from '../server/collectors/prs.ts'
-import type { Config } from '../server/config.ts'
+import { githubOf, type RepoConfig } from '../server/config.ts'
 import { GITHUB, parseUploadPage, uploadImage, uploadMarkers, type Fetch } from '../server/actions/imageUpload.ts'
 
 const PARTITION = 'persist:github'
@@ -18,7 +18,8 @@ const fetchAsSignedIn: Fetch = (url, init) => githubSession().fetch(url, init)
 let token: { pageUrl: string; token: string } | null = null
 /** One sign-in at a time: images pasted meanwhile wait for it */
 let pending: Promise<{ pageUrl: string; token: string }> | null = null
-let repositoryId: number | null = null
+/** Each GitHub repo's database id (owner/name -> id) */
+const repositoryIds = new Map<string, number>()
 
 /**
  * When no page gave a token: what each one said about uploads (token values hidden), to see where GitHub moved it.
@@ -86,11 +87,11 @@ function signIn(url: string): Promise<string> {
  * The upload token, read without a window when the session is signed in: the PR's page first, then pages that have
  * a comment box too. GitHub ties the token to the upload endpoint, not to the page it was shown on.
  */
-async function uploadToken(config: Config, number: number, fresh: boolean): Promise<{ pageUrl: string; token: string }> {
+async function uploadToken(github: string, number: number, fresh: boolean): Promise<{ pageUrl: string; token: string }> {
   if (token && !fresh) return token
   pending ??= (async () => {
-    const prUrl = `${GITHUB}/${config.githubRepo}/pull/${number}`
-    const pages = [prUrl, `${GITHUB}/${config.githubRepo}/issues/new`, `${GITHUB}/${config.githubRepo}/releases/new`]
+    const prUrl = `${GITHUB}/${github}/pull/${number}`
+    const pages = [prUrl, `${GITHUB}/${github}/issues/new`, `${GITHUB}/${github}/releases/new`]
     report.at = new Date().toISOString()
     report.pages = []
     let signedIn = false
@@ -111,23 +112,26 @@ async function uploadToken(config: Config, number: number, fresh: boolean): Prom
   return pending
 }
 
-async function repoId(config: Config): Promise<number> {
-  if (repositoryId) return repositoryId
-  const [owner, name] = config.githubRepo.split('/') as [string, string]
+async function repoId(github: string): Promise<number> {
+  const known = repositoryIds.get(github)
+  if (known) return known
+  const [owner, name] = github.split('/') as [string, string]
   const data = (await ghGraphql(`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { databaseId } }`, {
     owner,
     name,
   })) as any
   const id = data?.repository?.databaseId
-  if (!Number.isInteger(id)) throw new Error(`no repository id for ${config.githubRepo}`)
-  return (repositoryId = id)
+  if (!Number.isInteger(id)) throw new Error(`no repository id for ${github}`)
+  repositoryIds.set(github, id)
+  return id
 }
 
 /** Uploads an image pasted in a comment on PR `number`; once more with a fresh token if GitHub refuses the old one */
-export async function attachImage(config: Config, number: number, image: PastedImage): Promise<string> {
+export async function attachImage(repo: RepoConfig, number: number, image: PastedImage): Promise<string> {
   if (!Number.isInteger(number) || number <= 0) throw new Error(`invalid PR number ${number}`)
-  const id = await repoId(config)
-  const attempt = async (fresh: boolean) => uploadImage({ fetch: fetchAsSignedIn, repositoryId: id, ...(await uploadToken(config, number, fresh)) }, image)
+  const github = githubOf(repo)
+  const id = await repoId(github)
+  const attempt = async (fresh: boolean) => uploadImage({ fetch: fetchAsSignedIn, repositoryId: id, ...(await uploadToken(github, number, fresh)) }, image)
   try {
     return await attempt(false)
   } catch (e) {

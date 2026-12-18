@@ -10,7 +10,7 @@ import type {
   WorkflowRunRef,
   YourReview,
 } from '../../shared/types.ts'
-import type { Config } from '../config.ts'
+import { githubOf, type RepoConfig } from '../config.ts'
 import { FAILED, isBotAuthor, requestedReviewerNames, reviewAppLinks } from './github.ts'
 import { ghGraphql } from './prs.ts'
 
@@ -258,8 +258,8 @@ export function requiredApprovals(baseRef: Raw): number | null {
 }
 
 /**
- * `reviewAppBlock`: `config.reviewAppBlock`, null to read no review app links; `reviewAppCheck`:
- * `config.reviewAppCheck`, null for no review app status
+ * `reviewAppBlock`: the repo's review apps block, null to read no review app links; `reviewAppCheck`:
+ * its deploy check, null for no review app status
  */
 export function mapPrDetail(
   pr: Raw,
@@ -348,12 +348,13 @@ export function mapPrDetail(
   }
 }
 
-export async function fetchPrDetail(config: Config, number: number): Promise<PrDetail> {
-  const [owner, name] = config.githubRepo.split('/') as [string, string]
+export async function fetchPrDetail(repo: RepoConfig, number: number): Promise<PrDetail> {
+  const github = githubOf(repo)
+  const [owner, name] = github.split('/') as [string, string]
   const vars = { owner, name, number }
   const data = (await ghGraphql(PR_DETAIL_QUERY, vars)) as Raw
   const pr = data.repository?.pullRequest
-  if (!pr) throw new Error(`PR #${number} not found in ${config.githubRepo}`)
+  if (!pr) throw new Error(`PR #${number} not found in ${github}`)
   // jeancaisse PRs have ~140 checks: follow the pages
   const extra: Raw[] = []
   let page = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.pageInfo
@@ -363,5 +364,5 @@ export async function fetchPrDetail(config: Config, number: number): Promise<PrD
     extra.push(...(contexts?.nodes ?? []))
     page = contexts?.pageInfo
   }
-  return mapPrDetail(pr, extra, config.botReviewers, Date.now(), config.reviewAppBlock, config.reviewAppCheck)
+  return mapPrDetail(pr, extra, repo.botReviewers, Date.now(), repo.reviewApps?.bodyBlock ?? null, repo.reviewApps?.deployCheck ?? null)
 }

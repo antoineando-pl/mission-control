@@ -147,7 +147,7 @@ export interface MissionControlBridge {
     thumbnail(root: string, path: string, px: number): Promise<string | null>
     /** Opens macOS Quick Look on the artifact `path`, for types the viewer doesn't show (PDF, video…) */
     quickLook(root: string, path: string): Promise<void>
-    /** Opens the worktree in the configured editor (`MC_EDITOR`, default cursor) with the file `path` */
+    /** Opens the worktree in the editor of the settings (`editor` in settings.json; `MC_EDITOR` overrides it) with the file `path` */
     openInEditor(root: string, path: string): Promise<void>
     /** Native context menu of an artifact (reveal, copy and Quick Look happen in the menu); resolves with the chosen
      * action. "Send path to OpenCode" is only offered with `canSendToOpenCode` (an OpenCode runs in the worktree's terminals). */

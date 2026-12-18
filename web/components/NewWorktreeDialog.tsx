@@ -9,6 +9,8 @@ export interface NewWorktreeForm {
   base: string
   prompt: string
   setup: boolean
+  /** The repo's setup command, run in the second tab when `setup` is ticked; null: the repo has none */
+  setupCommand: string | null
   /** Set when the worktree is for an existing PR: its branch is checked out with `wt switch pr:N` */
   pr?: number
 }
@@ -20,7 +22,7 @@ export interface PrForWorktree {
   headRefName: string
 }
 
-/** "antoineando/fro-1234-foo" -> "jeancaisse.fro-1234-foo", like the existing worktree folders. */
+/** "antoineando/abc-1234-foo" -> "repo.abc-1234-foo", like the existing worktree folders. */
 export function folderFor(repoName: string, branch: string): string {
   const name = branch.trim().split('/').pop()?.replace(/[^\w.-]+/g, '-') ?? ''
   return name ? `${repoName}.${name}` : ''
@@ -38,12 +40,16 @@ export function commonPrefix(branches: (string | null)[]): string {
 
 /**
  * Form to create a worktree with Worktrunk, then open opencode (and setup) terminals in it. With `pr`, the
- * worktree checks out that PR's existing branch: the branch is fixed and there is no base to pick.
+ * worktree checks out that PR's existing branch: the branch is fixed and there is no base to pick. `setupCommand`
+ * (the repo's setup tab, null: none) and `ticketKey` (its Linear key, for the branch's placeholder) come from the
+ * repo's settings.
  */
 export function NewWorktreeDialog({
   repoName,
   defaultBranch,
   branchPrefix,
+  setupCommand,
+  ticketKey,
   pr,
   onCreate,
   onCancel,
@@ -51,6 +57,8 @@ export function NewWorktreeDialog({
   repoName: string
   defaultBranch: string
   branchPrefix: string
+  setupCommand: string | null
+  ticketKey: string | null
   pr?: PrForWorktree
   /** Resolves when done; rejects with the message to show */
   onCreate: (form: NewWorktreeForm) => Promise<void>
@@ -61,7 +69,8 @@ export function NewWorktreeDialog({
     folder: '',
     base: '',
     prompt: '',
-    setup: true,
+    setup: setupCommand !== null,
+    setupCommand,
     pr: pr?.number,
   })
   // The folder follows the branch until edited by hand
@@ -106,7 +115,7 @@ export function NewWorktreeDialog({
             title={pr ? "The PR's branch, checked out as is" : undefined}
             value={form.branch}
             onChange={(e) => setForm({ ...form, branch: e.target.value })}
-            placeholder={`${branchPrefix}fro-1234-short-description`}
+            placeholder={`${branchPrefix}${ticketKey ? `${ticketKey}-1234-` : ''}short-description`}
             spellCheck={false}
           />
         </label>
@@ -150,10 +159,12 @@ export function NewWorktreeDialog({
             }}
           />
         </label>
-        <label className="check">
-          <input type="checkbox" checked={form.setup} onChange={(e) => setForm({ ...form, setup: e.target.checked })} />
-          Run setup in a second tab (<code>wt setup</code>: yarn install && bin/autogenerate)
-        </label>
+        {setupCommand !== null && (
+          <label className="check">
+            <input type="checkbox" checked={form.setup} onChange={(e) => setForm({ ...form, setup: e.target.checked })} />
+            Run setup in a second tab (<code>{setupCommand}</code>)
+          </label>
+        )}
         {error && <div className="banner">{error}</div>}
         <div className="modal-actions">
           <span className="hint">

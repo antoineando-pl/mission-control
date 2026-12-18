@@ -93,6 +93,8 @@ describe('parseMessages', () => {
       prompt('  now the docs  ', 2_000),
     ]
     expect(parseMessages(messages, 'o/r')).toEqual({ lastPrompt: 'now the docs', lastActivityAt: 2_000, prNumbers: [42], pendingTool: null, lastRun: null })
+    // A repo with no GitHub repo: no PR read from links
+    expect(parseMessages(messages, null).prNumbers).toEqual([])
   })
 
   it("reads how the latest run ended from its idle message: the error it failed on", () => {

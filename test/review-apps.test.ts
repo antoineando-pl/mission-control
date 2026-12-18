@@ -314,7 +314,7 @@ describe('the PR list and the snapshot', () => {
     const failing: SourceStatus = { updatedAt: 1, error: 'AWS session expired', running: false }
     const open = pr({ number: 7, headRefName: 'me/fro-12-feat', reviewAppUrl: 'https://feat-pr7.example-staging.com' })
     const snap = buildSnapshot({
-      repo: { path: '/r/repo', github: 'o/repo', defaultBranch: 'main' },
+      repo: { path: '/r/repo', name: 'repo', github: 'o/repo', defaultBranch: 'main', setupCommand: null, ticketKey: null },
       linear: { workspace: 'ws', pattern: /\b(fro)-(\d+)\b/i },
       worktrees: [worktree(), worktree({ path: '/r/repo.other', branch: 'me/other' })],
       gitStatus: new Map(),
@@ -349,7 +349,7 @@ describe('review app notifications', () => {
   const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, opencodeReviews: ok, reviewApps: ok, stacks: ok }
   const snap = (w: ReviewAppWake | null) => ({
     generatedAt: T,
-    repo: { path: '/r', github: 'o/r', defaultBranch: 'main' },
+    repo: { path: '/r', name: 'r', github: 'o/r', defaultBranch: 'main', setupCommand: null, ticketKey: null },
     settingsError: null,
     rows: [row({ pr: pr({ number: 7, title: 'Feature' }), reviewApp: app({ wake: w }) })],
     orphanPrs: [],

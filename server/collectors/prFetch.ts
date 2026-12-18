@@ -1,4 +1,4 @@
-import type { Config } from '../config.ts'
+import type { RepoConfig } from '../config.ts'
 import { run } from '../lib/exec.ts'
 import { userEnv } from '../lib/env.ts'
 
@@ -17,8 +17,8 @@ export function checkPrRefs(number: number, base: string, headOid: string): void
 }
 
 /** git in the main checkout; never waits on a credential prompt (fails instead) */
-export const repoGit = (config: Config, args: string[], timeoutMs: number) =>
-  run('git', ['-C', config.repoPath, ...args], { env: { ...userEnv(process.env), GIT_TERMINAL_PROMPT: '0' }, timeoutMs })
+export const repoGit = (repo: Pick<RepoConfig, 'path'>, args: string[], timeoutMs: number) =>
+  run('git', ['-C', repo.path, ...args], { env: { ...userEnv(process.env), GIT_TERMINAL_PROMPT: '0' }, timeoutMs })
 
 /** A fetch this recent is reused: opening the diff right after the conflicts were listed doesn't fetch twice */
 const REUSE_MS = 2 * 60_000
@@ -30,14 +30,14 @@ const done = new Map<string, number>()
  * Fetches origin/<base> and the PR head (`refs/pull/N/head`, which also works for forks). Concurrent and recent
  * calls for the same PR, base and head share one fetch. Resolves with the fetch time (ms since epoch).
  */
-export function fetchPrRefs(config: Config, number: number, base: string, headOid: string): Promise<number> {
+export function fetchPrRefs(repo: Pick<RepoConfig, 'path'>, number: number, base: string, headOid: string): Promise<number> {
   checkPrRefs(number, base, headOid)
-  const key = `${config.repoPath}:${number}:${base}:${headOid}`
+  const key = `${repo.path}:${number}:${base}:${headOid}`
   const at = done.get(key)
   if (at && Date.now() - at < REUSE_MS) return Promise.resolve(at)
   let p = inFlight.get(key)
   if (!p) {
-    p = repoGit(config, ['fetch', '--no-tags', '--no-write-fetch-head', 'origin', base, `refs/pull/${number}/head`], 180_000)
+    p = repoGit(repo, ['fetch', '--no-tags', '--no-write-fetch-head', 'origin', base, `refs/pull/${number}/head`], 180_000)
       .then(() => {
         const now = Date.now()
         done.set(key, now)

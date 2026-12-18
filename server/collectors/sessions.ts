@@ -1,6 +1,6 @@
 import { basename, isAbsolute, resolve } from 'node:path'
 import type { Session, SessionWaiting } from '../../shared/types.ts'
-import type { Config } from '../config.ts'
+import type { MachineConfig } from '../config.ts'
 import { run } from '../lib/exec.ts'
 import {
   activeSessionIds,
@@ -197,7 +197,7 @@ export async function toSession(
   link: Link,
   active: Set<string>,
   version: string,
-  githubRepo: string,
+  githubRepo: string | null,
   subagentsRunning = 0,
 ): Promise<Session> {
   const { tui, session: s } = link
@@ -233,10 +233,11 @@ export async function toSession(
   }
 }
 
-export const serverOf = (config: Config) =>
+export const serverOf = (config: Pick<MachineConfig, 'opencodeUrl' | 'opencodePassword' | 'opencodeStateDir'>) =>
   findServer({ url: config.opencodeUrl, password: config.opencodePassword, stateDir: config.opencodeStateDir })
 
-export async function collectSessions(config: Config): Promise<Session[]> {
+/** Every live session; `githubRepo`: the repo whose PR links in their messages are read (none: null) */
+export async function collectSessions(config: MachineConfig, githubRepo: string | null): Promise<Session[]> {
   const [server, tuis] = await Promise.all([serverOf(config), tuiProcesses()])
   // opencode never started its service: no session anywhere (a TUI starts it)
   if (!server) return []
@@ -246,6 +247,6 @@ export async function collectSessions(config: Config): Promise<Session[]> {
   const links = linkSessions(tuis, roots, new Set([...active, ...subagents.keys()]))
   messages.prune(links.flatMap((l) => (l.session ? [l.session.id] : [])))
   return Promise.all(
-    links.map((l) => toSession(server, l, active, version, config.githubRepo, l.session ? (subagents.get(l.session.id) ?? 0) : 0)),
+    links.map((l) => toSession(server, l, active, version, githubRepo, l.session ? (subagents.get(l.session.id) ?? 0) : 0)),
   )
 }

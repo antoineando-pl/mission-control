@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path'
 import type { NewWorktree } from '../../shared/bridge.ts'
-import type { Config } from '../config.ts'
+import type { RepoConfig } from '../config.ts'
 import { userEnv } from '../lib/env.ts'
 import { run } from '../lib/exec.ts'
 
@@ -21,8 +21,8 @@ export const wtEnv = (base: NodeJS.ProcessEnv): NodeJS.ProcessEnv => userEnv(bas
 
 /** Runs `wt` from the main checkout. On failure, keeps only Worktrunk's own message (it explains e.g. "branch
  * already exists" or an unapproved hook), without the command prefix and colours. */
-export function runWt(config: Config, args: string[]): Promise<string> {
-  return run('wt', args, { cwd: config.repoPath, env: wtEnv(process.env), timeoutMs: 120_000 }).catch((e: Error) => {
+export function runWt(repo: Pick<RepoConfig, 'path'>, args: string[]): Promise<string> {
+  return run('wt', args, { cwd: repo.path, env: wtEnv(process.env), timeoutMs: 120_000 }).catch((e: Error) => {
     throw new Error(e.message.replace(/^wt -C \S+: /, '').replace(/\x1b\[[0-9;]*m/g, ''))
   })
 }
@@ -55,8 +55,8 @@ export function wtCreateArgs(repoPath: string, req: NewWorktree): string[] {
   return args
 }
 
-export async function createWorktree(config: Config, req: NewWorktree): Promise<CreateWorktreeResult> {
-  const stdout = await runWt(config, wtCreateArgs(config.repoPath, req))
+export async function createWorktree(repo: Pick<RepoConfig, 'path'>, req: NewWorktree): Promise<CreateWorktreeResult> {
+  const stdout = await runWt(repo, wtCreateArgs(repo.path, req))
   const line = stdout.trim().split('\n').pop() ?? ''
   const result = JSON.parse(line) as { path?: string; branch?: string }
   if (!result.path) throw new Error(`wt did not report the new worktree path: ${stdout.slice(0, 300)}`)

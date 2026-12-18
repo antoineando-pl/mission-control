@@ -1,5 +1,5 @@
 import type { CiState, FailingCheck, MergedBase, PullRequest } from '../../shared/types.ts'
-import type { Config } from '../config.ts'
+import type { RepoConfig } from '../config.ts'
 import { mapLimit, run } from '../lib/exec.ts'
 import { FAILED, isBotAuthor, requestedReviewerNames, reviewAppLinks, type ReviewAuthor } from './github.ts'
 
@@ -103,7 +103,7 @@ export function ciReachedAt(state: string | null, contexts: any[]): string | nul
 }
 
 // GraphQL payloads are loosely typed on purpose: this file (with github.ts) is the only place that knows their shape.
-/** `reviewAppBlock`: `config.reviewAppBlock`, null to read no review app URL */
+/** `reviewAppBlock`: the repo's review apps block, null to read no review app URL */
 export function mapPullRequest(n: any, botReviewers: string[], reviewAppBlock: string | null = null): PullRequest {
   const commit = n.commits?.nodes?.[0]?.commit
   const rollup = commit?.statusCheckRollup
@@ -263,16 +263,17 @@ export async function ghGraphql(query: string, vars: Record<string, unknown> = {
   return parsed.data
 }
 
-export async function collectPrs(config: Config, branches: string[], defaultBranch?: string): Promise<PrData> {
-  // No GitHub repo (none set up, origin elsewhere, or its pull requests switched off): no PR to read
-  if (!config.githubRepo) return { viewer: null, open: [], byBranch: new Map(), mergedBases: new Map() }
-  const head = (await ghGraphql(buildOpenQuery(config.githubRepo))) as any
+export async function collectPrs(repo: RepoConfig, branches: string[], defaultBranch?: string): Promise<PrData> {
+  // No GitHub repo (origin elsewhere, or its pull requests switched off): no PR to read
+  const github = repo.github
+  if (!github) return { viewer: null, open: [], byBranch: new Map(), mergedBases: new Map() }
+  const head = (await ghGraphql(buildOpenQuery(github))) as any
   const open: { number: number; headRefName: string }[] = (head?.open?.nodes ?? []).filter(
     (n: any) => typeof n?.number === 'number' && typeof n?.headRefName === 'string',
   )
   const chunks = detailChunks(open, branches)
   const results = await mapLimit(chunks, PARALLEL_REQUESTS, (items) =>
-    ghGraphql(buildDetailQuery(config.githubRepo, items)).then(
+    ghGraphql(buildDetailQuery(github, items)).then(
       (data: any) => ({ repo: data?.repo ?? null, error: null }),
       (error: Error) => ({ repo: null, error }),
     ),
@@ -283,13 +284,13 @@ export async function collectPrs(config: Config, branches: string[], defaultBran
   const data = mapResponse(
     joinDetails(head?.viewer, open, branches, results.map((r) => r.repo)),
     branches,
-    config.botReviewers,
-    config.reviewAppBlock,
+    repo.botReviewers,
+    repo.reviewApps?.bodyBlock ?? null,
   )
   // v47: the merged PRs stacked branches may still carry. A failure leaves them out (no "Restack" shown), not the PRs
   const bases = defaultBranch ? mergedBaseBranches(data.open, defaultBranch) : []
   if (bases.length) {
-    const repo = await ghGraphql(buildMergedBasesQuery(config.githubRepo, bases)).then(
+    const repo = await ghGraphql(buildMergedBasesQuery(github, bases)).then(
       (d: any) => d?.repo ?? null,
       () => null,
     )

@@ -12,7 +12,7 @@ const terminal = (id: string): TerminalInfo => ({ id, pid: 1, cwd: '/r/repo.feat
 
 const snap = (rows: WorktreeRow[], over: Partial<Snapshot> = {}): Snapshot => ({
   generatedAt: 1,
-  repo: { path: '/r/repo', github: 'o/r', defaultBranch: 'master' },
+  repo: { path: '/r/repo', name: 'repo', github: 'o/r', defaultBranch: 'master', setupCommand: null, ticketKey: null },
   settingsError: null,
   rows,
   orphanPrs: [],

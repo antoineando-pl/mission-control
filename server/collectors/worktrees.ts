@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import type { Worktree, WorktreeGitStatus } from '../../shared/types.ts'
-import type { Config } from '../config.ts'
+import type { RepoConfig } from '../config.ts'
 import { mapLimit, run } from '../lib/exec.ts'
 
 // Two speeds: `git worktree list` is instant and runs often; `git status` takes seconds per worktree
@@ -89,9 +89,9 @@ export async function commitsBy(path: string, base: string, email: string | null
   }
 }
 
-export async function listWorktrees(config: Config, base: string, email: string | null): Promise<Worktree[]> {
-  const raw = parseWorktreeList(await run('git', ['-C', config.repoPath, 'worktree', 'list', '--porcelain']))
-  const mainPath = raw[0]?.path ?? config.repoPath
+export async function listWorktrees(repo: RepoConfig, base: string, email: string | null): Promise<Worktree[]> {
+  const raw = parseWorktreeList(await run('git', ['-C', repo.path, 'worktree', 'list', '--porcelain']))
+  const mainPath = raw[0]?.path ?? repo.path
   return Promise.all(
     raw
       .filter((w) => !w.bare && !w.prunable)

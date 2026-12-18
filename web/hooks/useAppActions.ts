@@ -167,7 +167,7 @@ export function useAppActions(reload: () => Promise<void>) {
     setCreatingWorktree(null)
     await act(async () => {
       const opencode = await mc.pty.create(path, 120, 40, form.prompt.trim() ? `opencode --prompt ${shellQuote(form.prompt.trim())}` : 'opencode')
-      if (form.setup) await mc.pty.create(path, 120, 40, 'wt setup')
+      if (form.setup && form.setupCommand) await mc.pty.create(path, 120, 40, form.setupCommand)
       setRoute(terminalRoute(path, opencode.id))
       await reload()
     })

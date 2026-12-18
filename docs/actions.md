@@ -15,8 +15,10 @@ v37: the agent is opencode (`opencode`, `opencode --prompt <text>`, `opencode --
 - The dialog runs `wt switch --create --no-cd`, so user and project hooks run (`bin/wt-link`).
 - Runs without `HERDR_*` variables, so the herdr layout hook stays inactive, and without `--yes`, so an unapproved hook
   fails visibly instead of being approved silently.
-- The worktree then opens with an `opencode` tab (optional prompt: `opencode --prompt <text>`, v37) and a `wt setup` tab, like the herdr layout it
-  replaces. It is looked up by branch in git's worktree list afterwards (path symlinks differ).
+- The worktree then opens with an `opencode` tab (optional prompt: `opencode --prompt <text>`, v37) and a setup tab, like the herdr layout it
+  replaces. It is looked up by branch in git's worktree list afterwards (path symlinks differ). v67: the setup tab
+  runs the repo's setup command (`newWorktrees.setupCommand` in its settings, `wt setup` for jeancaisse); a repo with
+  the setup tab off gets no checkbox and no second tab. The branch placeholder uses the repo's Linear key, if any.
 
 ## Worktree for an existing PR (v7)
 

@@ -5,9 +5,6 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fetchPrDiff, parseUnifiedDiff } from '../server/collectors/prDiff.ts'
 import { commentableLines, emptyDraft, mergeFindings } from '../web/lib/reviewDraft.ts'
-import { testConfig } from './fixtures.ts'
-
-const config = testConfig()
 
 const DIFF = `diff --git a/src/a.ts b/src/a.ts
 index 1111111..2222222 100644
@@ -161,7 +158,7 @@ describe('fetchPrDiff', () => {
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
   it("shows the PR's changes from its merge base, like GitHub", async () => {
-    const d = await fetchPrDiff({ ...config, repoPath: clone }, 7, 'main', head)
+    const d = await fetchPrDiff({ path: clone }, 7, 'main', head)
     expect(d.files.map((f) => [f.status, f.path])).toEqual([
       ['modified', 'a.txt'],
       ['added', 'b.txt'],
@@ -173,12 +170,12 @@ describe('fetchPrDiff', () => {
   })
 
   it('shows only what changed since a reviewed commit', async () => {
-    const d = await fetchPrDiff({ ...config, repoPath: clone }, 7, 'main', head, first)
+    const d = await fetchPrDiff({ path: clone }, 7, 'main', head, first)
     expect(d.files.map((f) => f.path)).toEqual(['b.txt'])
     expect(d.sinceOid).toBe(first)
   })
 
   it('refuses a commit that is not an id', async () => {
-    await expect(fetchPrDiff({ ...config, repoPath: clone }, 7, 'main', head, 'HEAD~1')).rejects.toThrow('invalid commit')
+    await expect(fetchPrDiff({ path: clone }, 7, 'main', head, 'HEAD~1')).rejects.toThrow('invalid commit')
   })
 })

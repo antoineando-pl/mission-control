@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { checkStatus, mapCheck, mapPrDetail, requiredApprovals, sortChecks, reviewAppLinks, reviewAppStatus, timelineSince } from '../server/collectors/prDetail.ts'
 import { queueBlockers } from '../shared/merge.ts'
 import type { CheckStatus, PrCheck, PrDetail } from '../shared/types.ts'
+import { repoConfig } from './fixtures.ts'
 
 // Synthetic GraphQL payload (no real data)
 const raw = (over: object = {}) => ({
@@ -240,7 +241,7 @@ vi.mock('../server/collectors/prs.ts', () => ({
 
 describe('enqueuePr', async () => {
   const { enqueuePr } = await import('../server/actions/pr.ts')
-  const config = { githubRepo: 'o/r', botReviewers: [] } as never
+  const config = repoConfig()
   const mutations = () => gh.calls.filter((c) => c.query.includes('mutation'))
   beforeEach(() => {
     gh.calls = []
@@ -266,7 +267,7 @@ describe('enqueuePr', async () => {
 // Draft to ready: only sent for a PR that is still an open draft when re-read
 describe('markPrReady', async () => {
   const { markPrReady } = await import('../server/actions/pr.ts')
-  const config = { githubRepo: 'o/r', botReviewers: [] } as never
+  const config = repoConfig()
   const mutations = () => gh.calls.filter((c) => c.query.includes('mutation'))
   beforeEach(() => {
     gh.calls = []
@@ -293,7 +294,7 @@ describe('markPrReady', async () => {
 // requested reviewers (union), never replacing them
 describe('rerequestReview', async () => {
   const { rerequestReview } = await import('../server/actions/pr.ts')
-  const config = { githubRepo: 'o/r', botReviewers: [] } as never
+  const config = repoConfig()
   const mutations = () => gh.calls.filter((c) => c.query.includes('mutation'))
   const user = (login: string) => ({ __typename: 'User', login })
   const reviewed = (over: object = {}) =>
@@ -334,7 +335,7 @@ describe('rerequestReview', async () => {
 // Re-run failed jobs (v53): only the head's ended Actions runs GitHub lists when re-read, at the head the user saw
 describe('rerunFailedJobs', async () => {
   const { rerunFailedJobs } = await import('../server/actions/pr.ts')
-  const config = { githubRepo: 'o/r', botReviewers: [] } as never
+  const config = repoConfig()
   const job = (name: string, conclusion: string | null, runId: number, suite = 'COMPLETED') => ({
     __typename: 'CheckRun', name, status: conclusion ? 'COMPLETED' : 'IN_PROGRESS', conclusion, detailsUrl: name,
     checkSuite: { status: suite, workflowRun: { databaseId: runId, runAttempt: 1, workflow: { name: `wf${runId}` } } },

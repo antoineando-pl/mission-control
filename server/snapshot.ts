@@ -26,7 +26,8 @@ import { isInside } from './lib/paths.ts'
 
 export interface SnapshotInput {
   repo: Snapshot['repo']
-  linear: { workspace: string; pattern: RegExp }
+  /** Linear links, null when the repo has them off */
+  linear: { workspace: string; pattern: RegExp } | null
   worktrees: Worktree[]
   gitStatus: Map<string, WorktreeGitStatus>
   sessions: Session[]
@@ -137,7 +138,7 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
           keepAwake: input.reviewAppKept?.has(p.number) ?? false,
         }
       : null
-  const linearOf = (texts: (string | null | undefined)[]) => linearFor(texts, input.linear.workspace, input.linear.pattern)
+  const linearOf = (texts: (string | null | undefined)[]) => (input.linear ? linearFor(texts, input.linear.workspace, input.linear.pattern) : null)
   // v47: your open PRs stacked on each other, by the worktrees on them
   const stacks = buildStacks({
     prs: prs.open,
