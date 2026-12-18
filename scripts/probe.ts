@@ -1,5 +1,5 @@
 // Prints what each collector returns, with timings. Debugging aid:
-// `npm run probe [sessions|worktrees|prs|reviews|artifacts|opencodeReviews|reviewApps|stacks] [--repo <id>]`.
+// `npm run probe [sessions|worktrees|prs|reviews|artifacts|opencodeReviews|reviewApps|stacks|prerequisites] [--repo <id>]`.
 // v70: over each repo of the settings (or the one named), then the global sources (sessions, OpenCode reviews).
 import { collectArtifactSummaries } from '../server/collectors/artifacts.ts'
 import { collectOpenCodeReviews, type ReviewedPr } from '../server/collectors/opencodeReviews.ts'
@@ -11,6 +11,7 @@ import { collectStackGit } from '../server/collectors/stacks.ts'
 import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from '../server/collectors/worktrees.ts'
 import { loadConfig, type RepoConfig } from '../server/config.ts'
 import { limiter } from '../server/lib/exec.ts'
+import { checkPrerequisites } from '../server/prerequisites.ts'
 import { worktreeFor } from '../server/snapshot.ts'
 import type { Worktree } from '../shared/types.ts'
 import { prKey } from '../shared/prKey.ts'
@@ -89,7 +90,7 @@ async function probeRepo(repo: RepoConfig) {
   }
 }
 
-for (const repo of repos) await probeRepo(repo)
+if (only !== 'prerequisites') for (const repo of repos) await probeRepo(repo)
 
 if (!only || only === 'sessions') {
   const githubAt = (cwd: string) => {
@@ -103,4 +104,9 @@ if (!only || only === 'opencodeReviews') {
   // Again: what each 5 s refresh costs once the sessions' messages are cached
   await timed('opencodeReviews (cached)', async () => collectOpenCodeReviews(await serverOf(config), reviewed))
   console.log(JSON.stringify(Object.fromEntries(found), null, 2))
+}
+if (!only || only === 'prerequisites') {
+  // v71: read-only checks of the tools (versions, gh's sign-in without refresh, kube contexts)
+  const input = { repos: config.repos, editor: config.editor, service: () => serverOf(config) }
+  console.log(JSON.stringify(await timed('prerequisites', () => checkPrerequisites(input)), null, 2))
 }

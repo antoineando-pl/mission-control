@@ -289,3 +289,51 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
   session expires; a fixed interval doesn't. Scaling its pods: KEDA undoes it.
 - Tests: `test/keep-awake.test.ts` (rules, the file), `test/review-apps.test.ts` (the ping, `fetch` mocked); the
   smoke test never switches it on.
+
+## Settings (v71)
+
+The Settings view's calls (`window.mc.settings`, `electron/ipc/settings.ts` over `server/actions/settings.ts`), the
+backend of multi-repo steps 7–8. Each save runs on the user's click only, one at a time.
+
+- **What saving writes**: `<mcHome>/settings.json` alone, atomically (`writeSettings`: a temp file renamed over it).
+  Then the file is read back into the running config, in place (`reloadConfig`: every IPC handler reads the repos and
+  preferences as they are now, never as they were at start), `sources.setRepos(config.repos)` starts a new repo's
+  sources, stops a removed one's and restarts a changed one's (the others go on untouched), and the prerequisites are
+  checked again (which repos need gh or kubectl, the editor). The next snapshot (3 s) shows it, with no restart.
+- **`saveRepo`** adds a repo at the end, or updates the one of its id. Validated: its fields as in the file, a folder in
+  a git repo, its main checkout (a linked worktree or a subfolder is refused, naming the checkout to add), a path no
+  other repo has (compared through symlinks), and an id never moved to another path. Its reviews directory is the
+  backend's: `<mcHome>/reviews/<id>` for a new repo, kept as it was on an update (running reviews stay linked).
+- **`removeRepo`** drops it from the list and stops its sources. Nothing on disk changes: its checkout, worktrees,
+  terminals, reviews directory and stored data stay (adding it again finds them). `legacyRepo` stays too.
+- **`moveRepo(id, index)`** reorders (the sidebar's section order, step 9); **`saveGeneral`** sets the editor CLI and
+  the artifacts directory (a path inside the worktree).
+- **`inspect(path)`**, read-only git: a folder in a git repo, its main checkout (the first entry of
+  `git worktree list`), `origin` and its GitHub name, the default branch, and an id: the folder's name slugged to the
+  settings' id pattern, suffixed `-2`, `-3`… when taken, prefixed `repo-` rather than start with `pr-` (the flat
+  reviews layout). A folder already set up names its repo. **`get()`** gives the settings as the app runs with them,
+  each repo's status (its GitHub name whatever its switch says, default branch, or why it can't be read) and
+  `readOnly`. **`pickDirectory()`** is a native folder picker.
+- **Refused**, with the reason in `readOnly` and in the error: when settings.json couldn't be read at start (it would be
+  overwritten; the banner names it), and while an env override is set (`MC_REPO_PATH`, `MC_GITHUB_REPO`,
+  `MC_REVIEW_APP_KUBE_CONTEXT`, `MC_EDITOR`, `MC_ARTIFACTS_DIR`): those replace the settings in memory for that run, so
+  a test or smoke run never writes its scratch repo list over the user's.
+- Tests: `test/settings-actions.test.ts` on scratch repos (a main checkout and a linked worktree, a non-GitHub origin,
+  none) and a temp home; never the user's file.
+
+## Prerequisites (v71)
+
+The tools the app runs, checked by `server/prerequisites.ts` (read-only, see
+[Data sources](data-sources.md#prerequisites)). A missing tool turns off the actions it powers: `blockedBy(action,
+prerequisites, repo?)` (`shared/prerequisites.ts`, pure) gives the reason in a few words, or null.
+
+| Action | Off when |
+| --- | --- |
+| `new-worktree`, `delete-worktree` | wt missing or failing |
+| `opencode` | opencode missing (its service not running doesn't stop a TUI: the first `opencode` starts it) |
+| `pr-actions` | gh missing or not signed in |
+| `open-in-editor` | the editor CLI missing |
+| `review-app-status` | kubectl missing, failing, or the repo's kube context missing (checked per repo) |
+
+The worktree menu's "Delete worktree…" (main process) reads it: with wt missing it is disabled and says why in its
+label, "Delete worktree… (wt missing)" (a native menu item has no tooltip). The window's buttons are step 7's.

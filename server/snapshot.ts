@@ -2,6 +2,7 @@ import type {
   ArtifactSummary,
   Linear,
   PrKey,
+  Prerequisite,
   PullRequest,
   RepoInfo,
   RepoSourceName,
@@ -70,6 +71,8 @@ export interface SnapshotInput {
   settingsError?: string | null
   /** v69: the repo of the data stored before multi-repo (the settings' `legacyRepo`); missing: none */
   legacyRepo?: RepoId | null
+  /** v71: the last prerequisites check; missing: none yet */
+  prerequisites?: Prerequisite[]
   now: number
 }
 
@@ -269,5 +272,6 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     sources: aggregateSources(input.sources, repos, input.now),
     settingsError: input.settingsError ?? null,
     legacyRepo: input.legacyRepo ?? null,
+    prerequisites: input.prerequisites ?? [],
   }
 }

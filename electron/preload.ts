@@ -19,6 +19,21 @@ const bridge: MissionControlBridge = {
       return () => ipcRenderer.off('app:open', handler)
     },
     remind: (notice) => ipcRenderer.send('app:remind', notice),
+    onOpenSettings: (listener) => {
+      const handler = () => listener()
+      ipcRenderer.on('app:openSettings', handler)
+      return () => ipcRenderer.off('app:openSettings', handler)
+    },
+  },
+  settings: {
+    get: () => ipcRenderer.invoke('settings:get'),
+    inspect: (path) => ipcRenderer.invoke('settings:inspect', path),
+    pickDirectory: () => ipcRenderer.invoke('settings:pickDirectory'),
+    saveRepo: (repo) => ipcRenderer.invoke('settings:saveRepo', repo),
+    removeRepo: (id) => ipcRenderer.invoke('settings:removeRepo', id),
+    moveRepo: (id, index) => ipcRenderer.invoke('settings:moveRepo', id, index),
+    saveGeneral: (general) => ipcRenderer.invoke('settings:saveGeneral', general),
+    prerequisites: (recheck) => ipcRenderer.invoke('settings:prerequisites', recheck === true),
   },
   pr: {
     detail: (pr) => ipcRenderer.invoke('pr:detail', pr),

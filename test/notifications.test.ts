@@ -16,6 +16,7 @@ const snap = (rows: WorktreeRow[], over: Partial<Snapshot> = {}): Snapshot => ({
   repo: { id: 'repo', path: '/r/repo', name: 'repo', github: 'o/r', defaultBranch: 'master', setupCommand: null, ticketKey: null },
   settingsError: null,
   legacyRepo: null,
+  prerequisites: [],
   rows,
   orphanPrs: [],
   reviewRequests: [],

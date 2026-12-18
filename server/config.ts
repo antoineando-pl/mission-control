@@ -3,12 +3,14 @@ import { join } from 'node:path'
 import { mcHome } from '../ptyd/paths.ts'
 import { run } from './lib/exec.ts'
 import {
+  envOverrides,
   githubRepoOf,
   loadSettings,
   ticketPattern,
   withEnvOverrides,
   type RepoId,
   type RepoSettings,
+  type Settings,
 } from './settings.ts'
 import { legacySettings } from './settings/legacy.ts'
 
@@ -132,6 +134,10 @@ export type Config = MachineConfig & {
   settingsError: string | null
   /** v69: the repo whose data from before multi-repo (bare PR numbers in stored keys) belongs to; null: none */
   legacyRepo: RepoId | null
+  /** v71: settings.json as read (or last written), before the env overrides: what saving edits */
+  settings: Settings
+  /** v71: the env overrides set (`MC_REPO_PATH`…): applied in memory only, and saving is refused while any is */
+  overrides: string[]
 }
 
 /** A repo's settings as they apply, with the GitHub name found for it */
@@ -179,7 +185,8 @@ export async function originGithubRepo(repoPath: string): Promise<string | null>
 
 /**
  * The config the app runs with: the machine's, and the repos of `<mcHome>/settings.json` (written from the
- * pre-settings values on first run), with the env overrides applied. Called once at start, never at import
+ * pre-settings values on first run), with the env overrides applied. Called at start, and again after each save
+ * (`reloadConfig`), never at import
  */
 export async function loadConfig(env = process.env): Promise<Config> {
   const mc = mcHome(env)
@@ -190,10 +197,22 @@ export async function loadConfig(env = process.env): Promise<Config> {
   )
   return {
     ...machineConfig,
+    home: mc,
     repos,
     editor: settings.editor,
     artifactsDir: settings.artifactsDir,
     settingsError: loaded.error,
     legacyRepo: settings.legacyRepo,
+    settings: loaded.settings,
+    overrides: envOverrides(env),
   }
+}
+
+/**
+ * v71: reads settings.json again into `config`, in place: every holder of the config (IPC handlers, sources) reads the
+ * repos and preferences as they are now, never as they were at start. The caller then restarts the repos' sources
+ * (`Sources.setRepos`)
+ */
+export async function reloadConfig(config: Config, env = process.env): Promise<Config> {
+  return Object.assign(config, await loadConfig(env))
 }

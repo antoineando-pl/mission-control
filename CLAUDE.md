@@ -21,7 +21,7 @@ npm test           # vitest: unit tests + a ptyd integration test (real daemon i
 npm run typecheck  # tsc --noEmit
 npm run smoke      # end-to-end: drives the real app with Playwright, isolated daemon and Electron profile, screenshots in /tmp/mc-*.png
                    # its window never takes the focus (MC_INACTIVE, v30); SMOKE_FOREGROUND=1 to watch it
-npm run probe [sessions|worktrees|prs|reviews|artifacts|reviewApps]   # raw collector output with timings: start here when data looks wrong
+npm run probe [sessions|worktrees|prs|reviews|artifacts|reviewApps|prerequisites]   # raw collector output with timings: start here when data looks wrong
 npm run ptyd       # runs the terminal daemon in the foreground (debugging)
 npm run ptyd:login [install|uninstall]  # optional launchd agent starting ptyd at login (v29); no argument: status
 ```
@@ -74,6 +74,8 @@ shared/review.ts         Reviews tab's "OpenCode review": the local review promp
                          reviewing / findings ready / ended, v21).
 shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`).
 shared/rerun.ts          PR tab's "Re-run failed jobs" (v53): which Actions runs of the head to re-run (`rerunPlan`).
+shared/prerequisites.ts  `blockedBy(action, prerequisites, repo?)` (v71): why an action is off for lack of its tool ("wt
+                         missing"), or null. Pure; the worktree menu's Delete reads it (the window's buttons: step 7).
 shared/stack.ts          Stacked PRs (v47): stacks from the PRs (`buildStacks`), the entries of the PRs checked out
                          nowhere (`stackRows`, `rowKey`), the "Address all issues" and Restack prompts. Pure.
 shared/reviewApp.ts      Review apps (v46): one state from the pods and the wake (`reviewAppState`: awake, waking,
@@ -87,10 +89,19 @@ shared/ptyd-protocol.ts  Daemon wire protocol + PROTOCOL_VERSION.
 shared/bridge.ts         window.mc API (Electron only; undefined in browser mode).
 server/config.ts         What is machine-wide (intervals, opencode's service, timings), `RepoConfig` (one repo's settings as
                          they apply, v67: what collectors and actions take) and `loadConfig`, which joins them (v66;
-                         called once at start, never at import). v70: every repo is read (server/sources.ts).
+                         called at start, never at import). v70: every repo is read (server/sources.ts). v71:
+                         `reloadConfig` reads it again in place after a save: read `config.repos` at each call, never
+                         keep a copy.
 server/settings.ts       The repos and preferences as data (v66): `~/.mission-control/settings.json`, validated, written
                          atomically, never over a file it can't read (a banner says so); env overrides for tests.
                          settings/legacy.ts seeds the first file with jeancaisse's former values (removed later).
+                         v71: the Settings view's edits (`withRepo`, `withoutRepo`, `withRepoMoved`, `withGeneral`,
+                         `suggestRepoId`), pure; the shapes are in shared/types.ts.
+server/prerequisites.ts  The tools the app runs (v71: git, gh + its sign-in, wt, opencode + its service, kubectl per repo
+                         with a kube context, the editor CLI), checked read-only; parsers pure, commands injectable.
+                         Run by the `prerequisites` source (no interval: at start, after a save, on demand).
+server/actions/settings.ts  The settings IPC's work (v71): inspect a folder (main checkout, origin, an id), save / remove
+                         / move a repo, the general preferences; writes settings.json, `reloadConfig`, `setRepos`.
 server/collectors/       One file per data source; parsing functions are exported and tested.
   opencode.ts            opencode's background service (v37): finds it (~/.local/state/opencode/service.json), its
                          read-only HTTP API (sessions, busy ones, messages) and the message parsing (last prompt, PR
@@ -123,7 +134,8 @@ server/sources.ts        Starts all collectors (Source<T>: periodic refresh, kee
                          `repoSources` per repo (worktrees, gitStatus, prs, reviews, stacks, artifacts, reviewApps + its
                          waker; no GitHub: no prs/reviews/stacks/reviewApps), started a few seconds apart, sharing one
                          `git status` limiter (3); global `sessions`, `opencodeReviews` and `KeepAwake`; `setRepos`
-                         starts and stops repos with no restart.
+                         starts and stops repos with no restart. v71: `worktreeAt(path)` (worktree + its repo), the
+                         prerequisites (`prerequisites(recheck?)`, `lastPrerequisites()`, `Snapshot.prerequisites`).
 server/snapshot.ts       Pure join of sources + terminals into rows (v70: `buildSnapshot({ repos, … })`, `Snapshot.repos`
                          with each repo's own statuses; `Snapshot.sources` the aggregate, `aggregateSources`). Sessions
                          and terminals go to the deepest worktree across every repo; PR by branch, review heads and the
@@ -135,7 +147,7 @@ ptyd/                    Terminal daemon + its client (client.ts, used by Electr
 electron/main.ts         Window and startup; ptyd.ts keeps the daemon connection (reconnects, terminal list).
 electron/appEnv.ts       Imported first (v65): the login shell's environment in the installed app, `appRoot` (where
                          dist/ and ptyd/ are). scripts/app.ts builds and installs the app (launcher bundle + copy).
-electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty), registered in ipc/index.ts.
+electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings), registered in ipc/index.ts.
 electron/menu.ts         popupMenu: native context menus that resolve with the item picked (or null).
 electron/notifications.ts  Notifications (v39): polls the snapshot, shows native notifications, opens the worktree on
                          click (`app:open`), skips the one shown while focused (`app:shown`), Notifications menu.
@@ -283,6 +295,13 @@ the `.pane-head` class (room for the sidebar's show button); Esc in it goes back
 - **`npm run app` updates the user's installed app** (v65): run it only when asked. It never needs the app quit
   except to rebuild the launcher (it says so), and never touches ptyd. Test it with `MC_HOME=<tmp> MC_APP_DIR=<tmp>`,
   then `lsregister -u` that bundle so Spotlight forgets it.
+- **Settings are only written on the user's click, and only `settings.json`** (v71, `server/actions/settings.ts`):
+  atomically, never when it was unreadable at start (`settingsError`), never while an env override (`MC_REPO_PATH`…)
+  is set (refused with the reason: a test run must not write its repo list). Removing a repo deletes nothing on disk
+  (checkout, worktrees, terminals, reviews, stored data all stay). Test on a temp `MC_HOME` and scratch repos only.
+- **Prerequisite checks are read-only** (v71, `server/prerequisites.ts`): version commands, `gh auth status
+  --no-refresh` (never a refresh rewriting gh's token), `kubectl config get-contexts`, opencode's `service.json`. Never
+  polled: at start, after a settings save, on demand. Tests mock the commands.
 - **Collectors don't change anything the user works on.** They read local files, run git commands that leave
   branches, index and worktrees alone, and query GitHub and opencode's local service (GET only). No writes to opencode's config or data, no PR mutations. `git fetch` is
   allowed (v8: the PR tab fetches the base branch and the PR head to list conflicting files; v11: the Reviews tab does

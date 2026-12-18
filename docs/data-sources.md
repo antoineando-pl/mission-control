@@ -340,10 +340,38 @@ while only one is set up.
   still not used: `git worktree list` stays.
 - **`setRepos(repos)`**: the settings' repos to read, with no restart. A new repo's sources start (each new one a
   stagger after the previous), a removed one's stop (a pending start is cancelled), a changed one (any setting) starts
-  over, the others go on untouched; the order is the new one. Step 6's settings IPC calls it; for now only tests do.
+  over, the others go on untouched; the order is the new one. v71: the settings IPC calls it after each save
+  ([Actions](actions.md#settings-v71)), once the config is read again in place.
   `refresh` and `refreshWorktrees` take an optional repo id (a PR action refreshes its repo, `wt:create` and
-  `wt:remove` theirs).
+  `wt:remove` theirs). v71: `worktreeAt(path)` gives the worktree and its repo's config, which the worktree IPC uses.
 - `npm run probe [source] [--repo <id>]` runs over each repo (or the one named), then the global sources.
+
+## Prerequisites
+
+v71. `server/prerequisites.ts` checks the tools the app runs, with `userEnv` (the login shell's PATH in the installed
+app). Read-only commands only: version commands, `gh auth status --no-refresh` (gh refreshes an expiring token
+otherwise, rewriting its stored credentials), `kubectl config get-contexts`, and whether opencode's service wrote its
+state file. They run at start, after each settings save and when asked (`settings.prerequisites(true)`, Settings'
+"Check again"); otherwise the last result is kept (`Snapshot.prerequisites`), never polled: tools change rarely, and the
+sources already show their own failures.
+
+| Tool | Check | Needed by | State when it fails |
+| --- | --- | --- | --- |
+| git | `git --version` | every repo | missing |
+| gh | `gh --version`; signed in: `gh auth status --active --hostname github.com --no-refresh` exits 0, its account is shown | repos with pull requests | missing, signed-out (error when the sign-in couldn't be checked: no network); skipped when no repo needs it |
+| wt | `wt --version` | every repo | missing |
+| opencode | `opencode --version`; its service: `service.json` found (`serverOf`, or `MC_OPENCODE_URL`) | every repo | missing; error when the service isn't running |
+| kubectl | `kubectl version --client` and `kubectl config get-contexts -o name`, both in the repo's checkout (asdf reads its `.tool-versions`) | each repo with review apps and a kube context: one line per repo | missing; error when its context isn't listed |
+| editor CLI | `<editor> --version` | optional | skipped when missing, not failed |
+
+Each is a `Prerequisite` (`shared/types.ts`): the tool, the command checked, the repo (kubectl's) or null, the state,
+what was found ("2.107.0 · antoineando-pl", "v1.33.10 · context ra"), what is wrong, who needs it and what is off
+without it. A missing binary is the spawn's ENOENT. Tests mock the commands (`test/prerequisites.test.ts`); `npm run
+probe prerequisites` runs them for real.
+
+**gh signed out** (v71): a GitHub call failing because gh has no account or its token is refused (`gh auth login` or
+HTTP 401 in its output) fails with "gh is not signed in: run `gh auth login`" (`ghGraphql`), so the `prs` and `reviews`
+sources' error says what to do rather than gh's raw output.
 
 ## Limits
 

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
-import type { RepoId } from '../shared/types.ts'
+import type { RepoId, RepoSettings, Settings } from '../shared/types.ts'
 
 /**
  * The user's repositories and the app-wide preferences, as data (multi-repo step 1): `<mcHome>/settings.json`.
@@ -8,49 +8,8 @@ import type { RepoId } from '../shared/types.ts'
  * Written only by the app (atomically), and never when the file on disk can't be read: the user's file is never lost.
  */
 
-/** A repo's stable id: chosen when it is added (its folder's name), never changed. Never `pr-…` (reviews dirs) */
-export type { RepoId }
-
-export interface RepoSettings {
-  id: RepoId
-  /** Its main checkout, as git gives it */
-  path: string
-  /** Shown name; its id when unset */
-  name?: string
-  // One entry per switch on the repo's Settings page. Switched off, a feature keeps its fields
-  /** Pull requests and reviews. The GitHub owner/name is read from `origin` at each start */
-  prs: { enabled: boolean; botReviewers: string[] }
-  /** Linear links from ticket keys in branch names and PR titles (`fro` -> FRO-1901) */
-  linear: { enabled: boolean; workspace: string; ticketKeys: string[] }
-  /**
-   * Review apps: the PR body block a CI job fills with their links, the check that deploys them, and the Kubernetes
-   * cluster they run in (null: links and Wake only, no awake / asleep state)
-   */
-  reviewApps: {
-    enabled: boolean
-    bodyBlock: string
-    deployCheck: string | null
-    kube: { context: string; namespace: string } | null
-    /** Said after an expired cloud session's error, e.g. "run bin/awslogin" */
-    signInHint: string | null
-  }
-  /** The tabs a new worktree opens with: the setup tab runs `setupCommand` */
-  newWorktrees: { setupTab: boolean; setupCommand: string }
-  /** Where its OpenCode reviews run, one empty directory per PR */
-  reviewsDir: string
-}
-
-export interface Settings {
-  version: 1
-  /** In display order */
-  repos: RepoSettings[]
-  /** Editor CLI for "Open in editor" (a VS Code-family CLI) */
-  editor: string
-  /** Where OpenCode saves files for the user, relative to a worktree */
-  artifactsDir: string
-  /** The repo whose data from before multi-repo (keys holding a bare PR number) belongs to; null when there is none */
-  legacyRepo: RepoId | null
-}
+/** v71: the shapes live in shared/types.ts, the settings IPC carries them to the window */
+export type { RepoId, RepoSettings, Settings }
 
 export const SETTINGS_FILE = 'settings.json'
 export const settingsFile = (home: string) => join(home, SETTINGS_FILE)
@@ -103,8 +62,7 @@ function section(o: Raw, key: string, where: string): Raw {
   return o[key]
 }
 
-function parseRepo(raw: unknown, i: number, home: string): RepoSettings {
-  const where = `repos[${i}]`
+function parseRepo(raw: unknown, where: string, home: string): RepoSettings {
   if (!isObject(raw)) throw new Error(`${where} must be an object`)
   if (!str(raw.id) || !ID.test(raw.id))
     throw new Error(`${where}.id must be lowercase letters, digits, . _ - (not starting with "pr-")`)
@@ -176,14 +134,8 @@ export function parseSettings(raw: unknown, home: string): Settings {
   if (raw.version !== 1) throw new Error(`unknown version ${JSON.stringify(raw.version)} (expected 1)`)
   if (!Array.isArray(raw.repos)) throw new Error('repos must be a list')
   const d = emptySettings()
-  const repos = raw.repos.map((r, i) => parseRepo(r, i, home))
-  const seen = { ids: new Set<string>(), paths: new Set<string>() }
-  for (const r of repos) {
-    if (seen.ids.has(r.id)) throw new Error(`two repos have the id "${r.id}"`)
-    if (seen.paths.has(r.path)) throw new Error(`two repos have the path ${r.path}`)
-    seen.ids.add(r.id)
-    seen.paths.add(r.path)
-  }
+  const repos = raw.repos.map((r, i) => parseRepo(r, `repos[${i}]`, home))
+  checkUnique(repos)
   const legacyRepo = field(raw, 'legacyRepo', 'settings', strOrNull, null, 'a repo id or null')
   return {
     version: 1,
@@ -192,6 +144,76 @@ export function parseSettings(raw: unknown, home: string): Settings {
     artifactsDir: field(raw, 'artifactsDir', 'settings', str, d.artifactsDir, 'a string'),
     legacyRepo,
   }
+}
+
+function checkUnique(repos: RepoSettings[]): void {
+  const seen = { ids: new Set<string>(), paths: new Set<string>() }
+  for (const r of repos) {
+    if (seen.ids.has(r.id)) throw new Error(`two repos have the id "${r.id}"`)
+    if (seen.paths.has(r.path)) throw new Error(`two repos have the path ${r.path}`)
+    seen.ids.add(r.id)
+    seen.paths.add(r.path)
+  }
+}
+
+/** v71: one repo's settings as the window sent them (not trusted), validated like the file's; missing fields take their defaults */
+export const parseRepoSettings = (raw: unknown, home: string): RepoSettings => parseRepo(raw, 'repo', home)
+
+/**
+ * v71: `settings` with `repo` added at the end, or replacing the repo of the same id (in place). Its reviews directory
+ * never changes once set (running reviews stay linked): an update keeps the one it had. Throws when its path is another
+ * repo's
+ */
+export function withRepo(settings: Settings, repo: RepoSettings): Settings {
+  const old = settings.repos.find((r) => r.id === repo.id)
+  const other = settings.repos.find((r) => r.id !== repo.id && r.path === repo.path)
+  if (other) throw new Error(`${repo.path} is already set up, as ${other.name || other.id}`)
+  const next = old ? { ...repo, reviewsDir: old.reviewsDir } : repo
+  const repos = old ? settings.repos.map((r) => (r.id === repo.id ? next : r)) : [...settings.repos, next]
+  checkUnique(repos)
+  return { ...settings, repos }
+}
+
+/** v71: `settings` without the repo `id` (throws when there is none). Its `legacyRepo` stays: the stored data keeps its owner */
+export function withoutRepo(settings: Settings, id: RepoId): Settings {
+  if (!settings.repos.some((r) => r.id === id)) throw new Error(`No repo "${id}" in the settings`)
+  return { ...settings, repos: settings.repos.filter((r) => r.id !== id) }
+}
+
+/** v71: `settings` with the repo `id` moved to `index` (clamped to the list) */
+export function withRepoMoved(settings: Settings, id: RepoId, index: number): Settings {
+  const repo = settings.repos.find((r) => r.id === id)
+  if (!repo) throw new Error(`No repo "${id}" in the settings`)
+  if (!Number.isInteger(index)) throw new Error(`invalid position ${index}`)
+  const rest = settings.repos.filter((r) => r.id !== id)
+  const at = Math.max(0, Math.min(index, rest.length))
+  return { ...settings, repos: [...rest.slice(0, at), repo, ...rest.slice(at)] }
+}
+
+/** v71: the app-wide preferences changed (validated: an editor command, a relative artifacts directory) */
+export function withGeneral(settings: Settings, general: unknown): Settings {
+  const g = isObject(general) ? general : {}
+  if (!str(g.editor) || !g.editor.trim()) throw new Error('The editor must be a command, e.g. cursor or code')
+  if (!str(g.artifactsDir) || !g.artifactsDir.trim() || isAbsolute(g.artifactsDir) || g.artifactsDir.split(/[\\/]/).includes('..'))
+    throw new Error('The artifacts directory must be a path inside the worktree, e.g. tmp/artifacts')
+  return { ...settings, editor: g.editor.trim(), artifactsDir: g.artifactsDir.trim().replace(/\/+$/, '') }
+}
+
+/**
+ * v71: an id for a repo in the folder `name`: lower case, other characters as `-`, never `pr-…` (the flat reviews
+ * layout), not one of `taken` (`-2`, `-3`…)
+ */
+export function suggestRepoId(name: string, taken: readonly string[]): RepoId {
+  let id = name
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^[^a-z0-9]+/, '')
+    .replace(/-+$/, '')
+  if (!id) id = 'repo'
+  if (id.startsWith('pr-')) id = `repo-${id}`
+  let out = id
+  for (let n = 2; taken.includes(out); n++) out = `${id}-${n}`
+  return out
 }
 
 /** Writes the file atomically (a temp file renamed over it), so a crash never leaves half a file */
@@ -247,6 +269,10 @@ export function loadSettings(home: string, seed: () => Settings | null = () => n
  * `MC_ARTIFACTS_DIR` replace their preference, `MC_REVIEW_APP_KUBE_CONTEXT` the first repo's kube context (empty:
  * none)
  */
+/** v71: the env overrides of the settings, those set (an empty one counts: `MC_REVIEW_APP_KUBE_CONTEXT=''` means none) */
+export const ENV_OVERRIDES = ['MC_REPO_PATH', 'MC_GITHUB_REPO', 'MC_REVIEW_APP_KUBE_CONTEXT', 'MC_EDITOR', 'MC_ARTIFACTS_DIR']
+export const envOverrides = (env: NodeJS.ProcessEnv): string[] => ENV_OVERRIDES.filter((k) => env[k] !== undefined)
+
 export function withEnvOverrides(settings: Settings, env: NodeJS.ProcessEnv, home: string): Settings {
   let repos = settings.repos
   if (env.MC_REPO_PATH) {

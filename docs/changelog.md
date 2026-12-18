@@ -274,3 +274,10 @@ One line per version; details live in the topic files.
   and says why; sessions, OpenCode reviews and kept-awake apps cover every repo, and `git status` never runs more than
   three at once across them. The snapshot lists the repos; the footer and banners read their worst status. The
   settings still hold jeancaisse only, so nothing changes on screen. → [Data sources](data-sources.md#repos)
+- **v71** (2026-12-19): **Prerequisites and the settings backend** (multi-repo, step 6): the tools the app runs
+  (git, gh and its sign-in, wt, opencode and its service, kubectl and each repo's kube context, the editor CLI) are
+  checked read-only at start and after a settings change, in the snapshot; with wt missing, the worktree menu's
+  "Delete worktree…" is off and says why. A signed-out gh reads "gh is not signed in: run `gh auth login`" in the
+  sources' errors. The settings IPC (inspect a folder, add, update, remove and reorder repos, the editor and artifacts
+  directory) writes settings.json only and restarts the changed repos' sources without a restart; nothing uses it on
+  screen yet. → [Actions](actions.md#settings-v71), [Data sources](data-sources.md#prerequisites)

@@ -1,6 +1,7 @@
 import type { CiState, FailingCheck, MergedBase, PullRequest, RepoId } from '../../shared/types.ts'
 import type { RepoConfig } from '../config.ts'
 import { mapLimit, run } from '../lib/exec.ts'
+import { GH_SIGNED_OUT, isGhSignedOut } from '../prerequisites.ts'
 import { FAILED, isBotAuthor, requestedReviewerNames, reviewAppLinks, type ReviewAuthor } from './github.ts'
 
 // GraphQL calls through the `gh` CLI (uses your existing gh auth, nothing else leaves the machine).
@@ -253,6 +254,8 @@ export async function ghGraphql(query: string, vars: Record<string, unknown> = {
   try {
     out = await call()
   } catch (e) {
+    // v71: no account or a refused token: what to do, rather than gh's own words
+    if (isGhSignedOut(String(e))) throw new Error(GH_SIGNED_OUT)
     // GitHub returns transient 502s on large repos; retry once
     if (!/50[234]/.test(String(e))) throw e
     out = await call()

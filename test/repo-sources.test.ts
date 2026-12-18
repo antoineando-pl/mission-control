@@ -2,12 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { machineConfig, type Config } from '../server/config.ts'
 import { collectGitStatus } from '../server/collectors/worktrees.ts'
 import { limiter } from '../server/lib/exec.ts'
+import { emptySettings } from '../server/settings.ts'
 import { repoSources, startSources } from '../server/sources.ts'
 import { repoConfig, worktree } from './fixtures.ts'
 
 // v70: per-repo sources. No real opencode service nor GitHub: the global collectors are mocked, the repos' paths don't
 // exist (their worktrees fail at once, without running git)
 vi.mock('../server/collectors/sessions.ts', () => ({ collectSessions: async () => [], serverOf: async () => null }))
+// v71: nor the real tools
+vi.mock('../server/prerequisites.ts', async (original) => ({ ...(await original<object>()), checkPrerequisites: async () => [] }))
 
 const config = (repos = [repoConfig({ id: 'a', path: '/nowhere/a', github: null })]): Config => ({
   ...machineConfig,
@@ -17,6 +20,8 @@ const config = (repos = [repoConfig({ id: 'a', path: '/nowhere/a', github: null 
   editor: 'code',
   settingsError: null,
   legacyRepo: null,
+  settings: emptySettings(),
+  overrides: [],
 })
 const local = (id: string, over = {}) => repoConfig({ id, name: id, path: `/nowhere/${id}`, github: null, ...over })
 

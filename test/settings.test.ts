@@ -6,12 +6,15 @@ import { githubOf, repoConfigOf, theRepo } from '../server/config.ts'
 import {
   defaultRepo,
   emptySettings,
+  envOverrides,
   githubRepoOf,
   loadSettings,
   parseSettings,
   settingsFile,
+  suggestRepoId,
   ticketPattern,
   withEnvOverrides,
+  withRepo,
   writeSettings,
   type Settings,
 } from '../server/settings.ts'
@@ -247,5 +250,30 @@ describe('theRepo, githubOf', () => {
     const r = repoConfigOf(defaultRepo('app', '/r/app', home), null)
     expect(theRepo({ repos: [r] })).toBe(r)
     expect(() => githubOf(r)).toThrow('app has no GitHub repository')
+  })
+})
+
+// v71: the Settings view's edits
+describe('suggestRepoId, envOverrides, withRepo', () => {
+  it('slugs a folder name to a free id that never starts with pr-', () => {
+    expect(suggestRepoId('Mission Control', [])).toBe('mission-control')
+    expect(suggestRepoId('jeancaisse', ['jeancaisse', 'jeancaisse-2'])).toBe('jeancaisse-3')
+    expect(suggestRepoId('pr-tools', [])).toBe('repo-pr-tools')
+    expect(suggestRepoId('.dotfiles', [])).toBe('dotfiles')
+    expect(suggestRepoId('???', [])).toBe('repo')
+  })
+
+  it('lists the env overrides set, an empty one included', () => {
+    expect(envOverrides({ MC_HOME: '/x', MC_REVIEW_APP_KUBE_CONTEXT: '', MC_EDITOR: 'code' })).toEqual(['MC_REVIEW_APP_KUBE_CONTEXT', 'MC_EDITOR'])
+    expect(envOverrides({})).toEqual([])
+  })
+
+  it('adds at the end, updates in place keeping the reviews directory, refuses a path another repo has', () => {
+    const s = oneRepo()
+    const added = withRepo(s, defaultRepo('b', '/r/b', home))
+    expect(added.repos.map((r) => r.id)).toEqual(['app', 'b'])
+    const updated = withRepo(added, { ...defaultRepo('app', '/r/app', home), name: 'App', reviewsDir: '/x' })
+    expect(updated.repos[0]).toMatchObject({ name: 'App', reviewsDir: s.repos[0]!.reviewsDir })
+    expect(() => withRepo(added, defaultRepo('c', '/r/b', home))).toThrow(/already set up, as b/)
   })
 })

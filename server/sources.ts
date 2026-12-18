@@ -2,6 +2,7 @@ import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type {
   ArtifactSummary,
   PrKey,
+  Prerequisite,
   PrRef,
   PullRequest,
   RepoId,
@@ -33,6 +34,7 @@ import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from './
 import type { Config, RepoConfig } from './config.ts'
 import { limiter, type Limiter } from './lib/exec.ts'
 import { Source } from './lib/source.ts'
+import { checkPrerequisites } from './prerequisites.ts'
 import { buildSnapshot, worktreeFor, type RepoSnapshotInput } from './snapshot.ts'
 
 const emptyPrs = (): PrData => ({ viewer: null, open: [], byBranch: new Map(), mergedBases: new Map() })
@@ -297,6 +299,14 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
   const globals = [sessions, opencodeReviews]
   setRepos(config.repos)
   globals.forEach((s) => s.start())
+  // v71: the tools the app runs, checked at start and when asked (a settings change, "Check again"); never polled
+  const prerequisites = new Source<Prerequisite[]>(
+    'prerequisites',
+    [],
+    () => checkPrerequisites({ repos: repos.map((r) => r.repo), editor: config.editor, service: () => serverOf(config) }),
+    0,
+  )
+  void prerequisites.refresh()
   const reviewAppPr = (ref: PrRef) => repoById(ref.repo)?.reviewAppPrs().get(prKey(ref)) ?? null
 
   return {
@@ -308,6 +318,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
         reviewAppKept: keepAwake?.keys(),
         settingsError: config.settingsError,
         legacyRepo: config.legacyRepo,
+        prerequisites: prerequisites.value,
         stuckAfterMs: config.stuckAfterMs,
         terminals,
         sources: { sessions: sessions.status, opencodeReviews: opencodeReviews.status },
@@ -332,6 +343,24 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     },
     /** Every repo's worktrees (git's paths, which can differ from other tools' through symlinks); each names its repo */
     worktrees: () => repos.flatMap((r) => r.worktrees()),
+    /** v71: the worktree at git's `path` and its repo's config; null when no repo lists it */
+    worktreeAt: (path: string): { worktree: Worktree; repo: RepoConfig } | null => {
+      for (const r of repos) {
+        const worktree = r.worktrees().find((w) => w.path === path)
+        if (worktree) return { worktree, repo: r.repo }
+      }
+      return null
+    },
+    /**
+     * v71: the last prerequisites check; with `recheck` (or before the first one ended), a check run now. Read-only
+     * commands only (server/prerequisites.ts)
+     */
+    prerequisites: async (recheck = false): Promise<Prerequisite[]> => {
+      if (recheck || !prerequisites.status.updatedAt) await prerequisites.refresh(recheck)
+      return prerequisites.value
+    },
+    /** The last check as it is, without waiting (empty before the first one ended) */
+    lastPrerequisites: (): Prerequisite[] => prerequisites.value,
     /**
      * v46, on the user's click: wakes the review apps of these open PRs, at the URL their body links to (looked up
      * here, never taken from the UI). Returns how many wakes started (one already running isn't started again)

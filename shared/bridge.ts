@@ -9,11 +9,15 @@ import type {
   PrConflicts,
   PrDetail,
   PrDiff,
+  Prerequisite,
   PrRef,
   RemovalPlan,
   RemovalResult,
   RepoId,
+  RepoInspection,
+  RepoSettings,
   ReviewFindings,
+  SettingsView,
   Snapshot,
   SubmitReview,
 } from './types.ts'
@@ -76,6 +80,33 @@ export interface MissionControlBridge {
     onOpen(listener: (target: WorktreeTarget) => void): () => void
     /** v63: a sticky note's reminder came due: its macOS notification (unless turned off, or its worktree is shown) */
     remind(notice: ReminderNotice): void
+    /** v71: Mission Control › Settings… (⌘,): the page routes to Settings. Returns the unsubscribe function */
+    onOpenSettings(listener: () => void): () => void
+  }
+  /**
+   * v71: the Settings view. Saving (on a click only) writes settings.json alone, then restarts the sources of the repos
+   * that changed: the next snapshot shows it. Refused while the file couldn't be read at start or an env override is
+   * set (`SettingsView.readOnly`)
+   */
+  settings: {
+    /** The settings as the app runs with them, each repo's status (its GitHub name, default branch, or error) */
+    get(): Promise<SettingsView>
+    /** Looks at a folder before it is added (git repo? its main checkout, origin, default branch, an id for it) */
+    inspect(path: string): Promise<RepoInspection>
+    /** A native folder picker; null when cancelled */
+    pickDirectory(): Promise<string | null>
+    /**
+     * Adds a repo (at the end) or updates the one of its id; validated (a unique id and path, a git repo, its main
+     * checkout). Its reviews directory is the backend's to choose. Resolves with it as saved
+     */
+    saveRepo(repo: Omit<RepoSettings, 'reviewsDir'>): Promise<RepoSettings>
+    /** Drops it from the list; none of its files is touched */
+    removeRepo(id: RepoId): Promise<void>
+    /** Moves it to `index` in the list (the sidebar's order) */
+    moveRepo(id: RepoId, index: number): Promise<void>
+    saveGeneral(general: { editor: string; artifactsDir: string }): Promise<void>
+    /** The last prerequisites check, or (`recheck`) a new one; read-only commands only */
+    prerequisites(recheck?: boolean): Promise<Prerequisite[]>
   }
   /** v68: every PR is a `PrRef` (its repo and number), checked by the main process */
   pr: {

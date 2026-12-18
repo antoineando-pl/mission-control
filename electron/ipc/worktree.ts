@@ -5,6 +5,7 @@ import { removalPlan, removeWorktree } from '../../server/actions/removeWorktree
 import { createWorktree } from '../../server/actions/worktree.ts'
 import { isInside } from '../../server/lib/paths.ts'
 import { repoOf } from '../../shared/prKey.ts'
+import { blockedBy } from '../../shared/prerequisites.ts'
 import { popupMenu } from '../menu.ts'
 import type { IpcContext } from './context.ts'
 
@@ -12,10 +13,11 @@ import type { IpcContext } from './context.ts'
 export function registerWorktreeHandlers({ sources, ptyd, config }: IpcContext): void {
   // Never kill this app or the terminal daemon, whatever their cwd
   const protectedPids = () => [process.pid, process.ppid, ptyd.pid].filter(Boolean)
+  // v71: with its repo's config, as it is now
   const worktreeAt = (path: string) => {
-    const w = sources.worktrees().find((x) => x.path === path)
-    if (!w) throw new Error(`No worktree at ${path}`)
-    return w
+    const found = sources.worktreeAt(path)
+    if (!found) throw new Error(`No worktree at ${path}`)
+    return found
   }
   const terminalsIn = (path: string) => ptyd.terminals.filter((t) => isInside(t.cwd, path))
 
@@ -29,11 +31,11 @@ export function registerWorktreeHandlers({ sources, ptyd, config }: IpcContext):
     return { ...result, path }
   })
   ipcMain.handle('wt:removalPlan', (_, path: string) =>
-    removalPlan(worktreeAt(path), protectedPids(), terminalsIn(path).filter((t) => !t.exited).length),
+    removalPlan(worktreeAt(path).worktree, protectedPids(), terminalsIn(path).filter((t) => !t.exited).length),
   )
   ipcMain.handle('wt:remove', async (_, path: string, seen: RemovalPlan) => {
-    const worktree = worktreeAt(path)
-    const result = await removeWorktree(repoOf(worktree.repo, config.repos), worktree, {
+    const { worktree, repo } = worktreeAt(path)
+    const result = await removeWorktree(repo, worktree, {
       seen,
       protectedPids: protectedPids(),
       killTerminals: async () => {
@@ -41,20 +43,22 @@ export function registerWorktreeHandlers({ sources, ptyd, config }: IpcContext):
         for (const t of terminalsIn(path)) await client.kill(t.id).catch(() => undefined)
       },
     })
-    await sources.refreshWorktrees(worktree.repo)
+    await sources.refreshWorktrees(repo.id)
     void sources.refreshSessions()
     return result
   })
   ipcMain.handle('wt:contextMenu', (event, path: string) => {
-    const w = sources.worktrees().find((x) => x.path === path)
+    const w = sources.worktreeAt(path)?.worktree
+    // v71: off while wt is missing, the reason in its label (a native menu item has no tooltip)
+    const blocked = blockedBy('delete-worktree', sources.lastPrerequisites(), w?.repo)
     return popupMenu<WorktreeMenuAction>(event, (pick) => [
       { label: 'Open', click: pick('open') },
       { label: 'Copy path', click: () => clipboard.writeText(path) },
       { label: 'Copy branch', enabled: !!w?.branch, click: () => clipboard.writeText(w?.branch ?? '') },
       { type: 'separator' },
       {
-        label: w?.isMain ? 'Delete worktree… (main checkout)' : 'Delete worktree…',
-        enabled: !!w && !w.isMain,
+        label: w?.isMain ? 'Delete worktree… (main checkout)' : blocked ? `Delete worktree… (${blocked})` : 'Delete worktree…',
+        enabled: !!w && !w.isMain && !blocked,
         click: pick('delete'),
       },
     ])

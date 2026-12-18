@@ -486,6 +486,36 @@ export interface Snapshot {
    * the settings; null when there is none
    */
   legacyRepo: RepoId | null
+  /** v71: the tools the app runs, as last checked (at start, after a settings change, on demand); empty until then */
+  prerequisites: Prerequisite[]
+}
+
+// ---- Prerequisites (v71): the tools the app runs, checked read-only (server/prerequisites.ts) ----
+
+export type PrerequisiteTool = 'git' | 'gh' | 'wt' | 'opencode' | 'kubectl' | 'editor'
+
+/**
+ * ok; missing (not on PATH); signed-out (gh); skipped (not needed, or optional, and missing: the editor CLI); error
+ * (found but not usable: opencode's service not running, a kube context missing, a check that failed)
+ */
+export type PrerequisiteState = 'ok' | 'missing' | 'signed-out' | 'skipped' | 'error'
+
+export interface Prerequisite {
+  tool: PrerequisiteTool
+  /** The command checked: "gh", the editor's ("cursor") */
+  command: string
+  /** The repo it was checked for (kubectl runs in each repo with a kube context: its .tool-versions, its context); null: every repo */
+  repo: RepoId | null
+  state: PrerequisiteState
+  /** What was found: "2.107.0 · antoineando-pl", "v0.81.0", "v1.33.10 · context ra"; null when nothing was */
+  found: string | null
+  /** What is wrong, in a sentence ("No context ra in your kubeconfig"); null when ok */
+  detail: string | null
+  /** Who needs it: "every repo", "jeancaisse (pull requests)" */
+  neededBy: string[]
+  /** What is off while it is missing: "New worktree", "Delete worktree" */
+  off: string[]
+  checkedAt: number
 }
 
 // ---- PR detail (PR tab), fetched on demand for one PR ----
@@ -845,3 +875,89 @@ export type FileContent =
   | ({ kind: 'image'; dataUrl: string } & FileVersion)
   | ({ kind: 'binary' | 'too-large' } & FileVersion)
   | { kind: 'unchanged' }
+
+// ---- Settings (v66: `<mcHome>/settings.json`, server/settings.ts; v71: read and written through the settings IPC) ----
+
+
+export interface RepoSettings {
+  id: RepoId
+  /** Its main checkout, as git gives it */
+  path: string
+  /** Shown name; its id when unset */
+  name?: string
+  // One entry per switch on the repo's Settings page. Switched off, a feature keeps its fields
+  /** Pull requests and reviews. The GitHub owner/name is read from `origin` at each start */
+  prs: { enabled: boolean; botReviewers: string[] }
+  /** Linear links from ticket keys in branch names and PR titles (`fro` -> FRO-1901) */
+  linear: { enabled: boolean; workspace: string; ticketKeys: string[] }
+  /**
+   * Review apps: the PR body block a CI job fills with their links, the check that deploys them, and the Kubernetes
+   * cluster they run in (null: links and Wake only, no awake / asleep state)
+   */
+  reviewApps: {
+    enabled: boolean
+    bodyBlock: string
+    deployCheck: string | null
+    kube: { context: string; namespace: string } | null
+    /** Said after an expired cloud session's error, e.g. "run bin/awslogin" */
+    signInHint: string | null
+  }
+  /** The tabs a new worktree opens with: the setup tab runs `setupCommand` */
+  newWorktrees: { setupTab: boolean; setupCommand: string }
+  /** Where its OpenCode reviews run, one empty directory per PR */
+  reviewsDir: string
+}
+
+export interface Settings {
+  version: 1
+  /** In display order */
+  repos: RepoSettings[]
+  /** Editor CLI for "Open in editor" (a VS Code-family CLI) */
+  editor: string
+  /** Where OpenCode saves files for the user, relative to a worktree */
+  artifactsDir: string
+  /** The repo whose data from before multi-repo (keys holding a bare PR number) belongs to; null when there is none */
+  legacyRepo: RepoId | null
+}
+
+/** v71: a repo of the settings as git finds it now, for its Settings page */
+export interface RepoStatus {
+  id: RepoId
+  /** owner/name of its `origin` on GitHub, whether its pull requests are on or not; null: none */
+  github: string | null
+  /** null when it can't be read */
+  defaultBranch: string | null
+  /** Why it can't be read (path gone, not a git repo); null when it can */
+  error: string | null
+}
+
+/** v71: what the Settings view shows */
+export interface SettingsView {
+  /** As the app runs with them (env overrides applied) */
+  settings: Settings
+  /** Each repo's status, in the settings' order */
+  repos: RepoStatus[]
+  /** Why settings.json couldn't be read at start (the app then runs with no repo); null when it could */
+  error: string | null
+  /** Why saving is refused (the file was unreadable, an env override is set); null when it isn't */
+  readOnly: string | null
+}
+
+/** v71: a folder looked at before it is added as a repo */
+export interface RepoInspection {
+  /** The folder asked about */
+  path: string
+  /** Why it can't be added (not found, not a git repo, a bare repo); null when it can */
+  error: string | null
+  /** The main checkout it belongs to, as git gives it (a linked worktree's, a subfolder's); what gets added */
+  mainCheckout: string | null
+  /** `origin`'s URL; null: no origin */
+  origin: string | null
+  /** owner/name when `origin` is on GitHub */
+  github: string | null
+  defaultBranch: string | null
+  /** An id for it: its folder's name, slugged, not taken, never `pr-…` */
+  suggestedId: string | null
+  /** The repo of the settings it already is; null: not set up */
+  existing: RepoId | null
+}

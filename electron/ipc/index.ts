@@ -4,6 +4,7 @@ import type { IpcContext } from './context.ts'
 import { registerFilesHandlers } from './files.ts'
 import { registerPrHandlers } from './pr.ts'
 import { registerPtyHandlers } from './pty.ts'
+import { registerSettingsHandlers } from './settings.ts'
 import { registerWorktreeHandlers } from './worktree.ts'
 
 export function registerIpcHandlers(ctx: IpcContext): void {
@@ -14,4 +15,5 @@ export function registerIpcHandlers(ctx: IpcContext): void {
   registerWorktreeHandlers(ctx)
   registerFilesHandlers(ctx)
   registerPtyHandlers(ctx)
+  registerSettingsHandlers(ctx)
 }
