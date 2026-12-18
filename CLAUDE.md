@@ -58,6 +58,10 @@ OpenCode TUIs in them keep running (their sessions live in opencode's own backgr
 
 ```
 shared/types.ts          Snapshot shape: the contract between collectors and UI. Start here.
+shared/prKey.ts          PR keys (v68): a PR number is unique only within a repo, so in memory a PR is keyed by
+                         `prKey(p)` (`<repo>#<number>`), and the `pr:*` calls take a `PrRef` ({ repo, number }),
+                         checked by the main process (`resolvePrRef`). Worktrees, PRs, reviews and PR details carry
+                         `repo`.
 shared/attention.ts      Seen state (v2, `mc.seen`), what changed since you looked (`changesSince`), stages
                          (`stageOf`). Pure, unit-tested.
 shared/approval.ts       Approval state (complete / changes requested / needs approval), shown apart from other badges.
@@ -186,6 +190,11 @@ Restarting ptyd kills every terminal it hosts, including the user's running Open
 **A new field or column**: add it to `shared/types.ts`, fill it in the collector (or in `server/snapshot.ts` if derived
 from several sources), render it in `web/components/OverviewWorkItem.tsx` (and `SidebarRow.tsx` if it matters
 in the sidebar), add a test next to the parser.
+
+**Anything keyed by PR** (v68: a map, a set, a cache entry, a React key, a lookup): by `prKey(p)` (shared/prKey.ts),
+never by the number alone, which another repo's PR can share; a lookup by branch stays within the PR's repo. A new
+`pr:*` call takes a `PrRef` and resolves its repo with `resolvePrRef(ref, config.repos)`, never "the" repo. Stored keys
+(`mc.seen`, `mc.route`, drafts, `keep-awake.json`, `reviews/pr-N`) still hold the bare number until multi-repo step 4.
 
 **A new change kind** ("what changed since you looked"): add it to `CHANGE_KINDS` (position = priority),
 `CHANGE_TONES` and `changeLabel` in `shared/attention.ts`; if it needs something remembered, add it to `SeenPr` /

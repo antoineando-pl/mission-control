@@ -1,9 +1,11 @@
 import { createContext, useContext, useRef, useState, type ClipboardEvent, type DragEvent, type TextareaHTMLAttributes } from 'react'
+import { prRef } from '../../shared/prKey.ts'
+import type { PrRef } from '../../shared/types.ts'
 import { errorMessage } from '../lib/format.ts'
 import { imageMarkdown, insertBlock, replacePlaceholder, uploadPlaceholder } from '../lib/imagePaste.ts'
 
 /** The PR whose page images pasted in its comment boxes are uploaded from; null: pasting images is off */
-export const ImageUploadPr = createContext<number | null>(null)
+export const ImageUploadPr = createContext<PrRef | null>(null)
 
 const imagesOf = (files: FileList | undefined): File[] => [...(files ?? [])].filter((f) => f.type.startsWith('image/'))
 
@@ -35,7 +37,7 @@ export function MarkdownTextarea({
     images.forEach(async (file, i) => {
       const placeholder = placeholders[i]!
       try {
-        const url = await window.mc!.pr.uploadImage(pr!, { name: file.name, type: file.type, data: await file.arrayBuffer() })
+        const url = await window.mc!.pr.uploadImage(prRef(pr!), { name: file.name, type: file.type, data: await file.arrayBuffer() })
         onValueChange((body) => replacePlaceholder(body, placeholder, imageMarkdown(file.name, url)))
       } catch (e) {
         onValueChange((body) => replacePlaceholder(body, placeholder, ''))

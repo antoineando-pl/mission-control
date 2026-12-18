@@ -83,7 +83,7 @@ describe('buildStacks', () => {
   })
 
   it('lists the PRs that open somewhere', () => {
-    expect([...hostedStackPrs(stacks().values())]).toEqual([1, 2, 3])
+    expect([...hostedStackPrs(stacks().values())]).toEqual(['repo#1', 'repo#2', 'repo#3'])
     expect([...hostedStackPrs(stacks({ worktrees: [] }).values())]).toEqual([])
   })
 })

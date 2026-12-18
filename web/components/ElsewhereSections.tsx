@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
+import { prKey } from '../../shared/prKey.ts'
 import type { PullRequest, Session } from '../../shared/types.ts'
 import { shortenHome } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
@@ -17,7 +18,7 @@ export function OrphanPrs({ prs, onContextMenu }: { prs: PullRequest[]; onContex
       <ul className="simple">
         {prs.map((pr) => (
           <li
-            key={pr.number}
+            key={prKey(pr)}
             className="orphan-pr"
             onContextMenu={onContextMenu(pr)}
             title={hasTerminals ? 'Right-click: create a worktree, open on GitHub, copy the branch' : undefined}

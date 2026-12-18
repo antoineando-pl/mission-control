@@ -261,3 +261,7 @@ One line per version; details live in the topic files.
 - **v67** (2026-12-18): **One repo's config** (multi-repo, step 2): collectors and actions take one repo's settings,
   not the app's config. The New worktree dialog's setup tab runs the repo's setup command (its label shows that
   command) and its branch placeholder uses the repo's Linear key. → [Actions](actions.md)
+- **v68** (2026-12-18): **Repo ids and PR keys** (multi-repo, step 3): worktrees, PRs, review requests and PR details
+  say their repo; PRs are keyed by repo and number in memory (notifications, review app wakes, OpenCode reviews, the
+  PR views' cache, ⌘K), and every PR action names the repo too, checked by the app. Nothing changes on screen; stored
+  keys stay as they are until step 4. → [Data sources](data-sources.md#joins)

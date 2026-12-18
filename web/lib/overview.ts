@@ -1,7 +1,8 @@
 import { lastLookAt, reviewChangesSince, type SeenState, type Stage } from '../../shared/attention.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { findingsOnOlderCommit } from '../../shared/review.ts'
-import type { ReviewRequest, WorktreeRow } from '../../shared/types.ts'
+import { prKey, samePr } from '../../shared/prKey.ts'
+import type { PrKey, ReviewRequest, WorktreeRow } from '../../shared/types.ts'
 import { ago } from './format.ts'
 import { changeLine, type ChangeLine, type StageGroup } from './stages.ts'
 
@@ -41,14 +42,14 @@ export const reviewActivity = (pr: ReviewRequest) => Math.max(time(pr.requestedA
  * after your review, on the same commit), plus `keep` (the open one, so it doesn't vanish once seen). Newest
  * activity first.
  */
-export function listedReviews(reviews: ReviewRequest[], seen: SeenState, now: number, keep: number | null = null): ReviewItem[] {
+export function listedReviews(reviews: ReviewRequest[], seen: SeenState, now: number, keep: PrKey | null = null): ReviewItem[] {
   return reviews
     .map((pr) => {
       const changes = changeLine(reviewChangesSince(pr, seen, now), now)
       const at = changes?.lead.at ?? time(pr.requestedAt) ?? time(pr.createdAt) ?? 0
       return { pr, changes, at }
     })
-    .filter((item) => item.changes || isToDo(item.pr) || item.pr.number === keep)
+    .filter((item) => item.changes || isToDo(item.pr) || prKey(item.pr) === keep)
     .sort((a, b) => reviewActivity(b.pr) - reviewActivity(a.pr) || a.pr.number - b.pr.number)
 }
 
@@ -140,11 +141,11 @@ export function sinceLabel(at: number, now: number): string {
 
 // ---- Review worktrees (v32) ----
 
-/** The review worktree (`reviewing`) checked out on this PR: by its PR's number, else by branch */
-export function reviewWorktreeOf(rows: WorktreeRow[], pr: Pick<ReviewRequest, 'number' | 'headRefName'>): WorktreeRow | null {
-  const reviews = rows.filter((r) => r.reviewing)
+/** The review worktree (`reviewing`) checked out on this PR: a worktree of its repo, by its PR, else by branch */
+export function reviewWorktreeOf(rows: WorktreeRow[], pr: Pick<ReviewRequest, 'repo' | 'number' | 'headRefName'>): WorktreeRow | null {
+  const reviews = rows.filter((r) => r.reviewing && r.worktree.repo === pr.repo)
   return (
-    reviews.find((r) => (r.pr ?? r.closedPr)?.number === pr.number) ??
+    reviews.find((r) => samePr(r.pr ?? r.closedPr, pr)) ??
     reviews.find((r) => r.worktree.branch === pr.headRefName) ??
     null
   )
@@ -154,7 +155,7 @@ export function reviewWorktreeOf(rows: WorktreeRow[], pr: Pick<ReviewRequest, 'n
  * The review worktrees none of `listed` (the reviews the sidebar shows) stands for: their PR no longer asks you (you
  * reviewed it), or its review isn't among the first ones shown. Listed after the reviews, so each stays reachable.
  */
-export function unlistedReviewWorktrees(rows: WorktreeRow[], listed: Pick<ReviewRequest, 'number' | 'headRefName'>[]): WorktreeRow[] {
+export function unlistedReviewWorktrees(rows: WorktreeRow[], listed: Pick<ReviewRequest, 'repo' | 'number' | 'headRefName'>[]): WorktreeRow[] {
   const taken = new Set(listed.map((pr) => reviewWorktreeOf(rows, pr)?.worktree.path))
   return rows.filter((r) => r.reviewing && !taken.has(r.worktree.path))
 }

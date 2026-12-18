@@ -9,6 +9,8 @@ import { collectSessions, serverOf } from '../server/collectors/sessions.ts'
 import { collectStackGit } from '../server/collectors/stacks.ts'
 import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from '../server/collectors/worktrees.ts'
 import { loadConfig, theRepo } from '../server/config.ts'
+import { prKey } from '../shared/prKey.ts'
+import { reviewDirOf } from '../shared/review.ts'
 import { buildStacks } from '../shared/stack.ts'
 
 const config = await loadConfig()
@@ -71,10 +73,10 @@ if (!only || only === 'reviews' || only === 'opencodeReviews') {
   const reviews = await timed('reviews', () => collectReviewRequests(repo))
   if (only !== 'opencodeReviews') console.log(JSON.stringify(reviews, null, 2))
   if (!only || only === 'opencodeReviews') {
-    const numbers = reviews.map((r) => r.number)
-    const found = await timed('opencodeReviews', async () => collectOpenCodeReviews(await serverOf(config), repo.reviewsDir, numbers))
+    const prs = reviews.map((r) => ({ key: prKey(r), dir: reviewDirOf(repo.reviewsDir, r.number), number: r.number }))
+    const found = await timed('opencodeReviews', async () => collectOpenCodeReviews(await serverOf(config), prs))
     // Again: what each 5 s refresh costs once the sessions' messages are cached
-    await timed('opencodeReviews (cached)', async () => collectOpenCodeReviews(await serverOf(config), repo.reviewsDir, numbers))
+    await timed('opencodeReviews (cached)', async () => collectOpenCodeReviews(await serverOf(config), prs))
     console.log(JSON.stringify(Object.fromEntries(found), null, 2))
   }
 }

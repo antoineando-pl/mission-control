@@ -33,15 +33,15 @@ describe('searchItems', () => {
       'worktree:/r/repo.fro-1880-billing',
       'worktree:/r/repo.search-bar',
       'worktree:/r/repo.their-pr',
-      'review:4800',
-      'pr:4900',
+      'review:repo#4800',
+      'pr:repo#4900',
     ])
   })
 
   it('names a stacked PR checked out nowhere by its branch, with its own key', () => {
     const stacked = { ...billing, offBranch: true, pr: pr({ number: 4522, headRefName: 'me/fro-1881-next' }) }
     const [item] = searchItems({ work: [stacked], rows: [], reviews: [], orphanPrs: [] })
-    expect(item).toMatchObject({ key: 'stack:4522', name: 'fro-1881-next', number: 4522 })
+    expect(item).toMatchObject({ key: 'stack:repo#4522', name: 'fro-1881-next', number: 4522 })
   })
 })
 
@@ -52,7 +52,7 @@ describe('searchResults', () => {
 
   it('finds a PR by its number, with or without #, the exact one first', () => {
     expect(find('4521')[0]).toBe('worktree:/r/repo.fro-1880-billing')
-    expect(find('#4800')).toEqual(['review:4800'])
+    expect(find('#4800')).toEqual(['review:repo#4800'])
     expect(find('45')).toEqual(['worktree:/r/repo.fro-1880-billing', 'github:45'])
     expect(find('4700')).toEqual(['worktree:/r/repo.their-pr'])
   })
@@ -65,13 +65,13 @@ describe('searchResults', () => {
     expect(find('search')[0]).toBe('worktree:/r/repo.search-bar')
     expect(find('billing')).toEqual(['worktree:/r/repo.fro-1880-billing'])
     expect(find('master')).toEqual(['worktree:/r/repo'])
-    expect(find('export')).toEqual(['review:4800'])
+    expect(find('export')).toEqual(['review:repo#4800'])
   })
 
   it('ranks a name above a PR title or branch', () => {
     const named = wt('export-csv')
     const results = searchResults(searchItems({ work: [named], rows: [named], reviews: [asked], orphanPrs: [] }), 'export', 'o/r')
-    expect(keys(results)).toEqual(['worktree:/r/repo.export-csv', 'review:4800'])
+    expect(keys(results)).toEqual(['worktree:/r/repo.export-csv', 'review:repo#4800'])
   })
 
   it('needs every word to match', () => {

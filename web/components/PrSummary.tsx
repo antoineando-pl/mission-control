@@ -5,6 +5,7 @@ import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { Button, OpenCodeButton } from './Buttons.tsx'
 import { useRef, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
+import { prRef } from '../../shared/prKey.ts'
 import { fixPrompt, hasIssues, prIssues } from '../../shared/fixPrompt.ts'
 import { queueBlockers } from '../../shared/merge.ts'
 import type { PrConflicts, PrDetail } from '../../shared/types.ts'
@@ -96,7 +97,7 @@ export function PrSummary({
     )
     if (ok)
       void run(
-        () => window.mc!.pr.enqueue(pr.number, pr.headRefOid),
+        () => window.mc!.pr.enqueue(prRef(pr), pr.headRefOid),
         () => {
           if (actionRef.current) burstFrom(actionRef.current)
           setJustQueued(true)
@@ -104,11 +105,11 @@ export function PrSummary({
       )
   }
   const dequeue = () => {
-    if (confirm(`Remove #${pr.number} from the merge queue?`)) void run(() => window.mc!.pr.dequeue(pr.number))
+    if (confirm(`Remove #${pr.number} from the merge queue?`)) void run(() => window.mc!.pr.dequeue(prRef(pr)))
   }
   const markReady = () => {
     const ok = confirm(`Mark #${pr.number} "${pr.title}" ready for review?\n\nGitHub will ask its code owners for a review.`)
-    if (ok) void run(() => window.mc!.pr.markReady(pr.number))
+    if (ok) void run(() => window.mc!.pr.markReady(prRef(pr)))
   }
 
   // No confirmation: one click hands it over (queued if OpenCode is busy)

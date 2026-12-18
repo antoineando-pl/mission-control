@@ -101,7 +101,7 @@ describe('mapResponse', () => {
     open: { nodes: [node({ author: { login: 'me' } }), {}] }, // search can return non-PR nodes as {}
     repo: { b0: { nodes: [node({ number: 90, state: 'MERGED', headRefName: 'old' })] }, b1: { nodes: [] } },
   }
-  const result = mapResponse(data, ['old', 'none'], ['pl-jeanclaude'])
+  const result = mapResponse('repo', data, ['old', 'none'], ['pl-jeanclaude'])
 
   it('maps open PRs, separating human and bot approvals', () => {
     expect(result.open).toHaveLength(1)
@@ -137,20 +137,20 @@ describe('mapResponse', () => {
   })
 
   it('tolerates missing fields', () => {
-    const p = mapPullRequest({ number: 1, title: 't', updatedAt: 'u' }, [])
+    const p = mapPullRequest('repo', { number: 1, title: 't', updatedAt: 'u' }, [])
     expect(p).toMatchObject({ headRefOid: '', headCommittedAt: null, createdAt: 'u', ciAt: null, reviews: [], unresolvedThreadIds: [], inMergeQueue: false })
     expect(p).toMatchObject({ baseRefName: '', previousBaseRefName: null })
   })
 
   it('v47: reads the base, and the base before GitHub (or you) moved it', () => {
     const moved = { baseRefName: 'master', timelineItems: { nodes: [{ previousRefName: 'me/below' }] } }
-    expect(mapPullRequest(node(moved), [])).toMatchObject({ baseRefName: 'master', previousBaseRefName: 'me/below' })
-    expect(mapPullRequest(node({ baseRefName: 'me/below', timelineItems: { nodes: [] } }), []).previousBaseRefName).toBeNull()
+    expect(mapPullRequest('repo', node(moved), [])).toMatchObject({ baseRefName: 'master', previousBaseRefName: 'me/below' })
+    expect(mapPullRequest('repo', node({ baseRefName: 'me/below', timelineItems: { nodes: [] } }), []).previousBaseRefName).toBeNull()
   })
 
   it('reads a merge queue entry as in the queue', () => {
     expect(result.open[0]!.inMergeQueue).toBe(false)
-    expect(mapPullRequest(node({ mergeQueueEntry: { state: 'QUEUED' } }), []).inMergeQueue).toBe(true)
+    expect(mapPullRequest('repo', node({ mergeQueueEntry: { state: 'QUEUED' } }), []).inMergeQueue).toBe(true)
   })
 
   it('lists failing checks of both kinds', () => {
@@ -177,7 +177,7 @@ describe('failing check count', () => {
         nodes: [{ __typename: 'CheckRun', name: 'lint', conclusion: 'FAILURE', detailsUrl: 'l' }],
       },
     }
-    const p = mapPullRequest(node({ commits: { nodes: [{ commit: { statusCheckRollup: rollup } }] } }), [])
+    const p = mapPullRequest('repo', node({ commits: { nodes: [{ commit: { statusCheckRollup: rollup } }] } }), [])
     expect(p.failingChecks).toEqual([{ name: 'lint', url: 'l' }])
     expect(p.failingCheckCount).toBe(4)
   })
@@ -204,7 +204,7 @@ describe('hasData', () => {
 })
 
 describe('merged bases (v47)', () => {
-  const open = (over: object) => mapPullRequest(node(over), [])
+  const open = (over: object) => mapPullRequest('repo', node(over), [])
   it('looks up the previous base of PRs moved to the default branch, unless it is still an open PR', () => {
     const prs = [
       open({ number: 1, headRefName: 'me/c', baseRefName: 'master', timelineItems: { nodes: [{ previousRefName: 'me/b' }] } }),

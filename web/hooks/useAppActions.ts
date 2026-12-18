@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { worktreeTerminalId } from '../../shared/notifications.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewCommand, type ReviewContext, type ReviewTarget } from '../../shared/review.ts'
-import type { PullRequest, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
+import { prRef } from '../../shared/prKey.ts'
+import type { PrRef, PullRequest, RepoId, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
 import type { NewWorktreeForm, PrForWorktree } from '../components/NewWorktreeDialog.tsx'
 import { errorMessage, shellQuote } from '../lib/format.ts'
 import { emptyHistory, travel, visit, type NavHistory } from '../lib/navigation.ts'
@@ -25,8 +26,8 @@ export function useAppActions(reload: () => Promise<void>) {
     for (const key of LEGACY_ROUTE_KEYS) localStorage.removeItem(key)
   }, [])
   const [actionError, setActionError] = useState<string | null>(null)
-  // The "new worktree" dialog: closed (null), blank, or for an open PR without a worktree
-  const [creatingWorktree, setCreatingWorktree] = useState<{ pr?: PrForWorktree } | null>(null)
+  // The "new worktree" dialog: closed (null), blank, or for an open PR without a worktree; in that repo
+  const [creatingWorktree, setCreatingWorktree] = useState<{ repo: RepoId; pr?: PrForWorktree } | null>(null)
   const [deleting, setDeleting] = useState<Row | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -83,18 +84,18 @@ export function useAppActions(reload: () => Promise<void>) {
   const prContextMenu = (pr: PullRequest) => async (e: MouseEvent) => {
     if (!window.mc) return
     e.preventDefault()
-    const action = await window.mc.pr.contextMenu(pr.number)
+    const action = await window.mc.pr.contextMenu(prRef(pr))
     if (action === 'create-worktree')
-      setCreatingWorktree({ pr: { number: pr.number, title: pr.title, headRefName: pr.headRefName } })
+      setCreatingWorktree({ repo: pr.repo, pr: { number: pr.number, title: pr.title, headRefName: pr.headRefName } })
   }
 
   /** Right-click on a review (sidebar, overview, all reviews): native menu (create a worktree for the PR, open, copy). */
   const reviewContextMenu = (pr: ReviewRequest) => async (e: MouseEvent) => {
     if (!window.mc) return
     e.preventDefault()
-    const action = await window.mc.pr.reviewContextMenu(pr.number)
+    const action = await window.mc.pr.reviewContextMenu(prRef(pr))
     if (action === 'create-worktree')
-      setCreatingWorktree({ pr: { number: pr.number, title: pr.title, headRefName: pr.headRefName } })
+      setCreatingWorktree({ repo: pr.repo, pr: { number: pr.number, title: pr.title, headRefName: pr.headRefName } })
   }
 
   /** Runs a terminal action, showing its error in a banner instead of failing silently. */
@@ -152,7 +153,7 @@ export function useAppActions(reload: () => Promise<void>) {
   const startReview = (pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo'>) =>
     act(async () => {
       const mc = window.mc!
-      const dir = await mc.pr.reviewDir(pr.number)
+      const dir = await mc.pr.reviewDir(prRef(pr))
       await mc.pty.create(dir, 120, 40, reviewCommand(pr, ctx))
       await reload()
     })
@@ -161,9 +162,9 @@ export function useAppActions(reload: () => Promise<void>) {
    * Creates the worktree, then opens it with an opencode tab (with the prompt, if any) and a setup tab. Rejects
    * if the worktree can't be created, for the dialog to show; a terminal failure goes to the banner.
    */
-  const createWorktree = async (form: NewWorktreeForm) => {
+  const createWorktree = async (repo: RepoId, form: NewWorktreeForm) => {
     const mc = window.mc!
-    const { path } = await mc.worktree.create({ branch: form.branch, base: form.base, folder: form.folder, pr: form.pr })
+    const { path } = await mc.worktree.create({ repo, branch: form.branch, base: form.base, folder: form.folder, pr: form.pr })
     setCreatingWorktree(null)
     await act(async () => {
       const opencode = await mc.pty.create(path, 120, 40, form.prompt.trim() ? `opencode --prompt ${shellQuote(form.prompt.trim())}` : 'opencode')
@@ -190,16 +191,16 @@ export function useAppActions(reload: () => Promise<void>) {
     })
 
   /** v46, on the user's click: wakes these PRs' review apps; the next snapshot shows them waking up */
-  const wakeReviewApps = (numbers: number[]) =>
+  const wakeReviewApps = (prs: PrRef[]) =>
     act(async () => {
-      await window.mc!.pr.wakeReviewApps(numbers)
+      await window.mc!.pr.wakeReviewApps(prs.map(prRef))
       await reload()
     })
 
   /** v48, on the user's click: keeps a PR's review app awake, or stops */
-  const keepReviewAppAwake = (number: number, on: boolean) =>
+  const keepReviewAppAwake = (pr: PrRef, on: boolean) =>
     act(async () => {
-      await window.mc!.pr.keepReviewAppAwake(number, on)
+      await window.mc!.pr.keepReviewAppAwake(prRef(pr), on)
       await reload()
     })
 
@@ -212,8 +213,8 @@ export function useAppActions(reload: () => Promise<void>) {
     wakeReviewApps,
     keepReviewAppAwake,
     creatingWorktree,
-    /** Opens the blank "new worktree" dialog */
-    newWorktree: () => setCreatingWorktree({}),
+    /** Opens the blank "new worktree" dialog, for a worktree of `repo` */
+    newWorktree: (repo: RepoId) => setCreatingWorktree({ repo }),
     cancelNewWorktree: () => setCreatingWorktree(null),
     deleting,
     cancelDelete: () => setDeleting(null),

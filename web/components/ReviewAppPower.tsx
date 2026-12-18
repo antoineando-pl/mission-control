@@ -4,7 +4,7 @@ import { QuestionIcon } from '@phosphor-icons/react/Question'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { useState } from 'react'
 import { canWake, qaWakeTargets, qaWaking, REVIEW_APP_LABELS, reviewAppState, type ReviewAppState } from '../../shared/reviewApp.ts'
-import type { PrDetail, ReviewApp, WorktreeRow } from '../../shared/types.ts'
+import type { PrDetail, PrRef, ReviewApp, WorktreeRow } from '../../shared/types.ts'
 import { REVIEW_APP_GLYPHS, reviewAppWhy } from '../lib/reviewApp.ts'
 import { GLYPH_SHAPES } from '../lib/stickers.ts'
 import { Icon, type IconSize } from './Icon.tsx'
@@ -150,7 +150,7 @@ const KEEP_AWAKE_TITLE =
  * The sidebar's "Waiting for QA" header action (v46): wakes, in one click, the review apps of the group's worktrees a
  * wake can help (asleep, failed, unknown). While some wake and none is left to wake, says how many.
  */
-export function WakeQaButton({ rows, now, onWake }: { rows: WorktreeRow[]; now: number; onWake: (numbers: number[]) => Promise<void> }) {
+export function WakeQaButton({ rows, now, onWake }: { rows: WorktreeRow[]; now: number; onWake: (prs: PrRef[]) => Promise<void> }) {
   const [asking, setAsking] = useState(false)
   const targets = qaWakeTargets(rows, now)
   const waking = qaWaking(rows, now).length
@@ -172,7 +172,7 @@ export function WakeQaButton({ rows, now, onWake }: { rows: WorktreeRow[]; now: 
       aria-label={`Wake ${apps}`}
       onClick={() => {
         setAsking(true)
-        void onWake(targets.map((r) => r.pr!.number)).finally(() => setAsking(false))
+        void onWake(targets.map((r) => r.pr!)).finally(() => setAsking(false))
       }}
     >
       <Icon of={AlarmIcon} size="xs" />

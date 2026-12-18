@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { prRef } from '../../shared/prKey.ts'
 import type { PrDetail, ReviewEvent, ReviewFindings } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
 import { hasPendingUpload } from '../lib/imagePaste.ts'
@@ -57,7 +58,7 @@ export function ReviewSubmit({
   const loadFindings = async () => {
     setFindings({ loading: true, result: undefined, error: null })
     try {
-      setFindings({ loading: false, result: await window.mc!.pr.findings(pr.number), error: null })
+      setFindings({ loading: false, result: await window.mc!.pr.findings(prRef(pr)), error: null })
     } catch (e) {
       setFindings({ loading: false, result: undefined, error: errorMessage(e) })
     }
@@ -73,7 +74,7 @@ export function ReviewSubmit({
   const importFindings = async (f: ReviewFindings) => {
     try {
       // GitHub only takes line comments inside the PR's diff: checked against it (the fetch is usually reused)
-      const diff = await window.mc!.pr.diff(pr.number, pr.baseRefName, pr.headRefOid)
+      const diff = await window.mc!.pr.diff(prRef(pr), pr.baseRefName, pr.headRefOid)
       onDraft((d) => mergeFindings(d, f, diff.files, pr.headRefOid))
       setFindings((s) => ({ ...s, result: undefined }))
     } catch (e) {
@@ -86,6 +87,7 @@ export function ReviewSubmit({
     setError(null)
     try {
       const res = await window.mc!.pr.submitReview({
+        repo: pr.repo,
         number: pr.number,
         expectedHeadOid: pr.headRefOid,
         expectedPendingReviewId: pending?.id ?? null,

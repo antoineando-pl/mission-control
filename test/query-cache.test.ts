@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { cacheClear, cacheGet, cachePut, cacheSubscribe, nextSeq } from '../web/lib/queryCache.ts'
+import { cacheClear, cacheGet, cachePut, cacheSubscribe, nextSeq, prQueryKey } from '../web/lib/queryCache.ts'
 
 describe('queryCache', () => {
   beforeEach(cacheClear)
@@ -37,5 +37,13 @@ describe('queryCache', () => {
     expect(cacheGet('first')).toBe('rewritten')
     expect(cacheGet('k0')).toBeUndefined()
     expect(cacheGet('k1')).toBe(1)
+  })
+
+  it("keys a PR's entries by its repo and number: the same number in another repo is another entry (v68)", () => {
+    expect(prQueryKey('detail', { repo: 'a', number: 7 })).toBe('detail:a#7')
+    expect(prQueryKey('diff', { repo: 'a', number: 7 }, 'main', 'h1', '')).toBe('diff:a#7:main:h1:')
+    cachePut(prQueryKey('detail', { repo: 'a', number: 7 }), 'a', nextSeq())
+    expect(cacheGet(prQueryKey('detail', { repo: 'b', number: 7 }))).toBeUndefined()
+    expect(prQueryKey('conflicts', { repo: 'a', number: 7 }, 'main', 'h1')).not.toBe(prQueryKey('conflicts', { repo: 'b', number: 7 }, 'main', 'h1'))
   })
 })

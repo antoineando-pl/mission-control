@@ -3,7 +3,7 @@ import { buildSnapshot, linearFor, stuckSince, worktreeFor } from '../server/sna
 import type { StackGit } from '../server/collectors/stacks.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { ReviewSession } from '../shared/review.ts'
-import type { ArtifactSummary, PullRequest, ReviewRequest, SourceStatus } from '../shared/types.ts'
+import type { ArtifactSummary, PrKey, PullRequest, ReviewRequest, SourceStatus } from '../shared/types.ts'
 import { sessionsElsewhere } from '../web/lib/selection.ts'
 import { pr, review, session, worktree } from './fixtures.ts'
 
@@ -20,7 +20,7 @@ const build = (over: {
   terminals?: TerminalInfo[] | null
   artifacts?: Map<string, ArtifactSummary>
   reviewRequests?: ReviewRequest[]
-  opencodeReviews?: Map<number, ReviewSession>
+  opencodeReviews?: Map<PrKey, ReviewSession>
   viewer?: string | null
   /** Your commits on feat's branch (v34) */
   mine?: number
@@ -29,7 +29,7 @@ const build = (over: {
   linear?: null
 }) =>
   buildSnapshot({
-    repo: { path: '/r/repo', name: 'repo', github: 'o/repo', defaultBranch: 'main', setupCommand: null, ticketKey: null },
+    repo: { id: 'repo', path: '/r/repo', name: 'repo', github: 'o/repo', defaultBranch: 'main', setupCommand: null, ticketKey: null },
     linear: over.linear === null ? null : { workspace: 'ws', pattern: /\b(fro)-(\d+)\b/i },
     worktrees: [main, { ...feat, mine: over.mine ?? 0 }, nested],
     gitStatus: new Map([['/r/repo.feat', { dirty: true, aheadOfBase: 1, behindBase: 2, unpushed: 0, checkedAt: 1 }]]),
@@ -68,19 +68,27 @@ describe('linearFor', () => {
 describe('buildSnapshot', () => {
   it("joins each review request's OpenCode review: its transcript, its sessions and terminal", () => {
     const term = (over: Partial<TerminalInfo>): TerminalInfo => ({
-      id: 't', pid: 50, cwd: '/tmp/mc/reviews/pr-1', command: "opencode --prompt 'Review pull request #1 \"x\" by a'", title: '',
+      id: 't', pid: 50, cwd: '/tmp/mc/reviews/pr-1', command: "opencode --prompt 'Review pull request #1 \"x\" by a (https://github.com/o/r/pull/1): a into b'", title: '',
       createdAt: 1, exited: false, exitCode: null, cols: 80, rows: 24, ...over,
     })
+    const request = (number: number, repo = 'repo') => review({ repo, number, url: `https://github.com/o/${repo === 'repo' ? 'r' : repo}/pull/${number}` })
     const snap = build({
-      reviewRequests: [review({ number: 1 }), review({ number: 2 }), review({ number: 3 })],
-      opencodeReviews: new Map([[2, { sessionId: 's', updatedAt: 9, findings: { count: 3, commit: 'r1', at: 8 } }]]),
+      reviewRequests: [request(1), request(2), request(3)],
+      opencodeReviews: new Map([['repo#2', { sessionId: 's', updatedAt: 9, findings: { count: 3, commit: 'r1', at: 8 } }]]),
       sessions: [session({ sessionId: 'r', cwd: '/tmp/mc/reviews/pr-3', status: 'busy' })],
       terminals: [term({})],
     })
     expect(snap.reviewRequests.map((r) => r.opencodeReview.state)).toEqual(['reviewing', 'findings', 'reviewing'])
     expect(snap.reviewRequests[1]!.opencodeReview.findings).toEqual({ count: 3, commit: 'r1', at: 8 })
     // Its terminal ended: nothing runs any more
-    expect(build({ reviewRequests: [review({ number: 1 })], terminals: [term({ exited: true })] }).reviewRequests[0]!.opencodeReview.state).toBe('none')
+    expect(build({ reviewRequests: [request(1)], terminals: [term({ exited: true })] }).reviewRequests[0]!.opencodeReview.state).toBe('none')
+    // v68: another repo's #1 and #2 share neither the terminal nor the findings
+    const other = build({
+      reviewRequests: [request(1, 'other'), request(2, 'other')],
+      opencodeReviews: new Map([['repo#2', { sessionId: 's', updatedAt: 9, findings: { count: 3, commit: 'r1', at: 8 } }]]),
+      terminals: [term({ cwd: '/tmp/x' })],
+    })
+    expect(other.reviewRequests.map((r) => r.opencodeReview.state)).toEqual(['none', 'none'])
   })
 
   it('attaches sessions, git status, open PR and Linear ticket to worktrees', () => {

@@ -1,4 +1,4 @@
-import type { CiState, ReviewRequest } from '../../shared/types.ts'
+import type { CiState, RepoId, ReviewRequest } from '../../shared/types.ts'
 import { NO_OPENCODE_REVIEW } from '../../shared/review.ts'
 import type { RepoConfig } from '../config.ts'
 import { yourReview } from './prDetail.ts'
@@ -48,7 +48,7 @@ export function requestedAt(events: (Requested & { createdAt?: string })[], view
 }
 
 // GraphQL payloads are loosely typed on purpose: this file is the only place that knows this query's shape.
-export function mapReviewRequest(n: any, viewer: string): ReviewRequest {
+export function mapReviewRequest(repo: RepoId, n: any, viewer: string): ReviewRequest {
   const requested: Requested[] = n.reviewRequests?.nodes ?? []
   const commit = n.commits?.nodes?.[0]?.commit
   const direct = requested.some((r) => r.requestedReviewer?.__typename === 'User' && r.requestedReviewer.login === viewer)
@@ -57,6 +57,7 @@ export function mapReviewRequest(n: any, viewer: string): ReviewRequest {
     .map((r) => r.requestedReviewer!.name)
     .filter((name): name is string => !!name)
   return {
+    repo,
     number: n.number,
     title: n.title,
     url: n.url,
@@ -83,16 +84,16 @@ export function mapReviewRequest(n: any, viewer: string): ReviewRequest {
 }
 
 /** Asked by name first, then through a team; most recently updated first within each. */
-export function mapReviewsResponse(data: any): ReviewRequest[] {
+export function mapReviewsResponse(repo: RepoId, data: any): ReviewRequest[] {
   const viewer: string = data?.viewer?.login ?? ''
   return (data?.reviews?.nodes ?? [])
     // search can return non-PR nodes as {}
     .filter((n: unknown) => n && typeof n === 'object' && 'number' in n)
-    .map((n: unknown) => mapReviewRequest(n, viewer))
+    .map((n: unknown) => mapReviewRequest(repo, n, viewer))
     .sort((a: ReviewRequest, b: ReviewRequest) => Number(b.direct) - Number(a.direct) || b.updatedAt.localeCompare(a.updatedAt))
 }
 
 export async function collectReviewRequests(repo: RepoConfig): Promise<ReviewRequest[]> {
   if (!repo.github) return []
-  return mapReviewsResponse(await ghGraphql(buildReviewsQuery(repo.github)))
+  return mapReviewsResponse(repo.id, await ghGraphql(buildReviewsQuery(repo.github)))
 }

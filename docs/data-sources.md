@@ -276,6 +276,18 @@ keeps its fields.
   checked out and finds old branches; Graphite or git-town metadata (none installed).
 - Worktrees are matched by git's paths: `wt` can report the same directory through a symlink (`/private/var/…` vs
   `/var/…`).
+- **Repo ids and PR keys** (v68, multi-repo step 3): every `Worktree`, `PullRequest`, `ReviewRequest` and `PrDetail`
+  carries `repo`, its repo's settings id, set by the collector from the `RepoConfig` (a row's comes with its
+  worktree). A PR number is unique only within a repo, so wherever one was a key in memory, the key is now
+  `prKey(p)` = `<repo>#<number>` (shared/prKey.ts): the opencodeReviews, review app pods, wakes and kept-awake maps,
+  the stacks' hosted PRs, the notifications' state (`decisions`, wake ids), the PR views' query cache, ⌘K's items and
+  the React keys. A review worktree is looked up among its own repo's worktrees only (by PR, then by branch: branch
+  names repeat across repos), a review terminal by its command's PR number *and* URL (`isReviewOf`: the prompt held
+  the URL already, so terminals started before v68 still match). The window names a PR as a `PrRef`
+  (`{ repo, number }`) in every `pr:*` call; the main process checks it (`resolvePrRef`: a repo of the settings, a
+  positive integer) and works on that repo, and `wt:create` takes the repo too. Stored keys are not changed yet:
+  `mc.seen`, `mc.route`, `mc.reviewDraft.N`, `keep-awake.json` and `reviews/pr-N` still hold the bare number, the
+  first repo's, converted where they are read and written (step 4 migrates them).
 
 ## Limits
 

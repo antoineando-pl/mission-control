@@ -1,4 +1,5 @@
 import { isWorking } from './attention.ts'
+import { prKey } from './prKey.ts'
 import { stackRows } from './stack.ts'
 import type { PullRequest, Session, Snapshot, WorktreeRow } from './types.ts'
 
@@ -42,9 +43,9 @@ export interface NotifyState {
   runs: Record<string, string | null> | null
   /** Questions and permission requests already notified (or present at the first sight) */
   asked: string[]
-  /** Your open PR's number -> its review decision seen; null until PRs were loaded */
+  /** Your open PR's key (`prKey`, v68: was its number) -> its review decision seen; null until PRs were loaded */
   decisions: Record<string, PullRequest['reviewDecision']> | null
-  /** v46: the review app wakes seen ended (`<PR>:<startedAt>`); null before the first snapshot */
+  /** v46: the review app wakes seen ended (`<PR key>:<startedAt>`); null before the first snapshot */
   wakes: string[] | null
 }
 
@@ -169,8 +170,8 @@ export function detectNotifications(prev: NotifyState | null, snap: Snapshot): {
     const first = state.decisions === null
     const decisions = { ...state.decisions }
     for (const { pr, row, name } of yourPrs(snap)) {
-      const seen = decisions[pr.number]
-      decisions[pr.number] = pr.reviewDecision
+      const seen = decisions[prKey(pr)]
+      decisions[prKey(pr)] = pr.reviewDecision
       if (first || seen === undefined || seen === 'APPROVED' || pr.reviewDecision !== 'APPROVED') continue
       const by = pr.humanApprovals.length ? ` · by ${pr.humanApprovals.join(', ')}` : ''
       out.push({
@@ -199,7 +200,7 @@ export function detectNotifications(prev: NotifyState | null, snap: Snapshot): {
     const wake = row.reviewApp?.wake
     const pr = row.pr
     if (!wake || !pr || wake.state === 'waking') continue
-    const id = `${pr.number}:${wake.startedAt}`
+    const id = `${prKey(pr)}:${wake.startedAt}`
     if (wakes.has(id)) continue
     wakes.add(id)
     if (firstWakes) continue

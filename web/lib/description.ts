@@ -1,4 +1,6 @@
 // v61: a long PR description is cut at --desc-cap (about 420 px) in its card, with "Show the whole description".
+import { prKey } from '../../shared/prKey.ts'
+import type { PrKey, PrRef } from '../../shared/types.ts'
 
 /**
  * Past the cap by less than a fifth of it, the description shows whole: a button to reveal a few lines would cost
@@ -12,7 +14,7 @@ export function isCut(content: number, cap: number): boolean {
 }
 
 /** The PRs whose whole description was asked for, this session: it stays open when the tab comes back */
-const opened = new Set<number>()
+const opened = new Set<PrKey>()
 
-export const descriptionOpened = (pr: number) => opened.has(pr)
-export const openDescription = (pr: number) => void opened.add(pr)
+export const descriptionOpened = (pr: PrRef) => opened.has(prKey(pr))
+export const openDescription = (pr: PrRef) => void opened.add(prKey(pr))

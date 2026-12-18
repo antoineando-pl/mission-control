@@ -1,6 +1,7 @@
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/ArrowsClockwise'
 import { useState } from 'react'
 import { rerunPlan, runKey, type RerunPlan } from '../../shared/rerun.ts'
+import { prRef } from '../../shared/prKey.ts'
 import type { PrDetail } from '../../shared/types.ts'
 import { errorMessage } from '../lib/format.ts'
 import { Banner } from './Banner.tsx'
@@ -46,7 +47,7 @@ export function RerunFailedJobs({ pr, onChanged }: { pr: PrDetail; onChanged: ()
     setBusy(true)
     setError(null)
     try {
-      await window.mc!.pr.rerunFailedJobs(pr.number, pr.headRefOid)
+      await window.mc!.pr.rerunFailedJobs(prRef(pr), pr.headRefOid)
       setAsked((a) => [...a, ...runs.map(runKey)])
       await onChanged()
     } catch (e) {

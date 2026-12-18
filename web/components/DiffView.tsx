@@ -6,6 +6,7 @@ import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { DiffFile, DiffLine, DiffSide, PrDetail, PrDiff, PrThread } from '../../shared/types.ts'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
+import { prQueryKey } from '../lib/queryCache.ts'
 import { ago } from '../lib/format.ts'
 import { highlightLines, langFor } from '../lib/highlight.ts'
 import { hasPendingUpload } from '../lib/imagePaste.ts'
@@ -426,14 +427,14 @@ export function DiffView({
 
   // Once per head (and mode) per visit, not on every PR refresh: the fetch of a large repo takes a while. A diff
   // computed earlier in the session shows meanwhile.
-  const { number, baseRefName: base, headRefOid: head } = pr
+  const { repo, number, baseRefName: base, headRefOid: head } = pr
   const {
     data: diff,
     error,
     loading,
   } = useCachedQuery<PrDiff>(
-    window.mc ? `diff:${number}:${base}:${head}:${sinceOid ?? ''}` : null,
-    useCallback(() => window.mc!.pr.diff(number, base, head, sinceOid), [number, base, head, sinceOid]),
+    window.mc ? prQueryKey('diff', pr, base, head, sinceOid ?? '') : null,
+    useCallback(() => window.mc!.pr.diff({ repo, number }, base, head, sinceOid), [repo, number, base, head, sinceOid]),
     null,
   )
 

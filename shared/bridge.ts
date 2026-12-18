@@ -9,8 +9,10 @@ import type {
   PrConflicts,
   PrDetail,
   PrDiff,
+  PrRef,
   RemovalPlan,
   RemovalResult,
+  RepoId,
   ReviewFindings,
   Snapshot,
   SubmitReview,
@@ -23,6 +25,8 @@ export interface PtyEvent {
 }
 
 export interface NewWorktree {
+  /** The repo it is a worktree of (v68) */
+  repo: RepoId
   /** New branch name; with `pr`, only the expected name (the branch already exists) */
   branch: string
   /** Base branch; the default branch when empty. Not allowed with `pr` */
@@ -73,32 +77,33 @@ export interface MissionControlBridge {
     /** v63: a sticky note's reminder came due: its macOS notification (unless turned off, or its worktree is shown) */
     remind(notice: ReminderNotice): void
   }
+  /** v68: every PR is a `PrRef` (its repo and number), checked by the main process */
   pr: {
     /** Full PR data for the PR tab (checks, reviews, threads, comments, merge queue) */
-    detail(number: number): Promise<PrDetail>
+    detail(pr: PrRef): Promise<PrDetail>
     /** Adds the PR to the merge queue, only if its head is still `expectedHeadOid` */
-    enqueue(number: number, expectedHeadOid: string): Promise<MergeQueueEntry | null>
-    dequeue(number: number): Promise<void>
+    enqueue(pr: PrRef, expectedHeadOid: string): Promise<MergeQueueEntry | null>
+    dequeue(pr: PrRef): Promise<void>
     /** Marks a draft PR ready for review (refused unless it is still an open draft) */
-    markReady(number: number): Promise<void>
+    markReady(pr: PrRef): Promise<void>
     /** Asks a reviewer who reviewed without approving for their review again (refused unless `canRerequest` still holds) */
-    rerequestReview(number: number, login: string): Promise<void>
+    rerequestReview(pr: PrRef, login: string): Promise<void>
     /**
      * Re-runs the failed jobs of the PR head's ended GitHub Actions runs (refused if the head isn't `expectedHeadOid`
      * anymore); resolves with the number of runs re-run
      */
-    rerunFailedJobs(number: number, expectedHeadOid: string): Promise<number>
+    rerunFailedJobs(pr: PrRef, expectedHeadOid: string): Promise<number>
     /** Fetches the base branch and the PR head, then lists the files they conflict on (`git merge-tree`) */
-    conflicts(number: number, base: string, headOid: string): Promise<PrConflicts>
+    conflicts(pr: PrRef, base: string, headOid: string): Promise<PrConflicts>
     /** Native context menu for an open PR without a worktree; resolves with the chosen action */
-    contextMenu(number: number): Promise<PrMenuAction | null>
+    contextMenu(pr: PrRef): Promise<PrMenuAction | null>
     /** Native context menu of a Reviews tab card (open on GitHub and copying happen in the menu) */
-    reviewContextMenu(number: number): Promise<PrMenuAction | null>
+    reviewContextMenu(pr: PrRef): Promise<PrMenuAction | null>
     /**
      * Fetches the base branch and the PR head, then the PR's diff at `headOid`; with `sinceOid`, only what changed
      * since that commit (your last review), in the PR's files
      */
-    diff(number: number, base: string, headOid: string, sinceOid?: string | null): Promise<PrDiff>
+    diff(pr: PrRef, base: string, headOid: string, sinceOid?: string | null): Promise<PrDiff>
     /** Posts a review (approve / request changes / comment, with line comments); refused if the head moved */
     submitReview(req: SubmitReview): Promise<{ url: string | null }>
     /** Replies to a review thread (posted at once) */
@@ -107,24 +112,24 @@ export interface MissionControlBridge {
     /** Comments on the PR's conversation; `prId` is PrDetail.id */
     comment(prId: string, body: string): Promise<void>
     /**
-     * Uploads an image to GitHub like pasting it on github.com does, read from PR `number`'s page; resolves with its
+     * Uploads an image to GitHub like pasting it on github.com does, read from the PR's page; resolves with its
      * https://github.com/user-attachments/… URL. Opens a github.com sign-in window first if needed (once).
      */
-    uploadImage(number: number, image: PastedImage): Promise<string>
-    /** Creates (if needed) and returns the empty directory PR `number`'s OpenCode review runs in */
-    reviewDir(number: number): Promise<string>
+    uploadImage(pr: PrRef, image: PastedImage): Promise<string>
+    /** Creates (if needed) and returns the empty directory the PR's OpenCode review runs in */
+    reviewDir(pr: PrRef): Promise<string>
     /** The findings OpenCode's local review of the PR reported last, read from its session's messages; null if none */
-    findings(number: number): Promise<ReviewFindings | null>
+    findings(pr: PrRef): Promise<ReviewFindings | null>
     /**
      * v46: wakes these open PRs' review apps (requests to the URL their body links to, until they answer); resolves
      * with how many wakes started. Their progress shows in the snapshot (`WorktreeRow.reviewApp`)
      */
-    wakeReviewApps(numbers: number[]): Promise<number>
+    wakeReviewApps(prs: PrRef[]): Promise<number>
     /**
      * v48: keeps this open PR's review app awake (a request every 20 min, a wake if it falls asleep), or stops; it
      * stops by itself once the PR leaves draft or closes. Shows in the snapshot (`ReviewApp.keepAwake`)
      */
-    keepReviewAppAwake(number: number, on: boolean): Promise<void>
+    keepReviewAppAwake(pr: PrRef, on: boolean): Promise<void>
   }
   worktree: {
     /** Runs `wt switch --create`, or `wt switch pr:N` for a PR (user and project hooks included); resolves

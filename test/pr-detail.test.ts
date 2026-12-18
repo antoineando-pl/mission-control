@@ -51,7 +51,7 @@ describe('checkStatus', () => {
 
 describe('mapPrDetail', () => {
   const extra = [{ __typename: 'StatusContext', context: 'deploy', state: 'PENDING', targetUrl: null, isRequired: false }]
-  const d = mapPrDetail(raw(), extra, ['pl-jeanclaude'], 99)
+  const d = mapPrDetail('repo', raw(), extra, ['pl-jeanclaude'], 99)
 
   it('merges paginated checks and sorts failing, then pending, first', () => {
     expect(d.checks.map((c) => `${c.status}:${c.name}`)).toEqual(['failure:tests', 'pending:deploy', 'success:lint'])
@@ -82,7 +82,7 @@ describe('mapPrDetail', () => {
   })
   it("leaves out the viewer's pending review, which has no date", () => {
     const pending = { id: 'R3', state: 'PENDING', submittedAt: null, createdAt: '2026-11-25T13:00:00Z', url: 'u3', author: { login: 'me' }, bodyHTML: '<p>draft</p>' }
-    const withPending = mapPrDetail(raw({ reviews: { nodes: [...raw().reviews.nodes, pending] } }), [], [], 99)
+    const withPending = mapPrDetail('repo', raw({ reviews: { nodes: [...raw().reviews.nodes, pending] } }), [], [], 99)
     expect(withPending.submittedReviews.map((r) => r.id)).toEqual(['R1', 'R2'])
     expect(withPending.submittedReviews.every((r) => typeof r.createdAt === 'string')).toBe(true)
   })
@@ -97,6 +97,7 @@ describe('mapPrDetail', () => {
       { oid: 'abc123def', shortOid: 'abc123d', headline: 'Add the feature', author: 'me', committedDate: '2026-11-25T10:30:00Z', url: 'https://github.com/o/r/commit/abc123def' },
     ])
     const hidden = mapPrDetail(
+      'repo',
       raw({ comments: { nodes: [{ author: { __typename: 'Bot', login: 'ci' }, bodyHTML: '', createdAt: 'y', url: 'c', isMinimized: true, minimizedReason: 'OFF_TOPIC' }] } }),
       [], [], 0,
     )
@@ -108,6 +109,7 @@ describe('mapPrDetail', () => {
     expect([d.viewerDidAuthor, d.viewerLatestReview, d.pendingReview]).toEqual([false, null, null])
     const t = { ...raw().reviewThreads.nodes[0], diffSide: 'LEFT', startLine: 2, viewerCanReply: true, viewerCanResolve: true }
     const r = mapPrDetail(
+      'repo',
       raw({
         reviewThreads: { nodes: [t] },
         viewerDidAuthor: true,
@@ -123,7 +125,7 @@ describe('mapPrDetail', () => {
     expect(r.viewerLatestReview).toEqual({ state: 'APPROVED', submittedAt: 's', commitOid: 'c1' })
     expect(r.pendingReview).toEqual({ id: 'PRR_1', comments: 2 })
     // A pending viewerLatestReview is not a submitted review
-    expect(mapPrDetail(raw({ viewerLatestReview: { state: 'PENDING' } }), [], [], 0).viewerLatestReview).toBeNull()
+    expect(mapPrDetail('repo', raw({ viewerLatestReview: { state: 'PENDING' } }), [], [], 0).viewerLatestReview).toBeNull()
   })
 })
 
@@ -161,7 +163,7 @@ describe('reviewers (v21)', () => {
   })
 
   it('lists users, then teams, then bots, each with when they were last asked and their latest review', () => {
-    const pr = mapPrDetail(data, [], ['pl-jeanclaude'], 0)
+    const pr = mapPrDetail('repo', data, [], ['pl-jeanclaude'], 0)
     expect(pr.reviewers).toEqual([
       { login: 'marie', name: 'Marie Fontaine', kind: 'user', requested: true, requestedAt: '2026-11-26T09:00:00Z', state: 'COMMENTED', reviewedAt: '2026-11-25T12:00:00Z' },
       { login: 'lucien', name: null, kind: 'user', requested: true, requestedAt: '2026-11-20T10:00:00Z', state: null, reviewedAt: null },
@@ -189,7 +191,7 @@ describe('sortChecks', () => {
 })
 
 describe('queueBlockers', () => {
-  const ok = mapPrDetail(raw({ commits: { nodes: [] } }), [], [], 0)
+  const ok = mapPrDetail('repo', raw({ commits: { nodes: [] } }), [], [], 0)
   it('is empty for an approved, clean, open PR', () => {
     expect(queueBlockers(ok)).toEqual([])
   })
@@ -408,8 +410,8 @@ describe('reviewAppLinks', () => {
   it('reads nothing without a body or a block name', () => {
     expect(reviewAppLinks(null, 'review_app')).toEqual([])
     expect(reviewAppLinks(body, null)).toEqual([])
-    expect(mapPrDetail(raw({ body }), [], [], 0).reviewApp).toEqual([])
-    expect(mapPrDetail(raw({ body }), [], [], 0, 'review_app').reviewApp).toHaveLength(2)
+    expect(mapPrDetail('repo', raw({ body }), [], [], 0).reviewApp).toEqual([])
+    expect(mapPrDetail('repo', raw({ body }), [], [], 0, 'review_app').reviewApp).toHaveLength(2)
   })
 })
 
@@ -442,8 +444,8 @@ describe('reviewAppStatus', () => {
   })
   it('is null without a configured job', () => {
     expect(reviewAppStatus(deployed, null)).toBeNull()
-    expect(mapPrDetail(raw(), [], [], 0).reviewAppStatus).toBeNull()
-    expect(mapPrDetail(raw(), [], [], 0, 'review_app', 'deploy_review_app').reviewAppStatus).toBe('outdated')
+    expect(mapPrDetail('repo', raw(), [], [], 0).reviewAppStatus).toBeNull()
+    expect(mapPrDetail('repo', raw(), [], [], 0, 'review_app', 'deploy_review_app').reviewAppStatus).toBe('outdated')
   })
 })
 

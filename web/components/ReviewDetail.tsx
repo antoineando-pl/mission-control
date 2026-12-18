@@ -10,9 +10,10 @@ import { OpenCodeButton, RefreshButton } from './Buttons.tsx'
 import { useCallback, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
-import type { OpenCodeReviewStatus, PrDetail, ReviewRequest, SessionStatus } from '../../shared/types.ts'
+import type { OpenCodeReviewStatus, PrDetail, PrRef, ReviewRequest, SessionStatus } from '../../shared/types.ts'
 import { useLocalStorage } from '../hooks/useLocalStorage.ts'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
+import { prQueryKey } from '../lib/queryCache.ts'
 import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { opencodeBadge } from '../lib/overview.ts'
@@ -127,7 +128,7 @@ function askedOf(request: ReviewRequest | null, now: number): string | null {
 }
 
 export function ReviewDetail({
-  number,
+  prRef,
   now,
   request,
   view,
@@ -138,7 +139,8 @@ export function ReviewDetail({
   onStartOpenCodeReview,
   embedded = false,
 }: {
-  number: number
+  /** The PR reviewed (v68: its repo and number) */
+  prRef: PrRef
   now: number
   /** The review request in the snapshot (when you were asked, through which team); null once it no longer asks you */
   request: ReviewRequest | null
@@ -161,6 +163,8 @@ export function ReviewDetail({
   const setView = onView
   const [file, setFile] = useState<string | null>(null)
   const [posted, setPosted] = useState<{ url: string | null } | null>(null)
+  const { repo, number } = prRef
+  // Drafts are still stored by PR number alone (multi-repo step 4 moves them to PR keys)
   const [draft, setDraft] = useLocalStorage<ReviewDraft>(draftKey(number), emptyDraft)
 
   // Same cache entry as the worktree's PR tab: a PR opened in either shows at once in the other
@@ -170,8 +174,8 @@ export function ReviewDetail({
     loading,
     refresh: load,
   } = useCachedQuery(
-    `detail:${number}`,
-    useCallback(() => window.mc!.pr.detail(number), [number]),
+    prQueryKey('detail', prRef),
+    useCallback(() => window.mc!.pr.detail({ repo, number }), [repo, number]),
     REFRESH_MS,
   )
 
@@ -241,7 +245,7 @@ export function ReviewDetail({
   )
 
   return (
-    <ImageUploadPr.Provider value={pr.number}>
+    <ImageUploadPr.Provider value={pr}>
       <div className={`review-detail ${embedded ? 'review-embedded' : ''}`}>
         <header className={`review-detail-header ${embedded ? '' : 'pane-head'}`}>
           <div className="review-detail-title">

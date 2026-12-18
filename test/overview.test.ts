@@ -52,7 +52,9 @@ describe('reviews to do', () => {
     expect(items.map((i) => i.pr.number)).toEqual([4, 1, 5, 2])
     expect(items.map((i) => !!i.changes)).toEqual([true, false, false, true])
     expect(items[1]!.at).toBe(Date.parse('2026-11-26T09:00:00Z'))
-    expect(listedReviews(reviews, seen, NOW, 3).map((i) => i.pr.number)).toContain(3)
+    expect(listedReviews(reviews, seen, NOW, 'repo#3').map((i) => i.pr.number)).toContain(3)
+    // v68: another repo's #3 keeps nothing here
+    expect(listedReviews(reviews, seen, NOW, 'other#3').map((i) => i.pr.number)).not.toContain(3)
   })
 
   it('says when you were asked when nothing changed, and through which team', () => {
@@ -192,6 +194,15 @@ describe('review worktrees', () => {
     expect(reviewWorktreeOf(rows, review({ number: 1, headRefName: 'other' }))).toBe(byNumber)
     expect(reviewWorktreeOf(rows, review({ number: 2, headRefName: 'bob/y' }))).toBe(byBranch)
     expect(reviewWorktreeOf(rows, review({ number: 3, headRefName: 'me/z' }))).toBeNull()
+  })
+
+  it("never takes another repo's worktree for it, by PR number or by branch (v68)", () => {
+    expect(reviewWorktreeOf(rows, review({ repo: 'other', number: 1, headRefName: 'other' }))).toBeNull()
+    expect(reviewWorktreeOf(rows, review({ repo: 'other', number: 2, headRefName: 'bob/y' }))).toBeNull()
+    const theirs = row({ worktree: worktree({ repo: 'other', path: '/o/b', branch: 'bob/y' }), reviewing: true })
+    expect(reviewWorktreeOf([byBranch, theirs], review({ repo: 'other', number: 2, headRefName: 'bob/y' }))).toBe(theirs)
+    expect(reviewWorktreeOf([theirs, byBranch], review({ number: 2, headRefName: 'bob/y' }))).toBe(byBranch)
+    expect(unlistedReviewWorktrees([...rows, theirs], [review({ repo: 'other', number: 2, headRefName: 'bob/y' })])).toEqual([byNumber, byBranch])
   })
 
   it('lists the review worktrees no shown review stands for', () => {

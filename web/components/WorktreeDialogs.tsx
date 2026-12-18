@@ -25,7 +25,7 @@ export function WorktreeDialogs({ snapshot, actions }: { snapshot: Snapshot; act
           setupCommand={snapshot.repo.setupCommand}
           ticketKey={snapshot.repo.ticketKey}
           pr={creatingWorktree.pr}
-          onCreate={actions.createWorktree}
+          onCreate={(form) => actions.createWorktree(creatingWorktree.repo, form)}
           onCancel={actions.cancelNewWorktree}
         />
       )}

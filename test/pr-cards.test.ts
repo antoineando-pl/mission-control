@@ -56,9 +56,11 @@ describe('isCut', () => {
 
 describe('descriptionOpened', () => {
   it('remembers, per PR, that the whole description was asked for', () => {
-    expect(descriptionOpened(901)).toBe(false)
-    openDescription(901)
-    expect(descriptionOpened(901)).toBe(true)
-    expect(descriptionOpened(902)).toBe(false)
+    expect(descriptionOpened({ repo: 'a', number: 901 })).toBe(false)
+    openDescription({ repo: 'a', number: 901 })
+    expect(descriptionOpened({ repo: 'a', number: 901 })).toBe(true)
+    expect(descriptionOpened({ repo: 'a', number: 902 })).toBe(false)
+    // The same number in another repo is another PR
+    expect(descriptionOpened({ repo: 'b', number: 901 })).toBe(false)
   })
 })

@@ -2,6 +2,21 @@
 // Keep this file free of runtime imports so both sides can use it.
 import type { TerminalInfo } from './ptyd-protocol.ts'
 
+/** A repo's stable id, from its settings (server/settings.ts): chosen when it is added, never changed */
+export type RepoId = string
+
+/**
+ * A PR by its repo and number (v68): what the `pr.*` calls take (shared/bridge.ts). PR numbers are unique only
+ * within a repo: in memory, a PR is keyed by `prKey` (shared/prKey.ts), `<repo>#<number>`
+ */
+export interface PrRef {
+  repo: RepoId
+  number: number
+}
+
+/** `<repo>#<number>` (`prKey`): a PR's key wherever a PR number alone could be another repo's */
+export type PrKey = `${RepoId}#${number}`
+
 export type SessionStatus = 'idle' | 'busy' | (string & {})
 
 /**
@@ -88,6 +103,8 @@ export interface PendingTool {
 }
 
 export interface Worktree {
+  /** The repo it is a worktree of (v68) */
+  repo: RepoId
   path: string
   /** Short display name: directory name without the "<repo>." prefix */
   name: string
@@ -139,6 +156,8 @@ export interface PrReview {
 }
 
 export interface PullRequest {
+  /** The repo it is a PR of (v68): its number is unique only there (`prKey`) */
+  repo: RepoId
   number: number
   title: string
   url: string
@@ -244,6 +263,8 @@ export interface ReviewApp {
 
 /** An open PR that asks for your review, by name or through one of your teams (Reviews tab). */
 export interface ReviewRequest {
+  /** The repo it is a PR of (v68) */
+  repo: RepoId
   number: number
   title: string
   url: string
@@ -410,11 +431,11 @@ export interface Stack {
 export interface Snapshot {
   generatedAt: number
   /**
-   * The repo shown (multi-repo step 2: the first one of the settings): its main checkout and name (empty when none is
-   * set up), GitHub owner/name (empty: no PRs), the command a new worktree's setup tab runs (null: no setup tab), its
+   * The repo shown (multi-repo step 2: the first one of the settings): its id, main checkout and name (empty when none
+   * is set up), GitHub owner/name (empty: no PRs), the command a new worktree's setup tab runs (null: no setup tab), its
    * Linear ticket key in lower case (null: Linear off)
    */
-  repo: { path: string; name: string; github: string; defaultBranch: string; setupCommand: string | null; ticketKey: string | null }
+  repo: { id: RepoId; path: string; name: string; github: string; defaultBranch: string; setupCommand: string | null; ticketKey: string | null }
   rows: WorktreeRow[]
   /** Open PRs whose branch is not checked out in any worktree, nor (v47) in a stack one of them is on */
   orphanPrs: PullRequest[]
@@ -558,6 +579,8 @@ export type ReviewAppStatus = 'current' | 'deploying' | 'failed' | 'outdated'
 export interface PrDetail {
   /** GraphQL node id, needed for mutations */
   id: string
+  /** The repo it is a PR of (v68): with `number`, the `PrRef` the PR tab's actions send */
+  repo: RepoId
   number: number
   title: string
   url: string
@@ -673,6 +696,7 @@ export interface DraftComment {
 }
 
 export interface SubmitReview {
+  repo: RepoId
   number: number
   /** The head the user reviewed: refused if the branch moved since */
   expectedHeadOid: string

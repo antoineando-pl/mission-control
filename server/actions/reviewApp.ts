@@ -1,4 +1,4 @@
-import type { ReviewAppWake } from '../../shared/types.ts'
+import type { PrKey, ReviewAppWake } from '../../shared/types.ts'
 
 /** A failed request in words: Node's fetch says "fetch failed" and puts the reason (ENOTFOUND…) in its cause */
 const requestError = (e: unknown): string => {
@@ -9,7 +9,7 @@ const requestError = (e: unknown): string => {
 // v46: waking review apps, only on the user's click. A review app sleeps after an hour without traffic (KEDA scales
 // every pod to 0) and any request wakes it, behind a "Waking up your review app..." page, in about 2 minutes. So a wake
 // is one request to its URL, then one every `pollMs` until it answers with something else: that is the supported way
-// (scaling the pods with kubectl would be undone by KEDA). Wakes live in memory: nothing is stored.
+// (scaling the pods with kubectl would be undone by KEDA). Wakes live in memory, by PR key (v68): nothing is stored.
 
 /** What KEDA's interceptor answers while the pods start: a page for a browser, JSON (`review_app_waking_up`) otherwise */
 export const WAKING_PAGE = /Waking up your review app|review_app_waking_up/i
@@ -47,7 +47,7 @@ export interface WakeDeps {
 const minutes = (ms: number) => `${Math.round(ms / 60_000)} min`
 
 export class ReviewAppWaker {
-  private readonly wakes = new Map<number, ReviewAppWake>()
+  private readonly wakes = new Map<PrKey, ReviewAppWake>()
   private readonly options: WakeOptions
   private readonly deps: WakeDeps
 
@@ -62,17 +62,17 @@ export class ReviewAppWaker {
   }
 
   /**
-   * Starts waking PR `number`'s review app at `url` (an https link GitHub gave), unless a wake of it runs already.
+   * Starts waking PR `key`'s review app at `url` (an https link GitHub gave), unless a wake of it runs already.
    * Resolves with the wake's end; `started` says whether this call started one.
    */
-  wake(number: number, url: string): { started: boolean; done: Promise<ReviewAppWake> } {
-    const running = this.wakes.get(number)
+  wake(key: PrKey, url: string): { started: boolean; done: Promise<ReviewAppWake> } {
+    const running = this.wakes.get(key)
     if (running?.state === 'waking') return { started: false, done: Promise.resolve(running) }
     if (!url.startsWith('https://')) throw new Error(`Not a review app URL: ${url}`)
     const wake: ReviewAppWake = { startedAt: this.deps.now(), state: 'waking', endedAt: null, error: null }
-    this.wakes.set(number, wake)
+    this.wakes.set(key, wake)
     this.deps.onChange()
-    return { started: true, done: this.run(number, url, wake) }
+    return { started: true, done: this.run(key, url, wake) }
   }
 
   /**
@@ -80,35 +80,35 @@ export class ReviewAppWaker {
    * Answered by the waiting page (it fell asleep), it goes on as a wake (shown, notified when it ends). Nothing when a
    * wake of it runs. Resolves with what the request said
    */
-  async ping(number: number, url: string): Promise<'awake' | 'waking' | 'gone' | 'error'> {
-    if (this.wakes.get(number)?.state === 'waking') return 'waking'
+  async ping(key: PrKey, url: string): Promise<'awake' | 'waking' | 'gone' | 'error'> {
+    if (this.wakes.get(key)?.state === 'waking') return 'waking'
     if (!url.startsWith('https://')) throw new Error(`Not a review app URL: ${url}`)
     const res = await this.request(url)
     if ('error' in res) return 'error'
-    if (res.answer === 'waking') this.wake(number, url)
+    if (res.answer === 'waking') this.wake(key, url)
     return res.answer
   }
 
   /** The wakes running, and those that ended less than `keepMs` ago */
-  states(): Map<number, ReviewAppWake> {
+  states(): Map<PrKey, ReviewAppWake> {
     const now = this.deps.now()
-    for (const [n, w] of this.wakes) if (w.endedAt !== null && now - w.endedAt > this.options.keepMs) this.wakes.delete(n)
+    for (const [k, w] of this.wakes) if (w.endedAt !== null && now - w.endedAt > this.options.keepMs) this.wakes.delete(k)
     return new Map(this.wakes)
   }
 
-  private async run(number: number, url: string, started: ReviewAppWake): Promise<ReviewAppWake> {
+  private async run(key: PrKey, url: string, started: ReviewAppWake): Promise<ReviewAppWake> {
     const { pollMs, timeoutMs } = this.options
     const deadline = started.startedAt + timeoutMs
     let last: string | null = null
     for (;;) {
       const res = await this.request(url)
       if ('error' in res) last = res.error
-      else if (res.answer === 'awake') return this.end(number, 'awake', null)
+      else if (res.answer === 'awake') return this.end(key, 'awake', null)
       else if (res.answer === 'gone')
-        return this.end(number, 'failed', `HTTP ${res.status}: it may be uninstalled (comment /deploy on the PR)`)
+        return this.end(key, 'failed', `HTTP ${res.status}: it may be uninstalled (comment /deploy on the PR)`)
       else last = res.waitingPage ? null : `HTTP ${res.status}`
       if (this.deps.now() + pollMs > deadline)
-        return this.end(number, 'failed', `Still not up after ${minutes(timeoutMs)}${last ? ` (${last})` : ''}`)
+        return this.end(key, 'failed', `Still not up after ${minutes(timeoutMs)}${last ? ` (${last})` : ''}`)
       await this.deps.sleep(pollMs)
     }
   }
@@ -130,10 +130,10 @@ export class ReviewAppWaker {
     }
   }
 
-  private end(number: number, state: 'awake' | 'failed', error: string | null): ReviewAppWake {
-    const prev = this.wakes.get(number)!
+  private end(key: PrKey, state: 'awake' | 'failed', error: string | null): ReviewAppWake {
+    const prev = this.wakes.get(key)!
     const ended: ReviewAppWake = { ...prev, state, endedAt: this.deps.now(), error }
-    this.wakes.set(number, ended)
+    this.wakes.set(key, ended)
     this.deps.onChange()
     return ended
   }

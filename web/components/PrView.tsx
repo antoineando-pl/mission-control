@@ -1,6 +1,7 @@
 import { Button, RefreshButton } from './Buttons.tsx'
 import { useCallback, useState, type ReactNode } from 'react'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
+import { prQueryKey } from '../lib/queryCache.ts'
 import { ago } from '../lib/format.ts'
 import { Banner } from './Banner.tsx'
 import { ImageUploadPr } from './MarkdownTextarea.tsx'
@@ -11,7 +12,7 @@ import { PrSkeleton } from './PrSkeleton.tsx'
 import { PrSummary } from './PrSummary.tsx'
 import { ReviewAppStrip } from './ReviewAppPower.tsx'
 import { StickyNotes } from './StickyNotes.tsx'
-import type { ReviewApp } from '../../shared/types.ts'
+import type { PrRef, ReviewApp } from '../../shared/types.ts'
 
 const REFRESH_MS = 30_000
 
@@ -22,7 +23,7 @@ const REFRESH_MS = 30_000
  * review app its bottom band), the summary (the checks one line of it), the description, then the conversation.
  */
 export function PrView({
-  number,
+  prRef,
   opencode,
   opencodeElsewhere,
   onSendToOpenCode,
@@ -34,7 +35,8 @@ export function PrView({
   wrapFixPrompt,
   notes,
 }: {
-  number: number
+  /** The PR shown (v68: its repo and number) */
+  prRef: PrRef
   opencode: OpenCodeTarget | null
   opencodeElsewhere: boolean
   onSendToOpenCode: (prompt: string) => void
@@ -52,14 +54,15 @@ export function PrView({
   /** v62: the worktree whose sticky notes show on the page (its path, and the repo's); none outside your own worktrees */
   notes?: { worktree: string; repo: string }
 }) {
+  const { repo, number } = prRef
   const {
     data: pr,
     error,
     loading,
     refresh: load,
   } = useCachedQuery(
-    `detail:${number}`,
-    useCallback(() => window.mc!.pr.detail(number), [number]),
+    prQueryKey('detail', prRef),
+    useCallback(() => window.mc!.pr.detail({ repo, number }), [repo, number]),
     REFRESH_MS,
   )
 
@@ -69,8 +72,8 @@ export function PrView({
   const base = pr?.baseRefName
   const head = pr?.headRefOid
   const conflicts = useCachedQuery(
-    conflicting && base && head ? `conflicts:${number}:${base}:${head}` : null,
-    useCallback(() => window.mc!.pr.conflicts(number, base!, head!), [number, base, head]),
+    conflicting && base && head ? prQueryKey('conflicts', prRef, base, head) : null,
+    useCallback(() => window.mc!.pr.conflicts({ repo, number }, base!, head!), [repo, number, base, head]),
     null,
   )
 
@@ -107,7 +110,7 @@ export function PrView({
     )
 
   return (
-    <ImageUploadPr.Provider value={pr.number}>
+    <ImageUploadPr.Provider value={pr}>
       <div className={`pr-view ${fromSkeleton ? 'pr-arrived' : ''}`}>
         <div className="pr-page">
           {before}

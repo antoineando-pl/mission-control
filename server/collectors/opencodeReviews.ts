@@ -1,4 +1,5 @@
-import { reviewDirOf, summarizeFindings, type ReviewSession } from '../../shared/review.ts'
+import { summarizeFindings, type ReviewSession } from '../../shared/review.ts'
+import type { PrKey } from '../../shared/types.ts'
 import { canonical, listRootSessions, MessageCache, touchedAt, type OpencodeServer } from './opencode.ts'
 import { findingsInMessages, MESSAGES } from './reviewFindings.ts'
 
@@ -9,20 +10,27 @@ import { findingsInMessages, MESSAGES } from './reviewFindings.ts'
 
 const messages = new MessageCache()
 
-/** PR number -> its latest review session; PRs whose review directory has none are left out */
-export async function collectOpenCodeReviews(server: OpencodeServer | null, reviewsDir: string, numbers: number[]): Promise<Map<number, ReviewSession>> {
-  const out = new Map<number, ReviewSession>()
-  if (!server || !numbers.length) return out
+/** A PR asking for your review: its key, its review directory (`reviewDirOf`) and its number (in the findings block) */
+export interface ReviewedPr {
+  key: PrKey
+  dir: string
+  number: number
+}
+
+/** PR key -> its latest review session; PRs whose review directory has none are left out */
+export async function collectOpenCodeReviews(server: OpencodeServer | null, prs: ReviewedPr[]): Promise<Map<PrKey, ReviewSession>> {
+  const out = new Map<PrKey, ReviewSession>()
+  if (!server || !prs.length) return out
   const roots = await listRootSessions(server, 500)
   const seen: string[] = []
   await Promise.all(
-    numbers.map(async (n) => {
-      const dir = await canonical(reviewDirOf(reviewsDir, n))
+    prs.map(async ({ key, dir: path, number }) => {
+      const dir = await canonical(path)
       const latest = roots.filter((s) => s.location?.directory === dir).sort((a, b) => touchedAt(b) - touchedAt(a))[0]
       if (!latest) return
       seen.push(latest.id)
-      const found = findingsInMessages(await messages.get(server, latest, MESSAGES), n)
-      out.set(n, { sessionId: latest.id, updatedAt: touchedAt(latest), findings: found ? summarizeFindings(found) : null })
+      const found = findingsInMessages(await messages.get(server, latest, MESSAGES), number)
+      out.set(key, { sessionId: latest.id, updatedAt: touchedAt(latest), findings: found ? summarizeFindings(found) : null })
     }),
   )
   messages.prune(seen)

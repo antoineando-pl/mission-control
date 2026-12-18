@@ -21,8 +21,8 @@ export interface ReviewContext {
 /** The empty directory PR `number`'s review session runs in */
 export const reviewDirOf = (reviewsDir: string, number: number) => `${reviewsDir.replace(/\/+$/, '')}/pr-${number}`
 
-/** Whether `cwd` is one of the review directories (their terminals and sessions belong to the reviews, not to "elsewhere"). */
-export const isReviewDir = (reviewsDir: string, cwd: string) => cwd.startsWith(`${reviewsDir.replace(/\/+$/, '')}/pr-`)
+/** Whether `cwd` is in one of the review directories (their terminals and sessions belong to the reviews, not to "elsewhere"). */
+export const isReviewDir = (reviewsDirs: string[], cwd: string) => reviewsDirs.some((d) => cwd.startsWith(`${d.replace(/\/+$/, '')}/pr-`))
 
 /** git commands that change a checkout, its branches or its history */
 const GIT_WRITES = ['checkout', 'switch', 'restore', 'reset', 'stash', 'commit', 'merge', 'rebase', 'pull', 'push', 'apply', 'clean', 'worktree']
@@ -84,7 +84,7 @@ export function reviewConfig(repoPath: string) {
 /** File name of that config in the review directory */
 export const REVIEW_CONFIG_FILE = 'opencode.json'
 
-export type ReviewTarget = Pick<ReviewRequest, 'number' | 'title' | 'url' | 'author' | 'baseRefName' | 'headRefName' | 'headRefOid'>
+export type ReviewTarget = Pick<ReviewRequest, 'repo' | 'number' | 'title' | 'url' | 'author' | 'baseRefName' | 'headRefName' | 'headRefOid'>
 
 export function reviewPrompt(pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo'>): string {
   const { number: n, baseRefName: base, headRefOid: head } = pr
@@ -167,9 +167,12 @@ export function reviewShellCommand(pr: ReviewTarget, ctx: ReviewContext): string
   return `mkdir -p ${dir} && cd ${dir} && printf '%s\\n' ${config} > ${REVIEW_CONFIG_FILE} && ${reviewCommand(pr, ctx)}`
 }
 
-/** Whether a terminal was started by `reviewCommand` for PR `number` (to open it again instead of starting another). */
-export const isReviewOf = (command: string | null | undefined, number: number) =>
-  !!command?.startsWith('opencode --prompt ') && command.includes(`Review pull request #${number} `)
+/**
+ * Whether a terminal was started by `reviewCommand` for this PR (to open it again instead of starting another). By its
+ * number and its URL, both in the prompt since before v68: the same number in another repo never matches
+ */
+export const isReviewOf = (command: string | null | undefined, pr: Pick<ReviewRequest, 'number' | 'url'>) =>
+  !!command?.startsWith('opencode --prompt ') && command.includes(`Review pull request #${pr.number} `) && command.includes(`(${pr.url})`)
 
 // ---- OpenCode review status (v21) ----
 

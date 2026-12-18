@@ -16,7 +16,8 @@ import { devStatusOf, type DevStatus } from '../shared/devStatus.ts'
 import { worktreeTerminalId } from '../shared/notifications.ts'
 import { isReviewDir, isReviewOf, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
 import { rowKey, stackRows } from '../shared/stack.ts'
-import type { ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
+import { prKey, samePr } from '../shared/prKey.ts'
+import type { PrKey, PrRef, ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
 import { AppBanners } from './components/AppBanners.tsx'
 import { OrphanPrs, OtherSessions, OtherTerminals } from './components/ElsewhereSections.tsx'
 import { Icon } from './components/Icon.tsx'
@@ -86,7 +87,7 @@ export function App() {
   const [devCollapsed, setDevCollapsed] = useLocalStorage<DevCollapsed>('mc.devCollapsed', defaultDevCollapsed, parseDevCollapsed)
   const [sidebarOpen, setSidebarOpen] = useLocalStorage<boolean>('mc.sidebar', true, (v) => v !== false)
   // PR whose OpenCode review is being started, until its terminal is in the snapshot (no second start meanwhile)
-  const [startingReview, setStartingReview] = useState<number | null>(null)
+  const [startingReview, setStartingReview] = useState<PrKey | null>(null)
   // ⌘K's search (v52) is open; the focus it took, given back when it closes without opening anything
   const [searching, setSearching] = useState(false)
   const focusBeforeSearch = useRef<HTMLElement | null>(null)
@@ -150,10 +151,12 @@ export function App() {
     if (rows.length) setSeen((prev) => markRowsSeen(prev, rows, Date.now(), { worktrees: true, reviews: true, prs: prsLoaded }))
   }, [openRow, shownOffBranch, prsLoaded, setSeen])
 
+  // The review route's PR: `mc.route` still holds its number alone, the repo shown's (multi-repo step 4 adds the repo)
+  const routeReview: PrRef | null = route.kind === 'review' ? { repo: snapshot?.repo.id ?? '', number: route.number } : null
   // The open review view is being looked at: its request and head count as seen (again when its head moves)
   // The open review worktree's PR tab is the review too (v32)
-  const reviewNumber = route.kind === 'review' ? route.number : openRow?.reviewing ? (target?.pr?.number ?? null) : null
-  const viewedReview = reviewNumber !== null ? (snapshot?.reviewRequests.find((r) => r.number === reviewNumber) ?? null) : null
+  const reviewRef = routeReview ?? (openRow?.reviewing ? (target?.pr ?? null) : null)
+  const viewedReview = reviewRef ? (snapshot?.reviewRequests.find((r) => samePr(r, reviewRef)) ?? null) : null
   // Primitives, so it re-runs on another PR or a new head, not on every snapshot
   const viewedNumber = viewedReview?.number ?? null
   const viewedHead = viewedReview?.headRefOid ?? null
@@ -287,11 +290,10 @@ export function App() {
   }
   const terminals = [...snapshot.rows.flatMap((r) => r.terminals), ...(snapshot.otherTerminals ?? [])]
   /** The PR's live OpenCode review terminal */
-  const runningReview = (pr: Pick<ReviewRequest, 'number'>) =>
-    terminals.find((t) => !t.exited && isReviewOf(t.command, pr.number)) ?? null
+  const runningReview = (pr: Pick<ReviewRequest, 'number' | 'url'>) => terminals.find((t) => !t.exited && isReviewOf(t.command, pr)) ?? null
   /** Its live review terminal, else the last one that ended (its screen stays readable) */
-  const reviewTerminal = (n: number) =>
-    runningReview({ number: n }) ?? terminals.filter((t) => isReviewOf(t.command, n)).at(-1) ?? null
+  const reviewTerminal = (pr: Pick<ReviewRequest, 'number' | 'url'>) =>
+    runningReview(pr) ?? terminals.filter((t) => isReviewOf(t.command, pr)).at(-1) ?? null
   const reviewStatus = (terminalId: string | undefined) => {
     const s = snapshot.otherSessions.find((x) => x.terminalId === terminalId)
     // Its subagents still work: still working
@@ -300,7 +302,7 @@ export function App() {
   /** Starts an OpenCode review on the user's click; `startReview` resolves once the snapshot has its terminal */
   const startReview = (pr: ReviewTarget) => {
     if (startingReview !== null) return
-    setStartingReview(pr.number)
+    setStartingReview(prKey(pr))
     void actions.startReview(pr, reviewCtx).finally(() => setStartingReview(null))
   }
   // Worktrees on someone else's PR are reviews, not your work (v32): listed under "Your reviews", never in the work.
@@ -314,6 +316,7 @@ export function App() {
   const openReview = (pr: ReviewRequest, view: ReviewView = 'overview') => {
     const worktree = view === 'overview' ? worktreeOf(pr) : null
     if (hasTerminals && worktree) actions.open(worktree)
+    // `mc.route` holds the number alone until multi-repo step 4
     else if (hasTerminals) setRoute({ kind: 'review', number: pr.number, view })
     else window.open(pr.url, '_blank', 'noreferrer')
   }
@@ -335,8 +338,9 @@ export function App() {
     }
   }
   // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections
-  const otherSessions = snapshot.otherSessions.filter((s) => !isReviewDir(snapshot.reviewsDir, s.cwd))
-  const otherTerminals = snapshot.otherTerminals?.filter((t) => !isReviewDir(snapshot.reviewsDir, t.cwd)) ?? null
+  const reviewsDirs = [snapshot.reviewsDir]
+  const otherSessions = snapshot.otherSessions.filter((s) => !isReviewDir(reviewsDirs, s.cwd))
+  const otherTerminals = snapshot.otherTerminals?.filter((t) => !isReviewDir(reviewsDirs, t.cwd)) ?? null
   const infoOf = (row: Row) => view.get(rowKey(row))!
   const loaded = loadedSources(snapshot.sources)
   const markSeen = (rows: Row[]) => setSeen((prev) => markRowsSeen(prev, rows, Date.now(), loaded))
@@ -354,7 +358,7 @@ export function App() {
   const devToggle = (status: DevStatus) => () => setDevCollapsed({ ...devCollapsed, [status]: !devCollapsed[status] })
 
   // The reviews to do and the work that needs you: the same items and counts in the sidebar and the overview
-  const reviewItems = listedReviews(snapshot.reviewRequests, seen, now, route.kind === 'review' ? route.number : null)
+  const reviewItems = listedReviews(snapshot.reviewRequests, seen, now, routeReview && prKey(routeReview))
   const unseenRows = workRows.filter((r) => infoOf(r).changes)
   const unseenReviews = reviewItems.filter((i) => i.changes).map((i) => i.pr)
   const unseen = unseenRows.length + unseenReviews.length
@@ -518,25 +522,26 @@ export function App() {
         onKeepReviewAppAwake={actions.keepReviewAppAwake}
         defaultBranch={snapshot.repo.defaultBranch}
         repoPath={snapshot.repo.path}
-        stackUnseen={(n) => workRows.some((r) => r.pr?.number === n && !!infoOf(r).changes)}
+        stackUnseen={(n) => workRows.some((r) => r.worktree.repo === target.row?.worktree.repo && r.pr?.number === n && !!infoOf(r).changes)}
         onPickStackPr={(n) => setRoute({ ...route, view: 'pr', pr: n === ownPr ? null : n })}
         onOpenWorktree={openStackPr}
       />
     )
-  } else if (route.kind === 'review') {
-    const terminal = reviewTerminal(route.number)
+  } else if (route.kind === 'review' && routeReview) {
+    // Its URL, for a request no longer listed (you reviewed it): its review terminal holds it
+    const terminal = reviewTerminal(viewedReview ?? { number: route.number, url: `https://github.com/${snapshot.repo.github}/pull/${route.number}` })
     main = (
       <div className="pane-scroll review-pane">
         <ReviewDetail
-          key={route.number}
-          number={route.number}
+          key={prKey(routeReview)}
+          prRef={routeReview}
           now={now}
           request={viewedReview}
           view={route.view}
           onView={(v) => setRoute({ kind: 'review', number: route.number, view: v })}
           opencodeReview={terminal}
           opencodeStatus={reviewStatus(terminal?.id)}
-          opencodeStarting={startingReview === route.number}
+          opencodeStarting={startingReview === prKey(routeReview)}
           onStartOpenCodeReview={startReview}
         />
       </div>
@@ -580,12 +585,12 @@ export function App() {
         reviewsSource={snapshot.sources.reviews}
         renderReview={(item) => (
           <OverviewReviewItem
-            key={item.pr.number}
+            key={prKey(item.pr)}
             item={item}
             now={now}
-            terminal={reviewTerminal(item.pr.number)}
+            terminal={reviewTerminal(item.pr)}
             reviewCtx={reviewCtx}
-            starting={startingReview === item.pr.number}
+            starting={startingReview === prKey(item.pr)}
             onOpen={() => openReview(item.pr)}
             onOpenCodeReview={() => opencodeReview(item.pr)}
             onWatch={() => openReview(item.pr, 'opencode')}
@@ -636,13 +641,13 @@ export function App() {
           onAllReviews={() => setRoute({ kind: 'reviews' })}
           renderReview={(item) => (
             <SidebarReviewRow
-              key={item.pr.number}
+              key={prKey(item.pr)}
               item={item}
               now={now}
               badge={opencodeBadge(item.pr)}
               worktree={worktreeOf(item.pr)?.worktree.name ?? null}
               selected={
-                (route.kind === 'review' && route.number === item.pr.number) ||
+                samePr(routeReview, item.pr) ||
                 (!!selectedPath && worktreeOf(item.pr)?.worktree.path === selectedPath)
               }
               onClick={() => openReview(item.pr)}
@@ -673,7 +678,7 @@ export function App() {
           sources={snapshot.sources}
           now={now}
           onRefresh={() => void refresh()}
-          onNewWorktree={actions.newWorktree}
+          onNewWorktree={() => actions.newWorktree(snapshot.repo.id)}
           onSearch={() => {
             focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
             setSearching(true)

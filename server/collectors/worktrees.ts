@@ -96,6 +96,7 @@ export async function listWorktrees(repo: RepoConfig, base: string, email: strin
     raw
       .filter((w) => !w.bare && !w.prunable)
       .map(async (w, i) => ({
+        repo: repo.id,
         path: w.path,
         name: displayName(w.path, mainPath),
         branch: w.branch,

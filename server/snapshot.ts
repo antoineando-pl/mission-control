@@ -1,6 +1,7 @@
 import type {
   ArtifactSummary,
   Linear,
+  PrKey,
   PullRequest,
   ReviewApp,
   ReviewAppPods,
@@ -21,6 +22,7 @@ import { isWorking } from '../shared/attention.ts'
 import { buildStacks, hostedStackPrs } from '../shared/stack.ts'
 import { opencodeReviewStatus, isReviewOf, reviewDirOf, type ReviewSession } from '../shared/review.ts'
 import { isInside } from './lib/paths.ts'
+import { prKey } from '../shared/prKey.ts'
 
 // Pure join of the collector outputs into what the UI renders. No I/O here, so it is easy to test.
 
@@ -35,14 +37,14 @@ export interface SnapshotInput {
   reviewRequests: ReviewRequest[]
   /** Artifacts summary per worktree path; missing until the artifacts source looked at it */
   artifacts: Map<string, ArtifactSummary>
-  /** PR number -> its latest OpenCode review session (opencodeReviews source) */
-  opencodeReviews: Map<number, ReviewSession>
-  /** v46: PR number -> its review app's pods (reviewApps source) */
-  reviewAppPods?: Map<number, ReviewAppPods>
-  /** v46: PR number -> the wake you asked for, running or recently ended */
-  reviewAppWakes?: Map<number, ReviewAppWake>
+  /** PR key (`prKey`) -> its latest OpenCode review session (opencodeReviews source) */
+  opencodeReviews: Map<PrKey, ReviewSession>
+  /** v46: PR key -> its review app's pods (reviewApps source) */
+  reviewAppPods?: Map<PrKey, ReviewAppPods>
+  /** v46: PR key -> the wake you asked for, running or recently ended */
+  reviewAppWakes?: Map<PrKey, ReviewAppWake>
   /** v48: the PRs whose review app is kept awake */
-  reviewAppKept?: Set<number>
+  reviewAppKept?: Set<PrKey>
   /** v47: local git about stacked PRs (stacks source); missing: none known */
   stackGit?: StackGit
   reviewsDir: string
@@ -131,11 +133,11 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     p?.reviewAppUrl
       ? {
           url: p.reviewAppUrl,
-          pods: input.reviewAppPods?.get(p.number) ?? null,
+          pods: input.reviewAppPods?.get(prKey(p)) ?? null,
           podsError: input.sources.reviewApps?.error ?? null,
           podsPending: !input.sources.reviewApps?.updatedAt && !input.sources.reviewApps?.error,
-          wake: input.reviewAppWakes?.get(p.number) ?? null,
-          keepAwake: input.reviewAppKept?.has(p.number) ?? false,
+          wake: input.reviewAppWakes?.get(prKey(p)) ?? null,
+          keepAwake: input.reviewAppKept?.has(prKey(p)) ?? false,
         }
       : null
   const linearOf = (texts: (string | null | undefined)[]) => (input.linear ? linearFor(texts, input.linear.workspace, input.linear.pattern) : null)
@@ -179,14 +181,14 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     generatedAt: input.now,
     repo: input.repo,
     rows,
-    orphanPrs: prs.open.filter((p) => !branchesWithWorktree.has(p.headRefName) && !stacked.has(p.number)),
+    orphanPrs: prs.open.filter((p) => !branchesWithWorktree.has(p.headRefName) && !stacked.has(prKey(p))),
     reviewRequests: input.reviewRequests.map((r) => {
       // Its review runs in its own directory: the sessions there, and the terminal started for it
       const dirs = [reviewDirOf(input.reviewsDir, r.number), reviewDirOf(input.canonicalReviewsDir ?? input.reviewsDir, r.number)]
       // A session whose subagents still work is still reviewing
       const statuses = sessions.filter((s) => dirs.includes(s.cwd)).map((s) => (isWorking(s) ? 'busy' : s.status))
-      const running = terminals.some((t) => !t.exited && isReviewOf(t.command, r.number))
-      return { ...r, opencodeReview: opencodeReviewStatus(input.opencodeReviews.get(r.number) ?? null, statuses, running) }
+      const running = terminals.some((t) => !t.exited && isReviewOf(t.command, r))
+      return { ...r, opencodeReview: opencodeReviewStatus(input.opencodeReviews.get(prKey(r)) ?? null, statuses, running) }
     }),
     reviewsDir: input.reviewsDir,
     otherSessions,

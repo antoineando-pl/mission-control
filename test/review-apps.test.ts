@@ -236,9 +236,9 @@ describe('ReviewAppWaker', () => {
       { status: 502, body: 'Bad gateway' },
       { status: 200, body: '<html>app</html>' },
     ])
-    const { started, done } = waker.wake(1, 'https://x-pr1.example.com')
+    const { started, done } = waker.wake('repo#1', 'https://x-pr1.example.com')
     expect(started).toBe(true)
-    expect(waker.states().get(1)?.state).toBe('waking')
+    expect(waker.states().get('repo#1')?.state).toBe('waking')
     const ended = await done
     expect(ended).toMatchObject({ state: 'awake', startedAt: T, endedAt: T + 30_000, error: null })
     expect(requests).toHaveLength(4)
@@ -249,54 +249,62 @@ describe('ReviewAppWaker', () => {
 
   it('pings an awake app quietly, and goes on as a wake when it slept', async () => {
     const awake = setup([{ status: 302, body: '' }])
-    expect(await awake.waker.ping(1, 'https://x-pr1.example.com')).toBe('awake')
+    expect(await awake.waker.ping('repo#1', 'https://x-pr1.example.com')).toBe('awake')
     expect(awake.requests).toHaveLength(1)
     // Nothing recorded: no wake to show nor to notify
     expect(awake.waker.states().size).toBe(0)
     expect(awake.changes()).toBe(0)
     const asleep = setup([{ status: 503, body: 'review_app_waking_up' }, { status: 200, body: 'app' }])
-    expect(await asleep.waker.ping(1, 'https://x-pr1.example.com')).toBe('waking')
-    expect(asleep.waker.states().get(1)?.state).toBe('waking')
+    expect(await asleep.waker.ping('repo#1', 'https://x-pr1.example.com')).toBe('waking')
+    expect(asleep.waker.states().get('repo#1')?.state).toBe('waking')
     const offline = setup([new TypeError('fetch failed')])
-    expect(await offline.waker.ping(1, 'https://x-pr1.example.com')).toBe('error')
+    expect(await offline.waker.ping('repo#1', 'https://x-pr1.example.com')).toBe('error')
     expect(offline.waker.states().size).toBe(0)
   })
 
   it("doesn't ping an app waking up", async () => {
     const { waker, requests } = setup([{ status: 200, body: 'Waking up your review app...' }, { status: 200, body: 'app' }])
-    const first = waker.wake(1, 'https://x-pr1.example.com')
-    expect(await waker.ping(1, 'https://x-pr1.example.com')).toBe('waking')
+    const first = waker.wake('repo#1', 'https://x-pr1.example.com')
+    expect(await waker.ping('repo#1', 'https://x-pr1.example.com')).toBe('waking')
     await first.done
     expect(requests).toHaveLength(2)
+  })
+
+  it("wakes the same PR number of two repos apart (v68)", async () => {
+    const { waker } = setup([{ status: 200, body: 'Waking up your review app...' }, { status: 200, body: 'app' }, { status: 200, body: 'app' }])
+    const first = waker.wake('repo#1', 'https://x-pr1.example.com')
+    expect(waker.wake('other#1', 'https://y-pr1.example.com').started).toBe(true)
+    await first.done
+    expect([...waker.states().keys()].sort()).toEqual(['other#1', 'repo#1'])
   })
 
   it("doesn't start a second wake of an app waking up", async () => {
     const { waker, requests } = setup([{ status: 200, body: 'Waking up your review app...' }, { status: 200, body: 'app' }])
-    const first = waker.wake(1, 'https://x-pr1.example.com')
-    expect(waker.wake(1, 'https://x-pr1.example.com').started).toBe(false)
+    const first = waker.wake('repo#1', 'https://x-pr1.example.com')
+    expect(waker.wake('repo#1', 'https://x-pr1.example.com').started).toBe(false)
     await first.done
     expect(requests).toHaveLength(2)
     // Once ended, a new click starts a new one
-    expect(waker.wake(1, 'https://x-pr1.example.com').started).toBe(true)
+    expect(waker.wake('repo#1', 'https://x-pr1.example.com').started).toBe(true)
   })
 
   it('fails on a 404 (nothing routed there) and after the timeout, with the last error', async () => {
     const gone = setup([{ status: 404, body: 'not found' }])
-    expect((await gone.waker.wake(1, 'https://x-pr1.example.com').done).error).toMatch(/HTTP 404.*\/deploy/)
+    expect((await gone.waker.wake('repo#1', 'https://x-pr1.example.com').done).error).toMatch(/HTTP 404.*\/deploy/)
     const slow = setup([new TypeError('fetch failed')], 30_000)
-    const ended = await slow.waker.wake(2, 'https://x-pr2.example.com').done
+    const ended = await slow.waker.wake('repo#2', 'https://x-pr2.example.com').done
     expect(ended.state).toBe('failed')
     expect(ended.error).toMatch(/Still not up after 1 min/)
   })
 
   it('keeps an ended wake for an hour, and only https URLs', async () => {
     const { waker, advance } = setup([{ status: 200, body: 'app' }])
-    await waker.wake(1, 'https://x-pr1.example.com').done
+    await waker.wake('repo#1', 'https://x-pr1.example.com').done
     advance(HOUR)
-    expect(waker.states().has(1)).toBe(true)
+    expect(waker.states().has('repo#1')).toBe(true)
     advance(1)
-    expect(waker.states().has(1)).toBe(false)
-    expect(() => waker.wake(2, 'http://x-pr2.example.com')).toThrow(/Not a review app URL/)
+    expect(waker.states().has('repo#1')).toBe(false)
+    expect(() => waker.wake('repo#2', 'http://x-pr2.example.com')).toThrow(/Not a review app URL/)
   })
 })
 
@@ -304,17 +312,17 @@ describe('the PR list and the snapshot', () => {
   const body = 'Why\n<!--- start of review_app -->\n🔗 [Preview](https://feat-pr7.example-staging.com)\n---\n<!--- end of review_app -->'
 
   it("reads the PR body's first review app link", () => {
-    expect(mapPullRequest({ number: 7, body }, [], 'review_app').reviewAppUrl).toBe('https://feat-pr7.example-staging.com')
-    expect(mapPullRequest({ number: 7, body }, []).reviewAppUrl).toBeNull()
-    expect(mapPullRequest({ number: 7, body: 'no block' }, [], 'review_app').reviewAppUrl).toBeNull()
+    expect(mapPullRequest('repo', { number: 7, body }, [], 'review_app').reviewAppUrl).toBe('https://feat-pr7.example-staging.com')
+    expect(mapPullRequest('repo', { number: 7, body }, []).reviewAppUrl).toBeNull()
+    expect(mapPullRequest('repo', { number: 7, body: 'no block' }, [], 'review_app').reviewAppUrl).toBeNull()
   })
 
   it("joins each row's open PR with its pods, kubectl's error and its wake", () => {
     const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
     const failing: SourceStatus = { updatedAt: 1, error: 'AWS session expired', running: false }
     const open = pr({ number: 7, headRefName: 'me/fro-12-feat', reviewAppUrl: 'https://feat-pr7.example-staging.com' })
-    const snap = buildSnapshot({
-      repo: { path: '/r/repo', name: 'repo', github: 'o/repo', defaultBranch: 'main', setupCommand: null, ticketKey: null },
+    const build = (key: 'repo#7' | 'other#7') => buildSnapshot({
+      repo: { id: 'repo', path: '/r/repo', name: 'repo', github: 'o/repo', defaultBranch: 'main', setupCommand: null, ticketKey: null },
       linear: { workspace: 'ws', pattern: /\b(fro)-(\d+)\b/i },
       worktrees: [worktree(), worktree({ path: '/r/repo.other', branch: 'me/other' })],
       gitStatus: new Map(),
@@ -323,15 +331,16 @@ describe('the PR list and the snapshot', () => {
       reviewRequests: [],
       artifacts: new Map(),
       opencodeReviews: new Map(),
-      reviewAppPods: new Map([[7, pods('asleep')]]),
-      reviewAppWakes: new Map([[7, wake('waking')]]),
-      reviewAppKept: new Set([7]),
+      reviewAppPods: new Map([[key, pods('asleep')]]),
+      reviewAppWakes: new Map([[key, wake('waking')]]),
+      reviewAppKept: new Set([key]),
       reviewsDir: '/tmp/mc/reviews',
       stuckAfterMs: 600_000,
       terminals: null,
       sources: { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, opencodeReviews: ok, reviewApps: failing, stacks: ok },
       now: T,
     })
+    const snap = build('repo#7')
     expect(snap.rows[0]!.reviewApp).toEqual({
       url: 'https://feat-pr7.example-staging.com',
       pods: pods('asleep'),
@@ -341,6 +350,8 @@ describe('the PR list and the snapshot', () => {
       keepAwake: true,
     })
     expect(snap.rows[1]!.reviewApp).toBeNull()
+    // v68: another repo's #7 lends this one neither its pods, nor its wake, nor its switch
+    expect(build('other#7').rows[0]!.reviewApp).toMatchObject({ pods: null, wake: null, keepAwake: false })
   })
 })
 
@@ -349,7 +360,7 @@ describe('review app notifications', () => {
   const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, opencodeReviews: ok, reviewApps: ok, stacks: ok }
   const snap = (w: ReviewAppWake | null) => ({
     generatedAt: T,
-    repo: { path: '/r', name: 'r', github: 'o/r', defaultBranch: 'main', setupCommand: null, ticketKey: null },
+    repo: { id: 'r', path: '/r', name: 'r', github: 'o/r', defaultBranch: 'main', setupCommand: null, ticketKey: null },
     settingsError: null,
     rows: [row({ pr: pr({ number: 7, title: 'Feature' }), reviewApp: app({ wake: w }) })],
     orphanPrs: [],
@@ -377,5 +388,17 @@ describe('review app notifications', () => {
 
   it('records the wakes the first snapshot shows without telling them', () => {
     expect(detectNotifications(null, snap(wake('awake'))).notifications).toEqual([])
+  })
+
+  it("v68: tells the end of each repo's wake, the same PR number and start in both", () => {
+    const both = (w: ReviewAppWake | null) => ({
+      ...snap(w),
+      rows: [
+        row({ pr: pr({ number: 7, title: 'Feature' }), reviewApp: app({ wake: w }) }),
+        row({ worktree: worktree({ repo: 'other', path: '/o/other.feat' }), pr: pr({ repo: 'other', number: 7, title: 'Other' }), reviewApp: app({ wake: w }) }),
+      ],
+    })
+    const state = detectNotifications(null, both(null)).state
+    expect(detectNotifications(state, both(wake('awake'))).notifications.map((n) => n.body)).toEqual(['#7 Feature', '#7 Other'])
   })
 })

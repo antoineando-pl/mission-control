@@ -28,7 +28,7 @@ export function runWt(repo: Pick<RepoConfig, 'path'>, args: string[]): Promise<s
 }
 
 /** Builds the `wt` arguments; throws on input that git or wt would reject anyway, with a clearer message. */
-export function wtCreateArgs(repoPath: string, req: NewWorktree): string[] {
+export function wtCreateArgs(repoPath: string, req: Omit<NewWorktree, 'repo'>): string[] {
   const args = ['-C', repoPath, 'switch']
   if (req.pr !== undefined) {
     if (!Number.isInteger(req.pr) || req.pr <= 0) throw new Error(`Invalid PR number: ${req.pr}`)
@@ -55,7 +55,8 @@ export function wtCreateArgs(repoPath: string, req: NewWorktree): string[] {
   return args
 }
 
-export async function createWorktree(repo: Pick<RepoConfig, 'path'>, req: NewWorktree): Promise<CreateWorktreeResult> {
+/** In `repo`, the one `req.repo` names (looked up by the caller) */
+export async function createWorktree(repo: Pick<RepoConfig, 'path'>, req: Omit<NewWorktree, 'repo'>): Promise<CreateWorktreeResult> {
   const stdout = await runWt(repo, wtCreateArgs(repo.path, req))
   const line = stdout.trim().split('\n').pop() ?? ''
   const result = JSON.parse(line) as { path?: string; branch?: string }

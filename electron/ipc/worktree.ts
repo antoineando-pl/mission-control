@@ -4,7 +4,7 @@ import type { RemovalPlan } from '../../shared/types.ts'
 import { removalPlan, removeWorktree } from '../../server/actions/removeWorktree.ts'
 import { createWorktree } from '../../server/actions/worktree.ts'
 import { isInside } from '../../server/lib/paths.ts'
-import { theRepo } from '../../server/config.ts'
+import { repoOf } from '../../shared/prKey.ts'
 import { popupMenu } from '../menu.ts'
 import type { IpcContext } from './context.ts'
 
@@ -20,18 +20,20 @@ export function registerWorktreeHandlers({ sources, ptyd, config }: IpcContext):
   const terminalsIn = (path: string) => ptyd.terminals.filter((t) => isInside(t.cwd, path))
 
   ipcMain.handle('wt:create', async (_, req: NewWorktree) => {
-    const result = await createWorktree(theRepo(config), req)
+    const repo = repoOf(req?.repo, config.repos)
+    const result = await createWorktree(repo, req)
     await sources.refreshWorktrees()
     // Use git's path for the new worktree: wt may report it through another symlink (/private/var vs /var),
-    // and rows, terminals and sessions are all matched by path
-    const path = sources.worktrees().find((w) => w.branch === result.branch)?.path ?? result.path
+    // and rows, terminals and sessions are all matched by path. Within its repo: branch names repeat across repos
+    const path = sources.worktrees().find((w) => w.repo === repo.id && w.branch === result.branch)?.path ?? result.path
     return { ...result, path }
   })
   ipcMain.handle('wt:removalPlan', (_, path: string) =>
     removalPlan(worktreeAt(path), protectedPids(), terminalsIn(path).filter((t) => !t.exited).length),
   )
   ipcMain.handle('wt:remove', async (_, path: string, seen: RemovalPlan) => {
-    const result = await removeWorktree(theRepo(config), worktreeAt(path), {
+    const worktree = worktreeAt(path)
+    const result = await removeWorktree(repoOf(worktree.repo, config.repos), worktree, {
       seen,
       protectedPids: protectedPids(),
       killTerminals: async () => {

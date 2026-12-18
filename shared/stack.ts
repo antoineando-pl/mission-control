@@ -1,4 +1,5 @@
-import type { Linear, MergedBase, PullRequest, ReviewApp, Stack, StackEntry, WorktreeRow } from './types.ts'
+import { prKey } from './prKey.ts'
+import type { Linear, MergedBase, PrKey, PullRequest, ReviewApp, Stack, StackEntry, WorktreeRow } from './types.ts'
 
 // Stacked PRs (v47): your open PRs based on each other's branches, worked on in one worktree (switching branches) or
 // over several. Found from the PRs alone (base → head); local git only adds the branches started on top of a stack
@@ -98,9 +99,9 @@ export function buildStacks(input: StackInput): Map<string, Stack> {
   return out
 }
 
-/** The numbers of the PRs in these stacks that open somewhere (not "without a worktree") */
-export const hostedStackPrs = (stacks: Iterable<Stack>): Set<number> =>
-  new Set([...stacks].flatMap((s) => s.entries.filter((e) => e.hostPath).map((e) => e.pr.number)))
+/** The PRs in these stacks that open somewhere (not "without a worktree"), by `prKey` */
+export const hostedStackPrs = (stacks: Iterable<Stack>): Set<PrKey> =>
+  new Set([...stacks].flatMap((s) => s.entries.filter((e) => e.hostPath).map((e) => prKey(e.pr))))
 
 /** The entry of `row`'s PR in its stack, if it has one */
 export const stackEntryOf = (row: Pick<WorktreeRow, 'stack' | 'pr'>, number = row.pr?.number): StackEntry | null =>

@@ -1,5 +1,7 @@
 // In-memory cache of what the PR views fetch (detail, conflicting files, diff), by key, for the app's lifetime.
 // Coming back to a PR shows its last result at once while it refetches; nothing is kept across a restart.
+import { prKey } from '../../shared/prKey.ts'
+import type { PrRef } from '../../shared/types.ts'
 
 /** Entries kept: the oldest written goes first (a large PR's diff is big) */
 const MAX_ENTRIES = 40
@@ -34,6 +36,13 @@ export function cacheSubscribe(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
+
+/**
+ * A PR's entry: what it holds, the PR by its key (v68: the same number is another PR in another repo), then what else
+ * it depends on (base, head…): `detail:repo#7`, `diff:repo#7:main:abc:`
+ */
+export const prQueryKey = (kind: 'detail' | 'conflicts' | 'diff', pr: PrRef, ...parts: string[]): string =>
+  [`${kind}:${prKey(pr)}`, ...parts].join(':')
 
 /** Tests only */
 export function cacheClear(): void {

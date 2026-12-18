@@ -16,6 +16,7 @@ export interface ReviewDraft {
 
 export const emptyDraft: ReviewDraft = { headOid: null, body: '', comments: [] }
 
+// Stored by the PR number alone, as before v68 (multi-repo step 4 moves drafts to PR keys)
 export const draftKey = (number: number) => `mc.reviewDraft.${number}`
 
 export const newId = () => Math.random().toString(36).slice(2, 10)

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
+import type { RepoId } from '../shared/types.ts'
 
 /**
  * The user's repositories and the app-wide preferences, as data (multi-repo step 1): `<mcHome>/settings.json`.
@@ -8,7 +9,7 @@ import { dirname, isAbsolute, join } from 'node:path'
  */
 
 /** A repo's stable id: chosen when it is added (its folder's name), never changed. Never `pr-…` (reviews dirs) */
-export type RepoId = string
+export type { RepoId }
 
 export interface RepoSettings {
   id: RepoId

@@ -41,6 +41,7 @@ export const session = (over: Partial<Session> = {}): Session => ({
 })
 
 export const worktree = (over: Partial<Worktree> = {}): Worktree => ({
+  repo: 'repo',
   path: '/r/repo.feat',
   name: 'feat',
   branch: 'me/fro-12-feat',
@@ -53,6 +54,7 @@ export const worktree = (over: Partial<Worktree> = {}): Worktree => ({
 })
 
 export const pr = (over: Partial<PullRequest> = {}): PullRequest => ({
+  repo: 'repo',
   number: 100,
   title: '[FRO-12] Feature',
   url: 'https://github.com/o/r/pull/100',
@@ -109,6 +111,7 @@ export const artifacts = (mtimes: number[], group: string | null = 'QA 1st round
 }
 
 export const review = (over: Partial<ReviewRequest> = {}): ReviewRequest => ({
+  repo: 'repo',
   number: 200,
   title: 'Add the thing',
   url: 'https://github.com/o/r/pull/200',

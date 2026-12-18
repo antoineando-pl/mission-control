@@ -13,7 +13,8 @@ import { Avatar } from './Avatar.tsx'
 import { OpenCodeButton } from './Buttons.tsx'
 import { hasFailedCi, STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
-import type { PullRequest, ReviewRequest, Session, WorktreeRow } from '../../shared/types.ts'
+import { prKey } from '../../shared/prKey.ts'
+import type { PrRef, PullRequest, ReviewRequest, Session, WorktreeRow } from '../../shared/types.ts'
 import { shortenHome } from '../lib/format.ts'
 import type { OpenCodeTarget } from '../lib/selection.ts'
 import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
@@ -104,9 +105,9 @@ export function TerminalPanel({
   /** A review worktree's request in the snapshot (when you were asked); null once it no longer asks you */
   review: ReviewRequest | null
   /** v46: wakes these PRs' review apps (the PR tab's "Wake up") */
-  onWakeReviewApps: (numbers: number[]) => Promise<void>
+  onWakeReviewApps: (prs: PrRef[]) => Promise<void>
   /** v48: keeps a PR's review app awake, or stops (the PR tab's "Keep awake") */
-  onKeepReviewAppAwake: (number: number, on: boolean) => Promise<void>
+  onKeepReviewAppAwake: (pr: PrRef, on: boolean) => Promise<void>
   /** v47: the repo's default branch, which a stack merges into */
   defaultBranch: string
   /** v62: the repo's path, which the worktree's sticky notes are recorded with */
@@ -263,18 +264,18 @@ export function TerminalPanel({
 
       <ErrorBoundary key={`${path}:${current}`}>
         {current === 'pr' && pr && reviewing ? (
-          <EmbeddedReview key={pr.number} number={pr.number} request={review} now={now} />
+          <EmbeddedReview key={prKey(pr)} prRef={pr} request={review} now={now} />
         ) : current === 'pr' && pr ? (
           <PrView
-            key={pr.number}
-            number={pr.number}
+            key={prKey(pr)}
+            prRef={pr}
             opencode={opencode}
             opencodeElsewhere={externalSessions.length > 0}
             onSendToOpenCode={onSendToOpenCode}
             reviewApp={row?.pr?.number === pr.number ? row.reviewApp : (stackEntry?.reviewApp ?? null)}
             now={now}
-            onWakeReviewApp={() => onWakeReviewApps([pr.number])}
-            onKeepReviewAppAwake={(on) => onKeepReviewAppAwake(pr.number, on)}
+            onWakeReviewApp={() => onWakeReviewApps([pr])}
+            onKeepReviewAppAwake={(on) => onKeepReviewAppAwake(pr, on)}
             before={stackList}
             wrapFixPrompt={stack && stackEntry ? (fix) => stackFixPrompt(fix, stack, stackEntry, path) : undefined}
             notes={row ? { worktree: row.worktree.path, repo: repoPath } : undefined}
@@ -305,12 +306,12 @@ export function TerminalPanel({
 }
 
 /** A review worktree's PR tab: the review view without what the panel has already (heading, eyebrow, OpenCode) */
-function EmbeddedReview({ number, request, now }: { number: number; request: ReviewRequest | null; now: number }) {
+function EmbeddedReview({ prRef, request, now }: { prRef: PrRef; request: ReviewRequest | null; now: number }) {
   const [view, setView] = useState<ReviewView>('overview')
   return (
     <div className="pane-scroll review-pane">
       <ReviewDetail
-        number={number}
+        prRef={prRef}
         now={now}
         request={request}
         view={view}

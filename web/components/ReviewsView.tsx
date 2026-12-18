@@ -4,6 +4,7 @@ import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { OpenCodeButton } from './Buttons.tsx'
 import type { MouseEvent } from 'react'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
+import { prKey } from '../../shared/prKey.ts'
 import { reviewShellCommand, type ReviewContext } from '../../shared/review.ts'
 import { reviewChangesSince, type SeenState } from '../../shared/attention.ts'
 import type { ReviewRequest, SourceStatus } from '../../shared/types.ts'
@@ -272,7 +273,7 @@ export function ReviewsView({
         <ul className="review-cards">
           {prs.map((pr) => (
             <ReviewCard
-              key={pr.number}
+              key={prKey(pr)}
               pr={pr}
               now={now}
               reviewCtx={reviewCtx}

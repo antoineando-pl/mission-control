@@ -72,6 +72,7 @@ const thread = (c: DraftComment) => ({
  */
 export async function submitReview(repo: RepoConfig, req: SubmitReview): Promise<{ url: string | null }> {
   checkSubmission(req)
+  if (req.repo !== repo.id) throw new Error(`#${req.number} is a PR of ${req.repo}, not ${repo.id}`)
   const github = githubOf(repo)
   const [owner, name] = github.split('/') as [string, string]
   const data = (await ghGraphql(STATE, { owner, name, number: req.number })) as any

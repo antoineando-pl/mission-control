@@ -16,7 +16,7 @@ import { GhHtml } from './PrComments.tsx'
  * description: "No description." in the card.
  */
 export function DescriptionSection({ pr }: { pr: PrDetail }) {
-  const [whole, setWhole] = useState(() => descriptionOpened(pr.number))
+  const [whole, setWhole] = useState(() => descriptionOpened(pr))
   const [cut, setCut] = useState(false)
   const clipRef = useRef<HTMLDivElement>(null)
   const clipId = useId()
@@ -35,7 +35,7 @@ export function DescriptionSection({ pr }: { pr: PrDetail }) {
   }, [whole, html])
 
   const showWhole = () => {
-    openDescription(pr.number)
+    openDescription(pr)
     setWhole(true)
   }
   const cutNow = cut && !whole

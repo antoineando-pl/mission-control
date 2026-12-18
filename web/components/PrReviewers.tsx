@@ -4,6 +4,7 @@ import { RobotIcon } from '@phosphor-icons/react/Robot'
 import { UsersThreeIcon } from '@phosphor-icons/react/UsersThree'
 import { useState } from 'react'
 import { canRerequest } from '../../shared/rerequest.ts'
+import { prRef } from '../../shared/prKey.ts'
 import type { PrDetail, PrReviewer } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
 import { reviewSticker, type StickerKind } from '../lib/statusSticker.ts'
@@ -98,7 +99,7 @@ export function PrReviewers({ pr, now, refreshing = false, onChanged }: { pr: Pr
   const rerequest = async (login: string) => {
     setError(null)
     try {
-      await window.mc!.pr.rerequestReview(pr.number, login)
+      await window.mc!.pr.rerequestReview(prRef(pr), login)
       await onChanged()
     } catch (e) {
       setError(`Couldn't re-request ${login}'s review: ${errorMessage(e)}`)

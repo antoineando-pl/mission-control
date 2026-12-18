@@ -1,6 +1,7 @@
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
-import type { ArtifactSummary, ReviewAppPods, ReviewRequest, Session, Snapshot, Worktree, WorktreeGitStatus } from '../shared/types.ts'
-import type { ReviewSession } from '../shared/review.ts'
+import type { ArtifactSummary, PrKey, PrRef, PullRequest, ReviewAppPods, ReviewRequest, Session, Snapshot, Worktree, WorktreeGitStatus } from '../shared/types.ts'
+import { reviewDirOf, type ReviewSession } from '../shared/review.ts'
+import { prKey } from '../shared/prKey.ts'
 import { ReviewAppWaker } from './actions/reviewApp.ts'
 import { KeepAwake } from './actions/keepAwake.ts'
 import { PODS_STALE_MS } from '../shared/reviewApp.ts'
@@ -76,23 +77,31 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
   )
   // Its own local source rather than part of `reviews`: that one polls GitHub every 2 min, findings must show within
   // seconds of OpenCode writing them. Only the PRs asking for your review are looked at
-  const opencodeReviews = new Source<Map<number, ReviewSession>>(
+  const opencodeReviews = new Source<Map<PrKey, ReviewSession>>(
     'opencodeReviews',
     new Map(),
-    async () => collectOpenCodeReviews(await serverOf(config), reviewsDir, reviews.value.map((r) => r.number)),
+    async () =>
+      collectOpenCodeReviews(
+        await serverOf(config),
+        reviews.value.map((r) => ({ key: prKey(r), dir: reviewDirOf(reviewsDir, r.number), number: r.number })),
+      ),
     config.intervals.opencodeReviews,
   )
   // v46: the open PRs' review apps (those with a link in their body): their pods, read from Kubernetes
   const reviewAppPrs = () => {
     const open = [...prs.value.open, ...prs.value.byBranch.values()].filter((p) => p.state === 'OPEN' && p.reviewAppUrl)
-    return new Map(open.map((p) => [p.number, p]))
+    return new Map<PrKey, PullRequest>(open.map((p) => [prKey(p), p]))
   }
-  const reviewApps = new Source<Map<number, ReviewAppPods>>(
+  const reviewApps = new Source<Map<PrKey, ReviewAppPods>>(
     'reviewApps',
     new Map(),
     async () => {
       if (!prs.status.updatedAt) await prs.refresh()
-      return repo ? collectReviewAppPods(repo, [...reviewAppPrs().keys()].sort((a, b) => a - b)) : new Map()
+      if (!repo) return new Map()
+      // The cluster names them by PR number: one repo's, keyed back by PR key
+      const numbers = [...reviewAppPrs().values()].filter((p) => p.repo === repo.id).map((p) => p.number).sort((a, b) => a - b)
+      const pods = await collectReviewAppPods(repo, numbers)
+      return new Map([...pods].map(([n, p]) => [prKey({ repo: repo.id, number: n }), p]))
     },
     config.intervals.reviewApps,
   )
@@ -104,9 +113,9 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     },
   })
   // v48: review apps kept awake (the PR tab's switch); only the Electron app requests them
-  const keepAwake = options.keepAwake ? new KeepAwake(config.reviewAppKeepAwake.file) : null
-  const freshPods = (n: number, now: number) => {
-    const p = reviewApps.value.get(n)
+  const keepAwake = options.keepAwake && repo ? new KeepAwake(config.reviewAppKeepAwake.file, repo.id) : null
+  const freshPods = (key: PrKey, now: number) => {
+    const p = reviewApps.value.get(key)
     return p && now - p.checkedAt <= PODS_STALE_MS ? p : null
   }
   const keepAwakeTick = () => {
@@ -115,10 +124,10 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     const known = reviewAppPrs()
     const wakes = waker.states()
     const now = Date.now()
-    const due = keepAwake.due(now, config.reviewAppKeepAwake.pingMs, (n) => ({ pods: freshPods(n, now), wake: wakes.get(n) ?? null }))
-    for (const n of due) {
-      const url = known.get(n)?.reviewAppUrl
-      if (url) waker.ping(n, url).catch((e: unknown) => console.error(`[keepAwake] #${n}: ${e instanceof Error ? e.message : e}`))
+    const due = keepAwake.due(now, config.reviewAppKeepAwake.pingMs, (k) => ({ pods: freshPods(k, now), wake: wakes.get(k) ?? null }))
+    for (const k of due) {
+      const url = known.get(k)?.reviewAppUrl
+      if (url) waker.ping(k, url).catch((e: unknown) => console.error(`[keepAwake] ${k}: ${e instanceof Error ? e.message : e}`))
     }
   }
   const keepAwakeTimer = keepAwake ? setInterval(keepAwakeTick, config.reviewAppKeepAwake.tickMs) : null
@@ -129,6 +138,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     snapshot: (terminals: TerminalInfo[] | null = null): Snapshot =>
       buildSnapshot({
         repo: {
+          id: repo?.id ?? '',
           path: repo?.path ?? '',
           name: repo?.name ?? '',
           github: repo?.github ?? '',
@@ -146,7 +156,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
         opencodeReviews: opencodeReviews.value,
         reviewAppPods: reviewApps.value,
         reviewAppWakes: waker.states(),
-        reviewAppKept: keepAwake?.numbers(),
+        reviewAppKept: keepAwake?.keys(),
         stackGit: stacks.value,
         reviewsDir,
         canonicalReviewsDir,
@@ -186,22 +196,22 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
      * v46, on the user's click: wakes the review apps of these open PRs, at the URL their body links to (looked up
      * here, never taken from the UI). Returns how many wakes started (one already running isn't started again)
      */
-    wakeReviewApps: (numbers: number[]): number => {
+    wakeReviewApps: (refs: PrRef[]): number => {
       const known = reviewAppPrs()
-      const unknown = numbers.filter((n) => !known.has(n))
-      if (unknown.length) throw new Error(`No review app link on ${unknown.map((n) => `#${n}`).join(', ')}`)
-      return numbers.filter((n) => waker.wake(n, known.get(n)!.reviewAppUrl!).started).length
+      const unknown = refs.filter((r) => !known.has(prKey(r)))
+      if (unknown.length) throw new Error(`No review app link on ${unknown.map((r) => `#${r.number}`).join(', ')}`)
+      return refs.filter((r) => waker.wake(prKey(r), known.get(prKey(r))!.reviewAppUrl!).started).length
     },
     /**
      * v48, on the user's click: keeps this open PR's review app awake, or stops. Switched on, it is requested at once
      * (woken if it sleeps), then every `config.reviewAppKeepAwake.pingMs`
      */
-    keepReviewAppAwake: (number: number, on: boolean): void => {
+    keepReviewAppAwake: (ref: PrRef, on: boolean): void => {
       if (!keepAwake) throw new Error('Keeping review apps awake only works in the app')
-      if (!on) return keepAwake.set(number, false, false, Date.now())
-      const pr = reviewAppPrs().get(number)
-      if (!pr) throw new Error(`No review app link on #${number}`)
-      keepAwake.set(number, true, pr.isDraft, Date.now())
+      if (!on) return keepAwake.set(prKey(ref), false, false, Date.now())
+      const pr = reviewAppPrs().get(prKey(ref))
+      if (!pr) throw new Error(`No review app link on #${ref.number}`)
+      keepAwake.set(prKey(ref), true, pr.isDraft, Date.now())
       keepAwakeTick()
     },
     stop: () => {

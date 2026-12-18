@@ -20,6 +20,7 @@ const HEAD = 'a'.repeat(40)
 const config = repoConfig()
 const state = (over: object = {}) => ({ id: 'PR_1', state: 'OPEN', headRefOid: HEAD, viewerDidAuthor: false, pendingReviews: { nodes: [] }, ...over })
 const req = (over: Partial<SubmitReview> = {}): SubmitReview => ({
+  repo: 'repo',
   number: 7,
   expectedHeadOid: HEAD,
   expectedPendingReviewId: null,

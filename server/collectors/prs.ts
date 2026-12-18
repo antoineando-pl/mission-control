@@ -1,4 +1,4 @@
-import type { CiState, FailingCheck, MergedBase, PullRequest } from '../../shared/types.ts'
+import type { CiState, FailingCheck, MergedBase, PullRequest, RepoId } from '../../shared/types.ts'
 import type { RepoConfig } from '../config.ts'
 import { mapLimit, run } from '../lib/exec.ts'
 import { FAILED, isBotAuthor, requestedReviewerNames, reviewAppLinks, type ReviewAuthor } from './github.ts'
@@ -103,8 +103,8 @@ export function ciReachedAt(state: string | null, contexts: any[]): string | nul
 }
 
 // GraphQL payloads are loosely typed on purpose: this file (with github.ts) is the only place that knows their shape.
-/** `reviewAppBlock`: the repo's review apps block, null to read no review app URL */
-export function mapPullRequest(n: any, botReviewers: string[], reviewAppBlock: string | null = null): PullRequest {
+/** `repo`: the repo's id; `reviewAppBlock`: its review apps block, null to read no review app URL */
+export function mapPullRequest(repo: RepoId, n: any, botReviewers: string[], reviewAppBlock: string | null = null): PullRequest {
   const commit = n.commits?.nodes?.[0]?.commit
   const rollup = commit?.statusCheckRollup
   const failingChecks: FailingCheck[] = []
@@ -123,6 +123,7 @@ export function mapPullRequest(n: any, botReviewers: string[], reviewAppBlock: s
   const approved = reviews.filter((r) => r.state === 'APPROVED')
   const unresolved = (n.reviewThreads?.nodes ?? []).filter((t: { isResolved: boolean }) => !t.isResolved)
   return {
+    repo,
     number: n.number,
     title: n.title,
     url: n.url,
@@ -208,16 +209,16 @@ export function mapMergedBases(repo: any, branches: string[]): Map<string, Merge
   return out
 }
 
-export function mapResponse(data: any, branches: string[], botReviewers: string[], reviewAppBlock: string | null = null): PrData {
+export function mapResponse(repo: RepoId, data: any, branches: string[], botReviewers: string[], reviewAppBlock: string | null = null): PrData {
   const open = (data.open?.nodes ?? []).filter((n: unknown) => n && typeof n === 'object' && 'number' in n)
   const byBranch = new Map<string, PullRequest>()
   branches.forEach((b, i) => {
     const node = data.repo?.[`b${i}`]?.nodes?.[0]
-    if (node) byBranch.set(b, mapPullRequest(node, botReviewers, reviewAppBlock))
+    if (node) byBranch.set(b, mapPullRequest(repo, node, botReviewers, reviewAppBlock))
   })
   return {
     viewer: data.viewer?.login ?? null,
-    open: open.map((n: unknown) => mapPullRequest(n, botReviewers, reviewAppBlock)),
+    open: open.map((n: unknown) => mapPullRequest(repo, n, botReviewers, reviewAppBlock)),
     byBranch,
   }
 }
@@ -252,7 +253,7 @@ export async function ghGraphql(query: string, vars: Record<string, unknown> = {
   try {
     out = await call()
   } catch (e) {
-    // GitHub returns transient 502s on this large repo; retry once
+    // GitHub returns transient 502s on large repos; retry once
     if (!/50[234]/.test(String(e))) throw e
     out = await call()
   }
@@ -282,6 +283,7 @@ export async function collectPrs(repo: RepoConfig, branches: string[], defaultBr
   const failed = results.filter((r) => r.error)
   if (chunks.length && failed.length === chunks.length) throw failed[0]!.error
   const data = mapResponse(
+    repo.id,
     joinDetails(head?.viewer, open, branches, results.map((r) => r.repo)),
     branches,
     repo.botReviewers,

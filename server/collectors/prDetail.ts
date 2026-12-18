@@ -4,6 +4,7 @@ import type {
   PrComment,
   PrCommit,
   PrDetail,
+  RepoId,
   SubmittedReview,
   PrReviewer,
   ReviewAppStatus,
@@ -262,6 +263,7 @@ export function requiredApprovals(baseRef: Raw): number | null {
  * its deploy check, null for no review app status
  */
 export function mapPrDetail(
+  repo: RepoId,
   pr: Raw,
   extraChecks: Raw[],
   botReviewers: string[],
@@ -276,6 +278,7 @@ export function mapPrDetail(
   const pending = pr.pendingReviews?.nodes?.[0]
   return {
     id: pr.id,
+    repo,
     number: pr.number,
     title: pr.title,
     url: pr.url,
@@ -364,5 +367,5 @@ export async function fetchPrDetail(repo: RepoConfig, number: number): Promise<P
     extra.push(...(contexts?.nodes ?? []))
     page = contexts?.pageInfo
   }
-  return mapPrDetail(pr, extra, repo.botReviewers, Date.now(), repo.reviewApps?.bodyBlock ?? null, repo.reviewApps?.deployCheck ?? null)
+  return mapPrDetail(repo.id, pr, extra, repo.botReviewers, Date.now(), repo.reviewApps?.bodyBlock ?? null, repo.reviewApps?.deployCheck ?? null)
 }

@@ -1,3 +1,4 @@
+import { prKey } from '../../shared/prKey.ts'
 import type { PullRequest, ReviewRequest, WorktreeRow } from '../../shared/types.ts'
 import { reviewWorktreeOf } from './overview.ts'
 import { rowName } from './stages.ts'
@@ -35,7 +36,7 @@ export interface SearchItem {
 export function searchItems(input: { work: WorktreeRow[]; rows: WorktreeRow[]; reviews: ReviewRequest[]; orphanPrs: PullRequest[] }): SearchItem[] {
   const ofRow = (row: WorktreeRow): SearchItem => {
     const pr = row.pr ?? row.closedPr
-    const key = row.offBranch && row.pr ? `stack:${row.pr.number}` : `worktree:${row.worktree.path}`
+    const key = row.offBranch && row.pr ? `stack:${prKey(row.pr)}` : `worktree:${row.worktree.path}`
     const texts = row.offBranch ? [pr?.headRefName, pr?.title] : [row.worktree.branch, pr?.title]
     return { key, target: { kind: 'worktree', row }, name: rowName(row), number: pr?.number ?? null, ticket: row.linear?.id ?? null, texts: texts.filter((t): t is string => !!t) }
   }
@@ -44,8 +45,8 @@ export function searchItems(input: { work: WorktreeRow[]; rows: WorktreeRow[]; r
     ...input.rows.filter((r) => r.reviewing).map(ofRow),
     ...input.reviews
       .filter((pr) => !reviewWorktreeOf(input.rows, pr))
-      .map((pr): SearchItem => ({ key: `review:${pr.number}`, target: { kind: 'review', pr }, name: pr.title, number: pr.number, ticket: null, texts: [pr.headRefName] })),
-    ...input.orphanPrs.map((pr): SearchItem => ({ key: `pr:${pr.number}`, target: { kind: 'pr', pr }, name: pr.title, number: pr.number, ticket: null, texts: [pr.headRefName] })),
+      .map((pr): SearchItem => ({ key: `review:${prKey(pr)}`, target: { kind: 'review', pr }, name: pr.title, number: pr.number, ticket: null, texts: [pr.headRefName] })),
+    ...input.orphanPrs.map((pr): SearchItem => ({ key: `pr:${prKey(pr)}`, target: { kind: 'pr', pr }, name: pr.title, number: pr.number, ticket: null, texts: [pr.headRefName] })),
   ]
 }
 

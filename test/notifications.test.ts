@@ -12,7 +12,7 @@ const terminal = (id: string): TerminalInfo => ({ id, pid: 1, cwd: '/r/repo.feat
 
 const snap = (rows: WorktreeRow[], over: Partial<Snapshot> = {}): Snapshot => ({
   generatedAt: 1,
-  repo: { path: '/r/repo', name: 'repo', github: 'o/r', defaultBranch: 'master', setupCommand: null, ticketKey: null },
+  repo: { id: 'repo', path: '/r/repo', name: 'repo', github: 'o/r', defaultBranch: 'master', setupCommand: null, ticketKey: null },
   settingsError: null,
   rows,
   orphanPrs: [],
@@ -141,6 +141,15 @@ describe('detectNotifications: PR approved', () => {
     expect(run(orphan('REVIEW_REQUIRED'), orphan('APPROVED'))).toMatchObject([
       { subtitle: '#7', target: { kind: 'url', url: 'https://github.com/o/r/pull/100' } },
     ])
+  })
+
+  it("v68: never takes another repo's PR with the same number for yours", () => {
+    const two = (mine: 'APPROVED' | 'REVIEW_REQUIRED', theirs: 'APPROVED' | 'REVIEW_REQUIRED') =>
+      snap([], { orphanPrs: [pr({ number: 7, reviewDecision: mine }), pr({ repo: 'other', number: 7, reviewDecision: theirs, title: 'Other' })] })
+    // The other repo's #7 was already approved: this repo's #7 becoming approved is still news, once
+    expect(run(two('REVIEW_REQUIRED', 'APPROVED'), two('APPROVED', 'APPROVED'))).toMatchObject([{ body: '#7 [FRO-12] Feature' }])
+    // Seen first in the other repo only: this repo's #7 is new there, not approved since
+    expect(run(snap([], { orphanPrs: [pr({ repo: 'other', number: 7, reviewDecision: 'REVIEW_REQUIRED' })] }), two('APPROVED', 'REVIEW_REQUIRED'))).toEqual([])
   })
 
   it('v47: opens a stacked PR checked out nowhere in the worktree it lives in, on that PR', () => {
