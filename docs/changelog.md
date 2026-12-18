@@ -254,3 +254,7 @@ One line per version; details live in the topic files.
 - **v65** (2026-12-18): **An installed app**: `npm run app` installs `Mission Control.app` (in ~/Applications when
   /Applications isn't writable), opened from Spotlight or the Dock with its own icon, no terminal needed. Run it again
   to update. → [Overview](overview.md)
+- **v66** (2026-12-18): **Repos as data** (multi-repo, step 1): the repo and its settings move from the code to
+  `~/.mission-control/settings.json`, written from today's values on first run, so nothing changes on screen. The
+  GitHub repo is read from `origin`. A settings file that can't be read is left alone and named in a banner.
+  → [Overview](overview.md)

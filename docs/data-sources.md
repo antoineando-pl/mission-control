@@ -4,6 +4,13 @@ Where each piece of data comes from, how it is joined, and the known limits.
 
 ## Sources
 
+Which repo is read (v66): the first one in `~/.mission-control/settings.json` ([overview.md](overview.md)), through
+`loadConfig`. Its GitHub owner/name comes from `git remote get-url origin` (https or ssh; none for other hosts). With no
+GitHub name (or its pull requests switched off) the `prs` and `reviews` sources return nothing without calling gh;
+with no repo set up, no git command runs at all (`git -C ''` would read the current directory). A Linear key, the
+review apps' body block, deploy check, kube context and sign-in hint are per-repo settings; a feature switched off
+keeps its fields.
+
 - **Sessions** (v37, OpenCode): opencode runs every session in one background service (`opencode serve --service`,
   started by the first `opencode`); a TUI in a terminal is only its client. `collectSessions` (every 3 s) reads:
   - the **TUIs**: `ps -axo pid,ppid,lstart,args` (C locale, UTC), the processes whose program is `opencode` with no
@@ -112,7 +119,8 @@ Where each piece of data comes from, how it is joined, and the known limits.
 - **Review app** (v27): jeancaisse's `deploy_review_app` job writes the PR's review app in its body, between
   `<!--- start of review_app -->` and `<!--- end of review_app -->` ("🔗 [Preview](https://pr187215.pennylane-staging.com)").
   GitHub has no field for it (no deployment on the PR, no check with that URL), so the PR detail query reads `body`
-  and `reviewAppLinks` takes that block's https markdown links (`config.reviewAppBlock`). No block, no link.
+  and `reviewAppLinks` takes that block's https markdown links (`config.reviewAppBlock`, the repo's `reviewApps.bodyBlock`
+  setting since v66). No block, no link.
   - **Up to date?** (v31): the body keeps the link of an earlier deploy, so it says nothing about the commit.
     `reviewAppStatus` reads the deploy job's check runs on the head commit, already in the PR detail's checks
     (`config.reviewAppCheck`, `deploy_review_app`: its runs are named `deploy_review_app / Create Kubernetes Review
@@ -133,8 +141,8 @@ Where each piece of data comes from, how it is joined, and the known limits.
   else **asleep** (a terminating pod is going to sleep). Sidekiq, Redis and Anycable pods are not looked at: the web pod
   is what answers. While awake, `sleepsAt` = KEDA's `lastActiveTime` (or the web pod's start, if later) plus the
   ScaledObject's `cooldownPeriod` (3600 s), now plus it while traffic comes. kubectl uses the user's AWS session
-  (`aws eks get-token` in the kubeconfig), which expires: its error is reworded ("AWS session expired: run
-  bin/awslogin in jeancaisse") and shown where review apps are (not as a banner: it says nothing about the rest), the
+  (`aws eks get-token` in the kubeconfig), which expires: its error is reworded ("AWS session expired", then
+  the repo's sign-in hint, v66: "run bin/awslogin in jeancaisse") and shown where review apps are (not as a banner: it says nothing about the rest), the
   last read kept, and ignored after 5 min (`PODS_STALE_MS`: the state reads "Status unknown"). `MC_REVIEW_APP_KUBE_CONTEXT=`
   turns the source off. Considered: `bin/review-app-health` (it logs in to AWS and switches kubectl's current context,
   i.e. changes the user's setup); polling the URL (above).

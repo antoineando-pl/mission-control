@@ -4,7 +4,7 @@
 import { appRoot } from './appEnv.ts'
 import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
-import { config } from '../server/config.ts'
+import { loadConfig } from '../server/config.ts'
 import { startSources } from '../server/sources.ts'
 import { setAppMenu } from './appMenu.ts'
 import { registerIpcHandlers } from './ipc/index.ts'
@@ -52,10 +52,11 @@ app.setName('Mission Control')
 
 void app.whenReady().then(async () => {
   if (inactive) app.setActivationPolicy('accessory')
+  const config = await loadConfig()
   const sources = await startSources(config, { keepAwake: true })
   const ptyd = new PtydConnection((e) => win?.webContents.send('pty:event', e))
   void ptyd.connect()
-  registerIpcHandlers({ sources, ptyd })
+  registerIpcHandlers({ config, sources, ptyd })
   const notifier = startNotifications({
     snapshot: () => sources.snapshot(ptyd.snapshotTerminals()),
     window: () => win,

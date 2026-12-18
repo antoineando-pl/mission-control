@@ -24,11 +24,13 @@ import { buildSnapshot } from './snapshot.ts'
  * review apps switched on awake
  */
 export async function startSources(config: Config, options: { keepAwake?: boolean } = {}) {
-  const [base, email] = await Promise.all([defaultBranch(config.repoPath), gitUserEmail(config.repoPath)])
+  // No repo set up: nothing is read (`git -C ''` would read the current directory)
+  const hasRepo = config.repoPath !== ''
+  const [base, email] = hasRepo ? await Promise.all([defaultBranch(config.repoPath), gitUserEmail(config.repoPath)]) : ['main', null]
   // opencode names directories canonically; the reviews directory's parent exists (the app's home)
   const canonicalReviewsDir = join(await canonical(dirname(config.reviewsDir)), basename(config.reviewsDir))
 
-  const worktrees = new Source<Worktree[]>('worktrees', [], () => listWorktrees(config, base, email), config.intervals.worktrees)
+  const worktrees = new Source<Worktree[]>('worktrees', [], async () => (hasRepo ? listWorktrees(config, base, email) : []), config.intervals.worktrees)
   const sessions = new Source<Session[]>('sessions', [], () => collectSessions(config), config.intervals.sessions)
   const gitStatus: Source<Map<string, WorktreeGitStatus>> = new Source(
     'gitStatus',
@@ -57,7 +59,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     emptyStackGit(),
     async () => {
       if (!prs.status.updatedAt) await prs.refresh()
-      return collectStackGit(config.repoPath, prs.value, worktrees.value, base)
+      return hasRepo ? collectStackGit(config.repoPath, prs.value, worktrees.value, base) : emptyStackGit()
     },
     config.intervals.stacks,
   )
@@ -140,6 +142,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
         stackGit: stacks.value,
         reviewsDir: config.reviewsDir,
         canonicalReviewsDir,
+        settingsError: config.settingsError,
         stuckAfterMs: config.stuckAfterMs,
         terminals,
         sources: {

@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fetchConflicts, parseMergeTree } from '../server/collectors/conflicts.ts'
-import { config } from '../server/config.ts'
+import { testConfig } from './fixtures.ts'
+
+const config = testConfig()
 
 describe('parseMergeTree', () => {
   it('skips the tree oid and dedupes paths', () => {

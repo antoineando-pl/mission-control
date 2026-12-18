@@ -67,5 +67,14 @@ opencode's local background service ([data-sources.md](data-sources.md)).
   and `sessions.ts`, tolerant of missing fields, with tests against a fake server (`test/fake-opencode.ts`). Its API is
   documented (`/openapi.json`) but labelled experimental. Superseded (v37): Claude Code's local files (session files,
   transcripts), internal and undocumented, parsed in `sessions.ts` / `transcript.ts`.
+- **Repos are data, not code** (v66, the start of multi-repo): the repo, its GitHub name and its features (Linear,
+  review apps, bots, the setup tab) live in `~/.mission-control/settings.json` (`server/settings.ts`), not in
+  `config.ts`. The GitHub owner/name is read from the checkout's `origin` at each start. The first run writes that
+  file from the values the code held (jeancaisse), so nothing changes; a file that can't be read is never overwritten
+  (the app runs with no repo and a banner names it). Env vars (`MC_REPO_PATH`, `MC_GITHUB_REPO`, `MC_EDITOR`…) still
+  override it, in memory only, for tests and the smoke test. Settings are loaded once at start (`loadConfig`), never
+  when a module is imported, so tests never read the user's file. Why: to reuse the app on other repos
+  (mission-control itself first) and after jeancaisse. Superseded (v66): every repo value was a constant in
+  `config.ts`.
 - **Test against scratch data**: an isolated daemon (`MC_HOME`) and a scratch repo (`MC_REPO_PATH`), never the user's
   daemon or jeancaisse.

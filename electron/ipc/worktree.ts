@@ -3,13 +3,12 @@ import type { NewWorktree, WorktreeMenuAction } from '../../shared/bridge.ts'
 import type { RemovalPlan } from '../../shared/types.ts'
 import { removalPlan, removeWorktree } from '../../server/actions/removeWorktree.ts'
 import { createWorktree } from '../../server/actions/worktree.ts'
-import { config } from '../../server/config.ts'
 import { isInside } from '../../server/lib/paths.ts'
 import { popupMenu } from '../menu.ts'
 import type { IpcContext } from './context.ts'
 
 /** Creating and deleting worktrees, and the worktree row's menu. */
-export function registerWorktreeHandlers({ sources, ptyd }: IpcContext): void {
+export function registerWorktreeHandlers({ sources, ptyd, config }: IpcContext): void {
   // Never kill this app or the terminal daemon, whatever their cwd
   const protectedPids = () => [process.pid, process.ppid, ptyd.pid].filter(Boolean)
   const worktreeAt = (path: string) => {

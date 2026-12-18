@@ -264,6 +264,8 @@ export async function ghGraphql(query: string, vars: Record<string, unknown> = {
 }
 
 export async function collectPrs(config: Config, branches: string[], defaultBranch?: string): Promise<PrData> {
+  // No GitHub repo (none set up, origin elsewhere, or its pull requests switched off): no PR to read
+  if (!config.githubRepo) return { viewer: null, open: [], byBranch: new Map(), mergedBases: new Map() }
   const head = (await ghGraphql(buildOpenQuery(config.githubRepo))) as any
   const open: { number: number; headRefName: string }[] = (head?.open?.nodes ?? []).filter(
     (n: any) => typeof n?.number === 'number' && typeof n?.headRefName === 'string',

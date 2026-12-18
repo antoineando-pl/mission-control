@@ -1,4 +1,9 @@
 import type { ArtifactSummary, PullRequest, ReviewRequest, Session, Worktree, WorktreeRow } from '../shared/types.ts'
+import { machineConfig, repoFieldsOf, type Config } from '../server/config.ts'
+import { emptySettings } from '../server/settings.ts'
+
+/** The config with no repo set up, for collectors given a scratch repo (`{ ...testConfig(), repoPath }`) */
+export const testConfig = (over: Partial<Config> = {}): Config => ({ ...machineConfig, ...repoFieldsOf(null, null, emptySettings(), '/mc'), settingsError: null, ...over })
 
 export const session = (over: Partial<Session> = {}): Session => ({
   pid: 1,

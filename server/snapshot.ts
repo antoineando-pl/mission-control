@@ -52,6 +52,8 @@ export interface SnapshotInput {
   /** Mission Control terminals; null when unavailable (browser mode) */
   terminals: TerminalInfo[] | null
   sources: Record<SourceName, SourceStatus>
+  /** Why settings.json couldn't be used; missing: it could */
+  settingsError?: string | null
   now: number
 }
 
@@ -189,5 +191,6 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     otherSessions,
     otherTerminals: input.terminals ? otherTerminals : null,
     sources: input.sources,
+    settingsError: input.settingsError ?? null,
   }
 }

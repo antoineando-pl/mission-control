@@ -8,9 +8,10 @@ import { collectReviewRequests } from '../server/collectors/reviews.ts'
 import { collectSessions, serverOf } from '../server/collectors/sessions.ts'
 import { collectStackGit } from '../server/collectors/stacks.ts'
 import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from '../server/collectors/worktrees.ts'
-import { config } from '../server/config.ts'
+import { loadConfig } from '../server/config.ts'
 import { buildStacks } from '../shared/stack.ts'
 
+const config = await loadConfig()
 const only = process.argv[2]
 const timed = async <T>(label: string, fn: () => Promise<T>): Promise<T> => {
   const t = Date.now()

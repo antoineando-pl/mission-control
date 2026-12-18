@@ -17,6 +17,7 @@ export function AppBanners({ snapshot, error, actions }: { snapshot: Snapshot; e
         </div>
       )}
       {error && <Banner>{error}</Banner>}
+      {snapshot.settingsError && <Banner>{snapshot.settingsError}</Banner>}
       {actions.actionError && <Banner onDismiss={actions.dismissActionError}>{actions.actionError}</Banner>}
       {hasTerminals && snapshot.otherTerminals === null && (
         <Banner>Terminal daemon not connected: terminals are unavailable (see ~/.mission-control/ptyd.log)</Banner>

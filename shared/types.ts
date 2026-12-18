@@ -422,6 +422,8 @@ export interface Snapshot {
   /** Terminals outside the repo's worktrees; null when terminals are unavailable (browser mode) */
   otherTerminals: TerminalInfo[] | null
   sources: Record<SourceName, SourceStatus>
+  /** Why `~/.mission-control/settings.json` couldn't be used (the app then shows no repo); null when it could */
+  settingsError: string | null
 }
 
 // ---- PR detail (PR tab), fetched on demand for one PR ----

@@ -5,10 +5,11 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { config } from './config.ts'
+import { loadConfig } from './config.ts'
 import { startSources } from './sources.ts'
 
 const dev = process.argv.includes('--dev')
+const config = await loadConfig()
 const port = dev ? config.port + 1 : config.port
 const sources = await startSources(config)
 

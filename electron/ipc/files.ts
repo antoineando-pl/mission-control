@@ -6,7 +6,6 @@ import type { FileVersion } from '../../shared/types.ts'
 import { editorName, openInEditor } from '../../server/actions/editor.ts'
 import { listArtifacts, resolveArtifact } from '../../server/collectors/artifacts.ts'
 import { readFileContent } from '../../server/collectors/files.ts'
-import { config } from '../../server/config.ts'
 import { popupMenu } from '../menu.ts'
 import type { IpcContext } from './context.ts'
 
@@ -36,7 +35,7 @@ function limiter(limit: number) {
  * directories the UI can open (worktrees, cwds of terminals and outside sessions), and only files below their
  * artifacts directory.
  */
-export function registerFilesHandlers({ sources, ptyd }: IpcContext): void {
+export function registerFilesHandlers({ sources, ptyd, config }: IpcContext): void {
   const checkShownRoot = (root: string) => {
     const snap = sources.snapshot(ptyd.snapshotTerminals())
     const roots = new Set([

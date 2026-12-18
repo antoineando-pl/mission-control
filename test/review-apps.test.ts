@@ -83,8 +83,10 @@ describe('parseReviewAppPods', () => {
 
 describe('kubeErrorMessage', () => {
   it('says what to do when the AWS session expired', () => {
-    expect(kubeErrorMessage('kubectl --context ra: An error occurred (ExpiredToken) when calling the AssumeRole operation')).toMatch(/bin\/awslogin/)
-    expect(kubeErrorMessage('error: You must be logged in to the server (Unauthorized)')).toMatch(/bin\/awslogin/)
+    expect(kubeErrorMessage('kubectl --context ra: An error occurred (ExpiredToken) when calling the AssumeRole operation', 'run bin/login')).toBe(
+      'AWS session expired: run bin/login',
+    )
+    expect(kubeErrorMessage('error: You must be logged in to the server (Unauthorized)')).toBe('AWS session expired')
     expect(kubeErrorMessage('spawn kubectl ENOENT')).toBe('kubectl not found')
     expect(kubeErrorMessage('error: context "ra" does not exist')).toBe('error: context "ra" does not exist')
   })
@@ -348,6 +350,7 @@ describe('review app notifications', () => {
   const snap = (w: ReviewAppWake | null) => ({
     generatedAt: T,
     repo: { path: '/r', github: 'o/r', defaultBranch: 'main' },
+    settingsError: null,
     rows: [row({ pr: pr({ number: 7, title: 'Feature' }), reviewApp: app({ wake: w }) })],
     orphanPrs: [],
     reviewRequests: [],

@@ -12,13 +12,12 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { serverOf } from '../../server/collectors/sessions.ts'
 import { canonical } from '../../server/collectors/opencode.ts'
-import { config } from '../../server/config.ts'
 import { attachImage } from '../githubWeb.ts'
 import { popupMenu } from '../menu.ts'
 import type { IpcContext } from './context.ts'
 
 /** PR tab and Reviews tab data, the merge queue, posting reviews and comments, and the PR menus. */
-export function registerPrHandlers({ sources }: IpcContext): void {
+export function registerPrHandlers({ sources, config }: IpcContext): void {
   ipcMain.handle('pr:detail', (_, n: number) => fetchPrDetail(config, n))
   // Fetches origin (base branch + PR head): asked by the PR tab only when GitHub reports conflicts
   ipcMain.handle('pr:conflicts', (_, n: number, base: string, head: string) => fetchConflicts(config, n, base, head))

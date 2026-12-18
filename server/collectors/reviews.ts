@@ -93,5 +93,6 @@ export function mapReviewsResponse(data: any): ReviewRequest[] {
 }
 
 export async function collectReviewRequests(config: Config): Promise<ReviewRequest[]> {
+  if (!config.githubRepo) return []
   return mapReviewsResponse(await ghGraphql(buildReviewsQuery(config.githubRepo)))
 }

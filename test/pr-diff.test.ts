@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fetchPrDiff, parseUnifiedDiff } from '../server/collectors/prDiff.ts'
-import { config } from '../server/config.ts'
 import { commentableLines, emptyDraft, mergeFindings } from '../web/lib/reviewDraft.ts'
+import { testConfig } from './fixtures.ts'
+
+const config = testConfig()
 
 const DIFF = `diff --git a/src/a.ts b/src/a.ts
 index 1111111..2222222 100644

@@ -81,7 +81,11 @@ shared/notifications.ts  macOS notifications (v39, `detectNotifications`): what 
                          window (`app:remind`, web/hooks/useReminderAlerts.ts), which holds the notes.
 shared/ptyd-protocol.ts  Daemon wire protocol + PROTOCOL_VERSION.
 shared/bridge.ts         window.mc API (Electron only; undefined in browser mode).
-server/config.ts         Every user/machine-specific value (repo path, GitHub repo, bots, intervals).
+server/config.ts         What is machine-wide (intervals, opencode's service, timings) and `loadConfig`, which joins it with
+                         the first repo of settings.json (v66; called once at start, never at import).
+server/settings.ts       The repos and preferences as data (v66): `~/.mission-control/settings.json`, validated, written
+                         atomically, never over a file it can't read (a banner says so); env overrides for tests.
+                         settings/legacy.ts seeds the first file with jeancaisse's former values (removed later).
 server/collectors/       One file per data source; parsing functions are exported and tested.
   opencode.ts            opencode's background service (v37): finds it (~/.local/state/opencode/service.json), its
                          read-only HTTP API (sessions, busy ones, messages) and the message parsing (last prompt, PR
@@ -205,6 +209,10 @@ Grouping, the state line and the sidebar's short form live in `web/lib/stages.ts
 `test/stages.test.ts`. Which group a row shows in can be pinned by the UI (`pinnedStage`: the open row, a row
 just clicked, read against the seen state from before it was looked at, never a frozen stage); never by changing
 `stageOf`.
+
+**A repo-specific value** (v66): a field of `RepoSettings` (`server/settings.ts`: parsed with a default, so older
+files still load), mapped to the collectors in `repoFieldsOf` (`server/config.ts`), tested in `test/settings.test.ts`.
+Never a constant naming a repo, a company or a person in the code.
 
 **A new data source**: `server/collectors/<name>.ts` with a pure parser + `collect<Name>(config)`, a `Source` in
 `server/sources.ts` with an interval in `config.intervals`, its name in `SourceName` (shows in the freshness footer and

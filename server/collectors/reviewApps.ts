@@ -61,10 +61,10 @@ export function parseReviewAppPods(data: Raw, numbers: number[], now: number): M
 }
 
 /** kubectl's error in words the user can act on: an expired AWS session is the usual one */
-export function kubeErrorMessage(message: string): string {
+export function kubeErrorMessage(message: string, signInHint: string | null = null): string {
   if (/ENOENT/.test(message)) return 'kubectl not found'
   if (/expired|ExpiredToken|InvalidClientTokenId|Unable to locate credentials|security token|get-token|Unauthorized|provide credentials/i.test(message))
-    return 'AWS session expired: run bin/awslogin in jeancaisse'
+    return `AWS session expired${signInHint ? `: ${signInHint}` : ''}`
   return message
 }
 
@@ -78,7 +78,7 @@ export async function collectReviewAppPods(config: Config, numbers: number[]): P
   try {
     out = await run('kubectl', args, { cwd: config.repoPath, timeoutMs: 30_000 })
   } catch (e) {
-    throw new Error(kubeErrorMessage(e instanceof Error ? e.message : String(e)))
+    throw new Error(kubeErrorMessage(e instanceof Error ? e.message : String(e), config.reviewAppSignInHint))
   }
   return parseReviewAppPods(JSON.parse(out), numbers, Date.now())
 }

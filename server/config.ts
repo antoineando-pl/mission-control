@@ -1,41 +1,25 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { mcHome } from '../ptyd/paths.ts'
+import { run } from './lib/exec.ts'
+import {
+  githubRepoOf,
+  loadSettings,
+  ticketPattern,
+  withEnvOverrides,
+  type RepoSettings,
+  type Settings,
+} from './settings.ts'
+import { legacySettings } from './settings/legacy.ts'
 
 const home = homedir()
 
-// Single place for everything machine- or user-specific. Override with env vars.
-export const config = {
+/**
+ * What is the same whatever the repo: this machine's tools, timings and the app's own files. Override with env vars.
+ * The repos and the user's preferences are data, in settings.json (server/settings.ts); `loadConfig` joins both.
+ */
+export const machineConfig = {
   port: Number(process.env.PORT ?? 4242),
-  /** Main checkout of the repo whose worktrees are listed */
-  repoPath: process.env.MC_REPO_PATH ?? join(home, 'Documents/jeancaisse'),
-  /** owner/name on GitHub */
-  githubRepo: process.env.MC_GITHUB_REPO ?? 'pennylane-hq/jeancaisse',
-  linearWorkspace: 'pennylanefr',
-  /** Ticket key in branch names / PR titles, e.g. fro-1901 or [FRO-1901] */
-  linearKeyPattern: /\b(fro)-(\d+)\b/i,
-  /** Review authors counted as bots (in addition to GitHub Bot accounts) */
-  botReviewers: ['pl-jeanclaude'],
-  /**
-   * The PR body's block a CI job fills with the PR's review app (v27): links between `<!--- start of review_app -->`
-   * and `<!--- end of review_app -->`, e.g. "🔗 [Preview](https://pr187215.pennylane-staging.com)". Shown in the PR
-   * tab's header
-   */
-  reviewAppBlock: 'review_app',
-  /**
-   * The CI job that deploys that review app (v31): its check runs on the PR's head commit ("deploy_review_app / Create
-   * Kubernetes Review App"…) tell whether the review app runs the commit shown. null: links only, no status
-   */
-  reviewAppCheck: 'deploy_review_app',
-  /**
-   * v46: the review apps' Kubernetes cluster, read with your own kubectl (its context, the namespace) to tell whether
-   * each worktree's review app is awake: KEDA's ScaledObjects and the pods, read-only (server/collectors/reviewApps.ts).
-   * kubectl runs in `repoPath` (its .tool-versions picks its version). `MC_REVIEW_APP_KUBE_CONTEXT=` (empty) turns it off
-   */
-  reviewAppKube:
-    process.env.MC_REVIEW_APP_KUBE_CONTEXT === ''
-      ? null
-      : { context: process.env.MC_REVIEW_APP_KUBE_CONTEXT ?? 'ra', namespace: 'review-apps' },
   /**
    * v46: waking a review app (server/actions/reviewApp.ts, on a click): one request, then one every `pollMs` until it
    * answers with something else than its "Waking up your review app..." page (about 2 min), failed after `timeoutMs`;
@@ -47,7 +31,11 @@ export const config = {
    * those last requested `pingMs` ago (KEDA puts them to sleep after an hour without one), or a wake for those fallen
    * asleep. Which are kept is stored in `file`
    */
-  reviewAppKeepAwake: { pingMs: 20 * 60_000, tickMs: 60_000, file: join(mcHome(), 'keep-awake.json') },
+  reviewAppKeepAwake: {
+    pingMs: 20 * 60_000,
+    tickMs: 60_000,
+    file: join(mcHome(), 'keep-awake.json'),
+  },
   /**
    * opencode's state directory: its background service (`opencode serve --service`) writes its URL and password in
    * `service.json` there. Every session (TUIs', reviews') is read from that service's API, read-only
@@ -61,18 +49,6 @@ export const config = {
    */
   opencodeUrl: process.env.MC_OPENCODE_URL || null,
   opencodePassword: process.env.MC_OPENCODE_PASSWORD || null,
-  /** OpenCode reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`) */
-  reviewsDir: join(mcHome(), 'reviews'),
-  /**
-   * Where OpenCode saves files for the user to look at (screenshots, reports, HTML), relative to the worktree, one
-   * subfolder per intent. The Files tab lists it. Gitignored in jeancaisse (`tmp/*`).
-   */
-  artifactsDir: process.env.MC_ARTIFACTS_DIR ?? 'tmp/artifacts',
-  /**
-   * Editor CLI for "Open in editor" in the Files tab. A VS Code-family CLI (cursor, code, windsurf):
-   * `<editor> <worktree> -g <file>` opens the worktree's window with the file.
-   */
-  editor: process.env.MC_EDITOR ?? 'cursor',
   /** Collector intervals in ms */
   intervals: {
     sessions: 3_000,
@@ -99,4 +75,101 @@ export const config = {
   stuckAfterMs: Number(process.env.MC_STUCK_AFTER_MS) || 10 * 60_000,
 }
 
-export type Config = typeof config
+export type MachineConfig = typeof machineConfig
+
+/** What the collectors and actions read about the repo, from its settings (multi-repo step 1: the first repo) */
+export interface RepoFields {
+  /** Main checkout of the repo whose worktrees are listed; empty when no repo is set up */
+  repoPath: string
+  /** owner/name on GitHub, read from `origin` (`MC_GITHUB_REPO` overrides it); empty: no PRs nor reviews read */
+  githubRepo: string
+  linearWorkspace: string
+  /** Ticket key in branch names / PR titles, e.g. fro-1901 or [FRO-1901]; matches nothing with Linear off */
+  linearKeyPattern: RegExp
+  /** Review authors counted as bots (in addition to GitHub Bot accounts) */
+  botReviewers: string[]
+  /**
+   * The PR body's block a CI job fills with the PR's review app (v27): links between `<!--- start of <block> -->` and
+   * `<!--- end of <block> -->`. Shown in the PR tab's header. null: review apps off
+   */
+  reviewAppBlock: string | null
+  /** The CI job that deploys that review app (v31): whether it runs the commit shown. null: links only, no status */
+  reviewAppCheck: string | null
+  /**
+   * v46: the review apps' Kubernetes cluster, read with your own kubectl (its context, the namespace) to tell whether
+   * each worktree's review app is awake (server/collectors/reviewApps.ts). kubectl runs in `repoPath` (its
+   * .tool-versions picks its version). null: off
+   */
+  reviewAppKube: { context: string; namespace: string } | null
+  /** Said after an expired cloud session's kubectl error */
+  reviewAppSignInHint: string | null
+  /** OpenCode reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`) */
+  reviewsDir: string
+  /**
+   * Where OpenCode saves files for the user to look at (screenshots, reports, HTML), relative to the worktree, one
+   * subfolder per intent. The Files tab lists it.
+   */
+  artifactsDir: string
+  /**
+   * Editor CLI for "Open in editor" in the Files tab. A VS Code-family CLI (cursor, code, windsurf):
+   * `<editor> <worktree> -g <file>` opens the worktree's window with the file.
+   */
+  editor: string
+}
+
+export type Config = MachineConfig &
+  RepoFields & {
+    /** Why settings.json couldn't be used (the app then runs with no repo), null when it could */
+    settingsError: string | null
+  }
+
+/** The repo's fields from its settings and the GitHub name found for it */
+export function repoFieldsOf(
+  repo: RepoSettings | null,
+  githubRepo: string | null,
+  settings: Pick<Settings, 'editor' | 'artifactsDir'>,
+  home: string,
+): RepoFields {
+  const ra = repo?.reviewApps.enabled ? repo.reviewApps : null
+  const linear = repo?.linear.enabled ? repo.linear : null
+  return {
+    repoPath: repo?.path ?? '',
+    githubRepo: repo?.prs.enabled ? (githubRepo ?? '') : '',
+    linearWorkspace: linear?.workspace ?? '',
+    linearKeyPattern: ticketPattern(linear?.ticketKeys ?? []),
+    botReviewers: repo?.prs.botReviewers ?? [],
+    reviewAppBlock: ra?.bodyBlock || null,
+    reviewAppCheck: ra?.deployCheck ?? null,
+    reviewAppKube: ra?.kube ?? null,
+    reviewAppSignInHint: ra?.signInHint ?? null,
+    reviewsDir: repo?.reviewsDir ?? join(home, 'reviews'),
+    artifactsDir: settings.artifactsDir,
+    editor: settings.editor,
+  }
+}
+
+/** owner/name of the repo's `origin` on GitHub, null when it has none or it is elsewhere */
+export async function originGithubRepo(repoPath: string): Promise<string | null> {
+  try {
+    return githubRepoOf(await run('git', ['-C', repoPath, 'remote', 'get-url', 'origin']))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The config the app runs with: the machine's, and the first repo of `<mcHome>/settings.json` (written from the
+ * pre-settings values on first run), with the env overrides applied. Called once at start, never at import
+ */
+export async function loadConfig(env = process.env): Promise<Config> {
+  const mc = mcHome(env)
+  const loaded = loadSettings(mc, () => legacySettings(mc))
+  const settings = withEnvOverrides(loaded.settings, env, mc)
+  const repo = settings.repos[0] ?? null
+  const github = env.MC_GITHUB_REPO || (repo ? await originGithubRepo(repo.path) : null)
+  return {
+    ...machineConfig,
+    ...repoFieldsOf(repo, github, settings, mc),
+    settingsError: loaded.error,
+  }
+}
