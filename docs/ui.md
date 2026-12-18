@@ -756,6 +756,58 @@ of you" / "Asked of your teams" cards, each now with its author's avatar). A rev
 the sidebar: its header has the eyebrow, the avatar before "#number title", "by author" on the meta line, the tabs
 with the violet underline, and no back button. Its tab is part of the route.
 
+## Settings (v72)
+
+Settings is a main-pane view, not a window of its own (`{ kind: 'settings' }` in `web/lib/route.ts`,
+`components/SettingsView.tsx`): the sidebar stays live next to it, Esc goes back to the overview, ⌘← / ⌘→ treat it as a
+place like any other, and the route is remembered. A separate window was turned down: a second renderer to keep in
+step, window management, and the sidebar's alerts out of sight while you're there. Browser mode is read-only, so it
+has no Settings: a stored Settings route shows the overview there (`shownRoute`), and the gear is hidden.
+
+- **Ways in:** Mission Control › **Settings… ⌘,** in the macOS app menu (`electron/appMenu.ts`: the app menu is spelt
+  out, About, Settings…, Services, Hide / Hide Others / Show All, Quit, since Electron's `appMenu` role has no Settings
+  item; it sends `app:openSettings`, like ⌘W sends `app:close`, ignored while a dialog or the lightbox is open), and a
+  gear in the sidebar's top bar (labelled, "Settings (⌘,)" in its tooltip, `aria-current` and filled while Settings is
+  open, after the "+").
+- **The Prerequisites card** (one card per topic, one column, capped like the PR tab; step 8 adds Repositories and
+  General under it): a head band ("Prerequisites", "1 missing · checked 10s ago" with the app's ages, "Check again" as
+  the shared `<Button busy busyLabel="Checking…">`), then one line per tool, kubectl one per repo with a kube context.
+  Each line: a `<StatusSticker>` (pass, fail for missing or signed out, the "!" conflict mark for a check that ran but
+  failed, skipped), the command in mono, what was found in semibold ("GitHub CLI 2.107.0, signed in as …"), and under
+  it "Needed for: …" (with the repos it is needed by). The words come from `web/lib/prerequisites.ts`
+  (`prerequisiteLine`, pure, `test/prerequisites-ui.test.ts`).
+  - **Missing or signed out**: the line is tinted red, its title in the red text tone ("Worktrunk not found on your
+    PATH"), and says what is off ("Off until it's installed: New worktree, Delete worktree"). A missing tool has
+    "How to install", which opens its install page in the browser (git-scm.com, cli.github.com, worktrunk.dev,
+    opencode.ai, kubernetes.io; through the window's open handler, so no new IPC); a signed-out gh shows "Run
+    `gh auth login`" with Copy instead, and a check whose sentence names a command (opencode's service: `opencode
+    service start`) shows that one. A page was picked for the installs rather than a `brew install` line: not every
+    tool comes from Homebrew (opencode, git), and the pages say what to do after.
+  - **Optional**: the editor CLI is skipped, not failed ("Cursor not found on your PATH", "Optional · off until it's on
+    your PATH: Open in editor"), quiet grey. So is gh when no repo has pull requests on.
+  - **When the checks run**: at start and after a save (the backend), and when Settings opens and on "Check again"
+    (`settings.prerequisites(true)`, read-only commands only). The card shows the newer of its own check and the
+    snapshot's, so the last result stays on screen while a check runs (`aria-busy`).
+- **A missing tool elsewhere:** the sidebar footer shows a small amber warning next to the sync status, before the
+  refresh button ("⚠ wt missing", "2 tools missing", "2 tools to fix" when not all are missing;
+  `prerequisitesWarning`), which opens Settings (words only in browser mode). Only what turns an action off counts:
+  not the optional editor, nor opencode's service not running (the sessions source already says it).
+- **Disabled actions:** what `blockedBy` (`shared/prerequisites.ts`) turns off is disabled, its tooltip saying why
+  ("New worktree is off: wt missing. See Settings › Prerequisites", `blockedTitle`). The window reads the last check
+  through a context (`web/hooks/usePrerequisites.ts`, `useBlocked(action, repo?)`), so no view threads it:
+  - wt: the sidebar's "+" and the New worktree dialog's Create (its hint says why), the worktree menu's Delete (v71);
+  - opencode: every `<OpenCodeButton>` (Start OpenCode, Continue, OpenCode review, Address all issues, Restack);
+  - gh (missing or signed out): Add to / Remove from merge queue, Ready for review, Re-request, Re-run failed jobs,
+    the three submit buttons, Write a reply / Reply, Resolve / Unresolve, and the conversation's Comment (a draft can
+    still be written);
+  - the editor CLI: the lightbox's "Open in editor" and the Files menu's item (its label says why);
+  - kubectl (or the repo's kube context): the PR tab's review app state says first, in its tooltip, that its awake /
+    asleep state can't be read. Wake stays on: it needs no kubectl.
+- "Open in editor" with the editor not found says "…not found on your PATH: see Settings", not to edit settings.json.
+- Visual QA without uninstalling anything: `MC_FAKE_MISSING=wt` (comma-separated commands) makes the checks report
+  those as not installed (`server/prerequisites.ts`, its default command runner only). For the smoke test and
+  screenshots; never set otherwise.
+
 ## Dashboard (v7–v19)
 
 **Superseded (v20)** as a layout by the sidebar and the overview above; its stage groups, change lines, pins and

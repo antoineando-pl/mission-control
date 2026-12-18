@@ -1,5 +1,6 @@
 import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
 import { CrosshairIcon } from '@phosphor-icons/react/Crosshair'
+import { GearSixIcon } from '@phosphor-icons/react/GearSix'
 import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/MagnifyingGlass'
 import { PlusIcon } from '@phosphor-icons/react/Plus'
@@ -9,8 +10,10 @@ import { TrayIcon } from '@phosphor-icons/react/Tray'
 import type { ReactNode } from 'react'
 import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import { DEV_STATUS_LABELS, type DevStatus } from '../../shared/devStatus.ts'
-import type { SourceName, SourceStatus, WorktreeRow } from '../../shared/types.ts'
+import type { Prerequisite, SourceName, SourceStatus, WorktreeRow } from '../../shared/types.ts'
+import { useBlocked } from '../hooks/usePrerequisites.ts'
 import { hasTerminals } from '../lib/mode.ts'
+import { blockedTitle } from '../lib/prerequisites.ts'
 import type { ReviewItem } from '../lib/overview.ts'
 import { shownRows, type DevGroup, type SortMode, type StageGroup } from '../lib/stages.ts'
 import { SyncStatus } from './Freshness.tsx'
@@ -62,6 +65,9 @@ export function Sidebar({
   onSearch,
   onHide,
   wakeQa,
+  prerequisites,
+  settingsSelected,
+  onSettings,
 }: {
   unseen: number
   overviewSelected: boolean
@@ -101,7 +107,14 @@ export function Sidebar({
   onHide: () => void
   /** v46: the "Waiting for QA" group's "Wake N" (its rows' review apps); undefined in browser mode */
   wakeQa?: (rows: WorktreeRow[]) => ReactNode
+  /** v72: the last prerequisites check, for the footer's "wt missing" */
+  prerequisites: Prerequisite[]
+  settingsSelected: boolean
+  /** v72: opens Settings (the gear, the footer's warning); undefined in browser mode, which has no Settings */
+  onSettings?: () => void
 }) {
+  // v72: the "+" is off while wt is missing (the New worktree repo is the first one's until step 10)
+  const newWorktreeBlocked = useBlocked('new-worktree')
   const shownReviews = reviews.slice(0, SIDEBAR_REVIEWS)
   const worktrees = devGroups.reduce((n, g) => n + g.rows.filter((r) => !r.offBranch).length, 0)
   // A folded group still shows the open worktree
@@ -120,8 +133,28 @@ export function Sidebar({
           </button>
         )}
         {hasTerminals && (
-          <button type="button" className="icon-button ghost" onClick={onNewWorktree} title="New worktree… (create it with Worktrunk)" aria-label="New worktree">
+          <button
+            type="button"
+            className="icon-button ghost"
+            onClick={onNewWorktree}
+            disabled={!!newWorktreeBlocked}
+            title={newWorktreeBlocked ? blockedTitle(newWorktreeBlocked, 'New worktree') : 'New worktree… (create it with Worktrunk)'}
+            aria-label="New worktree"
+          >
             <Icon of={PlusIcon} size="md" />
+          </button>
+        )}
+        {onSettings && (
+          <button
+            type="button"
+            className={`icon-button ghost ${settingsSelected ? 'selected' : ''}`}
+            onClick={onSettings}
+            aria-current={settingsSelected ? 'page' : undefined}
+            title="Settings (⌘,)"
+            aria-label="Settings"
+            aria-keyshortcuts="Meta+Comma"
+          >
+            <Icon of={GearSixIcon} size="md" weight={settingsSelected ? 'fill' : 'bold'} />
           </button>
         )}
         <button type="button" className="icon-button ghost" onClick={onHide} title="Hide the sidebar (⌘\)" aria-label="Hide sidebar">
@@ -245,7 +278,7 @@ export function Sidebar({
           </div>
         </section>
       </div>
-      <SyncStatus sources={sources} now={now} onRefresh={onRefresh} />
+      <SyncStatus sources={sources} now={now} onRefresh={onRefresh} prerequisites={prerequisites} onSettings={onSettings} />
     </aside>
   )
 }

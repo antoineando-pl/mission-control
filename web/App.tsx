@@ -32,6 +32,7 @@ import { WakeQaButton } from './components/ReviewAppPower.tsx'
 import { ReviewDetail, type ReviewView } from './components/ReviewDetail.tsx'
 import { ReviewsView } from './components/ReviewsView.tsx'
 import { SearchPalette } from './components/SearchPalette.tsx'
+import { SettingsView } from './components/SettingsView.tsx'
 import { Sidebar, SIDEBAR_REVIEWS } from './components/Sidebar.tsx'
 import { SidebarReviewRow } from './components/SidebarReviewRow.tsx'
 import { SidebarReviewWorktreeRow } from './components/SidebarReviewWorktreeRow.tsx'
@@ -40,6 +41,7 @@ import { TerminalPanel } from './components/TerminalPanel.tsx'
 import { WorktreeDialogs } from './components/WorktreeDialogs.tsx'
 import { useAppActions } from './hooks/useAppActions.ts'
 import { useLocalStorage } from './hooks/useLocalStorage.ts'
+import { Prerequisites } from './hooks/usePrerequisites.ts'
 import { pruneNotes, useAllNotes } from './hooks/useNotes.ts'
 import { useReminderAlerts } from './hooks/useReminderAlerts.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
@@ -47,7 +49,7 @@ import { hasTerminals } from './lib/mode.ts'
 import { notesToPrune } from './lib/notes.ts'
 import { dueTexts, reminderItems } from './lib/reminderList.ts'
 import { opencodeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
-import { OVERVIEW, routeKey, shownRoute, type Route } from './lib/route.ts'
+import { OVERVIEW, routeKey, SETTINGS, shownRoute, type Route } from './lib/route.ts'
 import { cycle, panelTabs, REVIEW_TABS, type NavKey } from './lib/navigation.ts'
 import { searchItems, type SearchTarget } from './lib/search.ts'
 import { selectedTarget } from './lib/selection.ts'
@@ -284,6 +286,14 @@ export function App() {
   // Notifications (v39): the main process skips the shown worktree's while the window is focused; a click opens its tab
   useEffect(() => window.mc?.app.setShown(selectedPath), [selectedPath])
   useEffect(() => window.mc?.app.onOpen((target) => setRoute(target)), [setRoute])
+  // v72: Mission Control › Settings… (⌘,), from a terminal too. Not over a dialog or the lightbox
+  useEffect(
+    () =>
+      window.mc?.app.onOpenSettings(() => {
+        if (!document.querySelector('.modal-backdrop, .yarl__root')) setRoute(SETTINGS)
+      }),
+    [setRoute],
+  )
   // v63: sticky note reminders coming due, for their macOS notification
   useReminderAlerts(snapshot?.rows ?? null, snapshot?.generatedAt ?? null)
 
@@ -565,6 +575,8 @@ export function App() {
         />
       </div>
     )
+  } else if (route.kind === 'settings') {
+    main = <SettingsView prerequisites={snapshot.prerequisites} now={now} />
   } else if (route.kind === 'reviews') {
     main = (
       <>
@@ -648,96 +660,101 @@ export function App() {
   }
 
   return (
-    <div className={`app ${sidebarOpen ? '' : 'side-hidden'}`}>
-      {sidebarOpen && (
-        <Sidebar
-          unseen={unseen}
-          overviewSelected={route.kind === 'overview'}
-          onOverview={() => setRoute(OVERVIEW)}
-          reviews={reviewItems}
-          reviewsTotal={snapshot.reviewRequests.length}
-          reviewsSource={snapshot.sources.reviews}
-          allReviewsSelected={route.kind === 'reviews'}
-          onAllReviews={() => setRoute({ kind: 'reviews' })}
-          renderReview={(item) => (
-            <SidebarReviewRow
-              key={prKey(item.pr)}
-              item={item}
-              now={now}
-              badge={opencodeBadge(item.pr)}
-              worktree={worktreeOf(item.pr)?.worktree.name ?? null}
-              selected={
-                samePr(routeReview, item.pr) ||
-                (!!selectedPath && worktreeOf(item.pr)?.worktree.path === selectedPath)
-              }
-              onClick={() => openReview(item.pr)}
-              onContextMenu={actions.reviewContextMenu(item.pr)}
-            />
-          )}
-          reviewWorktrees={unlistedReviewWorktrees(snapshot.rows, reviewItems.slice(0, SIDEBAR_REVIEWS).map((i) => i.pr))}
-          renderReviewWorktree={(row) => (
-            <SidebarReviewWorktreeRow
-              key={row.worktree.path}
-              row={row}
-              selected={row.worktree.path === selectedPath}
-              onClick={() => row.worktree.path !== selectedPath && actions.open(row)}
-              onContextMenu={actions.rowContextMenu(row)}
-            />
-          )}
-          mainRow={side.main}
-          groups={sideGroups}
-          devGroups={devGroups}
-          sort={sort}
-          onSort={setSort}
-          isCollapsed={isCollapsed}
-          onToggle={toggle}
-          isDevCollapsed={isDevCollapsed}
-          onDevToggle={devToggle}
-          selectedKey={selectedKey}
-          renderRow={sidebarRow}
-          sources={snapshot.sources}
-          now={now}
-          onRefresh={() => void refresh()}
-          onNewWorktree={() => actions.newWorktree(snapshot.repo.id)}
-          onSearch={() => {
-            focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-            setSearching(true)
-          }}
-          onHide={() => setSidebarOpen(false)}
-          wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
-        />
-      )}
-      <main className={`pane pane-${route.kind}`}>
-        {!sidebarOpen && (
-          <button type="button" className="icon-button ghost side-show" onClick={() => setSidebarOpen(true)} title="Show the sidebar (⌘\)" aria-label="Show sidebar">
-            <Icon of={SidebarSimpleIcon} size="md" />
-          </button>
+    <Prerequisites.Provider value={snapshot.prerequisites}>
+      <div className={`app ${sidebarOpen ? '' : 'side-hidden'}`}>
+        {sidebarOpen && (
+          <Sidebar
+            unseen={unseen}
+            overviewSelected={route.kind === 'overview'}
+            onOverview={() => setRoute(OVERVIEW)}
+            reviews={reviewItems}
+            reviewsTotal={snapshot.reviewRequests.length}
+            reviewsSource={snapshot.sources.reviews}
+            allReviewsSelected={route.kind === 'reviews'}
+            onAllReviews={() => setRoute({ kind: 'reviews' })}
+            renderReview={(item) => (
+              <SidebarReviewRow
+                key={prKey(item.pr)}
+                item={item}
+                now={now}
+                badge={opencodeBadge(item.pr)}
+                worktree={worktreeOf(item.pr)?.worktree.name ?? null}
+                selected={
+                  samePr(routeReview, item.pr) ||
+                  (!!selectedPath && worktreeOf(item.pr)?.worktree.path === selectedPath)
+                }
+                onClick={() => openReview(item.pr)}
+                onContextMenu={actions.reviewContextMenu(item.pr)}
+              />
+            )}
+            reviewWorktrees={unlistedReviewWorktrees(snapshot.rows, reviewItems.slice(0, SIDEBAR_REVIEWS).map((i) => i.pr))}
+            renderReviewWorktree={(row) => (
+              <SidebarReviewWorktreeRow
+                key={row.worktree.path}
+                row={row}
+                selected={row.worktree.path === selectedPath}
+                onClick={() => row.worktree.path !== selectedPath && actions.open(row)}
+                onContextMenu={actions.rowContextMenu(row)}
+              />
+            )}
+            mainRow={side.main}
+            groups={sideGroups}
+            devGroups={devGroups}
+            sort={sort}
+            onSort={setSort}
+            isCollapsed={isCollapsed}
+            onToggle={toggle}
+            isDevCollapsed={isDevCollapsed}
+            onDevToggle={devToggle}
+            selectedKey={selectedKey}
+            renderRow={sidebarRow}
+            sources={snapshot.sources}
+            now={now}
+            onRefresh={() => void refresh()}
+            onNewWorktree={() => actions.newWorktree(snapshot.repo.id)}
+            onSearch={() => {
+              focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+              setSearching(true)
+            }}
+            onHide={() => setSidebarOpen(false)}
+            wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
+            prerequisites={snapshot.prerequisites}
+            settingsSelected={route.kind === 'settings'}
+            onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
+          />
         )}
-        <div className="pane-banners">
-          <AppBanners snapshot={snapshot} error={error} actions={actions} />
-        </div>
-        {main}
-      </main>
-      <WorktreeDialogs snapshot={snapshot} actions={actions} />
-      {hasTerminals && <NavigationKeys onKey={onNavKey} />}
-      {hasTerminals && searching && (
-        <SearchPalette
-          items={searchItems({
-            // Your work as the sidebar lists it
-            work: [...(side.main ? [side.main] : []), ...(sort === 'dev' ? devGroups : sideGroups).flatMap((g) => g.rows)],
-            rows: snapshot.rows,
-            reviews: snapshot.reviewRequests,
-            orphanPrs: snapshot.orphanPrs,
-          })}
-          githubRepo={snapshot.repo.github}
-          stageOf={(row) => infoOf(row).stage}
-          onPick={pickSearch}
-          onCancel={() => {
-            setSearching(false)
-            focusBeforeSearch.current?.focus({ preventScroll: true })
-          }}
-        />
-      )}
-    </div>
+        <main className={`pane pane-${route.kind}`}>
+          {!sidebarOpen && (
+            <button type="button" className="icon-button ghost side-show" onClick={() => setSidebarOpen(true)} title="Show the sidebar (⌘\)" aria-label="Show sidebar">
+              <Icon of={SidebarSimpleIcon} size="md" />
+            </button>
+          )}
+          <div className="pane-banners">
+            <AppBanners snapshot={snapshot} error={error} actions={actions} />
+          </div>
+          {main}
+        </main>
+        <WorktreeDialogs snapshot={snapshot} actions={actions} />
+        {hasTerminals && <NavigationKeys onKey={onNavKey} />}
+        {hasTerminals && searching && (
+          <SearchPalette
+            items={searchItems({
+              // Your work as the sidebar lists it
+              work: [...(side.main ? [side.main] : []), ...(sort === 'dev' ? devGroups : sideGroups).flatMap((g) => g.rows)],
+              rows: snapshot.rows,
+              reviews: snapshot.reviewRequests,
+              orphanPrs: snapshot.orphanPrs,
+            })}
+            githubRepo={snapshot.repo.github}
+            stageOf={(row) => infoOf(row).stage}
+            onPick={pickSearch}
+            onCancel={() => {
+              setSearching(false)
+              focusBeforeSearch.current?.focus({ preventScroll: true })
+            }}
+          />
+        )}
+      </div>
+    </Prerequisites.Provider>
   )
 }

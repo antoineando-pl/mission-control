@@ -1,5 +1,7 @@
 // End-to-end check of the Electron app with an isolated terminal daemon (temp MC_HOME), at the laptop's 1512×945:
 //   1. the overview; open a worktree from the sidebar with the keyboard, start a shell from the UI, type a command
+//   1c. v72: Settings… (the app menu's ⌘, item) and the sidebar's gear open Settings; its Prerequisites card has a
+//       line per tool (the checks run for real, read-only), the editor CLI's never failed; Esc goes back
 //   1b. open its Files tab: the artifacts grid or its empty state (nothing is written in that worktree)
 //   2. quit and relaunch the app: the remembered route reopens the worktree, its terminal and output still there
 //   3. start `opencode` in a scratch folder and check its UI renders (no prompt is sent; its data and state, its
@@ -171,6 +173,32 @@ try {
   if (sideReviews > 6) throw new Error(`${sideReviews} reviews in the sidebar, at most 6`)
   step(`${sideReviews} review(s) in the sidebar${(await page.locator('.sidebar .side-more').count()) ? `, then "${await page.locator('.sidebar .side-more').innerText()}"` : ''}`)
 
+  // v72: Settings, from the app menu's item (what ⌘, presses: Playwright's keys reach the page, not the menu) and the
+  // sidebar's gear; its Prerequisites card runs the read-only checks for real
+  step('Settings… (⌘,) and the gear open Settings; every tool has a line')
+  const settingsItem = await app.evaluate(({ Menu }) => {
+    const item = Menu.getApplicationMenu()?.getMenuItemById('settings')
+    item?.click()
+    return item ? { label: item.label, accelerator: item.accelerator ?? null } : null
+  })
+  if (settingsItem?.label !== 'Settings…' || settingsItem.accelerator !== 'CmdOrCtrl+,') throw new Error(`app menu's Settings item: ${JSON.stringify(settingsItem)}`)
+  await page.waitForSelector('.pane-settings .pane-heading:text("Settings")')
+  const gear = page.locator('.side-top').getByRole('button', { name: 'Settings', exact: true })
+  if ((await gear.getAttribute('aria-current')) !== 'page') throw new Error('the gear is not current while Settings is open')
+  await page.waitForSelector('.settings-card:not([aria-busy]) .prereq-line', { timeout: 60_000 })
+  const tools = await page.locator('.prereq-line').evaluateAll((els) => els.map((e) => e.getAttribute('data-tool') ?? ''))
+  for (const tool of ['git', 'gh', 'wt', 'opencode']) if (!tools.includes(tool)) throw new Error(`no ${tool} line in Prerequisites: ${tools.join(', ')}`)
+  // Then the editor CLI, last (skipped when it isn't installed, never failed)
+  if (tools.length < 5) throw new Error(`no editor line in Prerequisites: ${tools.join(', ')}`)
+  const editorLine = page.locator('.prereq-line').last()
+  if (await editorLine.locator('.ss-fail').count()) throw new Error('the editor CLI line shows as failed')
+  step(`prerequisites: ${tools.join(', ')} · ${await page.locator('.settings-card-sub').innerText()}`)
+  await page.screenshot({ path: join(shots, 'mc-1c-settings.png') })
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.overview .pane-heading')
+  await gear.click()
+  await page.waitForSelector('.pane-settings .pane-heading:text("Settings")')
+  await toOverview(page)
   step(`open ${WORKTREE} from the keyboard (its sidebar entry is a button) and start a shell`)
   // Tab from the entry before it lands on this one: the focus ring is drawn inside it
   const entry = page.locator('.sidebar .side-row', { hasText: WORKTREE }).first()

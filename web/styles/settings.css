@@ -1,0 +1,96 @@
+/* ---- Settings (v72): a main-pane view, one column of cards on the canvas; step 8 adds Repositories and General ---- */
+.settings {
+  max-width: 1120px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding: var(--sp-6) var(--sp-6) 56px;
+}
+.settings-card {
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+.settings-card > .card-band h2 {
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.settings-card-sub {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.settings-card > .banner {
+  margin: var(--sp-3) var(--sp-4) 0;
+}
+.settings-empty {
+  margin: 0;
+  padding: var(--sp-4);
+  color: var(--text-3);
+}
+
+/* The Prerequisites card: one line per tool. Sticker, command, what was found over what needs it, how to get it back */
+.prereq-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.prereq-line {
+  display: grid;
+  grid-template-columns: auto var(--prereq-command-width) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 56px;
+  padding: var(--sp-2) var(--sp-4);
+}
+.prereq-line + .prereq-line {
+  border-top: 1px solid var(--divider);
+}
+.prereq-line:last-child {
+  border-radius: 0 0 calc(var(--r-lg) - var(--bw)) calc(var(--r-lg) - var(--bw));
+}
+.prereq-command {
+  font-family: var(--font-mono);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prereq-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.prereq-title {
+  font-weight: var(--fw-semibold);
+}
+.prereq-sub {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+/* Missing, signed out or broken: the line is tinted, its title in the red text tone */
+.prereq-bad {
+  background: var(--red-subtle);
+}
+.prereq-bad .prereq-title {
+  color: var(--red);
+}
+.prereq-quiet .prereq-title {
+  font-weight: var(--fw-medium);
+  color: var(--text-2);
+}
+.prereq-run {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+.prereq-run code {
+  padding: 1px 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}

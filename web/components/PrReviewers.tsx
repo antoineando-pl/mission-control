@@ -13,6 +13,8 @@ import { Banner } from './Banner.tsx'
 import { Button } from './Buttons.tsx'
 import { Icon, StatusIcon } from './Icon.tsx'
 import { StatusSticker } from './StatusSticker.tsx'
+import { useBlocked } from '../hooks/usePrerequisites.ts'
+import { blockedTitle } from '../lib/prerequisites.ts'
 
 const time = (iso: string | null) => {
   const t = iso ? Date.parse(iso) : NaN
@@ -60,7 +62,7 @@ function whenOf(r: PrReviewer, now: number): string {
 }
 
 /** Asks them for their review again on GitHub, at once (like github.com's ↻): their line then says "asked again" */
-function RerequestButton({ who, onClick }: { who: string; onClick: () => Promise<void> }) {
+function RerequestButton({ who, blocked, onClick }: { who: string; blocked: string | null; onClick: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
   return (
     <Button
@@ -69,7 +71,8 @@ function RerequestButton({ who, onClick }: { who: string; onClick: () => Promise
       icon={<Icon of={ArrowsClockwiseIcon} />}
       busy={busy}
       busyLabel="Asking…"
-      title={`Ask ${who} for their review again: GitHub notifies them`}
+      disabled={!!blocked}
+      title={blocked ? blockedTitle(blocked) : `Ask ${who} for their review again: GitHub notifies them`}
       onClick={() => {
         setBusy(true)
         void onClick().finally(() => setBusy(false))
@@ -88,6 +91,8 @@ function RerequestButton({ who, onClick }: { who: string; onClick: () => Promise
  */
 export function PrReviewers({ pr, now, refreshing = false, onChanged }: { pr: PrDetail; now: number; refreshing?: boolean; onChanged: () => Promise<void> }) {
   const [error, setError] = useState<string | null>(null)
+  // v72: off while gh is missing or signed out
+  const blocked = useBlocked('pr-actions', pr.repo)
   const { reviewers } = pr
   if (!reviewers.length) return <p className="reviewers-none muted">No reviewer asked yet.</p>
   const firstAsked = reviewers
@@ -137,7 +142,7 @@ export function PrReviewers({ pr, now, refreshing = false, onChanged }: { pr: Pr
               </span>
               <span className="reviewer-when faint">{whenOf(r, now)}</span>
               <span className="reviewer-action">
-                {open && canRerequest(r) && <RerequestButton who={r.name ?? r.login} onClick={() => rerequest(r.login)} />}
+                {open && canRerequest(r) && <RerequestButton who={r.name ?? r.login} blocked={blocked} onClick={() => rerequest(r.login)} />}
               </span>
             </li>
           )

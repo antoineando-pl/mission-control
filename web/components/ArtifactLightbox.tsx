@@ -2,6 +2,8 @@ import { XIcon } from '@phosphor-icons/react/X'
 import Lightbox from 'yet-another-react-lightbox'
 import 'yet-another-react-lightbox/styles.css'
 import type { ArtifactFile } from '../../shared/types.ts'
+import { useBlocked } from '../hooks/usePrerequisites.ts'
+import { blockedTitle } from '../lib/prerequisites.ts'
 import { FileViewer } from './FileViewer.tsx'
 import { Icon } from './Icon.tsx'
 
@@ -38,6 +40,8 @@ export function ArtifactLightbox({
   onQuickLook: (file: ArtifactFile) => void
   onOpenInEditor: (file: ArtifactFile) => void
 }) {
+  // v72: off while the editor CLI is missing (Settings › Prerequisites)
+  const editorBlocked = useBlocked('open-in-editor')
   return (
     <Lightbox
       open
@@ -84,7 +88,12 @@ export function ArtifactLightbox({
                     <button type="button" onClick={() => onQuickLook(file)} title="Opens it in macOS Quick Look (PDF, video…)">
                       Quick Look
                     </button>
-                    <button type="button" onClick={() => onOpenInEditor(file)} title="Open the worktree in your editor with this file (the editor in your settings)">
+                    <button
+                      type="button"
+                      onClick={() => onOpenInEditor(file)}
+                      disabled={!!editorBlocked}
+                      title={editorBlocked ? blockedTitle(editorBlocked) : 'Open the worktree in your editor with this file (the editor in your settings)'}
+                    >
                       Open in editor
                     </button>
                     <button type="button" className="icon-button" onClick={onClose} title="Close (Esc)" aria-label="Close">

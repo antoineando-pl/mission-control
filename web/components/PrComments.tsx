@@ -13,6 +13,8 @@ import { Avatar } from './Avatar.tsx'
 import { Button } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
 import { MarkdownTextarea } from './MarkdownTextarea.tsx'
+import { useBlocked } from '../hooks/usePrerequisites.ts'
+import { blockedTitle } from '../lib/prerequisites.ts'
 
 /** GitHub-rendered (sanitized) HTML. Links open in the browser instead of navigating the app. */
 export function GhHtml({ html }: { html: string }) {
@@ -96,7 +98,9 @@ export function CommentBox({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const uploading = hasPendingUpload(body)
-  const canPost = !!body.trim() && !uploading
+  // v72: off while gh is missing or signed out (the draft can still be written)
+  const blocked = useBlocked('pr-actions')
+  const canPost = !!body.trim() && !uploading && !blocked
   const post = async () => {
     setBusy(true)
     setError(null)
@@ -137,7 +141,7 @@ export function CommentBox({
           busy={busy}
           busyLabel="Posting…"
           disabled={!canPost}
-          title={uploading ? 'An image is still uploading' : undefined}
+          title={blocked ? blockedTitle(blocked) : uploading ? 'An image is still uploading' : undefined}
           onClick={() => void post()}
         >
           {submitLabel}
@@ -291,6 +295,8 @@ export function Thread({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const actions = !!onChanged && hasTerminals
+  const blocked = useBlocked('pr-actions')
+  const blockedTip = blocked ? blockedTitle(blocked) : undefined
   const resolve = async (resolved: boolean) => {
     setBusy(true)
     setError(null)
@@ -305,11 +311,11 @@ export function Thread({
   }
   const resolveButton =
     actions && !t.isResolved && t.canResolve ? (
-      <Button busy={busy} busyLabel="Resolving…" onClick={() => void resolve(true)}>
+      <Button busy={busy} busyLabel="Resolving…" disabled={!!blocked} title={blockedTip} onClick={() => void resolve(true)}>
         Resolve
       </Button>
     ) : actions && t.isResolved && t.canUnresolve ? (
-      <Button busy={busy} busyLabel="Unresolving…" onClick={() => void resolve(false)}>
+      <Button busy={busy} busyLabel="Unresolving…" disabled={!!blocked} title={blockedTip} onClick={() => void resolve(false)}>
         Unresolve
       </Button>
     ) : null
@@ -372,7 +378,7 @@ export function Thread({
             (t.canReply || resolveButton) && (
               <div className="thread-foot">
                 {t.canReply && (
-                  <button type="button" className="reply-field" onClick={() => setReplying(true)}>
+                  <button type="button" className="reply-field" disabled={!!blocked} title={blockedTip} onClick={() => setReplying(true)}>
                     Write a reply…
                   </button>
                 )}

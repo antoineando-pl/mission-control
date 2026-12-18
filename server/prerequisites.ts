@@ -11,7 +11,16 @@ import { run } from './lib/exec.ts'
 /** Runs a command, resolving with its stdout; rejects like `run` (stderr in the message, ENOENT when not found) */
 export type Exec = (cmd: string, args: string[], opts?: { cwd?: string }) => Promise<string>
 
-const exec: Exec = (cmd, args, opts = {}) => run(cmd, args, { cwd: opts.cwd, env: userEnv(process.env), timeoutMs: 15_000 })
+/**
+ * v72: `MC_FAKE_MISSING=wt,gh` (the smoke test's and visual QA's only) checks those commands as not installed, so the
+ * Settings view and the disabled actions can be seen without uninstalling anything. Only the checks read it
+ */
+const fakeMissing = () => (process.env.MC_FAKE_MISSING ?? '').split(',').map((c) => c.trim()).filter(Boolean)
+
+const exec: Exec = (cmd, args, opts = {}) =>
+  fakeMissing().includes(cmd)
+    ? Promise.reject(new Error(`spawn ${cmd} ENOENT (MC_FAKE_MISSING)`))
+    : run(cmd, args, { cwd: opts.cwd, env: userEnv(process.env), timeoutMs: 15_000 })
 
 export interface PrerequisiteInput {
   repos: Pick<RepoConfig, 'id' | 'name' | 'path' | 'github' | 'reviewApps'>[]
@@ -64,10 +73,10 @@ async function attempt(x: Exec, cmd: string, args: string[], cwd?: string): Prom
 
 const OFF: Record<PrerequisiteTool, string[]> = {
   git: ['Every repo', 'Adding a repository'],
-  gh: ['Pull requests', 'Reviews', 'The PR tab', 'Merge queue', 'Posting reviews and comments'],
+  gh: ['Pull requests', 'Reviews', 'PR tab', 'Merge queue', 'Posting reviews and comments'],
   wt: ['New worktree', 'Delete worktree'],
-  opencode: ['OpenCode status', 'OpenCode reviews', "The OpenCode tab's start button"],
-  kubectl: ["Review apps' awake / asleep state"],
+  opencode: ['OpenCode status', 'OpenCode reviews', 'Start OpenCode'],
+  kubectl: ['Review apps awake / asleep'],
   editor: ['Open in editor'],
 }
 

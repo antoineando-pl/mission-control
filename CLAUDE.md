@@ -75,7 +75,8 @@ shared/review.ts         Reviews tab's "OpenCode review": the local review promp
 shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`).
 shared/rerun.ts          PR tab's "Re-run failed jobs" (v53): which Actions runs of the head to re-run (`rerunPlan`).
 shared/prerequisites.ts  `blockedBy(action, prerequisites, repo?)` (v71): why an action is off for lack of its tool ("wt
-                         missing"), or null. Pure; the worktree menu's Delete reads it (the window's buttons: step 7).
+                         missing"), or null. Pure; the worktree and Files menus read it, and (v72) the window's buttons
+                         through web/hooks/usePrerequisites.ts (`useBlocked`, a context App provides); `blocksActions`.
 shared/stack.ts          Stacked PRs (v47): stacks from the PRs (`buildStacks`), the entries of the PRs checked out
                          nowhere (`stackRows`, `rowKey`), the "Address all issues" and Restack prompts. Pure.
 shared/reviewApp.ts      Review apps (v46): one state from the pods and the wake (`reviewAppState`: awake, waking,
@@ -149,19 +150,23 @@ electron/appEnv.ts       Imported first (v65): the login shell's environment in 
                          dist/ and ptyd/ are). scripts/app.ts builds and installs the app (launcher bundle + copy).
 electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings), registered in ipc/index.ts.
 electron/menu.ts         popupMenu: native context menus that resolve with the item picked (or null).
+electron/appMenu.ts      The application menu: ⌘W (`app:close`), v72: the app menu spelt out with Settings… ⌘,
+                         (`app:openSettings`, the page routes to Settings), Notifications.
 electron/notifications.ts  Notifications (v39): polls the snapshot, shows native notifications, opens the worktree on
                          click (`app:open`), skips the one shown while focused (`app:shown`), Notifications menu.
 electron/githubWeb.ts    github.com signed in (v22, own `persist:github` session + sign-in window): images pasted in
                          comments, uploaded by server/actions/imageUpload.ts (`pr:uploadImage`).
 web/                     React UI (Vite). App.tsx: one layout (v20), the persistent Sidebar and the main pane, which
-                         shows the route (lib/route.ts: overview | worktree | review | all reviews, `mc.route`);
+                         shows the route (lib/route.ts: overview | worktree | review | all reviews | v72: settings,
+                         `mc.route`);
                          hooks/useSnapshot.ts polls the snapshot every 3 s; hooks/useAppActions.ts holds the route
                          and what the user does (open, terminals, menus, dialogs).
   components/            One component per file; Banner (⚠ errors), Toast (+ Toasts: a view's toasts, v57), Modal
                          (dialog backdrop), PrView + Pr*.tsx
                          (PrTimeline: the conversation, v41),
                          Sidebar (+ SidebarRow, SidebarReviewRow), Overview (+ OverviewWorkItem, OverviewReviewItem),
-                         Avatar (a PR author: initials, tint, OpenCode badge), StageGlyph, ChangeLine.
+                         Avatar (a PR author: initials, tint, OpenCode badge), StageGlyph, ChangeLine, v72:
+                         SettingsView (Settings: the Prerequisites card; step 8 adds Repositories and General).
   hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Files, PR tabs).
   hooks/useCachedQuery.ts  A fetch whose result outlives the view (lib/queryCache.ts, in memory): PR detail,
                          conflicts, diff show at once when coming back, then refetch.
@@ -185,9 +190,12 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          a drop accepts, pruned with deleted worktrees; test/notes.test.ts; hooks/useNotes.ts is their
                          store, components/StickyNotes.tsx draws them); reminders (v63: a note's day and time read from
                          its text with chrono-node and a working day's defaults, kept while its words stay the same,
-                         due, snoozed; test/reminders.test.ts; components/NoteReminder.tsx shows one on its note).
-  styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews: imported in this order by
-                         main.tsx, which matters (equal-specificity rules of different areas override each other).
+                         due, snoozed; test/reminders.test.ts; components/NoteReminder.tsx shows one on its note);
+                         prerequisites (v72: Settings' prerequisite lines, the card's head, the footer's "wt missing",
+                         a disabled action's tooltip; test/prerequisites-ui.test.ts).
+  styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported
+                         in this order by main.tsx, which matters (equal-specificity rules of different areas override
+                         each other).
 test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): never commit real company data.
 ```
 
@@ -301,7 +309,8 @@ the `.pane-head` class (room for the sidebar's show button); Esc in it goes back
   (checkout, worktrees, terminals, reviews, stored data all stay). Test on a temp `MC_HOME` and scratch repos only.
 - **Prerequisite checks are read-only** (v71, `server/prerequisites.ts`): version commands, `gh auth status
   --no-refresh` (never a refresh rewriting gh's token), `kubectl config get-contexts`, opencode's `service.json`. Never
-  polled: at start, after a settings save, on demand. Tests mock the commands.
+  polled: at start, after a settings save, on demand (v72: also when Settings opens, and its "Check again"). Tests mock
+  the commands; `MC_FAKE_MISSING=wt,…` (v72, smoke test and visual QA only) reports those commands as not installed.
 - **Collectors don't change anything the user works on.** They read local files, run git commands that leave
   branches, index and worktrees alone, and query GitHub and opencode's local service (GET only). No writes to opencode's config or data, no PR mutations. `git fetch` is
   allowed (v8: the PR tab fetches the base branch and the PR head to list conflicting files; v11: the Reviews tab does

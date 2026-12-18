@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { legacyRoute, OVERVIEW, parseRoute, routeKey, shownRoute, type Route } from '../web/lib/route.ts'
+import { legacyRoute, OVERVIEW, parseRoute, routeKey, SETTINGS, shownRoute, type Route } from '../web/lib/route.ts'
 
 const stored = (values: Record<string, unknown>) => (key: string) => (key in values ? JSON.stringify(values[key]) : null)
 
@@ -15,6 +15,8 @@ describe('stored route', () => {
       // Stored before v69: no repo
       { kind: 'review', number: 186170, view: 'submit' },
       { kind: 'reviews' },
+      // v72
+      SETTINGS,
     ]
     for (const r of routes) expect(parseRoute(JSON.parse(JSON.stringify(r)))).toEqual(r)
   })
@@ -65,6 +67,10 @@ describe('what the pane shows', () => {
     expect(shownRoute(review, { ...app, hasTerminals: false })).toEqual({ kind: 'reviews' })
     expect(shownRoute(review, app)).toBe(review)
   })
+  it('shows Settings in the app only (v72): browser mode is read-only', () => {
+    expect(shownRoute(SETTINGS, app)).toBe(SETTINGS)
+    expect(shownRoute(SETTINGS, { ...app, hasTerminals: false })).toEqual(OVERVIEW)
+  })
   it("reads a review stored without its repo (before v69) as the legacy repo's, or the overview with none", () => {
     const old: Route = { kind: 'review', number: 1, view: 'files' }
     expect(shownRoute(old, app)).toEqual({ kind: 'review', repo: 'legacy', number: 1, view: 'files' })
@@ -74,6 +80,6 @@ describe('what the pane shows', () => {
     expect(routeKey(wt)).toBe(routeKey({ ...wt, view: 'files', terminalId: 't2' }))
     const review = (repo: string, number: number, view: 'files' | 'opencode' = 'files'): Route => ({ kind: 'review', repo, number, view })
     expect(routeKey(review('a', 1))).toBe(routeKey(review('a', 1, 'opencode')))
-    expect(new Set([routeKey(OVERVIEW), routeKey({ kind: 'reviews' }), routeKey(wt), routeKey(review('a', 1)), routeKey(review('b', 1))]).size).toBe(5)
+    expect(new Set([routeKey(OVERVIEW), routeKey({ kind: 'reviews' }), routeKey(wt), routeKey(review('a', 1)), routeKey(review('b', 1)), routeKey(SETTINGS)]).size).toBe(6)
   })
 })

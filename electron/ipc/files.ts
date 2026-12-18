@@ -5,6 +5,7 @@ import type { FileMenuAction } from '../../shared/bridge.ts'
 import type { FileVersion } from '../../shared/types.ts'
 import { editorName, openInEditor } from '../../server/actions/editor.ts'
 import { listArtifacts, resolveArtifact } from '../../server/collectors/artifacts.ts'
+import { blockedBy } from '../../shared/prerequisites.ts'
 import { readFileContent } from '../../server/collectors/files.ts'
 import { popupMenu } from '../menu.ts'
 import type { IpcContext } from './context.ts'
@@ -89,10 +90,16 @@ export function registerFilesHandlers({ sources, ptyd, config }: IpcContext): vo
   })
   ipcMain.handle('files:contextMenu', (event, root: string, path: string, canSendToOpenCode: boolean) => {
     const abs = artifact(root, path)
+    // v72: off while the editor CLI is missing, the reason in its label (a native menu item has no tooltip)
+    const editorBlocked = blockedBy('open-in-editor', sources.lastPrerequisites())
     return popupMenu<FileMenuAction>(event, (pick) => [
       { label: 'Open', click: pick('open') },
       { label: 'Quick Look', click: () => BrowserWindow.fromWebContents(event.sender)?.previewFile(abs, basename(abs)) },
-      { label: `Open in ${editorName(config.editor)}`, click: pick('open-in-editor') },
+      {
+        label: `Open in ${editorName(config.editor)}${editorBlocked ? ` (${editorBlocked})` : ''}`,
+        enabled: !editorBlocked,
+        click: pick('open-in-editor'),
+      },
       ...(canSendToOpenCode ? [{ label: 'Send path to OpenCode', click: pick('send-to-opencode') }] : []),
       { type: 'separator' },
       { label: 'Reveal in Finder', click: () => shell.showItemInFolder(abs) },

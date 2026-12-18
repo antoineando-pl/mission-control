@@ -16,12 +16,17 @@ const NEEDS: Record<PrerequisiteAction, { tool: PrerequisiteTool; blocking: Prer
   'review-app-status': { tool: 'kubectl', blocking: ['missing', 'error'] },
 }
 
-function reason(p: Prerequisite): string {
+/** A failing line in a few words ("wt missing", "gh not signed in", "kube context missing"): the reason on what it turns off */
+export function prerequisiteProblem(p: Prerequisite): string {
   if (p.state === 'signed-out') return `${p.command} not signed in`
   if (p.state === 'missing' || p.state === 'skipped') return `${p.command} missing`
   if (p.tool === 'kubectl' && p.detail?.startsWith('No context')) return 'kube context missing'
   return `${p.command} not working`
 }
+
+/** v72: whether this line turns any action off (opencode's service not running doesn't, nor a skipped gh) */
+export const blocksActions = (p: Prerequisite): boolean =>
+  (Object.values(NEEDS) as { tool: PrerequisiteTool; blocking: PrerequisiteState[] }[]).some((n) => n.tool === p.tool && n.blocking.includes(p.state))
 
 /**
  * Why `action` is off, in a few words ("wt missing", "gh not signed in"), or null when it can run. Before the first
@@ -32,5 +37,5 @@ export function blockedBy(action: PrerequisiteAction, prerequisites: readonly Pr
   const { tool, blocking } = NEEDS[action]
   const lines = prerequisites.filter((p) => p.tool === tool && (repo == null || p.repo === null || p.repo === repo))
   const failing = lines.find((p) => blocking.includes(p.state))
-  return failing ? reason(failing) : null
+  return failing ? prerequisiteProblem(failing) : null
 }

@@ -17,6 +17,7 @@ import './styles/pr.css'
 import './styles/files.css'
 import './styles/dialogs.css'
 import './styles/reviews.css'
+import './styles/settings.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

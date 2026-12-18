@@ -161,6 +161,7 @@ export function PrView({
               onKeepAwake={onKeepReviewAppAwake}
               links={pr.reviewApp}
               status={pr.reviewAppStatus}
+              repo={pr.repo}
             />
           </header>
           {error && (

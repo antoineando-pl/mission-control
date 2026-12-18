@@ -189,6 +189,8 @@
   /* v63, a note's reminder: a due chip's hover, and how long its bell swings (it rings once, then settles) */
   --amber-solid-hover: #f0b400;
   --dur-ring: 650ms;
+  /* v72, Settings' Prerequisites card: the command column, as wide as the longest one ("opencode") with room */
+  --prereq-command-width: 88px;
   color-scheme: light;
 }
 

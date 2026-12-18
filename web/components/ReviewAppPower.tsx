@@ -4,7 +4,9 @@ import { QuestionIcon } from '@phosphor-icons/react/Question'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { useState } from 'react'
 import { canWake, qaWakeTargets, qaWaking, REVIEW_APP_LABELS, reviewAppState, type ReviewAppState } from '../../shared/reviewApp.ts'
-import type { PrDetail, PrRef, ReviewApp, WorktreeRow } from '../../shared/types.ts'
+import type { PrDetail, PrRef, RepoId, ReviewApp, WorktreeRow } from '../../shared/types.ts'
+import { useBlocked } from '../hooks/usePrerequisites.ts'
+import { blockedTitle } from '../lib/prerequisites.ts'
 import { REVIEW_APP_GLYPHS, reviewAppWhy } from '../lib/reviewApp.ts'
 import { GLYPH_SHAPES } from '../lib/stickers.ts'
 import { Icon, type IconSize } from './Icon.tsx'
@@ -52,9 +54,12 @@ export function ReviewAppStrip({
   onKeepAwake,
   links,
   status,
+  repo,
 }: {
   app: ReviewApp | null
   now: number
+  /** v72: the PR's repo, whose kubectl check says whether the awake / asleep state can be read */
+  repo?: RepoId
   onWake?: () => Promise<void>
   onKeepAwake?: (on: boolean) => Promise<void>
   links: PrDetail['reviewApp']
@@ -72,6 +77,7 @@ export function ReviewAppStrip({
         <ReviewAppPower
           app={app}
           now={now}
+          repo={repo}
           keep={keep}
           onWake={onWake}
           onKeepAwake={
@@ -93,12 +99,14 @@ export function ReviewAppStrip({
 function ReviewAppPower({
   app,
   now,
+  repo,
   keep,
   onWake,
   onKeepAwake,
 }: {
   app: ReviewApp
   now: number
+  repo?: RepoId
   keep: boolean
   onWake?: () => Promise<void>
   onKeepAwake?: (on: boolean) => void
@@ -107,7 +115,9 @@ function ReviewAppPower({
   // From the click until the snapshot shows the wake
   const [asking, setAsking] = useState(false)
   const shown = asking && canWake(state) ? 'waking' : state
-  const why = reviewAppWhy({ ...app, keepAwake: keep }, shown, now)
+  // v72: kubectl missing (or its context): the state can't be read, the tooltip says why first
+  const blocked = useBlocked('review-app-status', repo)
+  const why = [blocked && blockedTitle(blocked, 'Its awake / asleep state') + '.', reviewAppWhy({ ...app, keepAwake: keep }, shown, now)].filter(Boolean).join(' ')
   return (
     <>
       <span className={`ra-power ra-${shown}`} title={why} role="status">

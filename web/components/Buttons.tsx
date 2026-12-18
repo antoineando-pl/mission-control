@@ -1,7 +1,9 @@
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/ArrowClockwise'
 import { BracketsAngleIcon } from '@phosphor-icons/react/BracketsAngle'
 import type { ComponentPropsWithRef, ReactNode } from 'react'
+import { useBlocked } from '../hooks/usePrerequisites.ts'
 import { buttonClass, type ButtonSize, type ButtonVariant } from '../lib/buttons.ts'
+import { blockedTitle } from '../lib/prerequisites.ts'
 import { Icon } from './Icon.tsx'
 import { AsteriskSpinner, InkAsterisk } from './Stickers.tsx'
 
@@ -78,9 +80,13 @@ export function OpenCodeIcon() {
   return <Icon of={BracketsAngleIcon} className="opencode-icon" />
 }
 
-/** An action OpenCode performs: secondary look with OpenCode's icon */
-export function OpenCodeButton(props: Omit<ButtonProps, 'variant' | 'icon'>) {
-  return <Button variant="ai" icon={<OpenCodeIcon />} {...props} />
+/**
+ * An action OpenCode performs: secondary look with OpenCode's icon. v72: off while opencode is missing (Settings ›
+ * Prerequisites), the reason in its tooltip
+ */
+export function OpenCodeButton({ disabled, title, ...props }: Omit<ButtonProps, 'variant' | 'icon'>) {
+  const blocked = useBlocked('opencode')
+  return <Button variant="ai" icon={<OpenCodeIcon />} disabled={disabled || !!blocked} title={blocked ? blockedTitle(blocked) : title} {...props} />
 }
 
 /** Icon-only refresh; while `loading`, the ink asterisk turns in the arrow's place (v59) */

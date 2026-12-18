@@ -20,8 +20,11 @@ export type Route =
   | { kind: 'review'; repo?: RepoId; number: number; view: ReviewView }
   /** Every PR asking for your review, with the filters */
   | { kind: 'reviews' }
+  /** v72: Settings (the prerequisites; step 8: the repositories); the app only, browser mode is read-only */
+  | { kind: 'settings' }
 
 export const OVERVIEW: Route = { kind: 'overview' }
+export const SETTINGS: Route = { kind: 'settings' }
 
 const PANEL_VIEWS: readonly PanelView[] = ['opencode', 'files', 'pr']
 const REVIEW_VIEWS: readonly ReviewView[] = ['overview', 'files', 'submit', 'opencode']
@@ -50,6 +53,7 @@ export function parseRoute(stored: unknown): Route {
       view: REVIEW_VIEWS.includes(r.view as ReviewView) ? (r.view as ReviewView) : 'overview',
     }
   if (r.kind === 'reviews') return { kind: 'reviews' }
+  if (r.kind === 'settings') return { kind: 'settings' }
   return OVERVIEW
 }
 
@@ -81,13 +85,15 @@ export const routeKey = (r: Route) => (r.kind === 'worktree' ? `w:${r.path}` : r
  * What the main pane can show: in browser mode (no terminals) a worktree has no panel and a review no view (both
  * need the app's IPC), so they fall back to the overview and the review list; a worktree route to a directory gone
  * from the snapshot (deleted, its terminals closed) falls back to the overview. A review stored without its repo
- * (before v69) is the legacy repo's (`legacyRepo`), or, with none, the overview.
+ * (before v69) is the legacy repo's (`legacyRepo`), or, with none, the overview. Settings (v72) needs the app's IPC
+ * too: the overview in browser mode.
  */
 export function shownRoute(
   route: Route,
   opts: { hasTerminals: boolean; pathExists: (path: string) => boolean; legacyRepo: RepoId | null },
 ): Route {
   if (route.kind === 'worktree') return opts.hasTerminals && opts.pathExists(route.path) ? route : OVERVIEW
+  if (route.kind === 'settings') return opts.hasTerminals ? route : OVERVIEW
   if (route.kind === 'review' && !opts.hasTerminals) return { kind: 'reviews' }
   if (route.kind === 'review' && !route.repo) return opts.legacyRepo ? { ...route, repo: opts.legacyRepo } : OVERVIEW
   return route

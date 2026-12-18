@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
+import { useBlocked } from '../hooks/usePrerequisites.ts'
 import { errorMessage } from '../lib/format.ts'
+import { blockedTitle } from '../lib/prerequisites.ts'
 import { Button } from './Buttons.tsx'
 import { Modal } from './Modal.tsx'
 
@@ -79,7 +81,9 @@ export function NewWorktreeDialog({
   const [error, setError] = useState<string | null>(null)
   const folder = folderEdited ? form.folder : folderFor(repoName, form.branch)
 
-  const canCreate = !busy && !!form.branch.trim() && (!!pr || form.branch !== branchPrefix)
+  // v72: off while wt is missing (Settings › Prerequisites)
+  const blocked = useBlocked('new-worktree')
+  const canCreate = !busy && !blocked && !!form.branch.trim() && (!!pr || form.branch !== branchPrefix)
   // Guards every way in (button, Enter, Cmd+Enter in the prompt) and two key presses before a re-render
   const submitting = useRef(false)
   const submit = async () => {
@@ -167,15 +171,19 @@ export function NewWorktreeDialog({
         )}
         {error && <div className="banner">{error}</div>}
         <div className="modal-actions">
-          <span className="hint">
-            Runs <code>{pr ? `wt switch pr:${pr.number}` : 'wt switch --create'}</code> with your hooks (herdr layout
-            skipped).
-          </span>
+          {blocked ? (
+            <span className="hint bad">{blockedTitle(blocked, 'Create')}</span>
+          ) : (
+            <span className="hint">
+              Runs <code>{pr ? `wt switch pr:${pr.number}` : 'wt switch --create'}</code> with your hooks (herdr layout
+              skipped).
+            </span>
+          )}
           <div className="spacer" />
           <button type="button" onClick={onCancel} disabled={busy}>
             Cancel
           </button>
-          <Button type="submit" variant="primary" busy={busy} busyLabel="Creating…" disabled={!canCreate}>
+          <Button type="submit" variant="primary" busy={busy} busyLabel="Creating…" disabled={!canCreate} title={blocked ? blockedTitle(blocked, 'Create') : undefined}>
             Create
           </Button>
         </div>

@@ -72,6 +72,17 @@ describe('history', () => {
     expect(samePlace({ kind: 'review', repo: 'a', number: 1, view: 'files' }, { kind: 'review', repo: 'b', number: 1, view: 'files' })).toBe(false)
     expect(samePlace(OVERVIEW, { kind: 'overview' })).toBe(true)
     expect(samePlace(OVERVIEW, { kind: 'reviews' })).toBe(false)
+    // v72
+    expect(samePlace({ kind: 'settings' }, { kind: 'settings' })).toBe(true)
+    expect(samePlace({ kind: 'settings' }, OVERVIEW)).toBe(false)
+  })
+
+  it('goes back from Settings (v72) to where it was opened from', () => {
+    const settings = { kind: 'settings' } as const
+    const h = visit(emptyHistory, a, settings)
+    expect(travel(h, settings, -1, always)!.route).toBe(a)
+    // Opening it again while there isn't a new place
+    expect(visit(h, settings, { kind: 'settings' })).toBe(h)
   })
 
   it('goes back to the worktree on the tab it was left on, then forward again', () => {

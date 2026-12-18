@@ -1,8 +1,9 @@
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/ArrowClockwise'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { useState } from 'react'
-import type { SourceName, SourceStatus } from '../../shared/types.ts'
+import type { Prerequisite, SourceName, SourceStatus } from '../../shared/types.ts'
 import { ago } from '../lib/format.ts'
+import { prerequisitesWarning } from '../lib/prerequisites.ts'
 import { RefreshButton } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
 
@@ -34,10 +35,24 @@ const sourceLine = (name: SourceName, s: SourceStatus, now: number) =>
 /**
  * The sidebar's footer (v20, replaces v19's row of source ages): "Synced 3s ago" (the latest refresh), or which
  * sources fail, in words; every source's age in the tooltip and, on click, in a list above it. Refresh beside it.
- * Errors still get their banner (SourceErrors).
+ * Errors still get their banner (SourceErrors). v72: a tool missing ("wt missing", "2 tools missing") shows next to
+ * it, opening Settings (just the words in browser mode, which has none).
  */
-export function SyncStatus({ sources, now, onRefresh }: { sources: Record<SourceName, SourceStatus>; now: number; onRefresh: () => void }) {
+export function SyncStatus({
+  sources,
+  now,
+  onRefresh,
+  prerequisites,
+  onSettings,
+}: {
+  sources: Record<SourceName, SourceStatus>
+  now: number
+  onRefresh: () => void
+  prerequisites: readonly Prerequisite[]
+  onSettings?: () => void
+}) {
   const [open, setOpen] = useState(false)
+  const missing = prerequisitesWarning(prerequisites)
   const names = (Object.keys(SOURCE_LABELS) as SourceName[]).filter((n) => !HIDDEN_IN_FOOTER.includes(n))
   const failing = names.filter((n) => sources[n].error)
   const newest = Math.max(0, ...names.map((n) => sources[n].updatedAt ?? 0))
@@ -68,6 +83,18 @@ export function SyncStatus({ sources, now, onRefresh }: { sources: Record<Source
         {running && newest > 0 && <Icon of={ArrowClockwiseIcon} size="xs" label="refreshing" />}
       </button>
       <span className="spacer" />
+      {missing &&
+        (onSettings ? (
+          <button type="button" className="sync prereq-warning" onClick={onSettings} title={`${missing.problems.join(', ')}: some actions are off. Opens Settings`}>
+            <Icon of={WarningIcon} size="xs" />
+            <span>{missing.text}</span>
+          </button>
+        ) : (
+          <span className="sync prereq-warning" title={`${missing.problems.join(', ')}: some actions are off`}>
+            <Icon of={WarningIcon} size="xs" />
+            <span>{missing.text}</span>
+          </span>
+        ))}
       <RefreshButton onClick={onRefresh} title="Refresh everything now" />
     </footer>
   )

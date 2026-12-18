@@ -85,6 +85,15 @@
   height: 28px;
   padding: 0;
 }
+/* v72: the gear while Settings is open, chosen like the overview's button; the "+" off while wt is missing stays flat */
+.side-top button.icon-button.selected {
+  background: var(--accent);
+  border-color: var(--border);
+}
+.side-top button.icon-button:disabled:not([aria-busy='true']) {
+  background: transparent;
+  border-color: transparent;
+}
 /* Everything between the top bar and the footer: the overview's button and the two cards. Right padding leaves room
    for the cards' shadow */
 .side-body {
@@ -389,6 +398,16 @@ button.sync:hover {
 }
 button.sync > .ic {
   margin: 0;
+}
+/* v72: a tool missing ("wt missing"), opening Settings: amber's warning tone, like the footer's other words in size */
+.sync.prereq-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 2px 6px;
+  color: var(--amber);
+  font-weight: var(--fw-semibold);
 }
 .sync-dot {
   width: 8px;

@@ -8,6 +8,8 @@ import { emptyDraft, mergeFindings, type ReviewDraft } from '../lib/reviewDraft.
 import { Button } from './Buttons.tsx'
 import { MarkdownTextarea } from './MarkdownTextarea.tsx'
 import { Modal } from './Modal.tsx'
+import { useBlocked } from '../hooks/usePrerequisites.ts'
+import { blockedTitle } from '../lib/prerequisites.ts'
 
 // The Reviews tab's "Submit" view: the review body, the draft line comments (written in Files), OpenCode's findings
 // to start from, and the three ways to submit. Submitting is confirmed, and pinned to the head commit shown here.
@@ -45,8 +47,11 @@ export function ReviewSubmit({
   const pending = pr.pendingReview
   const emptyBody = !draft.body.trim()
 
+  // v72: off while gh is missing or signed out
+  const ghBlocked = useBlocked('pr-actions', pr.repo)
   /** Why an event can't be submitted, or null */
   const blocked = (event: ReviewEvent): string | null => {
+    if (ghBlocked) return blockedTitle(ghBlocked)
     if (!open) return `the PR is ${pr.state.toLowerCase()}`
     if (pr.viewerDidAuthor && event !== 'COMMENT') return 'you opened this PR: GitHub only lets you comment'
     if (hasPendingUpload(draft.body)) return 'an image is still uploading'

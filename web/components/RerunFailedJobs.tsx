@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { rerunPlan, runKey, type RerunPlan } from '../../shared/rerun.ts'
 import { prRef } from '../../shared/prKey.ts'
 import type { PrDetail } from '../../shared/types.ts'
+import { useBlocked } from '../hooks/usePrerequisites.ts'
 import { errorMessage } from '../lib/format.ts'
+import { blockedTitle } from '../lib/prerequisites.ts'
 import { Banner } from './Banner.tsx'
 import { Button } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
@@ -37,6 +39,8 @@ export function RerunFailedJobs({ pr, onChanged }: { pr: PrDetail; onChanged: ()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [asked, setAsked] = useState<string[]>([])
+  // v72: off while gh is missing or signed out
+  const blocked = useBlocked('pr-actions', pr.repo)
   if (!window.mc || pr.state !== 'OPEN') return null
   const plan = rerunPlan(pr.checks)
   const runs = plan.runs.filter((r) => !asked.includes(runKey(r)))
@@ -65,8 +69,14 @@ export function RerunFailedJobs({ pr, onChanged }: { pr: PrDetail; onChanged: ()
         icon={<Icon of={ArrowsClockwiseIcon} />}
         busy={busy}
         busyLabel="Re-running…"
-        disabled={started || runs.length === 0}
-        title={started ? 'Re-run started: the jobs show as pending once GitHub has queued them' : titleOf(plan, runs)}
+        disabled={started || runs.length === 0 || !!blocked}
+        title={
+          blocked
+            ? blockedTitle(blocked)
+            : started
+              ? 'Re-run started: the jobs show as pending once GitHub has queued them'
+              : titleOf(plan, runs)
+        }
         onClick={() => void rerun()}
       >
         {started ? 'Re-run started' : 'Re-run failed jobs'}

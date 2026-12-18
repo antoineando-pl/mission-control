@@ -10,6 +10,8 @@ import { fixPrompt, hasIssues, prIssues } from '../../shared/fixPrompt.ts'
 import { queueBlockers } from '../../shared/merge.ts'
 import type { PrConflicts, PrDetail } from '../../shared/types.ts'
 import { ago, capitalize, errorMessage } from '../lib/format.ts'
+import { blockedTitle } from '../lib/prerequisites.ts'
+import { useBlocked } from '../hooks/usePrerequisites.ts'
 import type { OpenCodeTarget } from '../lib/selection.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
 import { PrReviewers } from './PrReviewers.tsx'
@@ -74,6 +76,8 @@ export function PrSummary({
     changesRequestedBy: humans.filter((r) => r.state === 'CHANGES_REQUESTED').map((r) => r.author),
   })
   const open = pr.state === 'OPEN'
+  // v72: off while gh is missing or signed out (Settings › Prerequisites)
+  const ghBlocked = useBlocked('pr-actions', pr.repo)
 
   const run = async (fn: () => Promise<unknown>, done?: () => void) => {
     setBusy(true)
@@ -174,11 +178,26 @@ export function PrSummary({
         )}
         {/* A draft can't be queued: its next step is review, so that button takes the queue button's place */}
         {entry ? (
-          <Button ref={actionRef} variant="danger" busy={busy} busyLabel="Removing…" onClick={dequeue}>
+          <Button
+            ref={actionRef}
+            variant="danger"
+            busy={busy}
+            busyLabel="Removing…"
+            disabled={!!ghBlocked}
+            onClick={dequeue}
+            title={ghBlocked ? blockedTitle(ghBlocked) : undefined}
+          >
             Remove from queue
           </Button>
         ) : open && pr.isDraft ? (
-          <Button variant="primary" busy={busy} busyLabel="Marking…" onClick={markReady} title="Take the PR out of draft">
+          <Button
+            variant="primary"
+            busy={busy}
+            busyLabel="Marking…"
+            disabled={!!ghBlocked}
+            onClick={markReady}
+            title={ghBlocked ? blockedTitle(ghBlocked) : 'Take the PR out of draft'}
+          >
             Ready for review
           </Button>
         ) : (
@@ -188,9 +207,15 @@ export function PrSummary({
               variant="merge"
               busy={busy}
               busyLabel="Queuing…"
-              disabled={blockers.length > 0}
+              disabled={blockers.length > 0 || !!ghBlocked}
               onClick={enqueue}
-              title={blockers.length ? `Can't queue: ${blockers.join('; ')}` : `Squash into ${pr.baseRefName} via the merge queue`}
+              title={
+                ghBlocked
+                  ? blockedTitle(ghBlocked)
+                  : blockers.length
+                    ? `Can't queue: ${blockers.join('; ')}`
+                    : `Squash into ${pr.baseRefName} via the merge queue`
+              }
             >
               Add to merge queue
             </Button>

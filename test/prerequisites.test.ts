@@ -176,3 +176,24 @@ describe('blockedBy', () => {
     expect(blockedBy('delete-worktree', [p('wt', 'missing')], 'a')).toBe('wt missing')
   })
 })
+
+describe('MC_FAKE_MISSING (v72, smoke test and visual QA only)', () => {
+  it('checks the commands it lists as not installed, running none of them', async () => {
+    const before = process.env.MC_FAKE_MISSING
+    process.env.MC_FAKE_MISSING = 'git, gh,wt,opencode,kubectl,cursor'
+    try {
+      const list = await checkPrerequisites(input(), undefined, () => 42)
+      expect(list.map((p) => [p.command, p.state])).toEqual([
+        ['git', 'missing'],
+        ['gh', 'missing'],
+        ['wt', 'missing'],
+        ['opencode', 'missing'],
+        ['kubectl', 'missing'],
+        ['cursor', 'skipped'],
+      ])
+    } finally {
+      if (before === undefined) delete process.env.MC_FAKE_MISSING
+      else process.env.MC_FAKE_MISSING = before
+    }
+  })
+})

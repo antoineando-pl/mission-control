@@ -281,3 +281,9 @@ One line per version; details live in the topic files.
   sources' errors. The settings IPC (inspect a folder, add, update, remove and reorder repos, the editor and artifacts
   directory) writes settings.json only and restarts the changed repos' sources without a restart; nothing uses it on
   screen yet. → [Actions](actions.md#settings-v71), [Data sources](data-sources.md#prerequisites)
+- **v72** (2026-12-19): **Settings and its Prerequisites card** (multi-repo, step 7): Mission Control › Settings… (⌘,)
+  and a gear in the sidebar open Settings in the main pane (Esc goes back). Its Prerequisites card has a line per tool
+  (git, gh and its sign-in, wt, opencode, kubectl per repo, the editor CLI): what was found and what needs it, or, for a
+  missing tool, what is off and "How to install"; "Check again" re-runs the checks. A missing tool shows in the sidebar
+  footer ("⚠ wt missing", opening Settings), and the actions it powers are disabled, their tooltip saying why (the
+  "+", Create, the OpenCode buttons, the PR actions, Open in editor; the review app state's tooltip). → [UI](ui.md#settings-v72)
