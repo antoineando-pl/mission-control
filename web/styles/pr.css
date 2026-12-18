@@ -1407,7 +1407,8 @@ button.stack-entry:hover {
 }
 
 /* v62: sticky notes (components/StickyNotes.tsx). Their layer covers the page and lets clicks through; a note sits on
-   it at the place it was put, above the cards: canary paper in an ink frame, a card's shadow, its band to hold it by */
+   it at the place it was put, above the cards: canary paper in an ink frame, a card's shadow, its top strip (grip and ×, the same paper, no line
+   under it) to hold it by */
 .sticky-notes {
   position: absolute;
   inset: 0;
@@ -1432,9 +1433,6 @@ button.stack-entry:hover {
   justify-content: space-between;
   min-height: 26px;
   padding: 0 var(--sp-1) 0 var(--sp-2);
-  background: var(--note-band);
-  border-bottom: var(--bw) solid var(--border);
-  border-radius: calc(var(--r-md) - var(--bw)) calc(var(--r-md) - var(--bw)) 0 0;
   color: var(--text-2);
   cursor: grab;
 }
@@ -1444,7 +1442,7 @@ button.stack-entry:hover {
   border-color: transparent;
 }
 .note-band .note-delete:hover {
-  background: var(--note-paper);
+  background: transparent;
   border-color: var(--border);
 }
 .note-text,
@@ -1464,8 +1462,10 @@ button.stack-entry:hover {
   user-select: none;
   border-radius: 0 0 calc(var(--r-md) - var(--bw)) calc(var(--r-md) - var(--bw));
 }
+/* No ring on a note, focused or being written: the paper is enough (Antoine's call, v62) */
+.note-text:focus,
 .note-text:focus-visible {
-  outline-offset: calc(-1 * var(--focus-width) - var(--sp-0-5));
+  outline: none;
 }
 /* Being written: the field grows with its text (up to half the window, then scrolls) */
 .note-field {
@@ -1479,14 +1479,6 @@ button.stack-entry:hover {
 .note-field:focus,
 .note-field:focus-visible {
   outline: none;
-}
-.note-field::placeholder {
-  color: var(--text-3);
-}
-/* Being written, the note says so with its frame's ring, the field itself has none */
-.sticky-note.editing {
-  outline: var(--focus-width) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
 }
 /* Dragged: it floats over the whole window (the sidebar too), raised one level; where a drop is refused (outside the
    PR tab) its frame turns dashed and the cursor says no */

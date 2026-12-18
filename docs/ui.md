@@ -336,11 +336,14 @@ worktree's).
   longer lists it (`wt remove`, `wt merge` in a terminal), once the worktrees source read it without error
   (`prunedNotes`). Each worktree's notes record the repo, so pointing the app at another repo (`MC_REPO_PATH`) prunes
   none of them.
-- **Look**: canary paper (`--note-paper`) in the ink frame with a card's shadow, its band (`--note-band`) holding the
-  grip and ×; no tilt. Its own yellow, not amber's tint, which means a warning; violet and orange keep their meanings.
-  Being written, a focus ring around the note; the placeholder says Enter saves, ⇧Enter breaks the line.
+- **Look**: canary paper (`--note-paper`) in the ink frame with a card's shadow, its top strip holding the grip and ×
+  on the same paper, no line under it; no tilt. Its own yellow, not amber's tint, which means a warning; violet and
+  orange keep their meanings. No placeholder, and no focus ring on a note, focused or being written (Antoine's call
+  after the first round: the rings and the strip's own colour and line made it busy); the caret shows where you type.
 - **Accessibility**: a saved note is a button named "Note: <text>", described as "Enter to edit, arrow keys to move
-  it"; × is "Delete the note". Saving or cancelling gives the focus back to the note.
+  it"; being written, its field is described as "Enter saves, Shift+Enter for a new line, Esc cancels"; × is "Delete
+  the note". Saving or cancelling gives the focus back to the note. Without a ring, a note focused from the keyboard
+  doesn't show it.
 
 ### Look (v17)
 

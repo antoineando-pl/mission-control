@@ -271,7 +271,7 @@ function Note({
           ref={field}
           className="note-field"
           aria-label="Note"
-          placeholder="Write a note… Enter saves, ⇧Enter for a new line"
+          aria-describedby={hintId}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -300,7 +300,7 @@ function Note({
         </div>
       )}
       <span id={hintId} className="sr-only">
-        Enter to edit, arrow keys to move it
+        {editing ? 'Enter saves, Shift+Enter for a new line, Esc cancels' : 'Enter to edit, arrow keys to move it'}
       </span>
     </div>
   )
