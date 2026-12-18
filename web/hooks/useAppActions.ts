@@ -8,6 +8,7 @@ import { errorMessage, shellQuote } from '../lib/format.ts'
 import { emptyHistory, travel, visit, type NavHistory } from '../lib/navigation.ts'
 import { LEGACY_ROUTE_KEYS, legacyRoute, OVERVIEW, parseRoute, type Route } from '../lib/route.ts'
 import { useLocalStorage } from './useLocalStorage.ts'
+import { forgetNotes } from './useNotes.ts'
 
 /** Shows a directory's terminals in the main pane (a worktree, or another directory), on its OpenCode tab */
 const terminalRoute = (path: string, terminalId: string | null): Route => ({ kind: 'worktree', path, view: 'opencode', terminalId })
@@ -174,6 +175,7 @@ export function useAppActions(reload: () => Promise<void>) {
 
   /** After the delete dialog removed `row`: closes it (and its panel if open) and says what was stopped. */
   const deleted = (row: Row, killed: number) => {
+    forgetNotes(row.worktree.path)
     setRoute((r) => (r.kind === 'worktree' && r.path === row.worktree.path ? OVERVIEW : r))
     setDeleting(null)
     setNotice(`Deleted ${row.worktree.name}${killed ? `, stopped ${killed} process${killed > 1 ? 'es' : ''}` : ''}`)

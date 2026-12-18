@@ -309,6 +309,39 @@ cut when long, the review app in the header card, the same cards in the review v
 - Not done (option B, a later step): a right column for the summary on a wide pane. Nothing here is in its way: B is
   this layout plus a rail. Still open: at 700 px the reviewers' "when" column gets cut ("5h a…").
 
+### Sticky notes on the PR tab (v62)
+
+A scratchpad for whatever is in your head about a PR while working on it ("ask Marie about the VAT rounding"), next
+to the PR, and still there when you come back. Not a reminder system: nothing shows in the sidebar or the overview,
+nothing notifies, nothing is due. Only on your own worktrees' PR tab (not the Reviews tab's PRs, nor a review
+worktree's).
+
+- **⌘P adds a note**, being written, in the empty space at the right of the summary card (its top right, under the
+  status line); the next ones open 24 px down and to the left of the previous (`newNotePosition`), up to 8 steps, so
+  none hides another. Not over a dialog, the lightbox or the search; it never prints (browser mode).
+- **Writing**: Enter saves, ⇧Enter breaks the line, Esc cancels (a note never saved goes), clicking away saves; a note
+  saved empty goes. A click on a saved note (or Enter on it) edits it, its **×** deletes it at once, no confirmation.
+- **Moving**: a note is dragged by its band or its text (past 4 px; less is a click), and floats over the whole window
+  while dragged (`position: fixed`, `--shadow-3`). Dropped inside the PR tab, it stays there; dropped anywhere else (the
+  sidebar, the tabs, the header) its frame turns dashed while it is over it, and it glides back to where it was
+  (`RETURN_MS`, none under reduced motion). Held near the tab's top or bottom edge, the page scrolls under it. The arrow
+  keys move a focused note by 8 px (⇧: 40 px, a grid square).
+- **Where it stays**: px from the top left of the PR page (`.pr-page`, centred and capped), so a note **scrolls with
+  the content** and keeps its place next to the card it was put by when the window is resized. When the tab is too
+  narrow for that place, it shows at the tab's edge (`clampNote`) and goes back once there is room: the place stored
+  doesn't change.
+- **Per worktree, not per PR**: a worktree's notes show on its PR tab whatever PR it shows (a stacked one, a new PR on
+  the branch). Kept in localStorage (`mc.notes`, `hooks/useNotes.ts`: one store for every reader, so none writes a stale
+  copy back), so they survive restarts. **Deleted with the worktree**: at once when deleted from the app, and when git no
+  longer lists it (`wt remove`, `wt merge` in a terminal), once the worktrees source read it without error
+  (`prunedNotes`). Each worktree's notes record the repo, so pointing the app at another repo (`MC_REPO_PATH`) prunes
+  none of them.
+- **Look**: canary paper (`--note-paper`) in the ink frame with a card's shadow, its band (`--note-band`) holding the
+  grip and ×; no tilt. Its own yellow, not amber's tint, which means a warning; violet and orange keep their meanings.
+  Being written, a focus ring around the note; the placeholder says Enter saves, ⇧Enter breaks the line.
+- **Accessibility**: a saved note is a button named "Note: <text>", described as "Enter to edit, arrow keys to move
+  it"; × is "Delete the note". Saving or cancelling gives the focus back to the note.
+
 ### Look (v17)
 
 **Superseded (v56)** where it conflicts: soft grey borders and hairline shadows, the light grey canvas, white

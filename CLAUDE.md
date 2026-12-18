@@ -148,7 +148,10 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          test/buttons.test.ts; the component is components/Buttons.tsx); segmented (v60: where a
                          segmented control's sliding fill goes, test/segmented.test.ts; components/SegmentedControl.tsx);
                          checks and description (v61: the PR tab's checks line and what "Show all" opens, when a long
-                         description is cut; test/pr-cards.test.ts; components/PrChecks.tsx and PrSections.tsx).
+                         description is cut; test/pr-cards.test.ts; components/PrChecks.tsx and PrSections.tsx);
+                         notes (v62: the PR tab's sticky notes, stored per worktree in `mc.notes`, where they open, what
+                         a drop accepts, pruned with deleted worktrees; test/notes.test.ts; hooks/useNotes.ts is their
+                         store, components/StickyNotes.tsx draws them).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews: imported in this order by
                          main.tsx, which matters (equal-specificity rules of different areas override each other).
 test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): never commit real company data.

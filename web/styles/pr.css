@@ -14,6 +14,8 @@
   background-size: var(--grid-size) var(--grid-size);
 }
 .pr-page {
+  /* v62: the sticky notes' layer covers it, so a note scrolls with the page */
+  position: relative;
   max-width: 1120px;
   margin: 0 auto;
 }
@@ -1402,4 +1404,107 @@ button.stack-entry:hover {
 .stack-tips {
   margin: var(--sp-1) 0 0;
   font-size: var(--fs-sm);
+}
+
+/* v62: sticky notes (components/StickyNotes.tsx). Their layer covers the page and lets clicks through; a note sits on
+   it at the place it was put, above the cards: canary paper in an ink frame, a card's shadow, its band to hold it by */
+.sticky-notes {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.sticky-note {
+  position: absolute;
+  width: var(--note-width);
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  background: var(--note-paper);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+  touch-action: none;
+}
+.note-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 26px;
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  background: var(--note-band);
+  border-bottom: var(--bw) solid var(--border);
+  border-radius: calc(var(--r-md) - var(--bw)) calc(var(--r-md) - var(--bw)) 0 0;
+  color: var(--text-2);
+  cursor: grab;
+}
+.note-band .note-delete {
+  padding: 2px;
+  background: transparent;
+  border-color: transparent;
+}
+.note-band .note-delete:hover {
+  background: var(--note-paper);
+  border-color: var(--border);
+}
+.note-text,
+.note-field {
+  display: block;
+  width: 100%;
+  min-height: calc(3 * var(--lh-base) + 2 * var(--sp-2));
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  font: var(--fw-regular) var(--fs-base) / var(--lh-base) var(--font-ui);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.note-text {
+  cursor: pointer;
+  user-select: none;
+  border-radius: 0 0 calc(var(--r-md) - var(--bw)) calc(var(--r-md) - var(--bw));
+}
+.note-text:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width) - var(--sp-0-5));
+}
+/* Being written: the field grows with its text (up to half the window, then scrolls) */
+.note-field {
+  field-sizing: content;
+  max-height: 50vh;
+  resize: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0 0 calc(var(--r-md) - var(--bw)) calc(var(--r-md) - var(--bw));
+}
+.note-field:focus,
+.note-field:focus-visible {
+  outline: none;
+}
+.note-field::placeholder {
+  color: var(--text-3);
+}
+/* Being written, the note says so with its frame's ring, the field itself has none */
+.sticky-note.editing {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+/* Dragged: it floats over the whole window (the sidebar too), raised one level; where a drop is refused (outside the
+   PR tab) its frame turns dashed and the cursor says no */
+.sticky-note.floating {
+  position: fixed;
+  z-index: 1000;
+  box-shadow: var(--shadow-3);
+  cursor: grabbing;
+}
+.sticky-note.floating .note-band,
+.sticky-note.floating .note-text {
+  cursor: grabbing;
+}
+.sticky-note.refused {
+  border-style: dashed;
+}
+.sticky-note.refused,
+.sticky-note.refused .note-band,
+.sticky-note.refused .note-text {
+  cursor: no-drop;
 }

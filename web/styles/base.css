@@ -182,6 +182,11 @@
      long description is cut until "Show the whole description" */
   --card-band-height: 34px;
   --desc-cap: 420px;
+  /* v62, sticky notes on the PR tab: the user's own scratchpad, so a paper of their own (a canary yellow, not amber's
+     warning tint) and a deeper band to hold them by; as wide as NOTE_WIDTH (web/lib/notes.ts) */
+  --note-paper: #fff7a1;
+  --note-band: #ffe94d;
+  --note-width: 224px;
   color-scheme: light;
 }
 

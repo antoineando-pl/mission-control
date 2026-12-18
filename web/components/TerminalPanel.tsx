@@ -67,6 +67,7 @@ export function TerminalPanel({
   onWakeReviewApps,
   onKeepReviewAppAwake,
   defaultBranch,
+  repoPath,
   stackUnseen,
   onPickStackPr,
   onOpenWorktree,
@@ -109,6 +110,8 @@ export function TerminalPanel({
   onKeepReviewAppAwake: (number: number, on: boolean) => Promise<void>
   /** v47: the repo's default branch, which a stack merges into */
   defaultBranch: string
+  /** v62: the repo's path, which the worktree's sticky notes are recorded with */
+  repoPath: string
   /** v47: a stacked PR changed since you last looked */
   stackUnseen: (number: number) => boolean
   /** v47: shows this PR of the worktree's stack in the PR tab */
@@ -273,6 +276,7 @@ export function TerminalPanel({
             onKeepReviewAppAwake={(on) => onKeepReviewAppAwake(pr.number, on)}
             before={stackList}
             wrapFixPrompt={stack && stackEntry ? (fix) => stackFixPrompt(fix, stack, stackEntry, path) : undefined}
+            notes={row ? { worktree: row.worktree.path, repo: repoPath } : undefined}
           />
         ) : current === 'files' ? (
           <FilesView

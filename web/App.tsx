@@ -36,6 +36,7 @@ import { TerminalPanel } from './components/TerminalPanel.tsx'
 import { WorktreeDialogs } from './components/WorktreeDialogs.tsx'
 import { useAppActions } from './hooks/useAppActions.ts'
 import { useLocalStorage } from './hooks/useLocalStorage.ts'
+import { pruneNotes } from './hooks/useNotes.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
 import { hasTerminals } from './lib/mode.ts'
 import { opencodeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
@@ -259,6 +260,14 @@ export function App() {
   // Notifications (v39): the main process skips the shown worktree's while the window is focused; a click opens its tab
   useEffect(() => window.mc?.app.setShown(selectedPath), [selectedPath])
   useEffect(() => window.mc?.app.onOpen((target) => setRoute(target)), [setRoute])
+
+  // v62: a worktree deleted outside the app (wt remove, wt merge) takes its sticky notes with it, once git's list of
+  // worktrees has been read without error
+  useEffect(() => {
+    const listed = snapshot?.sources.worktrees
+    if (!snapshot || !listed || listed.updatedAt === null || listed.error) return
+    pruneNotes(snapshot.repo.path, new Set(snapshot.rows.map((r) => r.worktree.path)))
+  }, [snapshot])
 
   if (!snapshot) return <div className="loading">{error ?? 'Loading…'}</div>
 
@@ -499,6 +508,7 @@ export function App() {
         onWakeReviewApps={actions.wakeReviewApps}
         onKeepReviewAppAwake={actions.keepReviewAppAwake}
         defaultBranch={snapshot.repo.defaultBranch}
+        repoPath={snapshot.repo.path}
         stackUnseen={(n) => workRows.some((r) => r.pr?.number === n && !!infoOf(r).changes)}
         onPickStackPr={(n) => setRoute({ ...route, view: 'pr', pr: n === ownPr ? null : n })}
         onOpenWorktree={openStackPr}

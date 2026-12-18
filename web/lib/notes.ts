@@ -1,0 +1,87 @@
+// Sticky notes (v62): the user's scratchpad on a worktree's PR tab. ⌘P adds one, it can be dragged anywhere in the
+// tab, and it stays where it was put, per worktree, across restarts, until the worktree is deleted. Stored in
+// localStorage (`mc.notes`, hooks/useNotes.ts). Pure, tested in test/notes.test.ts.
+
+/** A note: its text and where its top left corner sits, in px from the PR page's top left (`.pr-page`) */
+export type StickyNote = { id: string; x: number; y: number; text: string }
+
+/** A worktree's notes, and the repo it belongs to (only that repo's snapshot can tell it was deleted) */
+export type WorktreeNotes = { repo: string; notes: StickyNote[] }
+
+/** Every worktree's notes, by the worktree's path as git gives it */
+export type NotesStore = Record<string, WorktreeNotes>
+
+/** A note's width (px), as `--note-width` in base.css */
+export const NOTE_WIDTH = 224
+/** Each new note opens this far down and to the left of the one before, so none hides another */
+export const NOTE_CASCADE = 24
+/** How long a note dropped outside the PR tab takes to glide back (`--dur-slow`) */
+export const RETURN_MS = 280
+/** How many cascade steps before starting again at the first spot */
+const CASCADE_STEPS = 8
+
+const isNote = (n: unknown): n is StickyNote => {
+  const o = n as Partial<StickyNote> | null
+  return !!o && typeof o.id === 'string' && typeof o.text === 'string' && Number.isFinite(o.x) && Number.isFinite(o.y)
+}
+
+/** What localStorage holds, tolerating anything: invalid entries go, and so do notes left empty (the app quit while one was being written) */
+export function parseNotes(stored: unknown): NotesStore {
+  const store: NotesStore = {}
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return store
+  for (const [path, entry] of Object.entries(stored as Record<string, unknown>)) {
+    const e = entry as Partial<WorktreeNotes> | null
+    if (!e || typeof e.repo !== 'string' || !Array.isArray(e.notes)) continue
+    const notes = e.notes.filter(isNote).filter((n) => n.text.trim() !== '')
+    if (notes.length) store[path] = { repo: e.repo, notes: notes.map(({ id, x, y, text }) => ({ id, x, y, text })) }
+  }
+  return store
+}
+
+/** The store with `path`'s notes replaced by `notes` (the entry goes when none is left) */
+export function withNotes(store: NotesStore, path: string, repo: string, notes: StickyNote[]): NotesStore {
+  const next = { ...store }
+  if (notes.length) next[path] = { repo, notes }
+  else delete next[path]
+  return next
+}
+
+/**
+ * The store without the notes of `repo`'s worktrees that are gone (not in `livePaths`, the worktrees git lists): a
+ * worktree deleted outside the app (`wt remove`, `wt merge`) takes its notes with it. Another repo's notes stay (the
+ * app pointed at a scratch repo must not wipe them). The same object when nothing goes, so nothing is written.
+ */
+export function prunedNotes(store: NotesStore, repo: string, livePaths: ReadonlySet<string>): NotesStore {
+  const gone = Object.keys(store).filter((path) => store[path]!.repo === repo && !livePaths.has(path))
+  if (!gone.length) return store
+  const next = { ...store }
+  for (const path of gone) delete next[path]
+  return next
+}
+
+/**
+ * Where a new note opens: at `anchor` (the empty space at the right of the PR's summary card), or the first step of
+ * the cascade from it that no note sits at, so notes added one after the other don't cover each other.
+ */
+export function newNotePosition(anchor: { x: number; y: number }, notes: readonly StickyNote[]): { x: number; y: number } {
+  const at = (k: number) => ({ x: anchor.x - k * NOTE_CASCADE, y: anchor.y + k * NOTE_CASCADE })
+  const taken = (p: { x: number; y: number }) => notes.some((n) => Math.abs(n.x - p.x) < 4 && Math.abs(n.y - p.y) < 4)
+  for (let k = 0; k < CASCADE_STEPS; k++) if (!taken(at(k))) return at(k)
+  return at(notes.length % CASCADE_STEPS)
+}
+
+export type Box = { left: number; top: number; right: number; bottom: number }
+
+/** Whether a drop at this point lands in the PR tab (the sidebar, the tabs, the header are outside it) */
+export const dropsInside = (point: { x: number; y: number }, tab: Box): boolean =>
+  point.x >= tab.left && point.x <= tab.right && point.y >= tab.top && point.y <= tab.bottom
+
+/**
+ * A note's position kept within `bounds` (px in the page's coordinates: what the PR tab can show), so a note never
+ * ends up out of reach, left of the tab or past its right edge once the window is narrower. Where it was put is kept
+ * in the store: it shows there again once there is room.
+ */
+export function clampNote(p: { x: number; y: number }, bounds: { minX: number; maxX: number; minY: number }): { x: number; y: number } {
+  const x = Math.max(bounds.minX, Math.min(p.x, bounds.maxX))
+  return { x: Math.round(x), y: Math.round(Math.max(bounds.minY, p.y)) }
+}

@@ -238,3 +238,7 @@ One line per version; details live in the topic files.
   "No description." when empty; the conversation's heading, filter and comment box share a card, commits are a framed
   list, empty lines a dashed box. The skeleton has the same cards. The review view gets the same cards, its checks a
   card of their own. → [UI](ui.md)
+- **v62** (2026-12-18): **Sticky notes on the PR tab**: ⌘P adds a note at the right of the summary card (Enter saves,
+  ⇧Enter breaks the line, Esc cancels, click to edit, × deletes). Drag it anywhere in the tab and it stays there,
+  scrolling with the page; dropped outside the tab it glides back. Notes belong to the worktree, survive restarts and
+  go with the worktree when it is deleted. → [UI](ui.md)

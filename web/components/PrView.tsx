@@ -10,6 +10,7 @@ import type { OpenCodeTarget } from '../lib/selection.ts'
 import { PrSkeleton } from './PrSkeleton.tsx'
 import { PrSummary } from './PrSummary.tsx'
 import { ReviewAppStrip } from './ReviewAppPower.tsx'
+import { StickyNotes } from './StickyNotes.tsx'
 import type { ReviewApp } from '../../shared/types.ts'
 
 const REFRESH_MS = 30_000
@@ -31,6 +32,7 @@ export function PrView({
   onKeepReviewAppAwake,
   before,
   wrapFixPrompt,
+  notes,
 }: {
   number: number
   opencode: OpenCodeTarget | null
@@ -47,6 +49,8 @@ export function PrView({
   before?: ReactNode
   /** v47: "Address all issues"' prompt for a stacked PR (which branch, switching to it, the branches above) */
   wrapFixPrompt?: (prompt: string) => string
+  /** v62: the worktree whose sticky notes show on the page (its path, and the repo's); none outside your own worktrees */
+  notes?: { worktree: string; repo: string }
 }) {
   const {
     data: pr,
@@ -74,6 +78,9 @@ export function PrView({
   const [fromSkeleton, setFromSkeleton] = useState(false)
   if (!pr && !fromSkeleton) setFromSkeleton(true)
 
+  // v62: over the page, the skeleton's too, so the notes don't pop in once the PR arrives
+  const stickyNotes = notes && <StickyNotes worktree={notes.worktree} repo={notes.repo} />
+
   if (!pr)
     return (
       <div className="pr-view" aria-busy={!error}>
@@ -94,6 +101,7 @@ export function PrView({
               <PrSkeleton number={number} reviewApp={!!reviewApp} />
             </>
           )}
+          {stickyNotes}
         </div>
       </div>
     )
@@ -172,6 +180,7 @@ export function PrView({
           <DescriptionSection pr={pr} />
 
           <TimelineSection pr={pr} onChanged={load} />
+          {stickyNotes}
         </div>
       </div>
     </ImageUploadPr.Provider>
