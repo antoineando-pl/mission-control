@@ -22,8 +22,8 @@
 //       submit buttons are only checked)
 //   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check opencode opens in it
 //   4b. save artifacts in it: the Files tab groups them by folder, a click opens the lightbox, ←/→ and Esc work
-//   4c. seed an older look at it: reopened, the "Since …" strip says the files saved since, Files says "3 new", its
-//       link opens Files on their folder, × hides the strip
+//   4c. seed an older look at it: reopened, the "Since …" toast says the files saved since, Files says "3 new", its
+//       link opens Files on their folder, × hides the toast
 //   5. delete it from the context menu: the dialog lists uncommitted files and processes, then everything is gone
 // Screenshots go to the directory given as argument (default /tmp). Run `npm start` once first (builds).
 //
@@ -225,7 +225,7 @@ try {
   await page.keyboard.press('Enter')
   await waitForText(page, /still-alive-\d+/)
   await page.screenshot({ path: join(shots, 'mc-3-after-restart.png') })
-  await page.getByRole('button', { name: 'kill' }).click()
+  await page.getByRole('button', { name: 'Kill', exact: true }).click()
 
   step('PR tab of a worktree with an open PR')
   // Wait for the PR list (first GitHub query takes ~10 s)
@@ -260,19 +260,25 @@ try {
   // v49: the review app has its own strip; the header's actions are only the PR's age and refresh
   if (await page.locator('.pr-header-actions :is(.ra-power, .ra-wake, .ra-keep, .review-app)').count())
     throw new Error("the review app's controls are back among the PR header's actions")
-  // Checks are folded below the summary card; the conversation's timeline follows (v41)
-  await page.locator('.pr-fold > summary', { hasText: 'Checks' }).waitFor()
+  // v61: every part is a card: the header (the review app its bottom band), the summary (the checks one line of it), the
+  // description (always open), then the conversation's timeline (v41). The Checks and Description folds are gone
+  await page.locator('.pr-head-card .pr-header h2').waitFor()
+  await page.locator('.pr-view .desc-card .card-band', { hasText: 'Description' }).waitFor()
+  if (await page.locator('.pr-view .pr-fold').count()) throw new Error('the Checks / Description folds are back')
+  if (await page.locator('.pr-page > .ra-strip').count()) throw new Error('the review app strip is out of the header card')
+  if ((await page.locator('.pr-view .checks-head').count()) > 1) throw new Error('the checks are listed twice')
   await page.locator('.timeline-section').waitFor()
   const queueButton = page.getByRole('button', { name: /add to merge queue|remove from queue/i })
   if ((await queueButton.count()) !== 1) throw new Error('merge queue button missing')
   // Never clicked: it would send a real prompt to OpenCode in the user's worktree
   const fixButton = await page.getByRole('button', { name: 'address all issues' }).count()
   step(`summary card ${fixButton ? 'offers' : 'has no'} "address all issues"`)
-  // v53: "Re-run failed jobs" only in the failing checks' heading; never clicked (it would start real CI jobs)
+  // v53: "Re-run failed jobs" only on the checks' line (v61: was the failing checks' heading); never clicked (it would
+  // start real CI jobs)
   const reruns = await page.locator('.pr-summary button.rerun-jobs').count()
   if (reruns > 1) throw new Error(`${reruns} "Re-run failed jobs" buttons`)
-  if (reruns && !(await page.locator('.summary-block-head', { hasText: 'Failing checks' }).locator('button.rerun-jobs').count()))
-    throw new Error('"Re-run failed jobs" is not next to the failing checks')
+  if (reruns && !(await page.locator('.pr-summary .checks-head').locator('button.rerun-jobs').count()))
+    throw new Error('"Re-run failed jobs" is not on the checks\' line')
   step(`summary card ${reruns ? 'offers' : 'has no'} "Re-run failed jobs"`)
   // Reviewers (v21): who was asked and since when; "Re-request" (v44) is not clicked (it would notify a real reviewer)
   await page.locator('.pr-summary :is(.reviewers-block, .reviewers-none)').waitFor({ timeout: 10_000 })
@@ -300,17 +306,27 @@ try {
   await page.locator('.view-tabs button', { hasText: /^Files/ }).click()
   await page.locator('.view-tabs button', { hasText: 'PR #' }).click()
   await page.waitForSelector('.pr-summary', { timeout: 500 })
-  if (await page.locator('.pr-view', { hasText: /^Loading #/ }).count()) throw new Error('PR tab loading again')
+  if (await page.locator('.pr-skeleton').count()) throw new Error('PR tab loading again')
   // v50: while it refetches, the previous values stay, each status badge's icon a spinner; none once it is done
+  // v59: the spinners are ink asterisks, and the headings keep their height (a "Refreshing…" note made them 2 px taller);
+  // v61: the cards' head bands too
+  const headingHeights = () => page.locator('.pr-summary h4, .pr-view .card-band').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))
+  let busyHeights: number[] | null = null
   if (await page.locator('.pr-summary[aria-busy="true"]').count()) {
     const busyBadges = await page.locator('.summary-status :is(.badge, .approval) .ic-refreshing').count()
     if (!busyBadges) throw new Error('the PR tab refetches with no spinner in its status badges')
+    busyHeights = await headingHeights()
     await page.screenshot({ path: join(shots, 'mc-3b-pr-refreshing.png') })
     step(`refetching: ${busyBadges} badge spinner(s)`)
   }
   await page.waitForSelector('.pr-summary[aria-busy="false"]', { timeout: 30_000 })
   // (the conflicting files are a fetch of their own: their badge may still spin)
-  if (await page.locator(':is(.approval, .reviewers-head, .pr-fold) .ic-refreshing').count()) throw new Error('spinners left after the PR tab refetched')
+  if (await page.locator(':is(.approval, .reviewers-head, .checks-head) .ic-refreshing').count()) throw new Error('spinners left after the PR tab refetched')
+  if (busyHeights) {
+    const after = await headingHeights()
+    if (busyHeights.length === after.length && busyHeights.some((h, i) => Math.abs(h - after[i]!) > 0.5))
+      throw new Error(`the PR tab's headings change height while it refetches: ${busyHeights.join(', ')} → ${after.join(', ')}`)
+  }
 
   step('v51: ⌃Tab / ⌃⇧Tab cycle the tabs, ⌥Tab goes to the next worktree, ⌘← / ⌘→ back and forward, tab included')
   const onTab = (name: string | RegExp) => page.waitForSelector(`.view-tabs button.on:has-text("${name}")`, { timeout: 2_000 })
@@ -394,7 +410,7 @@ try {
   if ((await sortGroup.locator('button.on').innerText()).trim() !== 'Dev') throw new Error('the sidebar does not default to Dev status')
   await showAllRows(page)
   const devOrder = DEV_STATUSES.map((d) => DEV_STATUS_LABELS[d])
-  const devHeads = (await page.locator('.sidebar .stage-head .group-label').allInnerTexts()).map((t) => t.trim())
+  const devHeads = (await page.locator('.sidebar .stage-head .group-label').allTextContents()).map((t) => t.trim())
   if (devHeads.some((h, i) => i > 0 && devOrder.indexOf(h) <= devOrder.indexOf(devHeads[i - 1]!)) || devHeads.some((h) => !devOrder.includes(h)))
     throw new Error(`dev status headers out of order: ${JSON.stringify(devHeads)}`)
   // The same groups and order as the rule computes from the snapshot (the UI polls every 3 s: retry a few times)
@@ -440,7 +456,7 @@ try {
   await page.waitForSelector('.sidebar .toggle.mini button.on:has-text("OpenCode")')
   await showAllRows(page)
   const order = ['Your turn', 'Working', 'Changed', 'Ready to merge', 'Waiting', 'Clean up']
-  const heads = (await page.locator('.sidebar .stage-head .group-label').allInnerTexts()).map((t) => t.trim())
+  const heads = (await page.locator('.sidebar .stage-head .group-label').allTextContents()).map((t) => t.trim())
   if (heads.some((h, i) => i > 0 && order.indexOf(h) <= order.indexOf(heads[i - 1]!)) || heads.some((h) => !order.includes(h)))
     throw new Error(`group headers out of order: ${JSON.stringify(heads)}`)
   step(`groups: ${heads.join(', ')}`)
@@ -520,10 +536,13 @@ try {
     if (!(await page.locator('.review-detail-header .avatar').count())) throw new Error('review view without the author avatar')
     if (await page.getByRole('button', { name: /back to reviews/i }).count()) throw new Error('"← Reviews" is back')
     await page.screenshot({ path: join(shots, 'mc-3g-review-overview.png') })
-    // The conversation (v41: a timeline): the box to comment first, then comments, reviews and commits newest first
+    // The conversation (v41: a timeline): the box to comment first, then comments, reviews and commits newest first;
+    // v61: the heading, the filter and the box are one card, the timeline after it
     const conversation = page.locator('.review-detail .timeline-section')
     const order = await conversation.evaluate((s) => [...s.children].map((e) => e.className))
-    if (order.indexOf('comment-box') !== 1) throw new Error(`conversation box is not first: ${order.join(', ')}`)
+    const head = await conversation.locator(':scope > .conv-card').evaluate((c) => [...c.children].map((e) => e.className)).catch(() => [])
+    if (!/\bconv-card\b/.test(order[0] ?? '') || !/\bcomment-box\b/.test(head[1] ?? ''))
+      throw new Error(`conversation box is not first: ${order.join(', ')} / ${head.join(', ')}`)
     const dates = await conversation.locator('.timeline > li').evaluateAll((cs) => cs.map((c) => Date.parse(c.getAttribute('data-at') ?? '')))
     if (dates.some((d, i) => Number.isNaN(d) || (i > 0 && d > dates[i - 1]))) throw new Error('conversation is not newest first')
     step(`conversation: box first, ${dates.length} item(s) newest first`)
@@ -701,12 +720,12 @@ try {
     await page.waitForTimeout(4_000)
     if (!(await pinned.count())) throw new Error(`the open worktree ${name} left "Your turn" once seen`)
     step(`${name} stays under "Your turn" while open`)
-    // Opened from the overview, whose click marked it seen first: the strip still compares with the look before
-    const strip = page.locator('.since-strip')
+    // Opened from the overview, whose click marked it seen first: the toast still compares with the look before
+    const strip = page.locator('.toasts .since-toast')
     if (await strip.count()) {
-      step(`its strip: "${(await strip.innerText()).replace(/\s+/g, ' ').trim()}"`)
-      await page.screenshot({ path: join(shots, 'mc-7d-since-strip.png') })
-    } else step('no strip: nothing but "new worktree" changed there')
+      step(`its toast: "${(await strip.innerText()).replace(/\s+/g, ' ').trim()}"`)
+      await page.screenshot({ path: join(shots, 'mc-7d-since-toast.png') })
+    } else step('no toast: nothing but "new worktree" changed there')
     await page.screenshot({ path: join(shots, 'mc-7b-unseen-sidebar.png') })
     await toOverview(page)
     await showAllRows(page)
@@ -740,7 +759,7 @@ try {
   await waitForText(page, 'Ask anything', 45_000)
   await page.waitForTimeout(1_000)
   await page.screenshot({ path: join(shots, 'mc-4-opencode.png') })
-  await page.getByRole('button', { name: 'kill' }).click()
+  await page.getByRole('button', { name: 'Kill', exact: true }).click()
 
   step('the overview on a 2560×1440 monitor: two columns, reviews the narrower')
   await toOverview(page)
@@ -817,7 +836,7 @@ try {
   if ((await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) !== 1) throw new Error('⌘W closed the window')
   await page.locator('.side-row', { hasText: 'fro-1-smoke' }).click()
 
-  step('reopened after an older look: the "Since …" strip and Files "3 new"')
+  step('reopened after an older look: the "Since …" toast and Files "3 new"')
   await toOverview(page)
   const seededPath = await page.evaluate(async () => {
     const snap = await window.mc!.snapshot()
@@ -852,7 +871,7 @@ try {
   await page.reload()
   await showAllRows(page)
   await page.locator('.side-row', { hasText: 'fro-1-smoke' }).click()
-  const sinceStrip = page.locator('.since-strip')
+  const sinceStrip = page.locator('.toasts .since-toast')
   await sinceStrip.waitFor({ timeout: 10_000 }).catch(async (e) => {
     const state = await page.evaluate(async (path) => {
       const row = (await window.mc!.snapshot()).rows.find((r) => r.worktree.path === path)
@@ -861,18 +880,18 @@ try {
     throw new Error(`${e}\nits seen entry and artifacts: ${JSON.stringify(state)}`)
   })
   const stripText = (await sinceStrip.innerText()).replace(/\s+/g, ' ').trim()
-  if (!/^Since \d/.test(stripText) || !stripText.includes('3 files saved')) throw new Error(`strip: "${stripText}"`)
+  if (!/^Since \d/.test(stripText) || !stripText.includes('3 files saved')) throw new Error(`toast: "${stripText}"`)
   const filesTab = page.locator('.view-tabs button', { hasText: 'Files' })
   if (!(await filesTab.innerText()).includes('3 new')) throw new Error(`Files tab: "${await filesTab.innerText()}"`)
-  step(`strip: "${stripText}"; tabs: "${(await page.locator('.view-tabs').innerText()).replace(/\s+/g, ' ')}"`)
-  await page.screenshot({ path: join(shots, 'mc-5e-since-strip.png') })
+  step(`toast: "${stripText}"; tabs: "${(await page.locator('.view-tabs').innerText()).replace(/\s+/g, ' ')}"`)
+  await page.screenshot({ path: join(shots, 'mc-5e-since-toast.png') })
   await sinceStrip.getByRole('button', { name: '3 files saved' }).click()
   await page.waitForSelector('.files-view .artifact-tile.is-new .new-tag', { timeout: 10_000 })
   if ((await page.locator('.files-view .new-tag').count()) !== 3) throw new Error('not every new file says "New"')
   await page.screenshot({ path: join(shots, 'mc-5f-files-new.png') })
   // It keeps its baseline while open (the row is marked seen meanwhile), until ×
   await page.waitForTimeout(3_500)
-  if (!(await sinceStrip.count())) throw new Error('the strip went away while the worktree is open')
+  if (!(await sinceStrip.count())) throw new Error('the toast went away while the worktree is open')
   await sinceStrip.getByRole('button', { name: 'Hide what changed' }).click()
   await sinceStrip.waitFor({ state: 'detached', timeout: 2_000 })
   await page.locator('.view-tabs button', { hasText: 'OpenCode' }).click()

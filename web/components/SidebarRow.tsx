@@ -26,7 +26,9 @@ export function WrappedName({ name }: { name: string }) {
  * A worktree in the sidebar's "Your work": stage glyph, name (2 lines at most, semibold with the unseen
  * dot while something is new), then the state line in short form (what changed, else where it stands) and its
  * age. A button: Tab reaches it, Enter / Space open it. Branch, path and every change are in the tooltip. A clean-up
- * entry with nothing new is one faint line ("Merged 2d"). The main checkout (pinned above the groups, v33) has a
+ * entry with nothing new is one faint line ("Merged · 2d"); v57: so is one with nothing to say but "No PR" ("No PR · 7d"),
+ * and line 2 is the PR's tag in monospace, one chip (the change or blocker it leads with) and "+N" for the others.
+ * The main checkout (pinned above the groups, v33) has a
  * house icon and leads its line with its branch. A sun (v46) when its review app is awake, a spinner while it wakes;
  * kept awake (v49), its state in a green pill, whatever it is.
  * v47: a stacked PR says its place ("2/3"); one checked out nowhere is named by its branch, its place dashed.
@@ -62,7 +64,8 @@ export function SidebarRow({
   const { worktree, terminals } = row
   // Stuck (v35) leads over what changed: it is the one thing to step in for
   const line = changes && stage !== 'stuck' ? shortChange(changes, row) : steadyLine(row, stage, prsLoaded)
-  const oneLine = stage === 'cleanup' && !changes && !worktree.isMain
+  // v57: with nothing new, a row with nothing to say but "No PR" (or "Merged") is one line too
+  const oneLine = !changes && !worktree.isMain && (stage === 'cleanup' || line.quiet !== null)
   // v46: its review app, shown while awake or waking up (asleep is how they usually are); v49: always while kept awake,
   // in a green pill
   const app = row.reviewApp ? reviewAppState(row.reviewApp, now) : null
@@ -121,12 +124,20 @@ export function SidebarRow({
             </span>
           )}
           {unseen && <UnseenDot />}
-          {oneLine && <span className="side-age">{age ? `${line.text} ${age}` : line.text}</span>}
+          {oneLine && <span className="side-age">{[line.quiet ?? line.text, age].filter(Boolean).join(' · ')}</span>}
         </span>
         {!oneLine && (
-          <span className={`side-sub tone-${line.tone}`}>
-            {changes && <ChangeIcon kind={changes.lead.kind} />}
-            <span className="side-sub-text">{line.text}</span>
+          <span className="side-sub">
+            {line.tag && <span className="side-tag">{line.tag}</span>}
+            {line.chip ? (
+              <span className={`side-chip chip-${line.chip.tone}`}>
+                {line.chip.kind && <ChangeIcon kind={line.chip.kind} />}
+                <span className="side-chip-text">{line.chip.text}</span>
+              </span>
+            ) : (
+              <span className="side-sub-text">{line.words ?? line.text}</span>
+            )}
+            {line.more > 0 && <span className="side-more-count">+{line.more}</span>}
             {age && <span className="side-age">{age}</span>}
           </span>
         )}

@@ -25,6 +25,10 @@ npm run ptyd       # runs the terminal daemon in the foreground (debugging)
 npm run ptyd:login [install|uninstall]  # optional launchd agent starting ptyd at login (v29); no argument: status
 ```
 
+**Any change the user sees or does in the app** (web/, its CSS, labels, icons, layout, motion, loading / empty /
+error states), whatever the request says: load the `mission-control-design` skill first and follow it (a short UX
+pass, then build without waiting for approval unless options or a mockup were asked for).
+
 Check UI changes in the real app before calling them done: `npm run smoke` (builds are needed first: `npm start` or
 `node scripts/build-electron.ts && npx vite build`), or `npm run web` + `curl -s 127.0.0.1:4242/api/snapshot | jq`.
 
@@ -121,7 +125,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          shows the route (lib/route.ts: overview | worktree | review | all reviews, `mc.route`);
                          hooks/useSnapshot.ts polls the snapshot every 3 s; hooks/useAppActions.ts holds the route
                          and what the user does (open, terminals, menus, dialogs).
-  components/            One component per file; Banner (⚠ errors), Modal (dialog backdrop), PrView + Pr*.tsx
+  components/            One component per file; Banner (⚠ errors), Toast (+ Toasts: a view's toasts, v57), Modal
+                         (dialog backdrop), PrView + Pr*.tsx
                          (PrTimeline: the conversation, v41),
                          Sidebar (+ SidebarRow, SidebarReviewRow), Overview (+ OverviewWorkItem, OverviewReviewItem),
                          Avatar (a PR author: initials, tint, OpenCode badge), StageGlyph, ChangeLine.
@@ -132,12 +137,18 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          stages (stage groups, the state line, the latest session: pure, test/stages.test.ts),
                          route (the route, its migration), overview (reviews to do, the overview's work, "since"),
                          avatar (initials, tint): pure, test/route.test.ts and test/overview.test.ts; since (v21:
-                         the open worktree against its baseline when opened: the "Since 9:12" strip, Files' "N new",
+                         the open worktree against its baseline when opened: the "Since 9:12" toast, Files' "N new",
                          the OpenCode tab's state; test/since.test.ts); timeline (v41: the PR's conversation as one
                          timeline, reviews holding their threads, a thread's commented lines; test/timeline.test.ts);
                          navigation (v51: the ⌥Tab / ⌃Tab / ⌘← ⌘→ keys, cycling, the history of places visited;
                          test/navigation.test.ts; the keys are caught by components/NavigationKeys.tsx); search (v52:
-                         ⌘K's items and their ranking; test/search.test.ts; the palette is components/SearchPalette.tsx).
+                         ⌘K's items and their ranking; test/search.test.ts; the palette is components/SearchPalette.tsx);
+                         stickers (v58: the merge queue's spinner and burst, shapes and motion; test/stickers.test.ts;
+                         played by components/Stickers.tsx); buttons (v59: the shared Button's classes,
+                         test/buttons.test.ts; the component is components/Buttons.tsx); segmented (v60: where a
+                         segmented control's sliding fill goes, test/segmented.test.ts; components/SegmentedControl.tsx);
+                         checks and description (v61: the PR tab's checks line and what "Show all" opens, when a long
+                         description is cut; test/pr-cards.test.ts; components/PrChecks.tsx and PrSections.tsx).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews: imported in this order by
                          main.tsx, which matters (equal-specificity rules of different areas override each other).
 test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): never commit real company data.
@@ -199,11 +210,19 @@ restart must not replay old news), its section in `docs/ui.md` ("Notifications")
 it in `electron/ipc/<area>.ts` (a native menu: `popupMenu` from `electron/menu.ts`). Only touch the daemon protocol if
 ptyd lacks the primitive (see ptyd rules).
 
-**UI pieces**: labels in sentence case, an action OpenCode performs is an `<OpenCodeButton>` and refresh a
-`<RefreshButton>` (`components/Buttons.tsx`), errors go in `<Banner>`, dialogs in `<Modal>`, periodic refreshes
+**UI pieces**: labels in sentence case, an action button is the shared `<Button variant… busy busyLabel>`
+(`components/Buttons.tsx`, v59): a button whose action runs passes `busy` and its "-ing…" `busyLabel` (pressed in,
+colour kept, amber asterisk, width held) rather than swapping its own label; an action OpenCode performs is an
+`<OpenCodeButton>` and refresh a
+`<RefreshButton>` (both built on it), a segmented control (a few options, one chosen) is a `<SegmentedControl>`
+(`components/SegmentedControl.tsx`, v60: its fill slides to the option picked), errors go in `<Banner>`, what a view tells you on top of its content
+(v57) in a `<Toast>` inside its `<Toasts>` region (`components/Toast.tsx`: bottom right, closed only by its ×, never
+by a timer), dialogs in `<Modal>`, periodic refreshes
 through `usePolling`, paths on screen through `shortenHome`; CSS in the `web/styles/` file of its area.
 Colours, spacing, radius, shadows, durations and icon sizes come from the tokens in `web/styles/base.css` (no raw
-hex in area CSS; add a token there instead). Icons are Phosphor regular through `<Icon of={…Icon} />`
+hex in area CSS; add a token there instead). The look is neo-brutalism (v56, `docs/ui.md`): frames are
+`var(--bw) solid var(--border)` (black, 2 px), shadows hard (`--shadow-1/2/3`), a fill takes black text
+(`--text-on-solid`) and each hue has a separate text tone; fonts are bundled, never fetched. Icons are Phosphor regular through `<Icon of={…Icon} />`
 (`components/Icon.tsx`, one import per icon: `@phosphor-icons/react/X`), decorative next to a word, with a
 `label` when the icon alone carries the meaning; no text glyphs or emoji as icons. Violet (`--review*`) only
 means reviews, orange (`--opencode*`) only OpenCode. A review leads with its author's `<Avatar>`, a worktree with its
@@ -256,7 +275,7 @@ the `.pane-head` class (room for the sidebar's show button); Esc in it goes back
   backend re-reads the PR and checks `canRerequest` (`shared/rerequest.ts`) first, and always sends `union: true`
   (else GitHub replaces the other requested reviewers). Never click or call it on a real PR from a test:
   `test/pr-detail.test.ts` mocks `ghGraphql`, the smoke test only checks which lines show the button.
-- **Re-run failed jobs only on a click** (v53, PR tab's failing checks): `gh run rerun <id> --failed` for each ended
+- **Re-run failed jobs only on a click** (v53, PR tab's failing checks; v61: on the summary card's checks line): `gh run rerun <id> --failed` for each ended
   GitHub Actions run of the head with a failed job, at once (no confirmation, like github.com). The backend re-reads
   the PR, refuses unless it is open and still at the head shown, and takes the run ids from that fresh read
   (`rerunPlan`, `shared/rerun.ts`), never from the UI. Never click or call it on a real PR from a test:

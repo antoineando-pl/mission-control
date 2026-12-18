@@ -14,6 +14,7 @@ import { newId, type DraftItem, type ReviewDraft } from '../lib/reviewDraft.ts'
 import { Icon } from './Icon.tsx'
 import { MarkdownTextarea } from './MarkdownTextarea.tsx'
 import { Thread } from './PrComments.tsx'
+import { SegmentedControl } from './SegmentedControl.tsx'
 
 // The Reviews tab's "Files" view: the PR's changed files next to every file's diff, one after the other like on
 // github.com, highlighted, with the review threads and your draft comments under their lines. The list follows the
@@ -508,19 +509,19 @@ export function DiffView({
     <div className="diff-view" ref={viewRef}>
       <div className="diff-toolbar" ref={toolbarRef}>
         {canSince && (
-          <div className="toggle" role="group" aria-label="Diff range">
-            <button type="button" className={since ? '' : 'on'} onClick={() => setSince(false)}>
-              All changes
-            </button>
-            <button
-              type="button"
-              className={since ? 'on' : ''}
-              onClick={() => setSince(true)}
-              title={`Changes since commit ${last!.commitOid!.slice(0, 8)}, the one you last reviewed (on the PR's files; includes what was merged in from ${pr.baseRefName})`}
-            >
-              Since your review
-            </button>
-          </div>
+          <SegmentedControl
+            label="Diff range"
+            value={since ? 'since' : 'all'}
+            onChange={(v) => setSince(v === 'since')}
+            options={[
+              { value: 'all', label: 'All changes' },
+              {
+                value: 'since',
+                label: 'Since your review',
+                title: `Changes since commit ${last!.commitOid!.slice(0, 8)}, the one you last reviewed (on the PR's files; includes what was merged in from ${pr.baseRefName})`,
+              },
+            ]}
+          />
         )}
         <span className="muted">
           {files.length} file{files.length === 1 ? '' : 's'}

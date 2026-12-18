@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { errorMessage } from '../lib/format.ts'
+import { Button } from './Buttons.tsx'
 import { Modal } from './Modal.tsx'
 
 export interface NewWorktreeForm {
@@ -163,9 +164,9 @@ export function NewWorktreeDialog({
           <button type="button" onClick={onCancel} disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className="primary" disabled={!canCreate}>
-            {busy ? 'Creating…' : 'Create'}
-          </button>
+          <Button type="submit" variant="primary" busy={busy} busyLabel="Creating…" disabled={!canCreate}>
+            Create
+          </Button>
         </div>
       </form>
     </Modal>

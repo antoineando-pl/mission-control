@@ -1,10 +1,9 @@
-import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
 import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
 import { ClockIcon } from '@phosphor-icons/react/Clock'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
-import { OpenCodeButton } from './Buttons.tsx'
-import { useState } from 'react'
+import { Button, OpenCodeButton } from './Buttons.tsx'
+import { useRef, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import { fixPrompt, hasIssues, prIssues } from '../../shared/fixPrompt.ts'
 import { queueBlockers } from '../../shared/merge.ts'
@@ -14,7 +13,9 @@ import type { OpenCodeTarget } from '../lib/selection.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
 import { PrReviewers } from './PrReviewers.tsx'
 import { RerunFailedJobs } from './RerunFailedJobs.tsx'
-import { Icon, RefreshingNote, StatusIcon } from './Icon.tsx'
+import { burstFrom } from './Stickers.tsx'
+import { RefreshingNote, StatusIcon } from './Icon.tsx'
+import { Checks } from './PrChecks.tsx'
 import { UnresolvedBadges } from './UnresolvedBadges.tsx'
 
 /** Conflicting files of the PR head, fetched by the PR tab when GitHub reports conflicts */
@@ -24,14 +25,13 @@ export interface ConflictState {
   error: string | null
 }
 
-/** Failing checks shown before "show all" */
-const CHECKS_SHOWN = 8
-
 /**
- * The PR at a glance: status badges, what blocks it (failing checks, conflicting files) with links, and the
+ * The PR at a glance: status badges, reviewers, its checks (v61: one line of counts with the failing ones under it, and
+ * every check in place on "Show all"), the conflicting files with links, and the
  * two actions: hand everything to OpenCode, or queue it. Queuing always targets the head commit shown here.
  * While the PR is fetched again (`refreshing`, v50) it keeps showing the previous values, each badge's icon a
- * spinner and "Refreshing…" after the headings, so a value that didn't change reads apart from one not checked yet.
+ * spinner and one after the headings, so a value that didn't change reads apart from one not checked yet; v59: the
+ * spinner is the ink asterisk, and a hatched tape slides along the card's top edge (`aria-busy`, pr.css).
  */
 export function PrSummary({
   pr,
@@ -57,7 +57,9 @@ export function PrSummary({
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [allChecks, setAllChecks] = useState(false)
+  // v58: the queue button (or "Remove from queue" in its place), where the burst starts; the badge pops in once
+  const actionRef = useRef<HTMLButtonElement>(null)
+  const [justQueued, setJustQueued] = useState(false)
   const blockers = queueBlockers(pr)
   const entry = pr.mergeQueue.entry
   const humans = pr.reviews.filter((r) => !r.isBot)
@@ -72,12 +74,13 @@ export function PrSummary({
   })
   const open = pr.state === 'OPEN'
 
-  const run = async (fn: () => Promise<unknown>) => {
+  const run = async (fn: () => Promise<unknown>, done?: () => void) => {
     setBusy(true)
     setError(null)
     try {
       await fn()
       await onChanged()
+      done?.()
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -85,11 +88,20 @@ export function PrSummary({
     }
   }
 
+  // v58: once GitHub took it (never on the click: the confirmation comes first, and the backend can refuse), a burst
+  // of stickers out of the button, and the "In queue" badge pops in
   const enqueue = () => {
     const ok = confirm(
       `Add #${pr.number} "${pr.title}" to the merge queue?\n\nCommit ${pr.headRefOid.slice(0, 8)} will be squashed into ${pr.baseRefName}.`,
     )
-    if (ok) void run(() => window.mc!.pr.enqueue(pr.number, pr.headRefOid))
+    if (ok)
+      void run(
+        () => window.mc!.pr.enqueue(pr.number, pr.headRefOid),
+        () => {
+          if (actionRef.current) burstFrom(actionRef.current)
+          setJustQueued(true)
+        },
+      )
   }
   const dequeue = () => {
     if (confirm(`Remove #${pr.number} from the merge queue?`)) void run(() => window.mc!.pr.dequeue(pr.number))
@@ -136,7 +148,11 @@ export function PrSummary({
         )}
         {issues.unresolvedThreads > 0 && <UnresolvedBadges pr={pr} refreshing={refreshing} />}
         {entry && (
-          <span className="badge good strong" title={entry.enqueuedAt ? `queued ${new Date(entry.enqueuedAt).toLocaleString()}` : undefined}>
+          <span
+            className={`badge good strong ${justQueued ? 'pop-in' : ''}`}
+            onAnimationEnd={() => setJustQueued(false)}
+            title={entry.enqueuedAt ? `queued ${new Date(entry.enqueuedAt).toLocaleString()}` : undefined}
+          >
             In queue{entry.position ? ` #${entry.position}` : ''} · {entry.state.toLowerCase().replace('_', ' ')}
             {entry.estimatedTimeToMerge ? ` · ~${Math.round(entry.estimatedTimeToMerge / 60)} min` : ''}
           </span>
@@ -157,24 +173,26 @@ export function PrSummary({
         )}
         {/* A draft can't be queued: its next step is review, so that button takes the queue button's place */}
         {entry ? (
-          <button type="button" className="danger" disabled={busy} onClick={dequeue}>
-            {busy ? '…' : 'Remove from queue'}
-          </button>
+          <Button ref={actionRef} variant="danger" busy={busy} busyLabel="Removing…" onClick={dequeue}>
+            Remove from queue
+          </Button>
         ) : open && pr.isDraft ? (
-          <button type="button" className="primary" disabled={busy} onClick={markReady} title="Take the PR out of draft">
-            {busy ? 'Marking…' : 'Ready for review'}
-          </button>
+          <Button variant="primary" busy={busy} busyLabel="Marking…" onClick={markReady} title="Take the PR out of draft">
+            Ready for review
+          </Button>
         ) : (
           open && (
-            <button
-              type="button"
-              className="merge"
-              disabled={busy || blockers.length > 0}
+            <Button
+              ref={actionRef}
+              variant="merge"
+              busy={busy}
+              busyLabel="Queuing…"
+              disabled={blockers.length > 0}
               onClick={enqueue}
               title={blockers.length ? `Can't queue: ${blockers.join('; ')}` : `Squash into ${pr.baseRefName} via the merge queue`}
             >
-              {busy ? 'Queuing…' : 'Add to merge queue'}
-            </button>
+              Add to merge queue
+            </Button>
           )
         )}
       </div>
@@ -183,36 +201,7 @@ export function PrSummary({
 
       {error && <div className="banner">{error}</div>}
 
-      {failing.length > 0 && (
-        <div className="summary-block">
-          <div className="summary-block-head">
-            <h4>Failing checks{refreshing && <RefreshingNote />}</h4>
-            <RerunFailedJobs pr={pr} onChanged={onChanged} />
-          </div>
-          <ul className="summary-list">
-            {(allChecks ? failing : failing.slice(0, CHECKS_SHOWN)).map((c, i) => (
-              <li key={i}>
-                {c.url ? (
-                  <a className="failed-check" href={c.url} target="_blank" rel="noreferrer" title="Open in the browser">
-                    <Icon of={XCircleIcon} className="bad" label="failed:" /> {c.workflow && <span className="faint">{c.workflow} / </span>}
-                    {c.name} <Icon of={ArrowSquareOutIcon} size="xs" className="faint" />
-                  </a>
-                ) : (
-                  <span>
-                    <Icon of={XCircleIcon} className="bad" label="failed:" /> {c.name}
-                  </span>
-                )}
-                {c.required && <span className="badge faint">Required</span>}
-              </li>
-            ))}
-          </ul>
-          {failing.length > CHECKS_SHOWN && (
-            <button type="button" className="link" onClick={() => setAllChecks(!allChecks)}>
-              {allChecks ? 'Show fewer' : `Show ${failing.length - CHECKS_SHOWN} more`}
-            </button>
-          )}
-        </div>
-      )}
+      <Checks checks={pr.checks} refreshing={refreshing} action={<RerunFailedJobs pr={pr} onChanged={onChanged} />} />
 
       {issues.conflicts && (
         <div className="summary-block">

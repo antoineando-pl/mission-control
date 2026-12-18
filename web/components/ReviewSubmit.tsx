@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { PrDetail, ReviewEvent, ReviewFindings } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
 import { hasPendingUpload } from '../lib/imagePaste.ts'
+import type { ButtonVariant } from '../lib/buttons.ts'
 import { emptyDraft, mergeFindings, type ReviewDraft } from '../lib/reviewDraft.ts'
+import { Button } from './Buttons.tsx'
 import { MarkdownTextarea } from './MarkdownTextarea.tsx'
 import { Modal } from './Modal.tsx'
 
@@ -10,6 +12,7 @@ import { Modal } from './Modal.tsx'
 // to start from, and the three ways to submit. Submitting is confirmed, and pinned to the head commit shown here.
 
 const EVENT_LABEL: Record<ReviewEvent, string> = { APPROVE: 'Approve', REQUEST_CHANGES: 'Request changes', COMMENT: 'Comment' }
+const EVENT_VARIANT = { APPROVE: 'approve', REQUEST_CHANGES: 'request-changes', COMMENT: 'primary' } as const satisfies Record<ReviewEvent, ButtonVariant>
 
 export function ReviewSubmit({
   pr,
@@ -126,9 +129,9 @@ export function ReviewSubmit({
           Start from what OpenCode's local review found: its summary goes to the body, its findings become line comments
           you can edit or delete before submitting.
         </p>
-        <button type="button" disabled={findings.loading} onClick={() => void loadFindings()}>
-          {findings.loading ? 'Looking…' : findings.result ? 'Look again' : "Look for OpenCode's findings"}
-        </button>
+        <Button busy={findings.loading} busyLabel="Looking…" onClick={() => void loadFindings()}>
+          {findings.result ? 'Look again' : "Look for OpenCode's findings"}
+        </Button>
         {findings.error && <div className="bad">{findings.error}</div>}
         {findings.result === null && (
           <p className="faint">
@@ -210,7 +213,7 @@ export function ReviewSubmit({
               <button
                 key={event}
                 type="button"
-                className={event === 'APPROVE' ? 'approve' : event === 'REQUEST_CHANGES' ? 'request-changes' : 'primary'}
+                className={EVENT_VARIANT[event]}
                 disabled={busy || !!why}
                 title={why ?? `${EVENT_LABEL[event]} on commit ${pr.headRefOid.slice(0, 8)}`}
                 onClick={() => setConfirming(event)}
@@ -248,15 +251,15 @@ export function ReviewSubmit({
               <button type="button" disabled={busy} onClick={() => setConfirming(null)}>
                 Cancel
               </button>
-              <button
-                type="button"
+              <Button
                 autoFocus
-                className={confirming === 'APPROVE' ? 'approve' : confirming === 'REQUEST_CHANGES' ? 'request-changes' : 'primary'}
-                disabled={busy}
+                variant={EVENT_VARIANT[confirming]}
+                busy={busy}
+                busyLabel="Submitting…"
                 onClick={() => void submit(confirming)}
               >
-                {busy ? 'Submitting…' : EVENT_LABEL[confirming]}
-              </button>
+                {EVENT_LABEL[confirming]}
+              </Button>
             </div>
           </div>
         </Modal>

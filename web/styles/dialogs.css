@@ -12,7 +12,7 @@
 .modal {
   width: min(640px, 92vw);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: var(--bw) solid var(--border);
   border-radius: var(--r-xl);
   box-shadow: var(--shadow-3);
   padding: 20px 22px;
@@ -48,7 +48,7 @@
   font: inherit;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: var(--bw) solid var(--border);
   border-radius: var(--r-md);
   padding: 6px 8px;
   resize: vertical;
@@ -75,6 +75,7 @@
   width: min(760px, 94vw);
   max-height: 80vh;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .delete-dialog h3 {
   font-size: var(--fs-base);
@@ -89,8 +90,9 @@
   padding: 6px 8px;
   max-height: 220px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   background: var(--surface-subtle);
-  border: 1px solid var(--border);
+  border: var(--bw) solid var(--border);
   border-radius: var(--r-sm);
   font-size: var(--fs-sm);
 }
@@ -156,6 +158,7 @@
   padding: var(--sp-1);
   max-height: min(420px, 56vh);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .search-results:empty {
   display: none;
@@ -226,7 +229,7 @@
   min-width: 16px;
   margin-right: 2px;
   padding: 0 var(--sp-1);
-  border: 1px solid var(--border);
+  border: var(--bw) solid var(--border);
   border-radius: var(--r-sm);
   background: var(--surface);
   font-size: var(--fs-xs);

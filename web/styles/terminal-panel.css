@@ -1,6 +1,8 @@
 /* A worktree in the main pane: its header (eyebrow, name, branch, links; the OpenCode / Files / PR tabs), then the
    terminals */
 .terminal-panel {
+  /* Holds the toasts (v57) */
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -17,10 +19,11 @@
     'title links'
     'tabs tabs';
   align-items: center;
-  column-gap: var(--sp-4);
+  /* No row gap: base.css's `header` rule gives every header a 12 px gap, which here opened a band under the tabs */
+  gap: 0 var(--sp-4);
   margin: 0;
   padding: var(--sp-3) var(--sp-4) 0 var(--sp-6);
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--bw) solid var(--border);
 }
 .panel-title {
   grid-area: title;
@@ -80,44 +83,49 @@
 }
 .panel-header .view-tabs {
   grid-area: tabs;
-  margin: var(--sp-2) 0 0 -14px;
+  /* The tabs stand on the header's ink line: the open one covers it, its bottom open onto the tab's body */
+  align-self: end;
+  margin: var(--sp-2) 0 calc(-1 * var(--bw)) -14px;
 }
 .panel-header .view-tabs button {
-  padding: 8px 14px 7px;
+  padding: 7px 14px 8px;
 }
+/* v57: folder tabs. The open one is framed in ink and tinted, joined to the page below; the others are flat */
 .view-tabs {
   display: flex;
-  gap: var(--sp-0-5);
+  align-items: flex-end;
+  gap: var(--sp-1);
 }
 .view-tabs button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  border: var(--bw) solid transparent;
+  border-bottom: none;
+  border-radius: var(--r-md) var(--r-md) 0 0;
   box-shadow: none;
   padding: 10px 14px 8px;
   color: var(--text-2);
   background: transparent;
   transition:
     color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
+    background-color var(--dur-fast) var(--ease-out);
 }
 .view-tabs button:hover {
-  background: transparent;
+  background: var(--hover);
   color: var(--text);
 }
 .view-tabs button.on {
   color: var(--text);
-  border-bottom-color: var(--accent);
+  background: var(--accent-subtle);
+  border-color: var(--border);
 }
 /* The PR tab while the branch has no PR (v23): in place, greyed out */
 .view-tabs button:disabled,
 .view-tabs button:disabled:hover {
   color: var(--text-disabled);
   background: transparent;
-  border-bottom-color: transparent;
+  border-color: transparent;
 }
 .view-tabs button > .ic {
   margin: 0;
@@ -132,7 +140,17 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  padding: var(--sp-3);
+  /* v57: a smaller top, so the frame stays close to its tab */
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+}
+/* With toasts: they sit under the frame, at its right edge, rather than over the terminal (OpenCode's prompt is at its
+   bottom) */
+.view-opencode .toasts {
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+}
+.has-toasts .opencode-body {
+  padding-bottom: calc(var(--toast-room) + var(--sp-3) + var(--sp-2));
 }
 .term-frame {
   flex: 1;
@@ -140,10 +158,10 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--term-frame);
+  border: var(--bw) solid var(--term-frame);
   border-radius: var(--r-lg);
   background: var(--term-bg);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
   overflow: hidden;
   color: var(--term-text);
 }
@@ -201,6 +219,14 @@
   background: transparent;
   color: var(--term-dim);
   opacity: 0.5;
+}
+/* Busy (v59, "Starting…"): working, not blocked. Flat like the bar's other buttons, so pressed in place on its tint */
+.term-bar button[aria-busy='true'],
+.term-bar button[aria-busy='true']:hover {
+  transform: none;
+  opacity: 1;
+  color: var(--term-text);
+  background: var(--term-hover);
 }
 .term-bar button.danger:hover {
   color: var(--term-danger);
@@ -274,46 +300,23 @@
   font-weight: var(--fw-semibold);
 }
 
-/* "Since 9:12 · OpenCode finished 12m ago · …" (v21): what changed since the last look, between the header and the
-   tab's body, on one line (it wraps when long) */
-.since-strip {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  margin: var(--sp-3) var(--sp-3) 0;
-  padding: 6px var(--sp-2) 6px var(--sp-3);
-  border-radius: var(--r-lg);
-  background: var(--accent-subtle);
-  color: var(--text-2);
-}
-.since-strip > .ic {
-  color: var(--accent-text);
-}
-.since-text {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-}
-.since-text strong {
+/* "Since 9:12 · OpenCode finished 12m ago · …" (v21; v57: a toast, components/Toast.tsx): what changed since the last
+   look, its parts links to their tab */
+.since-toast strong {
   color: var(--text);
   font-weight: var(--fw-semibold);
 }
-.since-text button.link {
+.since-toast button.link {
   color: var(--text-2);
   text-decoration: underline;
   text-decoration-color: var(--border-hover);
   text-underline-offset: 2px;
 }
-.since-text button.link:hover {
+.since-toast button.link:hover {
   color: var(--accent-text);
   text-decoration-color: currentColor;
 }
-.since-strip button.icon-button {
-  padding: 3px 5px;
-}
-/* The strip's own margin replaces the body's top padding */
-.since-strip + * > .opencode-body,
-.since-strip + .opencode-body {
-  padding-top: var(--sp-2);
+/* Room under each tab's content for the toasts, so none hides the end of the page */
+.has-toasts :is(.pr-view, .files-view, .review-detail) {
+  padding-bottom: max(56px, calc(var(--toast-room) + 2 * var(--sp-4)));
 }

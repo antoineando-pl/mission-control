@@ -4,6 +4,7 @@ import { rerunPlan, runKey, type RerunPlan } from '../../shared/rerun.ts'
 import type { PrDetail } from '../../shared/types.ts'
 import { errorMessage } from '../lib/format.ts'
 import { Banner } from './Banner.tsx'
+import { Button } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -57,16 +58,18 @@ export function RerunFailedJobs({ pr, onChanged }: { pr: PrDetail; onChanged: ()
 
   return (
     <>
-      <button
-        type="button"
-        className={`small rerun-jobs ${busy ? 'spinning' : ''}`}
-        disabled={busy || started || runs.length === 0}
+      <Button
+        size="small"
+        className="rerun-jobs"
+        icon={<Icon of={ArrowsClockwiseIcon} />}
+        busy={busy}
+        busyLabel="Re-running…"
+        disabled={started || runs.length === 0}
         title={started ? 'Re-run started: the jobs show as pending once GitHub has queued them' : titleOf(plan, runs)}
         onClick={() => void rerun()}
       >
-        <Icon of={ArrowsClockwiseIcon} />
-        {busy ? 'Re-running…' : started ? 'Re-run started' : 'Re-run failed jobs'}
-      </button>
+        {started ? 'Re-run started' : 'Re-run failed jobs'}
+      </Button>
       {error && (
         <div className="rerun-error">
           <Banner onDismiss={() => setError(null)}>{error}</Banner>

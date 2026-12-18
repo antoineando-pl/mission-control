@@ -25,7 +25,7 @@ function createWindow() {
     title: 'Mission Control',
     // show() activates the app: shown inactive once ready instead
     show: !inactive,
-    backgroundColor: '#f5f6f8', // --surface-sidebar (base.css): no flash before the page paints
+    backgroundColor: '#dcebfe', // --surface-sidebar (base.css): no flash before the page paints
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       contextIsolation: true,

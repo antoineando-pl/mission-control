@@ -18,6 +18,7 @@ import { ChangeLine } from './ChangeLine.tsx'
 import { CopyButton } from './CopyButton.tsx'
 import { Icon } from './Icon.tsx'
 import { UnseenDot } from './StageGlyph.tsx'
+import { SegmentedControl } from './SegmentedControl.tsx'
 
 // "All reviews" (v20: the main pane, from the sidebar's "All N ›"; v10–v19's Reviews tab): open PRs asking for your
 // review, as cards, filtered and sorted. A card opens the PR's review
@@ -200,19 +201,16 @@ function ReviewCard({
 function Filters({ value, onChange, shown, total }: { value: ReviewFilters; onChange: (f: ReviewFilters) => void; shown: number; total: number }) {
   return (
     <div className="review-filters">
-      <div className="toggle" role="group" aria-label="Sort reviews">
-        {(
-          [
-            ['updated', 'Recently updated'],
-            ['oldest', 'Waiting longest'],
-            ['smallest', 'Smallest'],
-          ] as const
-        ).map(([v, label]) => (
-          <button key={v} type="button" className={value.sort === v ? 'on' : ''} onClick={() => onChange({ ...value, sort: v })}>
-            {label}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        label="Sort reviews"
+        value={value.sort}
+        onChange={(sort) => onChange({ ...value, sort })}
+        options={[
+          { value: 'updated', label: 'Recently updated' },
+          { value: 'oldest', label: 'Waiting longest' },
+          { value: 'smallest', label: 'Smallest' },
+        ]}
+      />
       <label className="check">
         <input type="checkbox" checked={value.onlyToDo} onChange={(e) => onChange({ ...value, onlyToDo: e.target.checked })} />
         To do only

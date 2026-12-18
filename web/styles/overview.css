@@ -16,7 +16,7 @@
   gap: var(--sp-2);
   min-height: 28px;
   padding: 0 var(--sp-3) var(--sp-1) 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--bw) solid var(--border);
 }
 .stage-title {
   margin: 0;
@@ -72,7 +72,8 @@
   background: var(--accent-subtle);
 }
 
-/* Stage glyphs (StageGlyph): the shape carries the stage, colour only backs it up */
+/* Stage glyphs (StageGlyph): the shape carries the stage, colour only backs it up. v57: ink-outlined stickers, each
+   filled with its stage's colour (`color`), white for the quiet ones, so they hold 3:1 on every background */
 .glyph {
   display: inline-flex;
   align-items: center;
@@ -83,43 +84,60 @@
 }
 .glyph svg,
 .glyph .ic {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
+  width: var(--icon-md);
+  height: var(--icon-md);
+  overflow: visible;
 }
-.g-your-turn,
-.g-working {
+.glyph .g-ring {
+  fill: currentColor;
+  stroke: var(--ink);
+  stroke-width: 1.6px;
+}
+.glyph .g-ink {
+  fill: var(--ink);
+}
+.glyph .g-mark {
+  stroke: var(--ink);
+}
+.g-your-turn {
   color: var(--accent);
 }
+.g-working,
+.g-changed,
+.g-waiting {
+  color: var(--surface);
+}
 .g-working .arc {
+  stroke: var(--accent);
   transform-origin: 8px 8px;
   animation: spin var(--spin-live) linear infinite;
 }
-.g-stuck,
-.g-changed {
+.g-stuck {
   color: var(--amber-solid);
+}
+.g-changed .g-core {
+  fill: var(--amber-solid);
+  stroke: var(--ink);
+  stroke-width: 1.2px;
 }
 .g-ready {
   color: var(--green-solid);
 }
-.g-waiting,
+.g-waiting .g-ring {
+  stroke-dasharray: 2.7 2.2;
+}
 .g-cleanup {
-  color: var(--text-3);
+  color: var(--text-2);
 }
-/* The "!" and the check drawn on the filled circle */
-.glyph .on-solid {
-  stroke: var(--text-on-solid);
-}
-.glyph .on-solid-fill {
-  fill: var(--text-on-solid);
-}
-/* Something changed since you last looked: blue for your work (violet on review cards, reviews.css) */
+/* Something changed since you last looked: blue for your work (violet on review cards, reviews.css); v57 framed in ink */
 .unseen-dot {
   display: inline-block;
   flex-shrink: 0;
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--accent);
+  border: 1px solid var(--ink);
 }
 
 /* Tones of a change (CHANGE_TONES) and of the sidebar's state line; always with words, never colour alone */
@@ -247,6 +265,7 @@
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   padding: 0 6px;
+  border: 1px solid var(--border);
   border-radius: var(--r-sm);
   color: var(--text-2);
   background: var(--hover);
@@ -320,22 +339,26 @@
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
   padding: 0 8px;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-md);
   white-space: nowrap;
-  border: 1px solid transparent;
+  border: var(--bw) solid var(--border);
+}
+.approval.approved,
+.approval.changes {
+  box-shadow: var(--shadow-1);
 }
 .approval.approved {
   background: var(--green-solid);
   color: var(--text-on-solid);
 }
 .approval.changes {
-  background: var(--red);
+  background: var(--red-solid);
   color: var(--text-on-solid);
 }
 .approval.pending {
   color: var(--amber);
   background: var(--amber-subtle);
-  border: 1px dashed var(--amber-solid);
+  border: var(--bw) dashed var(--border);
 }
 .approval-partial {
   font-weight: normal;
@@ -469,7 +492,7 @@
   min-height: 52px;
   margin: 0;
   padding: var(--sp-2) var(--sp-6);
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--bw) solid var(--border);
   background: var(--surface);
 }
 .bar-sub {
@@ -590,10 +613,11 @@
   margin-left: 0;
 }
 .ov-list {
-  border: 1px solid var(--border);
+  border: var(--bw) solid var(--border);
   border-radius: var(--r-lg);
   overflow: hidden;
   background: var(--surface);
+  box-shadow: var(--shadow-2);
 }
 /* An item: its leading mark (stage glyph or avatar) in a 24 px column, so names line up across both areas */
 .ov-item {
@@ -796,10 +820,11 @@
   letter-spacing: normal;
 }
 .ov-elsewhere .simple {
-  border: 1px solid var(--border);
+  border: var(--bw) solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface);
   overflow: hidden;
+  box-shadow: var(--shadow-2);
 }
 .ov-elsewhere .simple li {
   padding: 6px 12px;

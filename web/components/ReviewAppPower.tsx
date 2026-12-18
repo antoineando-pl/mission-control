@@ -25,8 +25,8 @@ export const REVIEW_APP_ICONS: Record<ReviewAppState, PhosphorIcon> = {
 }
 
 /**
- * The PR's review app (v49), its own strip under the PR tab's header, apart from the PR's age and refresh (v46–v48 put
- * them all in one row, which read as one control): "Review app", whether it is awake (v46: its state in a word with an
+ * The PR's review app (v49), apart from the PR's age and refresh (v46–v48 put them all in one row, which read as one
+ * control); v61: the PR tab's header card's bottom band, a row of its own under the title. "Review app", whether it is awake (v46: its state in a word with an
  * icon, the why in the tooltip), "Wake up" when a wake can help (asleep, a wake that failed, a state Kubernetes didn't
  * tell), the "Keep awake" switch (v48: off by default, not for an uninstalled app unless it is on), then its links
  * ("Preview", ReviewAppLinks) at the end. Kept awake, the strip is tinted green. The state and switch only while the

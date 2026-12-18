@@ -1,12 +1,77 @@
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/ArrowClockwise'
 import { BracketsAngleIcon } from '@phosphor-icons/react/BracketsAngle'
-import type { ButtonHTMLAttributes } from 'react'
+import type { ComponentPropsWithRef, ReactNode } from 'react'
+import { buttonClass, type ButtonSize, type ButtonVariant } from '../lib/buttons.ts'
 import { Icon } from './Icon.tsx'
+import { AsteriskSpinner, InkAsterisk } from './Stickers.tsx'
 
-// Buttons with a meaning of their own: the icon-only refresh, and the "AI" variant for any action OpenCode
-// performs (address all issues, OpenCode review, start OpenCode…), so those read apart from plain actions.
+// The app's buttons. `Button` (v59) is any action button, with its busy state built in; the others have a meaning
+// of their own: the "AI" variant for any action OpenCode performs (address all issues, OpenCode review, start
+// OpenCode…), so those read apart from plain actions, and the icon-only refresh.
 
-type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'>
+type NativeProps = Omit<ComponentPropsWithRef<'button'>, 'type'>
+
+export interface ButtonProps extends NativeProps {
+  /** Its look (base.css): plain when left out */
+  variant?: ButtonVariant
+  size?: ButtonSize
+  /** Leads the label (an `<Icon>`); the spinner takes its place while busy */
+  icon?: ReactNode
+  /** Its action runs: disabled, `aria-busy`, pressed into its shadow at full colour, the spinner leading */
+  busy?: boolean
+  /** The label while busy ("Queuing…"). Both labels share one cell, so the button keeps its width */
+  busyLabel?: string
+  /** What turns while busy: the amber asterisk sticker, unless the button says otherwise (refresh: the ink one) */
+  busyIcon?: ReactNode
+  type?: 'button' | 'submit'
+}
+
+/**
+ * An action button (v59). While `busy` it can't be clicked again and says it is working, not blocked: pressed into
+ * its shadow at full colour, `busyIcon` in place of `icon`, `busyLabel` in place of the label (centred in a cell as
+ * wide as the longer of the two, the other one hidden, so nothing around it moves).
+ */
+export function Button({
+  variant,
+  size,
+  icon,
+  busy = false,
+  busyLabel,
+  busyIcon = <AsteriskSpinner />,
+  type = 'button',
+  className,
+  disabled,
+  children,
+  ...props
+}: ButtonProps) {
+  return (
+    <button
+      type={type}
+      className={buttonClass({ variant, size, className })}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      {...props}
+    >
+      {busyLabel === undefined ? (
+        <>
+          {busy ? busyIcon : icon}
+          {children}
+        </>
+      ) : (
+        <span className="btn-labels">
+          <span className={busy ? 'off' : undefined}>
+            {icon}
+            {children}
+          </span>
+          <span className={busy ? undefined : 'off'}>
+            {busyIcon}
+            {busyLabel}
+          </span>
+        </span>
+      )}
+    </button>
+  )
+}
 
 /** OpenCode's mark in the app: angle brackets ("code"), in OpenCode's colour */
 export function OpenCodeIcon() {
@@ -14,26 +79,21 @@ export function OpenCodeIcon() {
 }
 
 /** An action OpenCode performs: secondary look with OpenCode's icon */
-export function OpenCodeButton({ className, children, ...props }: ButtonProps) {
-  return (
-    <button type="button" className={`ai ${className ?? ''}`} {...props}>
-      <OpenCodeIcon />
-      {children}
-    </button>
-  )
+export function OpenCodeButton(props: Omit<ButtonProps, 'variant' | 'icon'>) {
+  return <Button variant="ai" icon={<OpenCodeIcon />} {...props} />
 }
 
-/** Icon-only refresh; spins while `loading` */
-export function RefreshButton({ loading = false, title = 'Refresh', className, ...props }: ButtonProps & { loading?: boolean }) {
+/** Icon-only refresh; while `loading`, the ink asterisk turns in the arrow's place (v59) */
+export function RefreshButton({ loading = false, title = 'Refresh', className, ...props }: Omit<ButtonProps, 'icon' | 'busy' | 'busyIcon' | 'busyLabel'> & { loading?: boolean }) {
   return (
-    <button
-      type="button"
-      className={`icon-button ${loading ? 'spinning' : ''} ${className ?? ''}`}
+    <Button
+      className={`icon-button ${className ?? ''}`}
       title={title}
       aria-label="Refresh"
+      icon={<Icon of={ArrowClockwiseIcon} />}
+      busy={loading}
+      busyIcon={<InkAsterisk />}
       {...props}
-    >
-      <Icon of={ArrowClockwiseIcon} />
-    </button>
+    />
   )
 }

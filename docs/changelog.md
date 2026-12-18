@@ -203,3 +203,38 @@ One line per version; details live in the topic files.
   → [terminals](terminals.md)
 - **v55** (2026-12-17): the PR tab's **Keep awake** switch is hidden (commented out); its logic stays in place.
   → [UI](ui.md)
+- **v56** (2026-12-18): **neo-brutalism**, after neobrutalism.dev: black 2 px frames, hard offset shadows that buttons
+  are pressed into on hover, flat saturated fills with black labels on a light blue canvas, DM Sans (bundled), graph
+  paper behind the PR tab.
+  Replaces the soft light theme of v17. → [UI](ui.md)
+- **v57** (2026-12-18): **the sidebar in the neo-brutalist style**: reviews and your work are framed cards under a
+  violet and a blue header (name, count, "All N" / the sort), "Since you last looked" a button, the selected entry
+  framed in ink, group headers in small capitals that stick while their group scrolls, line 2 a PR tag and one status
+  chip ("+N" for the rest), rows with nothing but "No PR" on one line; stage glyphs outlined in ink everywhere; folder
+  tabs in the worktree and review views; GitHub labels no longer break inside; "+N more to do" violet again. Then:
+  scrollbars in the style everywhere (a white track framed in ink, a solid ink thumb; the terminal keeps its own),
+  the open tab standing on the header's line (a 10 px band separated them) with its content right under it, and the
+  "Since 9:12" strip a toast at the bottom right of the worktree panel, closed only by its ×.
+  → [UI](ui.md)
+- **v58** (2026-12-18): **stickers on the merge queue**: while it queues, an asterisk turns in the pressed button;
+  once queued, a burst of ten sticker shapes (stars, sparkles, a flower, a squiggle…) pops out of it and the "In queue"
+  badge pops in. Off under reduced motion. → [UI](ui.md)
+- **v59** (2026-12-18): **PR tab loading states and busy buttons**: a PR opened for the first time shows a hatched
+  skeleton of its page (after 150 ms, with "Loading #N…" and the asterisk), then fades in; a failed first load says why
+  with Retry. A refetch slides a hatched ink and amber tape along the summary card's top edge (after 200 ms), and the
+  spinners in its badges, headings and refresh button are small ink asterisks; the headings no longer grow 2 px on
+  every refresh. Every busy button is the shared `Button`: pressed in at full colour, the amber asterisk leading, its
+  width held ("…" became "Removing…"). → [UI](ui.md)
+- **v60** (2026-12-18): **Selected entry, sliding segmented controls, steady scrollbar gutter**: a selected sidebar
+  entry keeps its tint and an ink line above and below, no longer doubling the card's frame on its sides; every
+  segmented control (All | Unresolved, Dev | OpenCode, the reviews' sort, the diff's range) is the shared
+  `SegmentedControl`, its fill sliding to the option picked; the main pane's, the sidebar list's and the dialogs'
+  scrollers keep the scrollbar's room, so the PR tab no longer gets 14 px wider when switching to a short
+  "Unresolved". → [UI](ui.md)
+- **v61** (2026-12-18): **The PR tab's cards on the grid**: no text sits on the graph paper any more. The header is a
+  card (title, meta, labels, age and refresh) with the review app as its bottom band; the checks are one line of the
+  summary card ("Checks ✕ 1 failing ✓ 113 passed ⊖ 9 skipped", Re-run, "Show all N" opening every check in place) and
+  the Checks fold is gone; the description is an open card, cut at 420 px with "Show the whole description" when long,
+  "No description." when empty; the conversation's heading, filter and comment box share a card, commits are a framed
+  list, empty lines a dashed box. The skeleton has the same cards. The review view gets the same cards, its checks a
+  card of their own. → [UI](ui.md)

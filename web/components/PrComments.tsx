@@ -10,6 +10,7 @@ import { hasPendingUpload } from '../lib/imagePaste.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { commentedLineCount, hiddenLabel, parseThreadHunk, threadLineLabel } from '../lib/timeline.ts'
 import { Avatar } from './Avatar.tsx'
+import { Button } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
 import { MarkdownTextarea } from './MarkdownTextarea.tsx'
 
@@ -131,15 +132,16 @@ export function CommentBox({
             Cancel
           </button>
         )}
-        <button
-          type="button"
-          className="primary"
-          disabled={busy || !canPost}
+        <Button
+          variant="primary"
+          busy={busy}
+          busyLabel="Posting…"
+          disabled={!canPost}
           title={uploading ? 'An image is still uploading' : undefined}
           onClick={() => void post()}
         >
-          {busy ? 'Posting…' : submitLabel}
-        </button>
+          {submitLabel}
+        </Button>
       </div>
     </div>
   )
@@ -303,13 +305,13 @@ export function Thread({
   }
   const resolveButton =
     actions && !t.isResolved && t.canResolve ? (
-      <button type="button" disabled={busy} onClick={() => void resolve(true)}>
-        {busy ? 'Resolving…' : 'Resolve'}
-      </button>
+      <Button busy={busy} busyLabel="Resolving…" onClick={() => void resolve(true)}>
+        Resolve
+      </Button>
     ) : actions && t.isResolved && t.canUnresolve ? (
-      <button type="button" disabled={busy} onClick={() => void resolve(false)}>
-        {busy ? 'Unresolving…' : 'Unresolve'}
-      </button>
+      <Button busy={busy} busyLabel="Unresolving…" onClick={() => void resolve(false)}>
+        Unresolve
+      </Button>
     ) : null
   const badges = (
     <>

@@ -2,7 +2,319 @@
 
 Layout and behaviour of the screens.
 
-## Look (v17)
+## Look (v56): neo-brutalism
+
+The look of [neobrutalism.dev](https://neobrutalism.dev) (ekmas/neobrutalism-components, MIT; its default blue
+theme), ported to the app's own CSS: it is a set of shadcn/Tailwind components, and the app uses neither. No layout or
+behaviour changed; the token names stayed, so the area stylesheets kept their vocabulary.
+
+- **Ink**: every frame, border and shadow is black (`--ink`), borders 2 px (`--bw`; the areas' `1px solid
+  var(--border)` became `var(--bw) solid var(--border)`). Lines between the rows of one list (`--divider`) stay a
+  1 px grey, so a list doesn't read as a stack of boxes.
+- **Hard shadows**: offset, never blurred (`--shadow-1` 2 px for buttons and alerts, `--shadow-2` 4 px for cards,
+  lists, the terminal frame, `--shadow-3` 6 px for dialogs). Action buttons (plain ones, `primary`, `merge`, `ai`,
+  `danger`…, framed icon buttons) are pressed into their shadow on hover: it goes, the button moves 2 px where it was,
+  like neobrutalism.dev's. Rows, tabs, toggles, links and ghost buttons stay flat; disabled buttons have no shadow.
+- **Colours**: a light blue canvas (the sidebar, `#dcebfe`), white surfaces, black text. Fills are flat and
+  saturated with a **black** label (`--text-on-solid`): the main blue for primary buttons and the chosen toggle,
+  green for merge and approve, red for delete and "changes requested", OpenCode's orange tint on its buttons, the
+  reviews' violet. Those fills are too light for text, so every hue also has a deep text tone (`--accent-text`,
+  `--green`, `--red`, `--amber`, `--review-text`, `--opencode-text`) and a `-subtle` tint (neobrutalism's theme
+  backgrounds). New: `--red-solid`, since `--red` is now the text tone. Every text pair is 4.5:1 or more
+  (`--text-3` `#555` on `--selected` 4.6).
+- **Type**: DM Sans (neobrutalism.dev's font), weight 500 for text, 700–800 for headings; bundled
+  (`@fontsource/dm-sans`), never fetched: the app sends nothing anywhere but `gh`'s calls. Vite never inlines a font
+  (`assetsInlineLimit`): a `data:` font is refused by the CSP's `default-src 'self'`. Code stays in the system
+  monospace, and Shiki's `github-light`.
+- **Corners**: 5 px on everything framed (`--r-md` … `--r-xl`), 4 px on the smallest pieces; badges get a 1 px ink
+  frame, the approval chip a 2 px one (dashed while it still needs approval).
+- **Graph paper behind the PR tab** (`.pr-view`): 1 px neutral grey lines (`--grid-line`) every 40 px
+  (`--grid-size`) on white, under the framed cards. It stays fixed while the page scrolls over it (the scroll
+  container's own background, `background-attachment: scroll`). Only there: the other views keep a plain surface.
+  ~~The title, the folds' headings, the description and the conversation's loose lines sat on it.~~ Superseded (v61):
+  text crossed by grid lines was hard to read, so every part of the tab is a card and the grid shows only between them
+  ([The PR tab's cards on the grid](#the-pr-tabs-cards-on-the-grid-v61)).
+- **Kept**: the terminal stays dark (OpenCode's dark theme), now in a black frame on a 4 px shadow; the focus ring
+  is black; Phosphor icons; reduced motion turns the press movement off with every transition.
+- A Cybercore (cyberpunk) version was built first and dropped for this one; its patch is kept outside the repo
+  (`tmp/artifacts/Cybercore theme/`).
+
+### The sidebar in the style (v57)
+
+v56 gave the main pane its frames and shadows but left the sidebar a soft, flat list: 11 px grey labels for its
+territories and groups (smaller than the rows under them), an unframed pale block for "Since you last looked" (the
+loudest thing in it), one framed control (Dev | OpenCode, which cut the count to "15 worktre…"), a heavy ink rule rows
+scrolled under half cut, glyphs at 1.4:1 on its blue, and long coloured state lines. The approved mockup
+(`tmp/artifacts/Sidebar design review/`) brought in:
+
+- **Two cards** (`.side-card`): "Your reviews" and "Your work", each framed and on `--shadow-2`, under a header in its
+  colour (`--review` violet, `--accent` blue, black text) holding its name, its count in a pill ("15", "N to do" and
+  "N worktrees" in the tooltip) and its control: "All N ›", a small raised button (pressed while All reviews is open),
+  and the sort (Dev | OpenCode, the chosen one in ink). The violet rail beside the reviews is gone (the header says
+  it). Rows sit on white with a 1 px `--divider` between them; "+N more to do" is the reviews card's last row (violet:
+  pr.css's `button.link` had turned it blue).
+- **"Since you last looked" is a button** like the others: raised, and when open filled blue and pressed into its
+  shadow. Its count is a framed pill.
+- **Selected entry**: its tint (`--selected`, `--review-selected`) and ~~an ink frame drawn inside (an inset shadow:
+  nothing moves)~~ (superseded in v60: its side lines doubled up with the card's 2 px frame, so the entry keeps only an
+  ink line above and below); the focus ring sits inside the entry. Hover stays a plain tint.
+- **Group headers** in small capitals on a `--surface-subtle` band, their count in a framed pill, and **sticky**: each
+  stays at the top of the list while its group scrolls under it, then the next pushes it away.
+- **Line 2 in parts** (`ShortLine`'s `tag`, `chip`, `more`, `words`, `quiet`; `web/lib/stages.ts`): the PR's tag in
+  monospace ("#7 draft"), then **one chip**, what the line leads with (a change in its tone with its icon, CI failed,
+  Conflicts, Changes requested or N threads, Stuck on… in amber, Ready to merge / Approved in green, Needs approval
+  dashed), "+N" for the others (all of them in the tooltip, as before); a working session's title stays plain words.
+- **One line for rows with nothing to say**: no session (or an idle untitled one) and no PR reads "No PR · 7d" on the
+  name's line, like a clean-up entry ("Merged · 2d"). That pays for the cards' headers: the work list keeps about as
+  many rows as before, each saying more. Review titles stay on one line (two made the reviews card ~130 px taller).
+- **Stage glyphs** (everywhere they show) are the same shapes as ink-outlined stickers, filled with the stage's colour
+  or white: 3:1 and more on every background. Changed became a white ring with an amber core, apart from Stuck's
+  amber disc without needing its "!". The unseen dot and the sync dot got an ink ring too, avatars in the sidebar an
+  ink outline.
+- **Smaller**: a logo tile (a blue framed square with a crosshair) beside the wordmark, now 15 px / 800; ~~a thin ink
+  scrollbar on the work list~~ (superseded below: every scroller has the style's scrollbar).
+- **Main pane**: folder tabs. The open tab of a worktree and of the review view is framed in ink on the header's line,
+  tinted (`--accent-subtle`, `--review-subtle` in a review), the others flat; v15's coloured underline is gone, the only
+  coloured line on the page. GitHub labels never break inside ("sidekiq-review-" / "app"): a label moves to the next
+  line whole.
+- Considered: filling the open tab with the solid blue, like the chosen toggle. Its text tones (`--text-3`, the
+  accent's text, the "N new" pill) fall under 4.5:1 on it; a tint keeps them.
+
+Follow-ups, asked by Antoine after a first look (still v57):
+
+- **Scrollbars everywhere in the style**, after neobrutalism.dev's docs sidebar: a flat white track 14 px wide
+  (`--scrollbar-size`) with an ink line on its inner side, a solid ink thumb as wide as the track, square ends, no
+  arrows (shared `::-webkit-scrollbar` rules in base.css: sidebar lists, the main pane, the PR tab, diffs, the file
+  viewer, dialogs, text boxes). The line on the outer side is the scroller's own border (the sidebar's cards, the diff's
+  file list, a diff file's frame under its horizontal bar) or the window's edge, so the track draws only the inner one
+  and no 2 px frame doubles up. The v57 thin ink thumb on the work list (8 px, a white border round a rounded thumb)
+  read as the system one: gone for the shared rules. Only the `-webkit-` pseudo-elements: the standard
+  `scrollbar-width` / `scrollbar-color`, set anywhere, turn them off in Chromium. The terminal keeps xterm's own dark
+  scrollbar (`.xterm` is excluded). ~~Styled scrollbars take room in the layout (14 px), where macOS overlay ones
+  didn't.~~ (Superseded in v60: they still take 14 px, but the main pane's, the sidebar list's and the dialogs'
+  scrollers keep that room even with nothing to scroll, so a page doesn't get wider when its scrollbar goes.)
+- **The open tab stands on the line.** It ended 10 px above the header's ink line, a white band between them: the
+  worktree header is a grid, and a leftover `.spacer` (from when it was a flex row) fell into an implicit third row,
+  which base.css's `header { gap: 12px }` separated from the tabs' row by a 12 px row gap. The spacer is gone and the
+  header has no row gap; the open tab covers the line and opens onto the tab's body, in the worktree and the review
+  views. Under the line, no dead band: the terminal frame starts 8 px below it (was 12, after the 10 px band), the
+  review view's first section 16 px (was 36).
+- **Toasts** (`components/Toast.tsx`): what a view tells you on top of its content, at its bottom right, rather than
+  a strip pushing it down (the "Since" strip, below). White in an ink frame on `--shadow-2`, the same icon, words and
+  actions as before; stacked bottom-up with an 8 px gap, left of the scrollbar, never over the sidebar (they live in the
+  worktree panel). **No timer**: a toast stays until its × is clicked. They live in a polite live region that is always
+  there (announced, never focused), placed right after the tabs in the DOM so Tab reaches them there; they slide and
+  fade in over `--dur-slow`, not with reduced motion. The panel measures them (`--toast-room`) and each tab's scroller
+  leaves that much room under its content, so a toast never hides what can't be scrolled past; on the OpenCode tab they
+  sit under the terminal frame (which gets shorter while one shows), at its right edge, since OpenCode's prompt is at
+  the terminal's bottom. Errors stay `<Banner>`s; the app-wide banners above the panel (the "Deleted …" notice, the
+  failing sources, the last action's error, the daemon) are unchanged: they aren't the PR tab's.
+
+### Stickers: the merge queue's spinner and burst (v58)
+
+The style's shapes in motion (references: neo-brutalist sticker sets of stars, sparkles, flowers, squiggles), on one
+moment so far: adding a PR to the merge queue. Three versions were prototyped (`tmp/artifacts/Merge queue
+animations/`: a spinner turning into sparkles, a burst of stickers, a "Queued!" stamp); Antoine picked the first's
+spinner with the second's burst.
+
+- **While it queues**: "Queuing…" leads with an asterisk sticker (amber, ink outline) turning at `--spin-busy`; the
+  button stays at full colour, pressed into its shadow (`aria-busy`), instead of fading like a button you can't use.
+- **Once GitHub took it** (after `enqueue` and the refetch resolve, never on the click: the confirmation comes first
+  and the backend can refuse): ten stickers (`BURST`, `web/lib/stickers.ts`: starburst, sparkle, asterisk, flower,
+  star, squiggle, triangle, blob, plus, circle) burst out of the button, tumble, fall under gravity and shrink away in
+  ~1 s; the "In queue" badge pops in (`.pop-in`, `--ease-pop`). Each sticker is its shape in a fill colour with a 2 px
+  ink outline and a hard ink shadow; colours are the status fills plus `--sticker-pink`, never violet nor orange
+  (reviews', OpenCode's).
+- **How**: shapes drawn in code (no assets), motion as pure functions (`stickerAt`, `stickerKeyframes`: the fall is
+  sampled, two keyframes can't draw a curve; `test/stickers.test.ts`), played with the Web Animations API on a fixed
+  layer on the body (`burstFrom`, `components/Stickers.tsx`; pointer-events none, hidden from assistive tech, removed
+  once played), so the button can re-render into "Remove from queue" under it. No library: the effect needs none.
+- **Reduced motion**: no burst (the Web Animations API ignores the CSS rule that stops every other animation, so
+  `burstFrom` checks `prefers-reduced-motion` itself); the spinner and the pop stay still, as every CSS animation.
+- **Rare by design**: only on final steps the user takes. Candidates if it's liked: submitting an approval, "Ready for
+  review". Never on refreshes, nor on what the app sees happen by itself.
+- Considered: the "Queued!" stamp (a starburst slamming onto the card, then shrinking into the badge): the most
+  in-style, but it covers the card for a second; kept for a bigger moment if one comes (the PR merging).
+
+### Loading states and busy buttons (v59)
+
+The PR tab's waits, in the style's vocabulary: the amber asterisk means "working", hatched blue blocks are shapes
+whose content doesn't exist yet, a hatched ink and amber tape means "fetching". Four scenes were prototyped
+(`tmp/artifacts/PR tab loading states/`); Antoine picked the skeleton for the first load, the tape **and** ink asterisks
+for a refresh, and v58's "Queuing…" look for every busy button. The conflicting files' "Fetching…" stays as it was
+(more exploration to come), apart from the shared note's asterisk and height fix below.
+
+- **First load: a skeleton** (`components/PrSkeleton.tsx`), for a PR not opened yet this session (1–3 s on GitHub),
+  in place of "Loading #N…" on empty graph paper, after which the whole page appeared at once.
+  - Static markup of the page's shapes on its real classes, so nothing moves when the content lands: the title, number
+    and meta bars; the summary card's real frame and shadow (`.sk-card` shares `.pr-summary`'s rule) holding an
+    approval pill, a badge and a button shape; the reviewers' line and three reviewer rows on the `.reviewer` grid;
+    ~~the Checks, Description and Conversation headings (their `details` markup, markers hidden) and the conversation's
+    toggle~~ (superseded in v61: the folds are gone; the skeleton has the header, summary, description and conversation
+    cards instead, [The PR tab's cards on the grid](#the-pr-tabs-cards-on-the-grid-v61)). Not `.pr-summary` itself:
+    the smoke test waits on it for the loaded page.
+  - Blocks are `--skeleton` (the hover blue) hatched with `--skeleton-hatch` (the press blue): a hard-stop
+    `repeating-linear-gradient(-45deg)` in a `--hatch-size` tile, `background-attachment: fixed` so every block
+    shares one pattern, its `background-position` sliding one tile per `--dur-hatch` (1.4 s), linear.
+  - Nothing for `--skeleton-delay` (150 ms), so a fast load shows nothing: an `animation-delay` with fill `both`, no
+    timer. Then the card, and the blocks one after another (18 ms apart, `--i`), fade in.
+  - Where "Updated 24s ago" will be, the amber asterisk and "Loading #N…", the row as tall as the loaded one.
+  - The view is `aria-busy`, a screen-reader-only `role="status"` says "Loading PR #N"; the skeleton is `aria-hidden`
+    and `inert`.
+  - When the PR arrives, the page fades in over `--dur-base` (`.pr-arrived`, only when it replaces the skeleton: a PR
+    from the cache still shows at once).
+  - A failed first load: the error in a `<Banner>` and **Retry** (refetches; "Retrying…" while it runs), instead of a
+    bare banner until the next 30 s poll.
+- **Refresh: the tape and ink asterisks** (every 30 s, on ⟳, and on reopening a cached PR).
+  - While the detail is fetched again, a `--tape-height` (4 px) tape of ink and `--amber-solid` stripes slides along
+    the summary card's top edge, inside its frame (`.pr-summary[aria-busy='true']::before`). It unrolls only after
+    `--tape-delay` (200 ms, a transition delay: a refetch done sooner shows nothing) and rolls back up when it ends.
+  - v50's spinners keep their places (each badge's icon, the reviewers' line, after the Failing checks and Checks
+    headings (v61: after the checks' counts), the ⟳ button), each now a small ink asterisk (`InkAsterisk`, `components/Stickers.tsx`: the sticker's
+    three lines in `currentColor`, no amber, no shadow, at icon size, turning at `--spin-busy`). After a heading it
+    stands alone ("Refreshing" for screen readers).
+  - **The 2 px jump is fixed**: `RefreshingNote` was an inline flex box, which sits on its icon's bottom edge and made
+    its heading 2 px taller (18 → 20 px measured), moving the content below it on every refresh. It is inline now:
+    the headings measure 18 px before and during a refresh, and the smoke test checks they keep their height.
+  - Considered: the values that changed popping, with a marker on changed counts (the proposal's "what changed"):
+    not decided, so not built. The tape alone (badge icons faded instead of turning): Antoine wanted both.
+- **Busy buttons: one shared `Button`** (`components/Buttons.tsx`; its classes in `web/lib/buttons.ts`,
+  `test/buttons.test.ts`).
+  - `<Button variant="primary|merge|approve|danger|danger-solid|request-changes|ghost|ai" size="small" icon busy
+    busyLabel busyIcon>`. While `busy` it is disabled and `aria-busy`, pressed into its shadow at full colour (a ghost,
+    with no shadow, shows its frame on the press tint in place; in the dark terminal bar, its hover tint), the cursor
+    says "progress", and the amber asterisk leads in place of its icon.
+  - Both labels sit in one grid cell, centred, the hidden one `visibility: hidden` (like the PR tab's age), so the
+    button keeps its width and nothing around it moves. Hidden labels are left out of the accessible name; their
+    spinner doesn't turn. The cost: an idle button is as wide as its longer label ("Resolve" sized for "Resolving…").
+  - The CSS of v58's `button.merge[aria-busy='true']` now covers every variant; disabled-but-not-busy buttons keep
+    their greyed or faded look.
+  - Built on it: the merge queue's three buttons ("…" became "Removing…"), Re-request, Re-run failed jobs, Post /
+    Reply, Resolve / Unresolve, "Look for OpenCode's findings", the review's Submit, the worktree dialogs' Create and
+    Delete, and "Start a new review". `OpenCodeButton` is `Button variant="ai"`; `RefreshButton` is a `Button` whose
+    busy icon is the ink asterisk, and a ghost refresh stays flat while busy (only the asterisk turns).
+- **Reduced motion**: all of it is CSS, so the global rule stops it: the hatch and the tape stay as static stripes, the
+  asterisks stand still, the skeleton and the page show without fading or waiting.
+
+### Selected entry, sliding segmented controls, a steady scrollbar gutter (v60)
+
+Three fixes Antoine asked for after using v57–v59 (screenshots and GIFs in `tmp/artifacts/Sidebar selection, segmented
+control and scrollbar gutter/`).
+
+- **A selected sidebar entry has an ink line above and below, none on its sides.** v57 framed it on all four sides
+  with an inset shadow. The sides sat right against the card's own 2 px frame on the left and against the card's frame
+  or the scrollbar's ink line on the right: 4 px of ink, measured. Now the entry is its tint plus 2 px ink lines top
+  and bottom, and the card's frame (or the scrollbar's line) makes its sides. Work rows, review rows, the main checkout
+  and the review worktrees all get it.
+  - The lines are a `::before` layer over the row (`border-block`), so nothing moves. A line over a 1 px `--divider`
+    covers it rather than stacking a grey hairline next to the ink: the row's own divider above (`top: -1px`), the next
+    row's below (`bottom: -1px`, when there is a next row).
+  - Where an ink line is already there, the entry adds none, so no line doubles: under the reviews' and the work
+    card's headers (the main checkout), above the main checkout's own line, above the card's bottom frame (the last
+    review, nothing after it).
+  - Next to a group's header the header's hairline stays: the header is sticky and drawn above the rows.
+  - The focus ring stays 5 px inside the row, inside the lines.
+- **Segmented controls slide** (`components/SegmentedControl.tsx`, every `.toggle`: the conversation's All |
+  Unresolved, the sidebar's Dev | OpenCode, the reviews' sort, the diff's All changes | Since your review).
+  - One component: `options` (value, label, optional `ariaLabel` and `title`), `value`, `onChange`, `label` (the
+    group's name), `size="mini"`. A `role="group"` of buttons with `aria-pressed`, the chosen one keeps its `.on` class
+    (the smoke test's selectors).
+  - The chosen option's fill (blue in an ink frame; ink in the sidebar) is one indicator under the buttons that slides
+    to the option picked over `--dur-base`, `--ease-out`. Transforms only: the options differ in width and a scaleX
+    would stretch the frame's side lines, so the indicator is three pieces, a start cap, a middle stretched with scaleX
+    (its top and bottom lines keep their thickness) and an end cap, each moved by its own transform from custom
+    properties (`indicatorPlacement`, `web/lib/segmented.ts`, `test/segmented.test.ts`). The middle reaches 1 px under
+    each cap so no seam shows.
+  - Placed before the first paint without sliding (transitions off for that one write, `data-snap`); until then the
+    chosen button keeps its own fill. A `ResizeObserver` on the track and its options moves it without sliding when a
+    label or count changes width ("Unresolved 3" → "Unresolved 12"), the fonts load or the track resizes: only a pick
+    slides. Measured from the options' rects, not `offsetLeft` (it rounds): the indicator matches the chosen option to
+    the pixel after a switch, a count change and a resize.
+  - In the sidebar the chosen label turns white as the ink slides under it (a colour transition at the same pace).
+  - Reduced motion: it jumps (the global rule stops the transitions).
+- **The scrollbar no longer changes the page's width.** The PR tab's "All" scrolled and "Unresolved" didn't, so the
+  page was 14 px wider on one than the other (content 902 / 916 px measured) and everything shifted on each switch.
+  Every scroller whose content changes length keeps the scrollbar's room (`scrollbar-gutter: stable`): the PR tab, the
+  overview, the review views and all reviews (`.pane-scroll`), the Files tab and its viewer, the sidebar's work list,
+  the diff's file list, the Delete dialog and its file lists, ⌘K's results, the review's confirmation. Now 966 px on
+  both. It works with the `::-webkit-scrollbar` styling (no `scrollbar-width`, which would turn it off). The terminal
+  is untouched.
+  - **The empty gutter shows nothing in the main pane**: the view's background (the PR tab's graph paper, white
+    elsewhere) runs to the window's edge, as it did before when nothing scrolled. Drawing the empty track there would
+    put a line beside every short page and read as a scrollbar with nothing to scroll. The content's own padding hides
+    the 14 px.
+  - **In the sidebar's work list the empty gutter is the track** (white, its ink line; a background on `.side-rows`
+    under the gutter), because its rows are full-bleed: without it their tints, dividers and the group headers' bands
+    would stop 14 px short of the card's frame, in mid-air. With it the list looks the same whether it scrolls or not.
+  - Toasts (`right: var(--scrollbar-size) + 16px`) now always sit 16 px left of the gutter, scrolling or not.
+- Considered for the slide: transitioning the indicator's `width` (simpler, but a layout property on every frame) and
+  one scaled element (it stretches the frame's side lines).
+
+### The PR tab's cards on the grid (v61)
+
+v56 put the PR tab on graph paper, but only the summary card, the review app strip and the timeline's items were
+framed: the title, the meta line and "Updated 24s ago" (the faintest text on the page, grid lines through it), the
+Checks and Description headings and, open, the whole description (the longest text in the tab), the Conversation
+heading, the commits and the empty lines all sat straight on the grid. The two folds also left two thin lines floating
+between the cards, used the app's only ▶ text triangle, repeated the summary's failing checks once open, and hid the
+description, where QA steps and context live. Three layouts were prototyped (`tmp/artifacts/PR tab proposals/`: cards
+on the grid, two columns on a wide pane, one paper sheet); Antoine picked **cards on the grid**, with the description
+cut when long, the review app in the header card, the same cards in the review view, and every check opened in place.
+
+- **No text on the grid**: every part of the tab is a framed white card (`.pr-card`: ink frame, `--shadow-2`), the grid
+  showing only in the 24 px between them, at every width. One column, in the order it had: the stack (v47, unchanged),
+  the header card, the summary card, the description card, the conversation.
+- **The header card** (`.pr-head-card`) holds the title and its number, the meta line, the labels, and "Updated … ago"
+  with refresh at its top right, as before. A long title and many labels wrap inside it. The review app
+  (`ReviewAppStrip`) is its **bottom band**: an ink line above it, the `--surface-subtle` tint (green while kept awake),
+  "Review app", its state, Wake up and the links. It stays a row of its own, so v49's worry (the PR's age reading as
+  the review app's) doesn't come back, and the page has one card fewer. No review app state and no link: no band.
+- **Checks are one line of the summary card** (`Checks`, `components/PrChecks.tsx`; counts in `web/lib/checks.ts`):
+  "Checks ✕ 1 failing ✓ 113 passed ⊖ 9 skipped", each count in words with its icon and only when there is one, then at
+  the line's end "Re-run failed jobs" (v53) and **Show all N**. The failing checks are listed under it as before (8,
+  then "Show N more"). Show all opens every other check **in place**, under a divider, in columns (`otherChecks`:
+  pending first, then passed, then skipped and neutral, GitHub's order kept within each; never the failing ones again),
+  and becomes "Show fewer" (both labels in one cell, so the button keeps its width; `aria-expanded`). While the PR is
+  fetched again the ink asterisk follows the counts, in the room before the buttons, so nothing on the line moves. No
+  checks at all: no line.
+- **The description card**, always open, "Description" in its head band like the timeline's cards' heads, so it reads
+  as the PR's first comment (as on github.com). Past `--desc-cap` (420 px) it is cut there, a plain edge (no fade: the
+  style has no gradients), with **Show the whole description** in a footer band under it (the shared `Button`, a ghost).
+  Only when the cut hides enough to be worth a click (`isCut`, `web/lib/description.ts`: more than a fifth past the
+  cap); a short description shows whole and has no button. Measured before the first paint and again when its height
+  changes (a `ResizeObserver`: images loading, the pane resized). Once asked for, it stays whole for that PR until the
+  app restarts (in memory, like the query cache). The button goes and the focus moves to the text it showed; tabbing to
+  a link under the cut shows the whole description too. No description: "No description." in the card.
+- **The conversation card**: the "Conversation" heading and the All | Unresolved `SegmentedControl` in its head band,
+  and the box to comment under them (on "All", when one can comment). The timeline's own cards follow it, outside: one
+  card holding a long timeline would put cards inside a card and push the comment box away from the first items. The
+  rail starts at the card's bottom edge. Commits are a flat framed list, a line each between 1 px dividers, their marks
+  on the rail beside it. "No comments, reviews or commits yet.", "No unresolved threads." and "Older activity is on
+  GitHub." are a dashed white box, quieter than the cards.
+- **The skeleton** (v59) has the new shapes on the same classes: the header card (with its review app band when the
+  worktree's review app is known from the snapshot), the summary card with the checks' line, the description card's
+  band and three lines, the conversation card's band. The header and summary cards measure the same as the loaded ones
+  to the pixel (1400 px pane), so the first load still crossfades without a jump.
+- **A failed first load**: its banner and Retry in a card too.
+- **The review view** (the Reviews tab's Overview and a review worktree's PR tab) shares the description, checks and
+  conversation components, so it gets the same cards, on its white surface (the grid stays the PR tab's): the
+  description card, then **Checks as a card of its own** (the review view has no summary card): the same line in its
+  head band, the failing ones and every other check in its body; nothing failing and closed, it is one line. No
+  Re-run there, as before.
+- Kept: v59's tape on the summary card and its ink asterisks, busy buttons, toasts over the content, v60's
+  `scrollbar-gutter`. Keyboard order follows the page's order; the cards' headings are `h3` (the checks' `h4` inside
+  the summary card, `h3` in the review view's card).
+- New tokens: `--card-band-height` (34 px: a band holding a heading or a mini segmented control is as tall as one
+  holding the other) and `--desc-cap` (420 px).
+- Not done (option B, a later step): a right column for the summary on a wide pane. Nothing here is in its way: B is
+  this layout plus a rail. Still open: at 700 px the reviewers' "when" column gets cut ("5h a…").
+
+### Look (v17)
+
+**Superseded (v56)** where it conflicts: soft grey borders and hairline shadows, the light grey canvas, white
+outlined buttons, white text on solid fills and the system font became neo-brutalism's (above). Still true: the token
+names, no raw colour outside the token block, light theme, monospace for code-like text, Shiki's `github-light`,
+Phosphor icons, the focus ring's width, motion.
 
 The approved retheme mockup's look (`tmp/artifacts/Retheme direction 2nd round/`), brought into the existing
 layouts with no layout or behaviour change; the persistent sidebar, stage groups and change tracking come later.
@@ -115,7 +427,8 @@ labels, the overview's area titles, the panes' eyebrows).
 - **Sidebar** (~~280 px~~ 300 px, v49: rows, groups and territories got more room, the 280 px list read cramped), top to bottom: the app name, **New worktree** (+, app only) and **Hide sidebar** (also ⌘\;
   hidden, a button at the pane's top left brings it back; `mc.sidebar`); **Since you last looked** (the overview)
   with one neutral count: the items with an unseen dot, the same number as the overview's "N new"; **Your reviews**
-  (violet label, "N to do", "All N ›" for the full list, a thin violet rail beside the list): the reviews to do
+  (violet label, "N to do", "All N ›" for the full list, a thin violet rail beside the list; v57: a card under a violet
+  header, the rail gone, see "The sidebar in the style"): the reviews to do
   (below), at most ~~8~~ 6 (v21: leaves room for the work list on the laptop) then "+N more to do", each its author's avatar (OpenCode's state as a badge), the title on one
   line (number, author, size and every change in the tooltip), the violet unseen dot and its age; **Your work** ("N
   worktrees" and a compact ~~**Stage | A–Z**~~ **Dev | OpenCode** sort (v24, below), moved from v19's
@@ -347,7 +660,8 @@ keyboard rules still hold there.
   overview's "N new", worktrees and reviews together).
 - **A row**: the **stage glyph** in its own column (the mockup's shapes, so the shape carries the stage: your turn =
   ring with a dot, working = an arc turning slowly, static under reduced motion, changed = amber "!", ready = green
-  check, waiting = dashed ring, clean up = grey merge icon; each an image named for its stage), the name (semibold,
+  check, waiting = dashed ring, clean up = grey merge icon; each an image named for its stage; v57: drawn as
+  ink-outlined stickers, see "The sidebar in the style"), the name (semibold,
   with the blue **unseen dot**, while `isUnseen`), the branch (monospace, truncated, full in its tooltip) and git
   state, the **state line**, the latest session, the PR badges as before (approval pill first, CI, threads, an
   outlined thread badge when a thread is new) and the links. ~~The **left edge follows the stage**: accent for your
@@ -488,6 +802,8 @@ last review (and "new commits since"), a pending github.com review, the approver
 
 - **Overview**: the description (open: a reviewer reads it first), every check, and the conversation's timeline
   (v41, below). ~~The threads (open, unresolved first), every check, and the conversation with a box to comment.~~
+  v61: each a card, as in the PR tab, the checks a card of their own ([The PR tab's cards on the
+  grid](#the-pr-tabs-cards-on-the-grid-v61)).
 - **Files** (v43): changed files (status letter, unresolved thread and draft counts, +/−, a filter) next to every
   file's unified diff, one after the other like on github.com. Each file is a card whose header (path, status, +/−,
   counts, a fold) sticks under the toolbar while its diff scrolls by; the toolbar (range, file count, prev / next)
@@ -562,7 +878,7 @@ lands on its PR tab when the branch has a PR (open, or its latest merged / close
 stack, [Stacked PRs](#stacked-prs-v47)), since the PR's state is what
 I open a worktree to check; without one the PR tab stays in place, disabled ("No PR for this branch yet"), and the
 worktree opens on OpenCode. Starting a terminal or sending something to OpenCode still shows the OpenCode tab, and the
-"Since" strip's links their own tab. Another directory (outside the repo's worktrees) has no PR tab at all. Its header (v20): the eyebrow "Your work · FRO-1880 · Your turn" ("Terminal · outside the
+"Since" toast's links their own tab. Another directory (outside the repo's worktrees) has no PR tab at all. Its header (v20): the eyebrow "Your work · FRO-1880 · Your turn" ("Terminal · outside the
 repo's worktrees" for another directory), the stage glyph, the name, the branch (monospace, truncated, full in its
 tooltip), and at the right GitHub ↗, the Linear ticket ↗ and copy PR link, always in that place; the tabs below it,
 with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; terminals keep running as before.
@@ -577,6 +893,8 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   an open PR, "Idle · No PR" without one; ~~"Main checkout · Idle · No PR"~~ "master · Idle" for the main checkout,
   v33). A clean-up entry with nothing new is one faint line
   ("Merged 2d"). Branch, path and every change are in the tooltip. Entries are buttons (Tab, Enter / Space).
+  v57: line 2 is the PR's tag, one chip and "+N" rather than a coloured line of text, and an entry with nothing to say
+  but "No PR" is one line too ("No PR · 7d"); see "The sidebar in the style".
 - **The open worktree doesn't move**: opening it marks it seen, which can change its stage (a finished session is no
   longer "your turn"); it stays in the group it was in when opened, and moves when another one is opened or the
   panel closes (v20: the route moves elsewhere). ~~The pin is taken while rendering the new selection, before the
@@ -587,18 +905,22 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   pin is also dropped once the overview is gone (it unmounts on the click that opens the worktree, so the pointer
   never "leaves" it, and the row stayed frozen after it closed).
 
-- **"Since 9:12" strip** (v21), between the header and the tab's body: what changed since I last looked at the
+- **"Since 9:12" toast** (v21, a strip until v57), ~~between the header and the tab's body~~ (superseded, v57: a
+  toast at the bottom right of the worktree panel, on each of its tabs, as the strip was; Antoine asked for it, since
+  the strip pushed the PR down and didn't look like the rest of the app. Same words, links and ×; see "The sidebar in
+  the style"): what changed since I last looked at the
   worktree, on one line, "Since 9:12 · OpenCode finished 12m ago · 3 files saved in QA 2nd round · new commit a3f91c2,
-  CI running · 2 new threads" (`web/lib/since.ts`, `SinceStrip`). The **baseline** is the seen state captured when
+  CI running · 2 new threads" (`web/lib/since.ts`, `SinceToast`). The **baseline** is the seen state captured when
   the worktree is opened, *before* opening marks it seen: taken while rendering the new route, like the stage pin; an
   overview click, which marks the row seen before it opens, hands over the state from before the click. It is kept
-  while the worktree stays open (the row is marked seen at every snapshot meanwhile), so the strip doesn't vanish
+  while the worktree stays open (the row is marked seen at every snapshot meanwhile), so the toast doesn't vanish
   under me, and grows if something else happens. It is `changesSince(row, baseline)` in its priority order ("New
   worktree" left out: the header says so), parts in `sinceLabel`'s time format, each a link where there is one:
   OpenCode finished → OpenCode tab, files → Files tab scrolled to their folder, PR changes (CI, threads, commits,
   approvals, conflicts) → PR tab. The new commit says its short SHA and CI on it (running / passed) unless a CI change
-  already does. × hides it until the worktree is opened again; nothing changed, no strip. Reopening after a restart
-  compares with the last look before quitting.
+  already does. × hides it until the worktree is opened again (the dismissal is the open worktree's, in App's
+  baseline: switching tabs keeps it, opening another worktree drops it with the baseline); nothing changed, no toast.
+  It never closes by itself. Reopening after a restart compares with the last look before quitting.
 - **Tab labels** (v21): **OpenCode** says "Working" while a session there is active (v45: or its subagents are), "Waiting for you" (accent) when
   one is idle and finished since the baseline; **Files** says "3 new" (accent pill) for the files saved since the
   baseline (`newFilesSince`, from the 50 newest of the artifacts summary), else its file count, faint. On the Files
@@ -650,8 +972,10 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     its right (v49) only the PR's own "Updated 24s ago" and a quiet refresh (`.pr-header-actions`).
   - **Page width** (v49): the tab's content is centred and capped at 1120 px, with more room between its parts (24 px
     between sections, 16 px inside the cards): on a wide monitor comments ran 2000 px wide, and everything read cramped.
-  - **Review app strip** (v49): the review app's state, **Wake up**, **Keep awake** and links are one boxed strip
-    under the heading, "Review app" leading it and the links at its end, tinted green while kept awake. Superseded:
+  - **Review app strip** (v49): the review app's state, **Wake up**, **Keep awake** and links are one ~~boxed strip
+    under the heading~~ (superseded in v61: a box of its own between the header and the summary was one more frame on
+    the grid; it is the header card's bottom band, still a row of its own, [The PR tab's cards on the
+    grid](#the-pr-tabs-cards-on-the-grid-v61)), "Review app" leading it and the links at its end, tinted green while kept awake. Superseded:
     v31–v48 had them in the header's row after the PR's age and refresh, which read as one control (the age looked
     like the review app's, refresh like waking it). Nothing when the PR has neither a review app state nor a link.
   - **Review app** (v27): its links ("Preview", from the PR body, [data-sources.md](data-sources.md)), in the PR tab
@@ -686,7 +1010,8 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   - **Summary card** (v8), for checking the status at a glance: badges (CI with the failing or pending count, review
     decision, number of conflicting files, unresolved threads, queue entry), reviewers, then only when they apply the
     failing checks (each opens its run in the browser; 8 shown, then "show more"; v53: "Re-run failed jobs" at the
-    right of their heading, [actions.md](actions.md)) and the files conflicting with the
+    right of their heading, [actions.md](actions.md); v61: the "Failing checks" block became the checks' line, counts,
+    Re-run and "Show all", the failing ones under it) and the files conflicting with the
     base, fetched for it ([data-sources.md](data-sources.md)). Buttons: "address all issues"
     ([actions.md](actions.md)) and the merge queue, or "Ready for review" in its place on a draft (v26). The "Not
     queueable yet: …" line is gone: the badges already say it, and the disabled queue button's tooltip lists the
@@ -716,10 +1041,14 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     ([actions.md](actions.md)).
   - **GitHub markdown headings** (v21): descriptions and comments kept GitHub's 2em/1.5em headings, louder than the
     PR's title: now h1 18 px, h2 16, h3 14, h4–h6 13 (`--fs-lg`, `--fs-md-h2`, `--fs-md-h3`, `--fs-base`).
-  - **Folded below** (v8): ~~unresolved threads (count and resolved count in the heading) and~~ all checks, since they
+  - **Folded below** (v8): ~~unresolved threads (count and resolved count in the heading) and all checks, since they
     made the tab long when all you want is the status. They stay open across the 30 s refreshes. v41: the
     description (folded) follows, then the conversation's timeline, open (Review view above), in place of the
-    folded threads and the conversation. Comments and
+    folded threads and the conversation.~~ Superseded (v61): folded, the description (QA steps, context) was hidden by
+    default, the Checks fold repeated the summary's failing checks once open, and the two folds left thin headings on
+    the grid with the app's only ▶ text triangle. The checks are a line of the summary card that opens every check in
+    place, and the description an open card, cut when long ([The PR tab's cards on the
+    grid](#the-pr-tabs-cards-on-the-grid-v61)). Comments and
   descriptions use GitHub's own sanitized HTML; links open in the browser. The viewer's pending (unsubmitted) review
   is left out.
   - **Cached** (v13): leaving the tab unmounts it, so coming back (from OpenCode or Files, another worktree or a
@@ -735,11 +1064,16 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   - **Refreshing, shown in place** (v50): the tab refetches as soon as it opens and every 30 s, and the header's
     "Refreshing…" alone didn't tell a value that came back the same from one not checked yet. While the detail is
     fetched again, the previous values stay and each status badge's icon (approval, CI, conflicts, unresolved) and
-    the reviewers' line icon become a spinner, the Failing checks and Checks headings end with "◌ Refreshing…", and
+    the reviewers' line icon become a spinner, ~~the Failing checks and Checks headings end with "◌ Refreshing…"~~, and
     the card is `aria-busy`. A spinner takes an icon's place, so nothing moves: "Needs approval" leads with an
     hourglass in the PR tab for that, and the header's "Updated 24s ago" and "Refreshing…" share one cell as wide as
-    the longer. No skeleton: the last values are worth reading while the refetch runs. With reduced motion the
+    the longer. ~~No skeleton: the last values are worth reading while the refetch runs.~~ With reduced motion the
     spinner stands still, still a different icon. The conflicts badge spins during its own file listing too.
+    **Partly superseded (v59)**, see [Loading states and busy buttons](#loading-states-and-busy-buttons-v59): up to
+    eight circle spinners turned at once, and each "Refreshing…" note made its heading 2 px taller, moving everything
+    below it on every refresh. Now one tape along the card's top edge says "fetching", the spinners are small ink
+    asterisks, and the headings end with the asterisk alone, inline, at their height. The places stay. "No skeleton"
+    still holds for a refresh; a first load, which has no values to show, gets one.
 - Each tab renders inside an error boundary (v6): an unexpected payload shows an error with "retry" in that panel
   instead of blanking the whole window.
 

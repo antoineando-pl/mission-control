@@ -2,7 +2,7 @@
 // the same colour. Drawn locally, never fetched (no network, the CSP allows no avatars host for that). Pure,
 // tested in test/overview.test.ts.
 
-/** Tints `--avatar-0` … `--avatar-6` (base.css), each with white text at 4.5:1 or more */
+/** Tints `--avatar-0` … `--avatar-6` (base.css), each with black text (`--text-on-solid`) at 4.5:1 or more */
 export const AVATAR_TINTS = 7
 
 /**

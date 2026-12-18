@@ -26,7 +26,8 @@ export default defineConfig({
       ],
     },
   ],
-  build: { outDir: '../dist', emptyOutDir: true },
+  // Fonts stay files: an inlined one is a data: URL, which the CSP's font-src (default-src 'self') refuses
+  build: { outDir: '../dist', emptyOutDir: true, assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined) },
   // In dev, vite serves the UI on PORT and forwards /api to the server on PORT + 1
   server: { port, host: '127.0.0.1', strictPort: true, proxy: { '/api': `http://127.0.0.1:${port + 1}` } },
   test: { root: '.', include: ['test/**/*.test.ts'] },

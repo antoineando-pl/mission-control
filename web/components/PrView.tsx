@@ -1,13 +1,13 @@
-import { RefreshButton } from './Buttons.tsx'
-import { useCallback, type ReactNode } from 'react'
+import { Button, RefreshButton } from './Buttons.tsx'
+import { useCallback, useState, type ReactNode } from 'react'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { ago } from '../lib/format.ts'
 import { Banner } from './Banner.tsx'
 import { ImageUploadPr } from './MarkdownTextarea.tsx'
-import { Checks } from './PrChecks.tsx'
 import { DescriptionSection } from './PrSections.tsx'
 import { TimelineSection } from './PrTimeline.tsx'
 import type { OpenCodeTarget } from '../lib/selection.ts'
+import { PrSkeleton } from './PrSkeleton.tsx'
 import { PrSummary } from './PrSummary.tsx'
 import { ReviewAppStrip } from './ReviewAppPower.tsx'
 import type { ReviewApp } from '../../shared/types.ts'
@@ -16,8 +16,9 @@ const REFRESH_MS = 30_000
 
 /**
  * The PR tab: everything about one PR, refreshed while visible. A PR already opened in this session shows from
- * the cache at once while it refetches (useCachedQuery). The summary card comes first; checks and the description
- * are folded below it, then the conversation's timeline.
+ * the cache at once while it refetches (useCachedQuery); v59: one never opened shows its skeleton (PrSkeleton) until
+ * it arrives. v61: every part is a card on the graph paper, the grid showing only between them: the header (the
+ * review app its bottom band), the summary (the checks one line of it), the description, then the conversation.
  */
 export function PrView({
   number,
@@ -69,67 +70,88 @@ export function PrView({
     null,
   )
 
+  // v59: the page fades in once, when it replaces the skeleton (not when it shows from the cache at once)
+  const [fromSkeleton, setFromSkeleton] = useState(false)
+  if (!pr && !fromSkeleton) setFromSkeleton(true)
+
   if (!pr)
     return (
-      <div className="pr-view muted">
+      <div className="pr-view" aria-busy={!error}>
         <div className="pr-page">
           {before}
-          {error ? <div className="banner">{error}</div> : `Loading #${number}…`}
+          {error ? (
+            <div className="pr-card pr-load-error">
+              <Banner>{error}</Banner>
+              <Button busy={loading} busyLabel="Retrying…" onClick={() => void load()}>
+                Retry
+              </Button>
+            </div>
+          ) : (
+            <>
+              <span className="sr-only" role="status">
+                Loading PR #{number}
+              </span>
+              <PrSkeleton number={number} reviewApp={!!reviewApp} />
+            </>
+          )}
         </div>
       </div>
     )
 
   return (
     <ImageUploadPr.Provider value={pr.number}>
-      <div className="pr-view">
+      <div className={`pr-view ${fromSkeleton ? 'pr-arrived' : ''}`}>
         <div className="pr-page">
           {before}
-          <header className="pr-header">
-            <div>
-              <h2>
-                {pr.title}{' '}
-                <a href={pr.url} target="_blank" rel="noreferrer" title="Open the PR on GitHub">
-                  #{pr.number}
-                </a>
-              </h2>
-              <div className="muted">
-                {pr.author} · {pr.headRefName} → {pr.baseRefName} · <span className="good-text">+{pr.additions}</span>{' '}
-                <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} files · opened {ago(Date.parse(pr.createdAt))} ago
-                {pr.labels.map((l) => (
-                  <span key={l.name} className="label" style={{ borderColor: `#${l.color}` }}>
-                    {l.name}
-                  </span>
-                ))}
+          {/* v61: the header is a card (title, meta, labels, age and refresh), the review app its bottom band */}
+          <header className="pr-card pr-head-card">
+            <div className="pr-header">
+              <div>
+                <h2>
+                  {pr.title}{' '}
+                  <a href={pr.url} target="_blank" rel="noreferrer" title="Open the PR on GitHub">
+                    #{pr.number}
+                  </a>
+                </h2>
+                <div className="muted">
+                  {pr.author} · {pr.headRefName} → {pr.baseRefName} · <span className="good-text">+{pr.additions}</span>{' '}
+                  <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} files · opened {ago(Date.parse(pr.createdAt))} ago
+                  {pr.labels.map((l) => (
+                    <span key={l.name} className="label" style={{ borderColor: `#${l.color}` }}>
+                      {l.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="spacer" />
+              {/* The PR's own age and refresh; the review app has its band below */}
+              <div className="pr-header-actions">
+                {/* Both words in one cell, the hidden one keeping its width: the title doesn't re-wrap on every refresh */}
+                <span className="pr-age faint" title={new Date(pr.fetchedAt).toLocaleString()}>
+                  <span className={loading ? 'off' : undefined}>Updated {ago(pr.fetchedAt)} ago</span>
+                  <span className={loading ? undefined : 'off'}>Refreshing…</span>
+                </span>
+                <RefreshButton
+                  className="ghost"
+                  title="Refresh the PR"
+                  onClick={() => {
+                    void load()
+                    void conflicts.refresh()
+                  }}
+                  disabled={loading}
+                  loading={loading}
+                />
               </div>
             </div>
-            <div className="spacer" />
-            {/* The PR's own age and refresh; the review app has its strip below */}
-            <div className="pr-header-actions">
-              {/* Both words in one cell, the hidden one keeping its width: the title doesn't re-wrap on every refresh */}
-              <span className="pr-age faint" title={new Date(pr.fetchedAt).toLocaleString()}>
-                <span className={loading ? 'off' : undefined}>Updated {ago(pr.fetchedAt)} ago</span>
-                <span className={loading ? undefined : 'off'}>Refreshing…</span>
-              </span>
-              <RefreshButton
-                className="ghost"
-                title="Refresh the PR"
-                onClick={() => {
-                  void load()
-                  void conflicts.refresh()
-                }}
-                disabled={loading}
-                loading={loading}
-              />
-            </div>
+            <ReviewAppStrip
+              app={pr.state === 'OPEN' ? reviewApp : null}
+              now={now}
+              onWake={onWakeReviewApp}
+              onKeepAwake={onKeepReviewAppAwake}
+              links={pr.reviewApp}
+              status={pr.reviewAppStatus}
+            />
           </header>
-          <ReviewAppStrip
-            app={pr.state === 'OPEN' ? reviewApp : null}
-            now={now}
-            onWake={onWakeReviewApp}
-            onKeepAwake={onKeepReviewAppAwake}
-            links={pr.reviewApp}
-            status={pr.reviewAppStatus}
-          />
           {error && (
             <Banner>
               {error} — showing data from {ago(pr.fetchedAt)} ago
@@ -146,9 +168,6 @@ export function PrView({
             wrapFixPrompt={wrapFixPrompt}
             onChanged={load}
           />
-
-          {/* Folded: the summary already says whether CI passes */}
-          <Checks checks={pr.checks} refreshing={loading} />
 
           <DescriptionSection pr={pr} />
 

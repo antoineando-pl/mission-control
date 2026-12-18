@@ -10,7 +10,7 @@ import { GitBranchIcon } from '@phosphor-icons/react/GitBranch'
 import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
 import { ImageSquareIcon } from '@phosphor-icons/react/ImageSquare'
 import { LinkSimpleIcon } from '@phosphor-icons/react/LinkSimple'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Avatar } from './Avatar.tsx'
 import { OpenCodeButton } from './Buttons.tsx'
 import { hasFailedCi, STAGE_LABELS, type Stage } from '../../shared/attention.ts'
@@ -26,9 +26,10 @@ import { PrView } from './PrView.tsx'
 import { PrStack } from './PrStack.tsx'
 import { restackPrompt, stackFixPrompt } from '../../shared/stack.ts'
 import { ReviewDetail, type ReviewView } from './ReviewDetail.tsx'
-import { SinceStrip } from './SinceStrip.tsx'
+import { SinceToast } from './SinceToast.tsx'
 import { StageGlyph } from './StageGlyph.tsx'
 import { TerminalView } from './TerminalView.tsx'
+import { Toasts } from './Toast.tsx'
 
 export type PanelView = 'opencode' | 'files' | 'pr'
 
@@ -94,8 +95,8 @@ export function TerminalPanel({
   /** Its stage as the sidebar shows it (pinned while open) */
   stage: Stage | null
   /**
-   * Against what it looked like when opened (v21, web/lib/since.ts): the strip (null: nothing changed, or dismissed),
-   * the files newer than then, the OpenCode tab's state
+   * Against what it looked like when opened (v21, web/lib/since.ts): the "Since" toast's content (null: nothing
+   * changed, or dismissed), the files newer than then, the OpenCode tab's state
    */
   since: { strip: Strip | null; newFiles: { count: number; after: number } | null; opencodeState: string | null }
   now: number
@@ -118,6 +119,8 @@ export function TerminalPanel({
   const [copied, setCopied] = useState(false)
   // The Files tab scrolls to this folder when a strip link opens it (`n` tells two clicks on the same folder apart)
   const [filesFocus, setFilesFocus] = useState<{ group: string | null; n: number } | null>(null)
+  // v57: the toasts' height; each tab's body leaves that much room under its content
+  const [toastRoom, setToastRoom] = useState(0)
   const go = (target: SinceTarget) => {
     if (target.view === 'files') setFilesFocus((f) => ({ group: target.group, n: (f?.n ?? 0) + 1 }))
     onView(target.view)
@@ -150,7 +153,7 @@ export function TerminalPanel({
     />
   ) : undefined
   return (
-    <section className="terminal-panel">
+    <section className={`terminal-panel view-${current}${toastRoom ? ' has-toasts' : ''}`} style={{ '--toast-room': `${toastRoom}px` } as CSSProperties}>
       <header className="panel-header pane-head">
         <div className="panel-title">
           <div className={`eyebrow ${reviewing ? 'eb-review' : row ? 'eb-work' : ''}`}>
@@ -177,7 +180,6 @@ export function TerminalPanel({
             )}
           </div>
         </div>
-        <div className="spacer" />
         <div className="panel-links">
           {pr && (
             <a className="ext-link" href={pr.url} target="_blank" rel="noreferrer" title={`Open PR #${pr.number} on GitHub`}>
@@ -250,7 +252,10 @@ export function TerminalPanel({
         </nav>
       </header>
 
-      {since.strip && <SinceStrip strip={since.strip} now={now} onGo={go} onDismiss={onDismissSince} />}
+      {/* v57: at the bottom right, over the tab's body; here in the DOM so Tab reaches them right after the tabs */}
+      <Toasts onHeight={setToastRoom}>
+        {since.strip && <SinceToast strip={since.strip} now={now} onGo={go} onDismiss={onDismissSince} />}
+      </Toasts>
 
       <ErrorBoundary key={`${path}:${current}`}>
         {current === 'pr' && pr && reviewing ? (

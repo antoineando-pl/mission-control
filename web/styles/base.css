@@ -1,86 +1,100 @@
 /* Tokens, element defaults, buttons, banners and colour utilities shared by every area.
-   Every colour, radius, shadow and duration used by the other stylesheets comes from these tokens (v17, from the
-   approved retheme mockup): no raw hex outside this block. */
+   Every colour, radius, shadow and duration used by the other stylesheets comes from these tokens: no raw hex
+   outside this block. v56: neo-brutalism, after neobrutalism.dev (ekmas/neobrutalism-components, its blue theme):
+   black ink, 2 px borders, hard offset shadows, flat saturated fills with black text, DM Sans. */
 :root {
-  /* Neutrals: white surfaces on a light grey canvas (the sidebar's colour) */
+  /* Ink: every frame, border and shadow is black */
+  --ink: #000000;
+  --bw: 2px;
+  /* Neutrals: white surfaces on neobrutalism's light blue canvas (the sidebar's colour) */
   --surface: #ffffff;
-  --surface-sidebar: #f5f6f8;
-  --surface-subtle: #f8f9fa;
-  --hover: #eef0f3;
-  --press: #e4e7eb;
-  --selected: #e8effd;
-  --selected-hover: #dfe8fc;
-  --border: #e3e6ea;
-  --border-strong: #d2d6dc;
-  --border-hover: #c3c8cf;
-  --divider: #eceef1;
-  --backdrop: rgb(15 20 30 / 0.32);
-  --backdrop-strong: rgb(20 22 28 / 0.82);
+  --surface-sidebar: #dcebfe;
+  --surface-subtle: #f3f8ff;
+  --hover: #e6f0ff;
+  --press: #cfe1fe;
+  --selected: #adcdff;
+  --selected-hover: #9cc2ff;
+  --border: var(--ink);
+  --border-strong: var(--ink);
+  --border-hover: var(--ink);
+  /* Lines between rows of one list: thinner than a frame, so a list doesn't read as a stack of boxes */
+  --divider: #bcc6d4;
+  /* Graph paper behind the PR tab: 1 px lines every 40 px */
+  --grid-line: #c4c4c4;
+  --grid-size: 40px;
+  --backdrop: rgb(0 0 0 / 0.55);
+  --backdrop-strong: rgb(0 0 0 / 0.8);
   /* Text */
-  --text: #1c2026;
-  --text-2: #4b525d;
-  --text-3: #646b76;
-  --text-disabled: #a2a8b1;
-  --text-on-solid: #ffffff;
-  /* One accent: selection, primary buttons, links, focus, "your turn" */
-  --accent: #2463eb;
-  --accent-hover: #1d55d0;
-  --accent-press: #1a4bb8;
-  --accent-text: #1f5bd8;
-  --accent-subtle: #eaf1fe;
-  --focus-ring: #2463eb;
-  /* Status */
-  --green: #187733;
-  --green-solid: #1a7f37;
-  --green-solid-hover: #166c2f;
-  --green-solid-press: #125a27;
-  --green-subtle: #e8f5ec;
-  --green-border: #b4e0c0;
-  --amber: #8f5f00;
-  --amber-solid: #d29a12;
-  --amber-subtle: #fdf3d9;
-  --amber-border: #eed9a1;
-  --red: #c9252d;
-  --red-solid-hover: #ad1f26;
-  --red-subtle: #fdecec;
-  --red-press: #f9d6d7;
-  --red-border: #f2b8bb;
+  --text: #000000;
+  --text-2: #333333;
+  --text-3: #555555;
+  --text-disabled: #8a8a8a;
+  /* On a saturated fill (neobrutalism's main-foreground): black */
+  --text-on-solid: #000000;
+  /* One accent: neobrutalism's main blue for fills (primary buttons, the chosen tab and toggle), a deep blue for
+     text (links, PR numbers), which the fill is too light to be */
+  --accent: #5294ff;
+  --accent-hover: #3d86ff;
+  --accent-press: #2a78ff;
+  --accent-text: #004ac2;
+  --accent-subtle: #dcebfe;
+  --focus-ring: var(--ink);
+  /* Status: a fill (-solid, with black text), a text tone, a -subtle tint (neobrutalism's theme backgrounds) */
+  --green: #067441;
+  --green-solid: #05e17a;
+  --green-solid-hover: #04cc6e;
+  --green-solid-press: #03b863;
+  --green-subtle: #defce9;
+  --green-border: var(--ink);
+  --amber: #855400;
+  --amber-solid: #ffbf00;
+  --amber-subtle: #fef3c8;
+  --amber-border: var(--ink);
+  --red: #b81417;
+  --red-solid: #ff6164;
+  --red-solid-hover: #ff4d50;
+  --red-subtle: #ffe0e0;
+  --red-press: #ffc9c9;
+  --red-border: var(--ink);
   /* Review territory: violet only means "reviewing someone else's PR" (accents, never large surfaces) */
-  --review: #7a4fd6;
-  --review-text: #6a3fc8;
-  --review-subtle: #f3effd;
-  --review-selected: #f0ebfd;
-  --review-rail: #cbbdf3;
-  /* Avatars of PR authors (v20): initials in white on a tint picked from the login (lib/avatar.ts), each at 4.5:1
-     or more. Muted on purpose: they are people, not statuses */
-  --avatar-0: #5b6370;
-  --avatar-1: #3f7d6e;
-  --avatar-2: #6a5aa8;
-  --avatar-3: #a0583c;
-  --avatar-4: #3e6fa8;
-  --avatar-5: #8a5a7c;
-  --avatar-6: #5d7a3a;
+  --review: #a985ff;
+  --review-text: #5322c3;
+  --review-subtle: #eee6fe;
+  --review-selected: #ddd0fe;
+  --review-rail: #a985ff;
+  /* Avatars of PR authors (v20): initials in --text-on-solid (black) on a fill picked from the login (lib/avatar.ts),
+     each at 4.5:1 or more. Neobrutalism's theme colours, softened: they are people, not statuses */
+  --avatar-0: #c9d1dc;
+  --avatar-1: #7fe3c4;
+  --avatar-2: #c6b0ff;
+  --avatar-3: #ffab8a;
+  --avatar-4: #93bcff;
+  --avatar-5: #ff9ccc;
+  --avatar-6: #c5e86c;
+  /* Stickers (v58, the merge queue's burst): the status fills above plus a pink, never violet nor orange */
+  --sticker-pink: #ff9ccc;
   /* OpenCode: its actions and states only (its mark, hover tint) */
-  --opencode: #d97757;
-  --opencode-text: #b0502c;
-  --opencode-subtle: #fbefe9;
-  --opencode-press: #f6dccf;
-  --opencode-border: #efc6b5;
-  /* Terminal: stays dark (OpenCode's dark theme). TerminalView reads --term-bg and --term-text for xterm */
-  --term-bg: #1b1e24;
-  --term-chrome: #23272e;
+  --opencode: #ff7a05;
+  --opencode-text: #a34400;
+  --opencode-subtle: #ffedd6;
+  --opencode-press: #ffdcae;
+  --opencode-border: var(--ink);
+  /* Terminal: stays dark (OpenCode's dark theme), in a black frame. TerminalView reads --term-bg and --term-text for
+     xterm: keep them hex */
+  --term-bg: #111318;
+  --term-chrome: #1b1e24;
   --term-border: #2e333b;
-  --term-frame: #12141a;
+  --term-frame: var(--ink);
   --term-hover: #2c3139;
-  --term-text: #d7dae0;
-  --term-dim: #8b929c;
-  --term-focus: #6b9bff;
-  --term-danger: #ff8f8f;
-  --term-danger-subtle: rgb(255 90 90 / 0.12);
+  --term-text: #e4e6ea;
+  --term-dim: #9aa1ab;
+  --term-focus: #5294ff;
+  --term-danger: #ff6164;
+  --term-danger-subtle: rgb(255 97 100 / 0.16);
   /* Diffs: added / removed lines, hunk headers */
-  --diff-add: #e9f8ee;
-  --diff-del: #fdeeee;
-  --diff-hunk: #eef4fd;
+  --diff-add: #defce9;
+  --diff-del: #ffe0e0;
+  --diff-hunk: #dcebfe;
   /* Syntax colours of the code GitHub renders itself (suggested changes in comments): its light theme's */
   --syn-comment: #59636e;
   --syn-constant: #0550ae;
@@ -88,8 +102,8 @@
   --syn-keyword: #cf222e;
   --syn-string: #0a3069;
   --syn-variable: #953800;
-  /* Type: system font only */
-  --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  /* Type: DM Sans (bundled, main.tsx; neobrutalism.dev's font) at weight 500, headings 700 */
+  --font-ui: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
   --fs-xs: 11px;
   --lh-xs: 14px;
@@ -99,14 +113,15 @@
   --lh-base: 20px;
   --fs-md: 15px;
   --lh-md: 22px;
-  --fs-lg: 18px;
-  --lh-lg: 24px;
+  --fs-lg: 20px;
+  --lh-lg: 26px;
   /* Headings in GitHub-rendered markdown (descriptions, comments): h1 is --fs-lg */
   --fs-md-h2: 16px;
   --fs-md-h3: 14px;
-  --fw-regular: 400;
-  --fw-medium: 500;
-  --fw-semibold: 600;
+  --fw-regular: 500;
+  --fw-medium: 600;
+  --fw-semibold: 700;
+  --fw-bold: 800;
   /* Spacing (4-based) */
   --sp-0-5: 2px;
   --sp-1: 4px;
@@ -116,34 +131,57 @@
   --sp-5: 20px;
   --sp-6: 24px;
   --sp-8: 32px;
-  /* Radius: badges / buttons, rows / cards, terminal frame / pills */
+  /* Radius: neobrutalism's 5 px base on everything framed; 4 px on the smallest pieces */
   --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 8px;
-  --r-xl: 10px;
+  --r-md: 5px;
+  --r-lg: 5px;
+  --r-xl: 5px;
   --r-pill: 999px;
-  /* Elevation: buttons, terminal frame / menus, hovered cards / dialogs */
-  --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06);
-  --shadow-2: 0 4px 12px rgb(16 24 40 / 0.12), 0 0 0 1px rgb(16 24 40 / 0.06);
-  --shadow-3: 0 16px 40px rgb(16 24 40 / 0.2), 0 0 0 1px rgb(16 24 40 / 0.06);
-  --shadow-hover: 0 2px 6px rgb(16 24 40 / 0.08);
+  /* Elevation: hard offset shadows in ink, never blurred. Buttons, cards / menus / the terminal frame, dialogs */
+  --shadow-offset: 2px;
+  --shadow-1: 2px 2px 0 0 var(--ink);
+  --shadow-2: 4px 4px 0 0 var(--ink);
+  --shadow-3: 6px 6px 0 0 var(--ink);
+  --shadow-hover: 4px 4px 0 0 var(--ink);
   /* Motion: hover / press, tabs, rows, panels; the live spin */
   --dur-instant: 80ms;
   --dur-fast: 140ms;
   --dur-base: 200ms;
   --dur-slow: 280ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  /* Overshoots, then settles: what pops in (v58) */
+  --ease-pop: cubic-bezier(0.34, 1.8, 0.64, 1);
   --spin-live: 1.6s;
   /* A refresh in flight: the refresh button, the PR tab's badges while they are fetched again */
   --spin-busy: 0.9s;
+  /* Skeletons (v59, the PR tab's first load): blocks in the hover blue, hatched with the press blue. The hatch is one
+     pattern for all blocks (fixed to the window), its tile a square of two stripes that slides one tile per
+     --dur-hatch. The skeleton shows only after --skeleton-delay, so a fast load shows nothing */
+  --skeleton: var(--hover);
+  --skeleton-hatch: var(--press);
+  --hatch-size: 17px;
+  --dur-hatch: 1.4s;
+  --skeleton-delay: 150ms;
+  /* The refresh tape (v59): hatched ink and amber along the PR card's top edge while it is fetched again, shown only
+     after --tape-delay, so a fast refetch doesn't flash it */
+  --tape-height: 4px;
+  --tape-delay: 200ms;
   /* Icons (Phosphor regular, components/Icon.tsx) */
   --icon-xs: 12px;
   --icon-sm: 14px;
   --icon-md: 16px;
   --icon-lg: 20px;
-  /* Focus */
+  /* Focus: neobrutalism's black ring */
   --focus-width: 2px;
   --focus-offset: 2px;
+  /* Scrollbars (v57): a white track framed in ink, a solid ink thumb as wide as it */
+  --scrollbar-size: 14px;
+  /* Toasts (v57): their width at most */
+  --toast-width: 440px;
+  /* v61, the PR tab's cards: a head band's height (a heading, or a mini segmented control, on one line), and where a
+     long description is cut until "Show the whole description" */
+  --card-band-height: 34px;
+  --desc-cap: 420px;
   color-scheme: light;
 }
 
@@ -155,7 +193,7 @@ body {
   margin: 0;
   background: var(--surface-sidebar);
   color: var(--text);
-  font: var(--fs-base) / 1.5 var(--font-ui);
+  font: var(--fw-regular) var(--fs-base) / 1.5 var(--font-ui);
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
 }
@@ -206,8 +244,8 @@ header {
 h1 {
   font-size: var(--fs-lg);
   line-height: var(--lh-lg);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.01em;
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.02em;
   margin: 0;
 }
 .pane-heading:focus {
@@ -239,8 +277,8 @@ h1 {
    headings keep their own look. :where keeps it at an element's specificity, so area rules still override it */
 h2:not(:where(.gh-html *)) {
   font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  color: var(--text-3);
+  font-weight: var(--fw-bold);
+  color: var(--text);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   margin: 28px 0 var(--sp-2);
@@ -277,35 +315,71 @@ h2:not(:where(.gh-html *)) {
   margin-right: 2px;
 }
 
-/* Buttons: white, a 1px border, a hairline shadow (the mockup's .btn); variants below */
+/* Buttons (v56, neo-brutalism): a 2 px ink frame, 5 px corners, semibold label. Every <button> starts from it; area
+   rules turn rows, tabs and links back into flat things */
 button {
   font: inherit;
-  font-weight: var(--fw-medium);
+  font-weight: var(--fw-semibold);
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border-strong);
+  border: var(--bw) solid var(--border);
   border-radius: var(--r-md);
-  box-shadow: var(--shadow-1);
-  padding: 3px 10px;
+  box-shadow: none;
+  padding: 2px 10px;
   cursor: pointer;
   transition:
     background-color var(--dur-instant) var(--ease-out),
     border-color var(--dur-instant) var(--ease-out),
     color var(--dur-instant) var(--ease-out),
-    box-shadow var(--dur-instant) var(--ease-out);
+    box-shadow var(--dur-instant) var(--ease-out),
+    transform var(--dur-instant) var(--ease-out);
 }
 button:hover {
-  background: var(--surface-subtle);
-  border-color: var(--border-hover);
+  background: var(--hover);
 }
 button:active {
   background: var(--press);
+}
+/* Action buttons (plain ones, the variants below, the framed icon buttons) stand on a hard shadow and are pressed
+   into it on hover, like neobrutalism.dev's: the shadow goes, the button moves where it was. :where keeps these at an
+   element's specificity, so an area rule that flattens a button wins */
+button:where(
+    :not([class]),
+    .primary,
+    .merge,
+    .approve,
+    .danger,
+    .danger-solid,
+    .request-changes,
+    .ai,
+    .small,
+    .rerun-jobs,
+    .ra-wake,
+    .icon-button:not(.ghost)
+  ) {
+  box-shadow: var(--shadow-1);
+}
+button:where(
+    :not([class]),
+    .primary,
+    .merge,
+    .approve,
+    .danger,
+    .danger-solid,
+    .request-changes,
+    .ai,
+    .small,
+    .rerun-jobs,
+    .ra-wake,
+    .icon-button:not(.ghost)
+  ):where(:hover:not(:disabled), :active:not(:disabled)) {
+  transform: translate(var(--shadow-offset), var(--shadow-offset));
   box-shadow: none;
 }
 /* Buttons that hold an icon and a label: the icon sits on the text's line (an inline-flex button would lose the
    text's baseline, which headers align on); `.after` for an icon after the label (GitHub ↗, Next →) */
 button > .ic {
-  color: var(--text-2);
+  color: inherit;
   margin-right: 5px;
 }
 button > .ic.after {
@@ -314,14 +388,33 @@ button > .ic.after {
 button.icon-button > .ic {
   margin: 0;
 }
+/* v59: a busy button's two labels (components/Buttons.tsx) share one cell, centred, the hidden one keeping its width
+   (like the PR tab's age), so a button doesn't change width when its action starts */
+.btn-labels {
+  display: inline-grid;
+  justify-items: center;
+}
+.btn-labels > * {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+}
+.btn-labels > .off {
+  visibility: hidden;
+}
+.btn-labels > * > .ic {
+  margin-right: 5px;
+}
+/* The hidden label's spinner keeps its room without turning */
+.btn-labels > .off :is(.asterisk-spinner, .ink-asterisk) {
+  animation: none;
+}
+/* The primary action: neobrutalism's main fill, black label */
 button.primary {
   color: var(--text-on-solid);
   background: var(--accent);
-  border-color: var(--accent);
 }
 button.primary:hover {
   background: var(--accent-hover);
-  border-color: var(--accent-hover);
 }
 button.primary:active {
   background: var(--accent-press);
@@ -331,73 +424,153 @@ button.merge,
 button.approve {
   color: var(--text-on-solid);
   background: var(--green-solid);
-  border-color: var(--green-solid);
 }
 button.merge:hover,
 button.approve:hover {
   background: var(--green-solid-hover);
-  border-color: var(--green-solid-hover);
 }
 button.merge:active,
 button.approve:active {
   background: var(--green-solid-press);
 }
-/* An action OpenCode performs (address all issues, OpenCode review, start OpenCode…): secondary, with OpenCode's icon */
+/* An action OpenCode performs (address all issues, OpenCode review, start OpenCode…): OpenCode's tint, its mark */
 button.ai {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  background: var(--opencode-subtle);
 }
 button.ai:hover {
-  background: var(--opencode-subtle);
-  border-color: var(--opencode-border);
+  background: var(--opencode-press);
 }
 button.ai:active {
   background: var(--opencode-press);
 }
 .opencode-icon {
   flex-shrink: 0;
-  color: var(--opencode);
+  color: var(--opencode-text);
 }
 /* Icon-only buttons (refresh, close) */
 button.icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 5px 7px;
+  padding: 4px 6px;
   /* No text to sit on the baseline of the header it is in */
   align-self: center;
 }
-.spinning .ic,
-.ic-refreshing {
+/* v50, v59: the ink asterisk (components/Stickers.tsx), turning in an icon's place while what it stands for is fetched
+   again (`.ic-refreshing` marks those of the PR tab); a thin ink line, no colour, no shadow */
+.ink-asterisk {
+  overflow: visible;
   animation: spin var(--spin-busy) linear infinite;
 }
-/* v50: after a heading whose content is being fetched again; the faint word, the spinner of the badges */
+.ink-asterisk path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5px;
+  stroke-linecap: round;
+}
+/* After a heading whose content is being fetched again. Inline, not a flex box: a flex box sits on its icon's bottom
+   edge and made the heading 2 px taller, moving the content below on every refresh (v59) */
 .refreshing-note {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
   margin-left: var(--sp-2);
   font-size: var(--fs-sm);
   font-weight: var(--fw-regular);
+  white-space: nowrap;
+}
+.refreshing-note > .ic {
+  margin-right: var(--sp-1);
+}
+.refreshing-note > .ic:last-child {
+  margin-right: 0;
 }
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
 }
+/* Fades in: a skeleton's blocks, then the page that replaces it (v59) */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Stickers (v58, components/Stickers.tsx): a shape in its colour (`color`), an ink outline and a hard ink shadow.
+   Strokes (asterisk, squiggle, plus) are a thick ink line under a thinner coloured one */
+.sticker {
+  overflow: visible;
+}
+.sticker .st-shadow {
+  fill: var(--ink);
+}
+.sticker .st-body {
+  fill: currentColor;
+  stroke: var(--ink);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+.sticker .st-ink,
+.sticker .st-colour {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sticker .st-ink {
+  stroke: var(--ink);
+  stroke-width: 9px;
+}
+.sticker .st-colour {
+  stroke: currentColor;
+  stroke-width: 4.5px;
+}
+/* The asterisk turning in a busy button ("Queuing…", v58; every busy button, v59) */
+.asterisk-spinner {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  margin-right: 6px;
+  vertical-align: -0.2em;
+  color: var(--amber-solid);
+  animation: spin var(--spin-busy) linear infinite;
+}
+/* In a small button, at the small label's size, so it doesn't make the button taller */
+button:is(.small, .rerequest) .asterisk-spinner {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  margin-right: 5px;
+  vertical-align: -0.15em;
+}
+/* The burst's layer, centred on the button; each sticker 40 px, centred on it, moved by its animation */
+.sticker-burst {
+  position: fixed;
+  z-index: 100;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.sticker-burst .sticker {
+  position: absolute;
+  left: -20px;
+  top: -20px;
+  width: 40px;
+  height: 40px;
+}
+/* What the burst lands on (the "In queue" badge): it pops in */
+.pop-in {
+  animation: pop-in var(--dur-slow) var(--ease-pop) both;
+}
+@keyframes pop-in {
+  from {
+    transform: scale(0.4);
+  }
+}
 button.danger,
 button.request-changes {
-  color: var(--red);
-}
-button.danger > .ic,
-button.request-changes > .ic {
   color: var(--red);
 }
 button.danger:hover,
 button.request-changes:hover {
   background: var(--red-subtle);
-  border-color: var(--red-border);
 }
 button.danger:active,
 button.request-changes:active {
@@ -405,87 +578,132 @@ button.request-changes:active {
 }
 button.danger-solid {
   color: var(--text-on-solid);
-  background: var(--red);
-  border-color: var(--red);
+  background: var(--red-solid);
 }
 button.danger-solid:hover {
   background: var(--red-solid-hover);
-  border-color: var(--red-solid-hover);
 }
-button:disabled,
-button:disabled:hover {
+/* Disabled: flat (no shadow to press into), greyed; solid ones keep their fill, faded ("Add to merge queue" while
+   blocked). Not a busy button (below): it is working, not blocked */
+button:disabled:not(:where([aria-busy='true'])),
+button:disabled:not(:where([aria-busy='true'])):hover {
   color: var(--text-disabled);
   background: var(--surface-subtle);
-  border-color: var(--border);
+  border-color: var(--text-disabled);
   box-shadow: none;
   cursor: default;
 }
-button:disabled > .ic {
-  color: var(--text-disabled);
-}
-button:disabled .opencode-icon {
+button:disabled:not(:where([aria-busy='true'])) .opencode-icon {
   opacity: 0.45;
 }
-/* Solid buttons stay their colour, faded, while disabled ("Add to merge queue" while blocked) */
-button.primary:disabled,
-button.merge:disabled,
-button.approve:disabled,
-button.danger-solid:disabled {
+button:is(.primary, .merge, .approve, .danger-solid):disabled:not(:where([aria-busy='true'])) {
   color: var(--text-on-solid);
+  border-color: var(--border);
   opacity: 0.45;
 }
 button.primary:disabled {
   background: var(--accent);
-  border-color: var(--accent);
 }
 button.merge:disabled,
 button.approve:disabled {
   background: var(--green-solid);
-  border-color: var(--green-solid);
 }
 button.danger-solid:disabled {
-  background: var(--red);
-  border-color: var(--red);
+  background: var(--red-solid);
 }
-/* Segmented control: a track, the chosen option raised on it */
+/* Segmented control (components/SegmentedControl.tsx): an ink-framed track, the chosen option filled with the main
+   blue (neobrutalism's tabs). v60: the fill is one indicator under the options that slides to the one picked */
 .toggle {
+  position: relative;
   display: inline-flex;
   padding: var(--sp-0-5);
   gap: var(--sp-0-5);
-  background: var(--hover);
-  border-radius: 7px;
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
 }
 .toggle button {
+  position: relative;
   background: transparent;
   border-color: transparent;
   box-shadow: none;
   color: var(--text-2);
-  padding: 2px 9px;
-  border-radius: 5px;
+  padding: 1px 8px;
+  border-radius: var(--r-sm);
 }
 .toggle button:hover {
-  background: transparent;
+  background: var(--hover);
   border-color: transparent;
   color: var(--text);
 }
 .toggle button.on {
-  color: var(--text);
-  background: var(--surface);
-  box-shadow: var(--shadow-1), 0 0 0 1px var(--border);
+  color: var(--text-on-solid);
+  background: var(--accent);
+  border-color: var(--border);
+}
+/* Once the indicator is placed it draws the chosen option's fill and frame */
+.toggle[data-ready] > button.on {
+  background: transparent;
+  border-color: transparent;
+}
+/* Three pieces moved by transforms only (web/lib/segmented.ts): a start cap, a middle stretched with scaleX (its top
+   and bottom lines keep their thickness), an end cap. Placed over the chosen option's border box */
+.seg-indicator {
+  --seg-cap: 6px;
+  position: absolute;
+  left: 0;
+  top: var(--seg-top, 0);
+  height: var(--seg-height, 0);
+  transform: translateX(var(--seg-x, 0));
+  transition: transform var(--dur-base) var(--ease-out);
+  pointer-events: none;
+}
+.toggle:not([data-ready]) > .seg-indicator {
+  visibility: hidden;
+}
+.seg-indicator > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--accent);
+  border-block: var(--bw) solid var(--border);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.seg-indicator > .seg-cap {
+  width: var(--seg-cap);
+  border-left: var(--bw) solid var(--border);
+  border-radius: var(--r-sm) 0 0 var(--r-sm);
+}
+.seg-indicator > .seg-end {
+  border-left: none;
+  border-right: var(--bw) solid var(--border);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  transform: translateX(var(--seg-end, 0));
+}
+/* Reaches 1 px under each cap (SEG_SEAM), so no seam shows at fractional scales */
+.seg-indicator > .seg-mid {
+  left: calc(var(--seg-cap) - 1px);
+  width: 100px;
+  transform-origin: left;
+  transform: scaleX(var(--seg-scale, 0));
+}
+/* Placed without sliding: the first time, and when an option or the track changes size */
+.seg-indicator[data-snap],
+.seg-indicator[data-snap] > span {
+  transition: none;
 }
 /* A small segmented control (the sidebar's Dev | OpenCode) */
 .toggle.mini {
   padding: 1px;
   gap: 1px;
-  border-radius: var(--r-md);
 }
 .toggle.mini button {
   font-size: var(--fs-xs);
-  line-height: 16px;
-  padding: 1px 6px;
-  border-radius: var(--r-sm);
+  line-height: 14px;
+  padding: 0 5px;
 }
-/* Quiet buttons: no box until hovered (sidebar icons, "Mark seen", the panel's copy-link) */
+/* Quiet buttons: no frame until hovered (sidebar icons, "Mark seen", the panel's copy-link) */
 button.ghost {
   background: transparent;
   border-color: transparent;
@@ -493,29 +711,79 @@ button.ghost {
 }
 button.ghost:hover {
   background: var(--hover);
-  border-color: transparent;
+  border-color: var(--border);
 }
 button.ghost:active {
   background: var(--press);
 }
 button.small {
   font-size: var(--fs-sm);
-  padding: 1px 8px;
+  padding: 0 8px;
+}
+/* v58 (the merge queue's "Queuing…"), v59 (every variant, components/Buttons.tsx): working. Pressed into its shadow,
+   at full colour, its asterisk turning; not the faded look of a button you can't use */
+button[aria-busy='true'] {
+  transform: translate(var(--shadow-offset), var(--shadow-offset));
+  box-shadow: none;
+  cursor: progress;
+}
+/* A ghost has no shadow to press into: it shows its frame on the pressed tint, in place */
+button.ghost[aria-busy='true'] {
+  transform: none;
+  border-color: var(--border);
+  background: var(--press);
+}
+/* The icon-only refresh stays quiet: only its ink asterisk turns (v59) */
+button.icon-button.ghost[aria-busy='true'] {
+  border-color: transparent;
+  background: transparent;
 }
 
+/* Scrollbars (v57), after neobrutalism.dev's docs sidebar: a flat white track, an ink line on its inner side, a solid
+   ink thumb filling its width, square ends, no arrows. The line on the outer side is the scroller's own border (the
+   sidebar's cards, the diff's file list, a dialog) or the window's edge, so the track draws only the inner one and
+   no frame doubles up. Only the -webkit- pseudo-elements: setting `scrollbar-width` / `scrollbar-color` anywhere
+   would turn them off in Chromium. The terminal keeps xterm's own (dark) scrollbar */
+:not(.xterm, .xterm *)::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+  background: var(--surface);
+}
+:not(.xterm, .xterm *)::-webkit-scrollbar-track {
+  background: var(--surface);
+  border-left: var(--bw) solid var(--border);
+}
+:not(.xterm, .xterm *)::-webkit-scrollbar-track:horizontal {
+  border-left: none;
+  border-top: var(--bw) solid var(--border);
+}
+:not(.xterm, .xterm *)::-webkit-scrollbar-thumb {
+  background: var(--ink);
+  border: none;
+  border-radius: 0;
+}
+:not(.xterm, .xterm *)::-webkit-scrollbar-corner {
+  background: var(--surface);
+  border-left: var(--bw) solid var(--border);
+  border-top: var(--bw) solid var(--border);
+}
+
+/* Alerts: a tinted card in an ink frame, on a hard shadow */
 .banner {
-  border: 1px solid var(--red-border);
+  border: var(--bw) solid var(--border);
   background: var(--red-subtle);
   color: var(--red);
   border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
   padding: 6px 10px;
   margin-bottom: 10px;
 }
 .notice {
-  border: 1px solid var(--green-border);
+  border: var(--bw) solid var(--border);
   background: var(--green-subtle);
   color: var(--green);
   border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
   padding: 6px 10px;
   margin-bottom: 10px;
   cursor: pointer;
@@ -523,6 +791,66 @@ button.small {
 /* Their leading icon (warning, check) */
 .lead-ic {
   margin-right: 6px;
+}
+
+/* Toasts (v57, components/Toast.tsx): what a view has to say without pushing its content down, at the bottom right
+   of the view (left of its scrollbar), stacked bottom-up. White in an ink frame on a hard shadow; they stay until
+   their × is clicked. The view's scroller gets room under its content for them (--toast-room, TerminalPanel) */
+.toasts {
+  position: absolute;
+  right: calc(var(--scrollbar-size) + var(--sp-4));
+  bottom: var(--sp-4);
+  z-index: 5;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: var(--sp-2);
+  width: min(var(--toast-width), calc(100% - var(--scrollbar-size) - 2 * var(--sp-4)));
+  /* The gaps between toasts let clicks through to the page */
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  max-width: 100%;
+  padding: var(--sp-2) var(--sp-1) var(--sp-2) var(--sp-3);
+  color: var(--text-2);
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+  pointer-events: auto;
+  animation: toast-in var(--dur-slow) var(--ease-out);
+}
+.toast > .ic {
+  /* On the first line of text */
+  margin-top: 3px;
+}
+.toast-accent > .ic {
+  color: var(--accent-text);
+}
+.toast-good > .ic {
+  color: var(--green);
+}
+.toast-bad > .ic {
+  color: var(--red);
+}
+.toast-body {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  line-height: var(--lh-base);
+}
+.toast button.toast-close {
+  flex-shrink: 0;
+  padding: 2px 4px;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--sp-2));
+  }
 }
 
 .muted {

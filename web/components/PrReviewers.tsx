@@ -13,6 +13,7 @@ import type { PrDetail, PrReviewer } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
 import { Avatar } from './Avatar.tsx'
 import { Banner } from './Banner.tsx'
+import { Button } from './Buttons.tsx'
 import { Icon, StatusIcon } from './Icon.tsx'
 
 const time = (iso: string | null) => {
@@ -58,19 +59,20 @@ function whenOf(r: PrReviewer, now: number): string {
 function RerequestButton({ who, onClick }: { who: string; onClick: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
   return (
-    <button
-      type="button"
-      className={`ghost rerequest ${busy ? 'spinning' : ''}`}
-      disabled={busy}
+    <Button
+      variant="ghost"
+      className="rerequest"
+      icon={<Icon of={ArrowsClockwiseIcon} />}
+      busy={busy}
+      busyLabel="Asking…"
       title={`Ask ${who} for their review again: GitHub notifies them`}
       onClick={() => {
         setBusy(true)
         void onClick().finally(() => setBusy(false))
       }}
     >
-      <Icon of={ArrowsClockwiseIcon} />
-      {busy ? 'Asking…' : 'Re-request'}
-    </button>
+      Re-request
+    </Button>
   )
 }
 

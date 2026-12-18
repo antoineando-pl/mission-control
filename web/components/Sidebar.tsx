@@ -1,4 +1,5 @@
 import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
+import { CrosshairIcon } from '@phosphor-icons/react/Crosshair'
 import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/MagnifyingGlass'
 import { PlusIcon } from '@phosphor-icons/react/Plus'
@@ -15,6 +16,7 @@ import { shownRows, type DevGroup, type SortMode, type StageGroup } from '../lib
 import { SyncStatus } from './Freshness.tsx'
 import { Icon } from './Icon.tsx'
 import { StageGroupHeader } from './StageGroupHeader.tsx'
+import { SegmentedControl } from './SegmentedControl.tsx'
 
 /**
  * The sidebar lists this many reviews at most, then "+N more to do"; "All N" lists every one. 6 (v21, 8 before):
@@ -27,7 +29,8 @@ export const SIDEBAR_REVIEWS = 6
  * of items that have a dot; "Your reviews" (violet: the reviews to do, "All N ›" for the full list, then the review
  * worktrees no review shown stands for, v32) and "Your work" (the main checkout pinned first, v33, then
  * v24's groups: by dev status, or by OpenCode status, i.e. the stage); the sync state at the bottom. Only the work
- * groups scroll.
+ * groups scroll. v57: the two territories are framed cards (`.side-card`), each under a header in its colour holding
+ * its name, a count and its control ("All N", the sort); "+N more to do" is the reviews card's last row.
  */
 export function Sidebar({
   unseen,
@@ -106,6 +109,9 @@ export function Sidebar({
   return (
     <aside className="sidebar" aria-label="Your reviews and your work">
       <div className="side-top">
+        <span className="side-logo" aria-hidden="true">
+          <Icon of={CrosshairIcon} size="sm" />
+        </span>
         <span className="wordmark">Mission Control</span>
         <span className="spacer" />
         {hasTerminals && (
@@ -122,122 +128,123 @@ export function Sidebar({
           <Icon of={SidebarSimpleIcon} size="md" />
         </button>
       </div>
-      <nav className="side-fixed" aria-label="Overview and reviews">
-        <button
-          type="button"
-          className={`side-nav ${overviewSelected ? 'selected' : ''}`}
-          aria-current={overviewSelected ? 'page' : undefined}
-          onClick={onOverview}
-          title={`${unseen} item${unseen === 1 ? '' : 's'} changed since you last looked`}
-        >
-          <Icon of={TrayIcon} size="md" />
-          <span>Since you last looked</span>
-          {unseen > 0 && (
-            <span className="nav-count" aria-label={`${unseen} new`}>
-              {unseen}
-            </span>
-          )}
-        </button>
-        <section className="side-territory terr-review" aria-labelledby="side-reviews">
-          <div className="terr-label">
-            <Icon of={GitPullRequestIcon} size="xs" />
-            <span id="side-reviews">Your reviews</span>
-            <span className="terr-count">{reviewsSource.updatedAt ? `${reviews.length} to do` : 'loading…'}</span>
-            <span className="spacer" />
-            {reviewsTotal > 0 && (
-              <button
-                type="button"
-                className={`terr-link ${allReviewsSelected ? 'selected' : ''}`}
-                aria-current={allReviewsSelected ? 'page' : undefined}
-                onClick={onAllReviews}
-                title="Every open PR asking for your review, with filters"
-              >
-                All {reviewsTotal}
+      <div className="side-body">
+        <nav className="side-fixed" aria-label="Overview and reviews">
+          <button
+            type="button"
+            className={`side-nav ${overviewSelected ? 'selected' : ''}`}
+            aria-current={overviewSelected ? 'page' : undefined}
+            onClick={onOverview}
+            title={`${unseen} item${unseen === 1 ? '' : 's'} changed since you last looked`}
+          >
+            <Icon of={TrayIcon} size="md" />
+            <span>Since you last looked</span>
+            {unseen > 0 && (
+              <span className="nav-count" aria-label={`${unseen} new`}>
+                {unseen}
+              </span>
+            )}
+          </button>
+          <section className="side-territory side-card terr-review" aria-labelledby="side-reviews">
+            <div className="terr-label">
+              <Icon of={GitPullRequestIcon} size="sm" />
+              <span id="side-reviews">Your reviews</span>
+              {reviewsSource.updatedAt ? (
+                <span className="terr-count" title={`${reviews.length} to do`} aria-label={`${reviews.length} to do`}>
+                  {reviews.length}
+                </span>
+              ) : (
+                <span className="terr-loading">loading…</span>
+              )}
+              <span className="spacer" />
+              {reviewsTotal > 0 && (
+                <button
+                  type="button"
+                  className={`terr-link ${allReviewsSelected ? 'selected' : ''}`}
+                  aria-current={allReviewsSelected ? 'page' : undefined}
+                  onClick={onAllReviews}
+                  title="Every open PR asking for your review, with filters"
+                >
+                  All {reviewsTotal}
+                  <Icon of={CaretRightIcon} size="xs" />
+                </button>
+              )}
+            </div>
+            {shownReviews.length > 0 && <ul className="side-list side-reviews">{shownReviews.map(renderReview)}</ul>}
+            {reviews.length > shownReviews.length && (
+              <button type="button" className="side-more" onClick={onAllReviews}>
+                +{reviews.length - shownReviews.length} more to do
                 <Icon of={CaretRightIcon} size="xs" />
               </button>
             )}
+            {reviewWorktrees.length > 0 && <ul className="side-list side-reviews side-review-worktrees">{reviewWorktrees.map(renderReviewWorktree)}</ul>}
+            {reviewsSource.updatedAt && reviews.length === 0 && reviewWorktrees.length === 0 && <p className="side-empty">Nothing to review</p>}
+          </section>
+        </nav>
+        <section className="side-territory side-card terr-work" aria-labelledby="side-work">
+          <div className="terr-label">
+            <Icon of={TerminalWindowIcon} size="sm" />
+            <span id="side-work">Your work</span>
+            <span className="terr-count" title={`${worktrees} worktree${worktrees === 1 ? '' : 's'}`} aria-label={`${worktrees} worktree${worktrees === 1 ? '' : 's'}`}>
+              {worktrees}
+            </span>
+            <span className="spacer" />
+            <SegmentedControl
+              size="mini"
+              label="Sort"
+              value={sort}
+              onChange={onSort}
+              options={(
+                [
+                  ['dev', 'Dev', 'By dev status', 'Grouped by where the PR stands: WIP, QA, review, approved, queue, merged; oldest worktree first'],
+                  ['opencode', 'OpenCode', 'By OpenCode status', 'Grouped by stage: stuck, your turn, working, changed…; latest activity first'],
+                ] as const
+              ).map(([v, text, name, title]) => ({ value: v, label: text, ariaLabel: name, title }))}
+            />
           </div>
-          {shownReviews.length > 0 && <ul className="side-list side-reviews">{shownReviews.map(renderReview)}</ul>}
-          {reviews.length > shownReviews.length && (
-            <button type="button" className="link side-more" onClick={onAllReviews}>
-              +{reviews.length - shownReviews.length} more to do
-            </button>
+          {mainRow && (
+            <ul className="side-list side-pinned" aria-label="Main checkout">
+              {renderRow(mainRow, null)}
+            </ul>
           )}
-          {reviewWorktrees.length > 0 && <ul className="side-list side-reviews side-review-worktrees">{reviewWorktrees.map(renderReviewWorktree)}</ul>}
-          {reviewsSource.updatedAt && reviews.length === 0 && reviewWorktrees.length === 0 && <p className="side-empty">Nothing to review</p>}
-        </section>
-      </nav>
-      <section className="side-territory terr-work" aria-labelledby="side-work">
-        <div className="terr-label">
-          <Icon of={TerminalWindowIcon} size="xs" />
-          <span id="side-work">Your work</span>
-          <span className="terr-count">
-            {worktrees} worktree{worktrees === 1 ? '' : 's'}
-          </span>
-          <span className="spacer" />
-          <div className="toggle mini" role="group" aria-label="Sort">
-            {(
-              [
-                ['dev', 'Dev', 'By dev status', 'Grouped by where the PR stands: WIP, QA, review, approved, queue, merged; oldest worktree first'],
-                ['opencode', 'OpenCode', 'By OpenCode status', 'Grouped by stage: stuck, your turn, working, changed…; latest activity first'],
-              ] as const
-            ).map(([v, text, name, title]) => (
-              <button
-                key={v}
-                type="button"
-                className={sort === v ? 'on' : ''}
-                aria-pressed={sort === v}
-                aria-label={name}
-                onClick={() => onSort(v)}
-                title={title}
-              >
-                {text}
-              </button>
-            ))}
+          <div className="side-rows">
+            {sort === 'dev'
+              ? devGroups.map(({ status, rows }) => (
+                  <section key={status} className="side-group" id={`side-dev-${status}`}>
+                    <StageGroupHeader
+                      compact
+                      label={DEV_STATUS_LABELS[status]}
+                      group={`dg-${status}`}
+                      count={rows.length}
+                      listId={`side-dev-list-${status}`}
+                      collapsed={isDevCollapsed(status)}
+                      onToggle={onDevToggle(status)}
+                      action={status === 'qa' ? wakeQa?.(rows) : undefined}
+                    />
+                    <ul id={`side-dev-list-${status}`} className="side-list">
+                      {shownIn(rows, isDevCollapsed(status)).map((row) => renderRow(row, null))}
+                    </ul>
+                  </section>
+                ))
+              : groups.map(({ stage, rows }) => (
+                  <section key={stage} className="side-group" id={`side-group-${stage}`}>
+                    <StageGroupHeader
+                      compact
+                      label={STAGE_LABELS[stage]}
+                      group={`sg-${stage}`}
+                      count={rows.length}
+                      listId={`side-${stage}`}
+                      collapsed={isCollapsed(stage)}
+                      onToggle={onToggle(stage)}
+                    />
+                    <ul id={`side-${stage}`} className="side-list">
+                      {shownIn(rows, isCollapsed(stage)).map((row) => renderRow(row, stage))}
+                    </ul>
+                  </section>
+                ))}
           </div>
-        </div>
-        {mainRow && (
-          <ul className="side-list side-pinned" aria-label="Main checkout">
-            {renderRow(mainRow, null)}
-          </ul>
-        )}
-        <div className="side-rows">
-          {sort === 'dev'
-            ? devGroups.map(({ status, rows }) => (
-                <section key={status} className="side-group" id={`side-dev-${status}`}>
-                  <StageGroupHeader
-                    compact
-                    label={DEV_STATUS_LABELS[status]}
-                    group={`dg-${status}`}
-                    count={rows.length}
-                    listId={`side-dev-list-${status}`}
-                    collapsed={isDevCollapsed(status)}
-                    onToggle={onDevToggle(status)}
-                    action={status === 'qa' ? wakeQa?.(rows) : undefined}
-                  />
-                  <ul id={`side-dev-list-${status}`} className="side-list">
-                    {shownIn(rows, isDevCollapsed(status)).map((row) => renderRow(row, null))}
-                  </ul>
-                </section>
-              ))
-            : groups.map(({ stage, rows }) => (
-                <section key={stage} className="side-group" id={`side-group-${stage}`}>
-                  <StageGroupHeader
-                    compact
-                    label={STAGE_LABELS[stage]}
-                    group={`sg-${stage}`}
-                    count={rows.length}
-                    listId={`side-${stage}`}
-                    collapsed={isCollapsed(stage)}
-                    onToggle={onToggle(stage)}
-                  />
-                  <ul id={`side-${stage}`} className="side-list">
-                    {shownIn(rows, isCollapsed(stage)).map((row) => renderRow(row, stage))}
-                  </ul>
-                </section>
-              ))}
-        </div>
-      </section>
+        </section>
+      </div>
       <SyncStatus sources={sources} now={now} onRefresh={onRefresh} />
     </aside>
   )

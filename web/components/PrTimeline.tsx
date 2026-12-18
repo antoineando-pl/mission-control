@@ -9,6 +9,7 @@ import { buildTimeline, hiddenLabel, reviewVerb, unresolvedThreads, type Timelin
 import { Avatar } from './Avatar.tsx'
 import { Icon } from './Icon.tsx'
 import { Age, AuthorName, Comment, CommentBox, GhHtml, Thread } from './PrComments.tsx'
+import { SegmentedControl } from './SegmentedControl.tsx'
 
 // The PR's conversation as github.com's timeline (v41), in the PR tab and the review view: a box to comment, then
 // comments, reviews holding their threads, and commits, newest first; or only the unresolved threads.
@@ -118,16 +119,31 @@ export function TimelineSection({ pr, onChanged, onShowFile }: { pr: PrDetail; o
   const canComment = hasTerminals && pr.state === 'OPEN'
   return (
     <section className="pr-section timeline-section">
-      <div className="timeline-head">
-        <h3>Conversation</h3>
-        <div className="toggle mini" role="group" aria-label="Show">
-          <button type="button" className={filter === 'all' ? 'on' : ''} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
-            All
-          </button>
-          <button type="button" className={filter === 'unresolved' ? 'on' : ''} aria-pressed={filter === 'unresolved'} onClick={() => setFilter('unresolved')}>
-            Unresolved <span className={unresolved.length ? 'warn-text' : 'faint'}>{unresolved.length}</span>
-          </button>
+      {/* v61: the heading, the filter and the box to comment are one card; the timeline's own cards follow it */}
+      <div className={`pr-card conv-card ${filter === 'all' && canComment ? '' : 'one-line'}`}>
+        <div className="card-band timeline-head">
+          <h3>Conversation</h3>
+          <SegmentedControl
+            size="mini"
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'unresolved', label: <>Unresolved <span className={unresolved.length ? 'warn-text' : 'faint'}>{unresolved.length}</span></> },
+            ]}
+          />
         </div>
+        {filter === 'all' && canComment && (
+          <CommentBox
+            placeholder="Comment on the PR…"
+            submitLabel="Comment"
+            onPost={async (body) => {
+              await window.mc!.pr.comment(pr.id, body)
+              await onChanged()
+            }}
+          />
+        )}
       </div>
       {filter === 'unresolved' ? (
         unresolved.length ? (
@@ -137,22 +153,12 @@ export function TimelineSection({ pr, onChanged, onShowFile }: { pr: PrDetail; o
             ))}
           </div>
         ) : (
-          <p className="faint">No unresolved threads.</p>
+          <p className="timeline-empty">No unresolved threads.</p>
         )
       ) : (
         <>
-          {canComment && (
-            <CommentBox
-              placeholder="Comment on the PR…"
-              submitLabel="Comment"
-              onPost={async (body) => {
-                await window.mc!.pr.comment(pr.id, body)
-                await onChanged()
-              }}
-            />
-          )}
           {items.length === 0 && !olderOnGitHub ? (
-            <p className="faint">No comments, reviews or commits yet.</p>
+            <p className="timeline-empty">No comments, reviews or commits yet.</p>
           ) : (
             <ol className="timeline">
               {items.map((item) => (
@@ -163,7 +169,7 @@ export function TimelineSection({ pr, onChanged, onShowFile }: { pr: PrDetail; o
             </ol>
           )}
           {olderOnGitHub && (
-            <p className="timeline-older faint">
+            <p className="timeline-empty timeline-older">
               Older activity is on{' '}
               <a href={pr.url} target="_blank" rel="noreferrer">
                 GitHub

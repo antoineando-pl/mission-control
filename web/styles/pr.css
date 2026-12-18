@@ -3,18 +3,77 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: var(--sp-6) var(--sp-8) 56px;
+  /* Graph paper (v56): the framed cards sit on it. It stays put while the page scrolls over it: a scroll
+     container's background doesn't move with its content (`scroll`, the default; `local` would) */
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
 }
 .pr-page {
   max-width: 1120px;
   margin: 0 auto;
+}
+/* v61: every part of the tab is a card on the graph paper, no text on the grid itself: the grid shows only in the
+   24 px between them. Frame, surface and shadow here; each card has its own insides */
+.pr-card,
+.pr-summary {
+  position: relative;
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+/* A card's head band, like the timeline's cards' heads: its heading, then what goes with it */
+.card-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  min-height: var(--card-band-height);
+  padding: var(--sp-1) var(--sp-4);
+  background: var(--surface-subtle);
+  border-bottom: var(--bw) solid var(--border);
+  border-radius: calc(var(--r-lg) - var(--bw)) calc(var(--r-lg) - var(--bw)) 0 0;
+}
+.pr-card.one-line > .card-band {
+  border-bottom: 0;
+  border-radius: calc(var(--r-lg) - var(--bw));
+}
+.card-band h3,
+.pr-section .card-band h3 {
+  display: block;
+  margin: 0;
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+}
+.card-body {
+  padding: var(--sp-4);
+}
+/* Under the body: what opens more of it ("Show the whole description") */
+.card-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--surface-subtle);
+  border-top: var(--bw) solid var(--border);
+  border-radius: 0 0 calc(var(--r-lg) - var(--bw)) calc(var(--r-lg) - var(--bw));
+}
+/* The header card (v61): title, meta, labels, age and refresh; the review app is its bottom band */
+.pr-head-card {
+  display: block;
+  margin-bottom: var(--sp-6);
 }
 .pr-header {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--sp-3) var(--sp-4);
-  margin-bottom: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
 }
 /* The title keeps 360 px at least: on a narrow pane the actions go under it rather than squeezing it */
 .pr-header > div:first-child {
@@ -29,6 +88,7 @@
   color: var(--text);
   text-transform: none;
   letter-spacing: 0;
+  overflow-wrap: anywhere;
 }
 /* The number after the title (v23), a step quieter than it */
 .pr-header h2 a {
@@ -56,15 +116,177 @@
 .pr-age > .off {
   visibility: hidden;
 }
+/* The PR's first load (v59, PrSkeleton): the page's shapes on its real layout. Each block in the hover blue, hatched
+   with the press blue as one pattern fixed to the window (all blocks share its stripes), sliding one tile per
+   --dur-hatch. Nothing shows for --skeleton-delay, then the card and the blocks fade in one after another (--i) */
+.sk {
+  display: inline-block;
+  vertical-align: middle;
+  height: 12px;
+  border-radius: var(--r-sm);
+  background-color: var(--skeleton);
+  background-image: repeating-linear-gradient(-45deg, var(--skeleton) 0 25%, var(--skeleton-hatch) 25% 50%);
+  background-size: var(--hatch-size) var(--hatch-size);
+  background-attachment: fixed;
+  animation:
+    fade-in var(--dur-fast) var(--ease-out) calc(var(--skeleton-delay) + var(--i, 0) * 18ms) both,
+    hatch-slide var(--dur-hatch) linear infinite;
+}
+/* The skeleton's cards: they fade in after --skeleton-delay with their blocks */
+.sk-card,
+.sk-loading {
+  animation: fade-in var(--dur-fast) var(--ease-out) var(--skeleton-delay) both;
+}
+.sk-loading {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.sk-title {
+  width: min(440px, 70%);
+  height: 18px;
+}
+.sk-number {
+  width: 52px;
+  height: 18px;
+}
+.sk-meta {
+  width: min(460px, 90%);
+}
+/* The approval pill, a badge and the queue button: their size and corners, a thin frame */
+.sk-pill,
+.sk-badge,
+.sk-button {
+  border: var(--bw) solid var(--divider);
+}
+.sk-pill {
+  width: 168px;
+  /* The approval pill: 14 px text on its line, 2 px padding, its frame */
+  height: calc(14px * 1.5 + 2 * var(--sp-0-5) + 2 * var(--bw));
+  border-radius: var(--r-pill);
+}
+.sk-badge {
+  width: 104px;
+  height: 22px;
+}
+.sk-button {
+  width: 156px;
+  height: 28px;
+  border-radius: var(--r-md);
+}
+.sk-line {
+  width: min(360px, 80%);
+}
+.sk-avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.sk-name {
+  width: 120px;
+}
+.sk-state {
+  width: 96px;
+}
+.sk-when {
+  width: 88px;
+}
+/* The headings and lines inside the cards (v61: in their bands, no disclosure markers any more) */
+.sk-checks {
+  width: 300px;
+  max-width: 80%;
+}
+.sk-description {
+  width: 96px;
+}
+.sk-conversation {
+  width: 112px;
+}
+/* The description's first lines, on its text's line height */
+.sk-text-line {
+  display: flex;
+  align-items: center;
+  height: calc(14px * 1.6);
+}
+.sk-text-0 {
+  width: 160px;
+}
+.sk-text-1 {
+  width: min(720px, 100%);
+}
+.sk-text-2 {
+  width: min(560px, 85%);
+}
+/* The review app band: its label, and its link button */
+.sk-ra-label {
+  width: 140px;
+}
+.sk-ra-link {
+  width: 104px;
+  /* As tall as the "Preview" button */
+  height: calc(var(--fs-base) * 1.5 + 2 * var(--sp-0-5) + 2 * var(--bw));
+  border: var(--bw) solid var(--divider);
+  border-radius: var(--r-md);
+}
+/* The lines as tall as the loaded ones: the reviewers' line of text, the checks' line with its small buttons */
+.pr-skeleton .reviewers-head {
+  min-height: calc(var(--fs-base) * 1.5);
+}
+.pr-skeleton .checks-head {
+  min-height: calc(var(--fs-sm) * 1.5 + 2 * var(--bw));
+}
+/* The conversation's All | Unresolved toggle */
+.sk-toggle {
+  width: 92px;
+  height: 24px;
+  border: var(--bw) solid var(--divider);
+  border-radius: var(--r-md);
+}
+/* As tall as the loaded row, which holds the refresh button, so "Loading #N…" sits where "Updated…" will */
+.pr-skeleton .pr-header-actions {
+  min-height: calc(var(--icon-sm) + 2 * var(--sp-1) + 2 * var(--bw));
+}
+/* The page, once it replaces the skeleton */
+.pr-arrived > .pr-page {
+  animation: fade-in var(--dur-base) var(--ease-out) both;
+}
+/* The first load failed: why, and Retry, in a card (v61: not on the grid) */
+.pr-load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-5);
+}
+.pr-load-error .banner {
+  margin: 0;
+  align-self: stretch;
+}
+/* A GitHub label: v57 never broken inside ("sidekiq-review-" / "app"), it moves to the next line whole */
 .label {
+  display: inline-block;
   margin-left: 6px;
   padding: 0 6px;
   border: 1px solid;
   border-radius: var(--r-pill);
   font-size: var(--fs-xs);
+  line-height: var(--lh-sm);
+  white-space: nowrap;
 }
 .pr-section {
   margin-top: var(--sp-6);
+}
+/* The description card (v61): cut at --desc-cap while long, a plain edge (no fade: the style has no gradients), the
+   footer's ink line under it */
+.desc-clip.cut {
+  max-height: var(--desc-cap);
+  overflow: hidden;
+}
+.desc-clip:focus {
+  outline: none;
+}
+.desc-none {
+  margin: 0;
 }
 .pr-section h3 {
   font-size: var(--fs-base);
@@ -74,12 +296,39 @@
 .pr-section > h3 {
   display: block;
 }
-/* Summary card: status, what blocks the PR, actions */
-.pr-summary {
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+/* Summary card: status, what blocks the PR, actions (and its insides in the skeleton, v59) */
+.pr-summary,
+.sk-summary {
   padding: var(--sp-4) var(--sp-5);
-  background: var(--surface);
+}
+/* v59: while the PR is fetched again, a hatched ink and amber tape slides along the card's top edge, inside its frame.
+   It unrolls only after --tape-delay (a transition delay: a refetch done sooner shows nothing) and rolls back up at
+   once when the refetch ends */
+.pr-summary::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--tape-height);
+  border-radius: calc(var(--r-lg) - var(--bw)) calc(var(--r-lg) - var(--bw)) 0 0;
+  background-image: repeating-linear-gradient(-45deg, var(--ink) 0 25%, var(--amber-solid) 25% 50%);
+  background-size: var(--hatch-size) var(--hatch-size);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform var(--dur-fast) var(--ease-out);
+  pointer-events: none;
+}
+.pr-summary[aria-busy='true']::before {
+  transform: none;
+  transition-delay: var(--tape-delay);
+  animation: hatch-slide calc(var(--dur-hatch) / 2) linear infinite;
+}
+/* One tile per turn, so the stripes loop without a jump */
+@keyframes hatch-slide {
+  to {
+    background-position: var(--hatch-size) 0;
+  }
 }
 .summary-status,
 .reviewers {
@@ -175,23 +424,71 @@ button.link:hover {
   background: none;
   text-decoration: underline;
 }
-/* Folded sections (threads, checks): the heading is the toggle */
-.pr-fold > summary {
-  margin: 0 0 var(--sp-3);
+/* The checks (v61, PrChecks): "Checks", the counts, then Re-run and "Show all N" at the end of the line; the failing
+   ones under it, every other one in columns once "Show all" is open */
+.checks-head h3,
+.checks-head h4 {
+  font-size: var(--fs-base);
+  color: var(--text);
+}
+.check-counts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  font-size: var(--fs-sm);
+}
+.check-counts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
+.checks-head > .spacer {
+  flex: 1 0 0;
+}
+.checks-head button.rerun-jobs {
+  margin-left: 0;
+}
+.checks-head:last-child {
+  margin-bottom: 0;
+}
+button.checks-all {
+  white-space: nowrap;
+}
+.checks-card .card-band {
+  gap: var(--sp-1) var(--sp-3);
 }
 .checks {
   list-style: none;
   margin: 0;
   padding: 0;
 }
+.all-checks {
+  columns: 3 240px;
+  column-gap: var(--sp-6);
+  font-size: var(--fs-sm);
+}
+.summary-list + .all-checks,
+.link + .all-checks {
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--divider);
+}
 .check {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: baseline;
   padding: 1px 0;
+  min-width: 0;
+  break-inside: avoid;
+}
+.check > :is(a, span):not(.badge) {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .check-icon {
-  width: 12px;
+  align-self: center;
 }
 .check-failure .check-icon {
   color: var(--red);
@@ -206,21 +503,23 @@ button.link:hover {
 .check-neutral {
   color: var(--text-3);
 }
-/* The conversation's timeline (v41, PrTimeline), like github.com's: cards on a rail, newest first. The rail runs
-   under the avatars, so it shows between cards and beside the commits pushed in between. */
+/* The conversation (v61): its heading, the All | Unresolved filter and the box to comment are one card, then the
+   timeline's own cards follow. The timeline (v41, PrTimeline), like github.com's: cards on a rail, newest first. The
+   rail runs under the avatars, from the conversation card down, so it shows between cards and beside the commits */
 .timeline-head {
-  display: flex;
-  align-items: center;
   gap: var(--sp-3);
-  margin-bottom: var(--sp-3);
 }
-.pr-section .timeline-head h3 {
-  margin: 0;
+.conv-card > .comment-box {
+  padding: var(--sp-3) var(--sp-4);
+}
+.timeline,
+.timeline-threads,
+.timeline-empty {
+  margin: var(--sp-4) 0 0;
 }
 .timeline {
   position: relative;
   list-style: none;
-  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -230,7 +529,7 @@ button.link:hover {
   content: '';
   position: absolute;
   left: 19px;
-  top: 0;
+  top: calc(-1 * var(--sp-4));
   bottom: 0;
   width: 2px;
   background: var(--divider);
@@ -244,8 +543,18 @@ button.link:hover {
   flex-direction: column;
   gap: var(--sp-3);
 }
+/* What isn't a card (nothing yet, nothing unresolved, older activity on GitHub) still isn't on the grid: a dashed
+   white box, quieter than the cards */
+.timeline-empty {
+  padding: var(--sp-3) var(--sp-4);
+  color: var(--text-2);
+  background: var(--surface);
+  border: var(--bw) dashed var(--border);
+  border-radius: var(--r-lg);
+}
 .timeline-older {
-  margin: var(--sp-3) 0 0 32px;
+  position: relative;
+  margin-left: 32px;
 }
 .timeline-older a {
   color: var(--accent-text);
@@ -258,9 +567,10 @@ button.link:hover {
   position: relative;
   min-width: 0;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: var(--bw) solid var(--border);
   border-radius: var(--r-lg);
   overflow: hidden;
+  box-shadow: var(--shadow-2);
 }
 /* A review's verdict colours its card's edge (the verb and its icon say it too) */
 .tl-review.approved {
@@ -279,7 +589,7 @@ button.link:hover {
   margin: 0;
   padding: var(--sp-2) var(--sp-4);
   background: var(--surface-subtle);
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--bw) solid var(--border);
 }
 .tl-review.one-line .tl-head,
 .tl-card > .pr-comment > .pr-comment-head:last-child {
@@ -301,19 +611,30 @@ button.link:hover {
 .tl-body + .tl-threads {
   padding-top: 0;
 }
-/* Commits: one line each, their mark on the rail */
-.tl-commits {
+/* Commits (v61): one flat framed list, a line each between 1 px dividers, their marks on the rail beside it */
+.tl-item > .tl-commits {
   display: flex;
   flex-direction: column;
+  margin-left: 32px;
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-lg);
 }
 .tl-commit {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
   min-width: 0;
-  padding: var(--sp-1) 0 var(--sp-1) 12px;
+  padding: var(--sp-1) var(--sp-3);
 }
+.tl-commit + .tl-commit {
+  border-top: 1px solid var(--divider);
+}
+/* On the rail (left: 19px of the timeline), left of the list's frame */
 .tl-commit-mark {
+  position: absolute;
+  left: calc(12px - 32px - var(--bw));
   display: inline-flex;
   padding: 2px 0;
   color: var(--text-3);
@@ -341,7 +662,7 @@ button.link:hover {
 }
 .tl-more {
   align-self: flex-start;
-  margin-left: 32px;
+  margin: var(--sp-1) var(--sp-2);
   color: var(--accent-text);
 }
 
@@ -370,7 +691,7 @@ button.link:hover {
   font-size: var(--fs-xs);
   line-height: var(--lh-xs);
   padding: 0 6px;
-  border: 1px solid var(--border-strong);
+  border: var(--bw) solid var(--border-strong);
   border-radius: var(--r-pill);
   color: var(--text-2);
 }
@@ -388,7 +709,7 @@ button.link:hover {
   background: var(--surface-subtle);
 }
 .pr-thread.open:not(.compact) > .pr-thread-head {
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--bw) solid var(--border);
 }
 .pr-thread.compact > .pr-thread-head {
   padding: 4px var(--sp-3);
@@ -460,7 +781,7 @@ button.thread-toggle > .ic {
 }
 .thread-code {
   overflow-x: auto;
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--bw) solid var(--border);
 }
 button.thread-code-more {
   display: block;
@@ -596,7 +917,7 @@ button.reply-field {
 }
 .gh-html th,
 .gh-html td {
-  border: 1px solid var(--border);
+  border: var(--bw) solid var(--border);
   padding: 3px 8px;
 }
 .gh-html blockquote {
@@ -646,7 +967,7 @@ button.reply-field {
 /* A suggested change (v41): GitHub's own markup, a small diff of numbered, highlighted lines */
 .gh-html .js-suggested-changes-blob {
   margin: var(--sp-2) 0;
-  border: 1px solid var(--border);
+  border: var(--bw) solid var(--border);
   border-radius: var(--r-md);
   overflow: hidden;
 }
@@ -655,7 +976,7 @@ button.reply-field {
   font-size: var(--fs-sm);
   color: var(--text-2);
   background: var(--surface-subtle);
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--bw) solid var(--border);
 }
 .gh-html .js-suggested-changes-blob .blob-wrapper {
   overflow-x: auto;
@@ -868,25 +1189,21 @@ button.review-app > .review-app-spin {
   animation: spin var(--spin-live) linear infinite;
 }
 
-/* The review app's strip (v49), between the PR's header and its summary card: its own box, so its state, wake,
+/* The review app (v49: its own strip; v61: the header card's bottom band), under the title row: its state, wake,
    switch and links read as one thing, apart from the PR's age and refresh. Green while kept awake */
 .ra-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2) var(--sp-4);
-  margin-bottom: var(--sp-4);
-  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-5);
+  border-top: var(--bw) solid var(--border);
+  border-radius: 0 0 calc(var(--r-lg) - var(--bw)) calc(var(--r-lg) - var(--bw));
   background: var(--surface-subtle);
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 .ra-strip.ra-kept {
   background: var(--green-subtle);
-  border-color: var(--green-border);
 }
 .ra-strip-label {
   font-weight: var(--fw-semibold);
@@ -978,11 +1295,12 @@ button.ra-wake {
 
 /* v47: the worktree's stack above its PR: one line per PR, the bottom first, indented by depth */
 .pr-stack {
-  margin-bottom: var(--sp-4);
+  margin-bottom: var(--sp-6);
   padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--border);
+  border: var(--bw) solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface-subtle);
+  box-shadow: var(--shadow-2);
 }
 .pr-stack .stack-head {
   display: flex;
@@ -1034,7 +1352,7 @@ button.stack-entry:hover {
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
   text-align: center;
-  border: 1px solid var(--border);
+  border: var(--bw) solid var(--border);
   border-radius: var(--r-sm);
 }
 .stack-title {

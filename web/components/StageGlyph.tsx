@@ -21,6 +21,9 @@ import { Icon } from './Icon.tsx'
  * working = a turning arc (static under reduced motion), changed = amber ring (v35: quiet, the row's line already
  * says CI failed or N threads), ready = green check, waiting = dashed ring, clean up = grey merge icon. Named for its
  * stage (an image with a tooltip): under Dev status (v24) nothing else says it.
+ * v57: the same shapes as ink-outlined stickers (`.g-ring`, filled with the stage's colour or white): the outline
+ * keeps them 3:1 and more on every background, where the amber ring was 1.4:1 on the sidebar's blue; changed became
+ * a white ring with an amber core, so it reads apart from stuck's amber disc without the "!".
  */
 export function StageGlyph({ stage }: { stage: Stage }) {
   const label = STAGE_LABELS[stage]
@@ -33,35 +36,17 @@ export function StageGlyph({ stage }: { stage: Stage }) {
   return (
     <span className={`glyph g-${stage}`} title={label} role="img" aria-label={label}>
       <svg viewBox="0 0 16 16" aria-hidden="true">
-        {stage === 'your-turn' && (
-          <>
-            <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            <circle cx="8" cy="8" r="3" fill="currentColor" />
-          </>
-        )}
-        {stage === 'working' && (
-          <>
-            <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1.5" />
-            <path className="arc" d="M8 1.75a6.25 6.25 0 0 1 6.25 6.25" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </>
-        )}
+        <circle className="g-ring" cx="8" cy="8" r="6.6" />
+        {stage === 'your-turn' && <circle className="g-ink" cx="8" cy="8" r="2.4" />}
+        {stage === 'working' && <path className="arc" d="M8 3.6a4.4 4.4 0 0 1 4.4 4.4" fill="none" strokeWidth="3" strokeLinecap="round" />}
         {stage === 'stuck' && (
           <>
-            <circle cx="8" cy="8" r="7" fill="currentColor" />
-            <path className="on-solid" d="M8 4.6v4" strokeWidth="1.6" strokeLinecap="round" />
-            <circle className="on-solid-fill" cx="8" cy="11.2" r="0.95" />
+            <path className="g-mark" d="M8 4.5v4.1" strokeWidth="1.9" strokeLinecap="round" />
+            <circle className="g-ink" cx="8" cy="11.3" r="1.05" />
           </>
         )}
-        {stage === 'changed' && <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" />}
-        {stage === 'ready' && (
-          <>
-            <circle cx="8" cy="8" r="7" fill="currentColor" />
-            <path className="on-solid" d="M5.1 8.2l2 2 3.8-4" fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </>
-        )}
-        {stage === 'waiting' && (
-          <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.6 2.3" />
-        )}
+        {stage === 'changed' && <circle className="g-core" cx="8" cy="8" r="3.4" />}
+        {stage === 'ready' && <path className="g-mark" d="M5 8.2l2.1 2.1 3.9-4.1" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />}
       </svg>
     </span>
   )

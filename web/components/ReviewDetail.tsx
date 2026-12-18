@@ -101,8 +101,8 @@ function OpenCodeTab({
             Kill
           </button>
         ) : (
-          <OpenCodeButton disabled={starting} onClick={onStart}>
-            {starting ? 'Starting…' : 'Start a new review'}
+          <OpenCodeButton busy={starting} busyLabel="Starting…" onClick={onStart}>
+            Start a new review
           </OpenCodeButton>
         )}
       </div>
@@ -355,8 +355,8 @@ export function ReviewDetail({
 
         {view === 'overview' && (
           <>
-            <DescriptionSection pr={pr} open />
-            <Checks checks={pr.checks} />
+            <DescriptionSection pr={pr} />
+            <Checks checks={pr.checks} refreshing={loading} card />
             <TimelineSection
               pr={pr}
               onChanged={load}

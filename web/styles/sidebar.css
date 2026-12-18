@@ -1,6 +1,6 @@
 /* The app frame (v20): the persistent sidebar (300 px, v49; can be hidden) and the main pane. Then the sidebar: top bar,
-   "Since you last looked", the two territories (reviews in violet, work by stage), the sync footer. Glyphs, tones,
-   avatars and the unseen dot come from overview.css */
+   "Since you last looked", the two territories (v57: framed cards, reviews in violet, work by stage), the sync footer.
+   Glyphs, tones, avatars and the unseen dot come from overview.css */
 .app {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
@@ -27,6 +27,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 .pane-banners:not(:empty) {
   padding: var(--sp-3) var(--sp-6) 0;
@@ -50,7 +51,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid var(--border);
+  border-right: var(--bw) solid var(--border);
   background: var(--surface-sidebar);
   overflow: hidden;
 }
@@ -59,152 +60,204 @@
   display: flex;
   align-items: center;
   gap: var(--sp-0-5);
-  height: 48px;
-  padding: 0 var(--sp-3) 0 var(--sp-5);
+  height: 52px;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
 }
-.wordmark {
-  font-weight: var(--fw-semibold);
-  font-size: var(--fs-base);
-  letter-spacing: -0.005em;
-}
-.side-top button.icon-button {
+/* v57: the app's mark, a small blue tile in the style's frame and shadow */
+.side-logo {
+  display: grid;
+  place-items: center;
   width: 26px;
   height: 26px;
+  margin-right: var(--sp-2);
+  background: var(--accent);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
+}
+.wordmark {
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-md);
+  letter-spacing: -0.01em;
+}
+.side-top button.icon-button {
+  width: 28px;
+  height: 28px;
   padding: 0;
+}
+/* Everything between the top bar and the footer: the overview's button and the two cards. Right padding leaves room
+   for the cards' shadow */
+.side-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 var(--sp-4) 14px var(--sp-3);
 }
 .side-fixed {
   flex-shrink: 0;
-  padding: 0 var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
-/* "Since you last looked": the overview, with the number of items that have a dot (neutral: both territories) */
+/* A small count in a pill: the cards' headers, the overview's button, the groups' headers */
+.terr-count,
+.nav-count {
+  flex-shrink: 0;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  line-height: 16px;
+  text-align: center;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+}
+/* "Since you last looked": a button like the others (v57), raised; open, filled blue and pressed into its shadow */
 button.side-nav {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
   width: 100%;
-  height: 32px;
-  padding: 0 var(--sp-2);
-  font-weight: var(--fw-medium);
+  height: 36px;
+  padding: 0 var(--sp-2) 0 10px;
+  font-weight: var(--fw-semibold);
   text-align: left;
-  background: transparent;
-  border: none;
-  border-radius: var(--r-md);
-  box-shadow: none;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
 }
 button.side-nav > .ic {
   margin: 0;
-  color: var(--text-2);
 }
 button.side-nav:hover {
   background: var(--hover);
 }
 button.side-nav.selected {
-  background: var(--selected);
-}
-button.side-nav.selected > .ic {
-  color: var(--accent-text);
-}
-button.side-nav:focus-visible {
-  outline-offset: -2px;
+  background: var(--accent);
+  box-shadow: none;
+  transform: translate(var(--shadow-offset), var(--shadow-offset));
 }
 .nav-count {
   margin-left: auto;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  line-height: 16px;
-  padding: 0 6px;
-  border-radius: var(--r-pill);
-  color: var(--text-on-solid);
-  background: var(--text-2);
+  background: var(--accent);
 }
-/* A territory: its label line ("Your reviews 6 to do  All 12 ›", "Your work 13 worktrees  Dev | OpenCode") */
-.side-territory {
-  margin-top: var(--sp-5);
+.side-nav.selected .nav-count {
+  background: var(--surface);
+}
+
+/* v57: a territory is a card, framed and on a hard shadow, under a header in its colour (violet for reviews, blue for
+   your work) holding its name, its count and its control. The rows inside sit on white, a hairline between them */
+.side-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
 }
 .terr-label {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  margin-bottom: var(--sp-1);
+  gap: 7px;
+  height: 38px;
+  padding: 0 6px 0 10px;
   white-space: nowrap;
-  padding: 0 var(--sp-2);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  color: var(--text-2);
-}
-.terr-work .terr-label .ic {
-  color: var(--accent-text);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-bold);
+  color: var(--text-on-solid);
+  border-bottom: var(--bw) solid var(--border);
 }
 .terr-review .terr-label {
-  color: var(--review-text);
+  background: var(--review);
 }
-.terr-review .terr-label .ic {
-  color: var(--review);
+.terr-work .terr-label {
+  background: var(--accent);
 }
-.terr-count {
+.terr-loading {
+  font-size: var(--fs-xs);
   font-weight: var(--fw-regular);
-  color: var(--text-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.terr-label .toggle {
-  flex-shrink: 0;
-}
-.terr-label .toggle button {
-  white-space: nowrap;
-}
+/* "All N ›": a small raised button in the reviews' header, pressed while the full list is open */
 button.terr-link {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  height: 20px;
-  padding: 0 4px;
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  color: var(--review-text);
-  background: transparent;
-  border: none;
-  border-radius: var(--r-sm);
-  box-shadow: none;
+  height: 24px;
+  padding: 0 4px 0 8px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  box-shadow: var(--shadow-1);
 }
 button.terr-link > .ic {
   margin: 0;
-  color: inherit;
 }
 button.terr-link:hover,
 button.terr-link.selected {
   background: var(--review-subtle);
+  box-shadow: none;
+  transform: translate(var(--shadow-offset), var(--shadow-offset));
 }
-/* The reviews' list, with a thin violet rail beside it */
-.side-reviews {
-  position: relative;
+/* The sort (Dev | OpenCode) in the work header: the chosen one in ink */
+.terr-label .toggle {
+  flex-shrink: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
 }
-.side-reviews::before {
-  content: '';
-  position: absolute;
-  left: -5px;
-  top: 3px;
-  bottom: 3px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--review-rail);
+.terr-label .toggle button {
+  height: 20px;
+  padding: 0 8px;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  white-space: nowrap;
+  border: none;
+  border-radius: 0;
+  /* v60: the label turns white as the ink slides under it, at the same pace */
+  transition:
+    background-color var(--dur-instant) var(--ease-out),
+    color var(--dur-base) var(--ease-out);
 }
+.terr-label .toggle button + button {
+  border-left: var(--bw) solid var(--border);
+}
+.terr-label .toggle button.on {
+  color: var(--surface);
+  background: var(--ink);
+}
+.terr-label .toggle[data-ready] > button.on {
+  background: transparent;
+}
+/* Its indicator: a flat ink block, square (the track's corners clip it) */
+.terr-label .toggle .seg-indicator > span {
+  background: var(--ink);
+  border: none;
+  border-radius: 0;
+}
+
+/* The reviews */
 .side-list button.side-review {
   display: grid;
-  grid-template-columns: var(--icon-md) minmax(0, 1fr) auto;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   column-gap: var(--sp-2);
   align-items: center;
   width: 100%;
-  min-height: 32px;
-  padding: var(--sp-1) var(--sp-2);
+  min-height: 34px;
+  padding: 6px 10px;
   font: inherit;
   font-weight: var(--fw-regular);
   text-align: left;
   color: var(--text);
   background: transparent;
   border: none;
-  border-radius: var(--r-md);
+  border-radius: 0;
   box-shadow: none;
   transition: background-color var(--dur-instant) var(--ease-out);
 }
@@ -217,11 +270,12 @@ button.terr-link.selected {
 .side-list button.side-review.selected {
   background: var(--review-selected);
 }
-.side-list button.side-review:focus-visible {
-  outline-offset: -2px;
-}
 .side-review .avatar-wrap {
   justify-self: center;
+}
+/* Avatars get the style's ink outline in the sidebar (a ring: their size doesn't change) */
+.sidebar .avatar {
+  box-shadow: 0 0 0 1.5px var(--ink);
 }
 .side-review-title {
   min-width: 0;
@@ -229,7 +283,7 @@ button.terr-link.selected {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--fs-base);
-  line-height: 18px;
+  line-height: 20px;
 }
 .side-review.unseen .side-review-title {
   font-weight: var(--fw-semibold);
@@ -237,48 +291,61 @@ button.terr-link.selected {
 .side-review .unseen-dot {
   background: var(--review);
 }
-.sidebar .av-badge {
-  box-shadow: 0 0 0 1.5px var(--surface-sidebar);
-}
-button.side-more {
-  margin: var(--sp-1) 0 0 32px;
-  font-size: var(--fs-xs);
+/* "+N more to do": the reviews card's last row. Two classes: pr.css's `button.link` came later and turned it blue */
+.side-card button.side-more {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px 0 40px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
   color: var(--review-text);
+  background: var(--review-subtle);
+  border: none;
+  border-top: 1px solid var(--divider);
+  border-radius: 0;
+  box-shadow: none;
+}
+.side-card button.side-more:hover {
+  background: var(--review-selected);
+}
+.side-card button.side-more > .ic {
+  margin: 0;
+}
+.side-review-worktrees {
+  border-top: 1px solid var(--divider);
 }
 .side-empty {
-  margin: 2px 0 0;
-  padding: 0 var(--sp-2) 0 32px;
+  margin: 0;
+  padding: var(--sp-2) 10px var(--sp-2) 40px;
   font-size: var(--fs-sm);
   color: var(--text-3);
 }
-/* Your work: its label stays, the groups under it are the only thing that scrolls */
+
+/* Your work: its header stays, the groups under it are the only thing that scrolls */
 .terr-work {
   flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
 }
-.terr-work .terr-label {
-  flex-shrink: 0;
-  margin: 0 var(--sp-3) var(--sp-1);
-  padding: 0 0 0 var(--sp-2);
-}
-/* The main checkout (v33): pinned above the groups, out of the scroll, a hairline between it and them */
+/* The main checkout (v33): pinned above the groups, out of the scroll, on a tint, the ink line under it */
 .side-list.side-pinned {
   flex-shrink: 0;
-  margin: 0 var(--sp-3);
-  padding: var(--sp-0-5) 0 var(--sp-2);
-  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
+  border-bottom: var(--bw) solid var(--border);
 }
 .side-rows {
   flex: 1;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
-  /* Room for the focus ring of the entries */
-  padding: var(--sp-1) var(--sp-3) var(--sp-3);
-}
-.side-group {
-  margin-top: var(--sp-2);
+  scrollbar-gutter: stable;
+  /* v60: the gutter is always there (the rows don't change width when the list grows past the card), and when the
+     list is short it is drawn as the empty track, white with its ink line, so the rows' tints and dividers still end
+     on a line rather than 14 px short of the frame. The scroll container's background stays put; border-box puts it
+     under the gutter */
+  background: linear-gradient(to right, var(--border) var(--bw), var(--surface) var(--bw)) right top / var(--scrollbar-size) 100% no-repeat
+    border-box;
 }
 .side-list {
   list-style: none;
@@ -286,7 +353,9 @@ button.side-more {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-0-5);
+}
+.side-list > li + li > button {
+  border-top: 1px solid var(--divider);
 }
 /* The footer: "Synced 3s ago" (details on click), refresh */
 .side-foot {
@@ -295,9 +364,9 @@ button.side-more {
   display: flex;
   align-items: center;
   gap: var(--sp-1);
-  height: 40px;
-  padding: 0 var(--sp-3);
-  border-top: 1px solid var(--border);
+  height: 42px;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  border-top: var(--bw) solid var(--border);
   font-size: var(--fs-sm);
   color: var(--text-2);
 }
@@ -322,10 +391,11 @@ button.sync > .ic {
   margin: 0;
 }
 .sync-dot {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--green-solid);
+  border: 1px solid var(--ink);
 }
 .sync-dot.never {
   background: var(--text-disabled);
@@ -348,6 +418,7 @@ button.sync > .ic {
   padding: 6px 10px;
   list-style: none;
   background: var(--surface);
+  border: var(--bw) solid var(--border);
   border-radius: var(--r-md);
   box-shadow: var(--shadow-2);
   font-size: var(--fs-xs);
@@ -356,15 +427,42 @@ button.sync > .ic {
   z-index: 3;
 }
 
-/* Compact group header: 22 px, small grey label ("Your turn" in full text colour, its count in the accent) */
-.stage-head.compact {
+/* A group's header in the sidebar (v57): small capitals on a light band, its count in a pill, stuck to the top of the
+   list while its group scrolls under it (each sticks within its own group, so the next one pushes it away) */
+.side-group .stage-head.compact {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  gap: var(--sp-1);
   min-height: 28px;
-  padding: 0;
-  border-bottom: none;
+  padding: 0 6px 0 4px;
+  background: var(--surface-subtle);
+  border-top: 1px solid var(--divider);
+  border-bottom: 1px solid var(--divider);
+}
+/* "Wake 2 apps" gives way to the group's name on a narrow line */
+.side-group .stage-head.compact .group-action {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.side-group:first-child .stage-head.compact {
+  border-top: none;
 }
 .stage-head.compact .stage-title {
+  margin: 0;
   font-size: var(--fs-xs);
-  color: var(--text-3);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--text-2);
+}
+.stage-head.compact .stage-title button.group-toggle {
+  /* A button doesn't inherit these: the folding groups' names were in mixed case */
+  text-transform: inherit;
+  letter-spacing: inherit;
 }
 .stage-head.compact .stage-title button.group-toggle:hover {
   color: var(--text);
@@ -373,34 +471,41 @@ button.sync > .ic {
   color: var(--text);
 }
 .stage-head.compact .group-count {
-  background: none;
-  padding: 0;
-  font-weight: var(--fw-regular);
-  color: var(--text-3);
+  min-width: 18px;
+  height: 16px;
+  margin-left: 2px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: var(--fw-bold);
+  line-height: 14px;
+  letter-spacing: 0;
+  text-align: center;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
 }
 .stage-head.compact.sg-your-turn .group-count {
-  font-weight: var(--fw-semibold);
-  color: var(--accent-text);
+  background: var(--accent);
 }
 
-/* An entry: glyph | name (2 lines at most) | unseen dot, then the state line and its age under the name.
-   A button, reset to a plain row */
+/* An entry: glyph | name (2 lines at most) | its marks, then the state line and its age under the name.
+   A button, reset to a plain row; selected, its tint and an ink line above and below (nothing moves) */
 .side-list button.side-row {
   display: grid;
   grid-template-columns: var(--icon-md) minmax(0, 1fr) auto;
-  grid-template-rows: auto 16px;
-  column-gap: var(--sp-2);
-  row-gap: var(--sp-0-5);
+  grid-template-rows: auto 18px;
+  column-gap: 9px;
+  row-gap: 3px;
   align-items: center;
   width: 100%;
-  padding: 6px var(--sp-2);
+  padding: 7px 10px;
   font: inherit;
   font-weight: var(--fw-regular);
   text-align: left;
   color: var(--text);
   background: transparent;
   border: none;
-  border-radius: var(--r-md);
+  border-radius: 0;
   box-shadow: none;
   transition: background-color var(--dur-instant) var(--ease-out);
 }
@@ -416,8 +521,39 @@ button.sync > .ic {
 .side-list button.side-row.selected:hover {
   background: var(--selected-hover);
 }
-.side-list button.side-row:focus-visible {
-  outline-offset: -2px;
+/* v60: a selected entry (work or review) has an ink line above and below it, none on its sides: the card's frame is
+   there already, and a second one doubled it (4 px). A layer over the row, so nothing moves. Over a 1 px divider (its
+   own above, the next row's below) the line covers it rather than stacking under it; against an ink line (the card's
+   header, the main checkout's line, the card's bottom frame) it gives way, so no line doubles. Next to a group's
+   header the header's hairline stays: the header is sticky, above the rows */
+.side-list button:is(.side-row, .side-review).selected {
+  position: relative;
+}
+.side-list button:is(.side-row, .side-review).selected::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-block: var(--bw) solid var(--border);
+  pointer-events: none;
+}
+.side-list > li + li > button.selected::before {
+  top: -1px;
+}
+.side-list > li:has(+ li) > button.selected::before {
+  bottom: -1px;
+}
+.side-list.side-reviews > li:first-child > button.selected::before,
+.side-list.side-pinned > li:first-child > button.selected::before {
+  border-top-width: 0;
+}
+.side-list.side-pinned > li:last-child > button.selected::before,
+.side-card > .side-list:last-child > li:last-child > button.selected::before {
+  border-bottom-width: 0;
+}
+/* The ring sits inside the selected entry's lines */
+.side-list button.side-row:focus-visible,
+.side-list button.side-review:focus-visible {
+  outline-offset: -5px;
 }
 .side-row .glyph {
   grid-row: 1;
@@ -451,6 +587,7 @@ button.sync > .ic {
 /* Has Mission Control terminals; the main checkout's house (v33) */
 .side-term,
 .side-home {
+  display: inline-flex;
   color: var(--text-3);
   font-size: var(--fs-xs);
 }
@@ -470,21 +607,91 @@ button.sync > .ic {
 .side-stack.off-branch {
   border-style: dashed;
 }
+/* Line 2 (v57): the PR's tag in monospace, one chip, "+N", or plain words; the age at the end */
 .side-sub {
   grid-row: 2;
   grid-column: 2 / 4;
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: 6px;
   min-width: 0;
   font-size: var(--fs-sm);
-  line-height: 16px;
+  line-height: 18px;
+  color: var(--text-2);
+}
+.side-tag {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
 }
 .side-sub-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.side-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  height: 18px;
+  padding: 0 5px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.side-chip > .ic {
+  width: 11px;
+  height: 11px;
+}
+.side-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chip-bad {
+  color: var(--red);
+  background: var(--red-subtle);
+}
+.chip-warn {
+  color: var(--amber);
+  background: var(--amber-subtle);
+}
+.chip-good {
+  color: var(--green);
+  background: var(--green-subtle);
+}
+.chip-accent {
+  color: var(--accent-text);
+  background: var(--accent-subtle);
+}
+.chip-review {
+  color: var(--review-text);
+  background: var(--review-subtle);
+}
+.chip-opencode {
+  color: var(--opencode-text);
+  background: var(--opencode-subtle);
+}
+.chip-stuck {
+  color: var(--text-on-solid);
+  background: var(--amber-solid);
+}
+.chip-pending {
+  border-style: dashed;
+}
+.side-more-count {
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-3);
 }
 .side-age {
   flex-shrink: 0;
@@ -494,15 +701,14 @@ button.sync > .ic {
   color: var(--text-3);
   white-space: nowrap;
 }
-/* Waiting is quiet; a clean-up entry with nothing new is one faint line ("Merged 2d") */
+/* Waiting is quiet; an entry with nothing to say ("Merged · 2d", v57 also "No PR · 7d") is one faint line */
 .side-row.stage-waiting .side-name {
   color: var(--text-2);
 }
-.side-row.stage-waiting .side-sub.tone-neutral {
-  color: var(--text-3);
-}
 .side-list button.side-row.one-line {
   grid-template-rows: 20px;
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 .side-row.one-line .glyph,
 .side-row.one-line .side-meta {
@@ -548,6 +754,7 @@ button.sync > .ic {
 }
 .side-ra.kept {
   padding: 2px 6px;
+  border: 1px solid var(--border);
   border-radius: var(--r-pill);
   background: var(--green-solid);
   color: var(--text-on-solid);

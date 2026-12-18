@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { RemovalPlan, UncommittedFile } from '../../shared/types.ts'
 import { errorMessage } from '../lib/format.ts'
+import { Button } from './Buttons.tsx'
 import { Modal } from './Modal.tsx'
 
 /** Human label of a `git status --porcelain` code. */
@@ -157,9 +158,9 @@ export function DeleteWorktreeDialog({
           <button type="button" onClick={onCancel} disabled={busy} autoFocus>
             Cancel
           </button>
-          <button type="button" className="danger-solid" onClick={() => void remove()} disabled={busy || !plan}>
-            {busy ? 'Deleting…' : 'Delete'}
-          </button>
+          <Button variant="danger-solid" busy={busy} busyLabel="Deleting…" onClick={() => void remove()} disabled={!plan}>
+            Delete
+          </Button>
         </div>
       </div>
     </Modal>

@@ -119,8 +119,19 @@ describe('state line', () => {
 
   it('short form: the PR number before a PR change, "+N" for the rest', () => {
     const r = row({ pr: pr({ number: 185931 }) })
-    expect(shortChange(changeLine([ci, thread], NOW)!, r)).toEqual({ text: '#185931 · CI failed · 3 checks +1', tone: 'bad', at: NOW - 2 * H })
+    expect(shortChange(changeLine([ci, thread], NOW)!, r)).toMatchObject({ text: '#185931 · CI failed · 3 checks +1', tone: 'bad', at: NOW - 2 * H })
     expect(shortChange(changeLine([{ kind: 'session-finished', at: 5 }], NOW)!, r).text).toBe('OpenCode finished')
+  })
+
+  it('short form (v57): the PR tag, the lead change as a chip with its kind, the count of the others', () => {
+    const r = row({ pr: pr({ number: 185931 }) })
+    expect(shortChange(changeLine([ci, thread], NOW)!, r)).toMatchObject({
+      tag: '#185931',
+      chip: { text: 'CI failed · 3 checks', tone: 'bad', kind: 'ci-failed' },
+      more: 1,
+      quiet: null,
+    })
+    expect(shortChange(changeLine([{ kind: 'session-finished', at: 5 }], NOW)!, r)).toMatchObject({ tag: null, more: 0 })
   })
 
   it('reads the changes of a real row', () => {
@@ -135,12 +146,14 @@ describe('steady line', () => {
   it('stuck (v35): the tool call it is on, aged from its last sign of life', () => {
     const tool = { name: 'Bash', detail: 'npm test', at: 3 }
     const r = row({ pr: pr({ number: 7 }), sessions: [session({ status: 'busy', stuckSince: 3, pendingTool: tool })] })
-    expect(steadyLine(r, 'stuck')).toEqual({ text: '#7 · Stuck on Bash: npm test', tone: 'warn', at: 3 })
+    expect(steadyLine(r, 'stuck')).toMatchObject({ text: '#7 · Stuck on Bash: npm test', tone: 'warn', at: 3 })
+    expect(steadyLine(r, 'stuck')).toMatchObject({ tag: '#7', chip: { text: 'Stuck on Bash: npm test', tone: 'stuck' } })
     expect(steadyLine(row({ sessions: [session({ status: 'busy', stuckSince: 3 })] }), 'stuck').text).toBe('Stuck')
   })
   it('working: what OpenCode is on, after the PR', () => {
     const r = row({ pr: pr({ number: 7, isDraft: true }), sessions: [session({ status: 'busy', title: 'Reproducing the flaky spec', statusUpdatedAt: 9 })] })
-    expect(steadyLine(r, 'working')).toEqual({ text: '#7 draft · Reproducing the flaky spec', tone: 'neutral', at: 9 })
+    expect(steadyLine(r, 'working')).toMatchObject({ text: '#7 draft · Reproducing the flaky spec', tone: 'neutral', at: 9 })
+    expect(steadyLine(r, 'working')).toMatchObject({ tag: '#7 draft', chip: null, words: 'Reproducing the flaky spec', quiet: null })
   })
   it('working (v45): an idle session whose subagents work, untitled, says so', () => {
     const one = row({ sessions: [session({ title: null, subagentsRunning: 1 })] })
@@ -156,11 +169,29 @@ describe('steady line', () => {
     })
     expect(steadyLine(row({ pr: pr({ number: 7 }) }), 'waiting')).toMatchObject({ text: '#7 · Needs approval', tone: 'neutral' })
   })
-  it('clean up: merged or closed, aged from then', () => {
-    expect(steadyLine(row({ closedPr: pr({ state: 'MERGED', closedAt: '2026-11-25T10:00:00Z' }) }), 'cleanup')).toEqual({
+  it('with an open PR (v57): the first blocker as a chip, "+N" for the others; approval as a chip', () => {
+    const blocked = row({ pr: pr({ number: 7, ci: 'FAILURE', reviewDecision: 'CHANGES_REQUESTED', unresolvedThreads: 1 }) })
+    expect(steadyLine(blocked, 'changed')).toMatchObject({
+      text: '#7 · CI failed · Changes requested · 1 thread',
+      tone: 'bad',
+      tag: '#7',
+      chip: { text: 'CI failed', tone: 'bad', kind: 'ci-failed' },
+      more: 2,
+    })
+    expect(steadyLine(row({ pr: pr({ number: 7, unresolvedThreads: 2 }) }), 'changed').chip).toEqual({ text: '2 threads', tone: 'warn', kind: 'new-threads' })
+    expect(steadyLine(row({ pr: pr({ number: 7, reviewDecision: 'APPROVED', mergeStateStatus: 'CLEAN' }) }), 'ready').chip).toMatchObject({ tone: 'good' })
+    expect(steadyLine(row({ pr: pr({ number: 7, reviewDecision: 'APPROVED', mergeStateStatus: 'BLOCKED' }) }), 'waiting')).toMatchObject({
+      text: '#7 · Approved',
+      chip: { text: 'Approved', tone: 'good' },
+    })
+    expect(steadyLine(row({ pr: pr({ number: 7 }) }), 'waiting').chip).toEqual({ text: 'Needs approval', tone: 'pending' })
+  })
+  it('clean up: merged or closed, aged from then, on one line', () => {
+    expect(steadyLine(row({ closedPr: pr({ state: 'MERGED', closedAt: '2026-11-25T10:00:00Z' }) }), 'cleanup')).toMatchObject({
       text: 'Merged',
       tone: 'neutral',
       at: Date.parse('2026-11-25T10:00:00Z'),
+      quiet: 'Merged',
     })
   })
   it('without a PR: the latest session; the main checkout leads with its branch and never says "No PR"', () => {
@@ -169,6 +200,15 @@ describe('steady line', () => {
     expect(steadyLine(row({ worktree: worktree({ isMain: true, branch: null }) }), 'waiting').text).toBe('Detached · No session')
     expect(steadyLine(row({ sessions: [session({ title: null })] }), 'waiting').text).toBe('Idle · No PR')
     expect(steadyLine(row({ sessions: [session()] }), 'waiting', false).text).toBe('Feature work')
+  })
+  it('without a PR (v57): nothing to say but "No PR" is the one-line form, a titled or busy session is not', () => {
+    expect(steadyLine(row({}), 'waiting')).toMatchObject({ text: 'No session · No PR', quiet: 'No PR' })
+    expect(steadyLine(row({ sessions: [session({ title: null })] }), 'waiting').quiet).toBe('No PR')
+    expect(steadyLine(row({ sessions: [session()] }), 'waiting')).toMatchObject({ words: 'Feature work · No PR', quiet: null })
+    expect(steadyLine(row({ sessions: [session({ title: null, status: 'busy' })] }), 'waiting').quiet).toBeNull()
+    // Before PRs load, a row without one says nothing about it; the main checkout never does
+    expect(steadyLine(row({}), 'waiting', false).quiet).toBeNull()
+    expect(steadyLine(row({ worktree: worktree({ isMain: true, branch: 'master' }) }), 'waiting').quiet).toBeNull()
   })
 })
 

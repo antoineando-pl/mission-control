@@ -160,18 +160,54 @@ const PR_KINDS: ReadonlySet<ChangeKind> = new Set([
   'new-commits',
 ])
 
-/** One line of text, its tone and its age, for the sidebar's line 2 */
+/** v57: a chip's look: a change's tone, or Stuck (amber fill) and Needs approval (dashed) */
+export type ChipTone = ChangeTone | 'stuck' | 'pending'
+
+/** v57: the state line's lead item, shown as a chip in the sidebar; `kind` picks its icon (a change's, or a blocker's) */
+export interface LineChip {
+  text: string
+  tone: ChipTone
+  kind?: ChangeKind
+}
+
+/**
+ * One line of text, its tone and its age, for the sidebar's line 2. v57: also its parts, which the sidebar shows:
+ * the PR's tag ("#7 draft", monospace), then a chip (the lead change or blocker) and "+N" for the others, or the rest in
+ * plain words; `quiet` (nothing to say but "No PR", "Merged") is the one-line form. `text` stays the whole line.
+ */
 export interface ShortLine {
   text: string
   tone: ChangeTone
   at: number | undefined
+  tag: string | null
+  chip: LineChip | null
+  more: number
+  words: string | null
+  quiet: string | null
 }
 
+const shortLine = (p: Pick<ShortLine, 'text' | 'tone' | 'at'> & Partial<ShortLine>): ShortLine => ({
+  tag: null,
+  chip: null,
+  more: 0,
+  words: null,
+  quiet: null,
+  ...p,
+})
+
 /** The change in the sidebar's short form: "#185931 · CI failed · 3 checks", "+2" when there are more */
-export function shortChange(line: ChangeLine, row: WorktreeRow): ShortLine {
-  const { lead, more } = line
-  const pr = row.pr && PR_KINDS.has(lead.kind) ? `#${row.pr.number} · ` : ''
-  return { text: `${pr}${changeLabel(lead)}${more.length ? ` +${more.length}` : ''}`, tone: CHANGE_TONES[lead.kind], at: lead.at }
+export function shortChange(change: ChangeLine, row: WorktreeRow): ShortLine {
+  const { lead, more } = change
+  const tag = row.pr && PR_KINDS.has(lead.kind) ? `#${row.pr.number}` : null
+  const tone = CHANGE_TONES[lead.kind]
+  return shortLine({
+    text: `${tag ? `${tag} · ` : ''}${changeLabel(lead)}${more.length ? ` +${more.length}` : ''}`,
+    tone,
+    at: lead.at,
+    tag,
+    chip: { text: changeLabel(lead), tone, kind: lead.kind },
+    more: more.length,
+  })
 }
 
 /** The session shown first: the one whose state changed last */
@@ -205,6 +241,9 @@ export const sessionState = (s: Session) =>
  *   "Ready to merge", "Approved" or "Needs approval";
  * - without a PR: the latest session's title (or "Idle"; "No session"), "No PR" (once PRs were loaded: before, a
  *   missing PR says nothing); the main checkout (pinned, v33) leads with its branch instead, and never says "No PR".
+ * v57: its parts too (`ShortLine`): stuck and a PR's state are a chip (the first blocker, "+N" for the others), a
+ * working session's title plain words; "Merged" / "Closed", and "No PR" with no session or an idle untitled one, are
+ * `quiet`: the sidebar shows such a row on one line.
  */
 export function steadyLine(row: WorktreeRow, stage: Stage, prsLoaded = true): ShortLine {
   const { pr, closedPr, worktree } = row
@@ -212,33 +251,40 @@ export function steadyLine(row: WorktreeRow, stage: Stage, prsLoaded = true): Sh
   const active = row.sessions.find(isWorking)
   const prTag = pr ? `#${pr.number}${pr.isDraft ? ' draft' : ''}` : null
   const stuck = row.sessions.find((s) => s.stuckSince != null)
+  const joined = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ')
   if (stage === 'stuck' && stuck)
-    return { text: [prTag, stuckOn(stuck)].filter(Boolean).join(' · '), tone: 'warn', at: stuck.stuckSince ?? undefined }
-  if (stage === 'working' && active)
-    return { text: [prTag, active.title ?? sessionState(active)].filter(Boolean).join(' · '), tone: 'neutral', at: active.statusUpdatedAt }
-  if (!pr && closedPr)
-    return { text: closedPr.state === 'MERGED' ? 'Merged' : 'Closed', tone: 'neutral', at: time(closedPr.closedAt) || undefined }
-  if (pr) {
-    const blockers = [
-      hasFailedCi(pr) && 'CI failed',
-      pr.mergeStateStatus === 'DIRTY' && 'Conflicts',
-      pr.reviewDecision === 'CHANGES_REQUESTED' && 'Changes requested',
-      pr.unresolvedThreads > 0 && `${pr.unresolvedThreads} thread${pr.unresolvedThreads === 1 ? '' : 's'}`,
-    ].filter((x): x is string => !!x)
-    const at = (hasFailedCi(pr) ? time(pr.ciAt) : time(pr.updatedAt)) || undefined
-    if (blockers.length) {
-      const bad = hasFailedCi(pr) || pr.mergeStateStatus === 'DIRTY' || pr.reviewDecision === 'CHANGES_REQUESTED'
-      return { text: [prTag, ...blockers].join(' · '), tone: bad ? 'bad' : 'warn', at }
-    }
-    if (isReady(pr)) return { text: `${prTag} · Ready to merge`, tone: 'good', at }
-    return { text: `${prTag} · ${pr.reviewDecision === 'APPROVED' ? 'Approved' : 'Needs approval'}`, tone: 'neutral', at }
+    return shortLine({ text: joined(prTag, stuckOn(stuck)), tone: 'warn', at: stuck.stuckSince ?? undefined, tag: prTag, chip: { text: stuckOn(stuck), tone: 'stuck' } })
+  if (stage === 'working' && active) {
+    const words = active.title ?? sessionState(active)
+    return shortLine({ text: joined(prTag, words), tone: 'neutral', at: active.statusUpdatedAt, tag: prTag, words })
   }
-  const parts = [
-    worktree.isMain ? (worktree.branch ?? 'Detached') : null,
-    session ? (session.title ?? sessionState(session)) : 'No session',
-    prsLoaded && !worktree.isMain ? 'No PR' : null,
-  ]
-  return { text: parts.filter(Boolean).join(' · '), tone: 'neutral', at: session?.statusUpdatedAt }
+  if (!pr && closedPr) {
+    const words = closedPr.state === 'MERGED' ? 'Merged' : 'Closed'
+    return shortLine({ text: words, tone: 'neutral', at: time(closedPr.closedAt) || undefined, words, quiet: words })
+  }
+  if (pr) {
+    const blockers: LineChip[] = []
+    if (hasFailedCi(pr)) blockers.push({ text: 'CI failed', tone: 'bad', kind: 'ci-failed' })
+    if (pr.mergeStateStatus === 'DIRTY') blockers.push({ text: 'Conflicts', tone: 'bad', kind: 'conflicts' })
+    if (pr.reviewDecision === 'CHANGES_REQUESTED') blockers.push({ text: 'Changes requested', tone: 'bad', kind: 'changes-requested' })
+    if (pr.unresolvedThreads > 0)
+      blockers.push({ text: `${pr.unresolvedThreads} thread${pr.unresolvedThreads === 1 ? '' : 's'}`, tone: 'warn', kind: 'new-threads' })
+    const at = (hasFailedCi(pr) ? time(pr.ciAt) : time(pr.updatedAt)) || undefined
+    const [first, ...others] = blockers
+    if (first) {
+      const bad = blockers.some((b) => b.tone === 'bad')
+      return shortLine({ text: joined(prTag, ...blockers.map((b) => b.text)), tone: bad ? 'bad' : 'warn', at, tag: prTag, chip: first, more: others.length })
+    }
+    if (isReady(pr)) return shortLine({ text: `${prTag} · Ready to merge`, tone: 'good', at, tag: prTag, chip: { text: 'Ready to merge', tone: 'good', kind: 'approved' } })
+    if (pr.reviewDecision === 'APPROVED')
+      return shortLine({ text: `${prTag} · Approved`, tone: 'neutral', at, tag: prTag, chip: { text: 'Approved', tone: 'good', kind: 'approved' } })
+    return shortLine({ text: `${prTag} · Needs approval`, tone: 'neutral', at, tag: prTag, chip: { text: 'Needs approval', tone: 'pending' } })
+  }
+  const said = session ? (session.title ?? sessionState(session)) : 'No session'
+  const noPr = prsLoaded && !worktree.isMain
+  const text = joined(worktree.isMain ? (worktree.branch ?? 'Detached') : null, said, noPr ? 'No PR' : null)
+  const idle = !session || (session.title == null && said === 'Idle')
+  return shortLine({ text, tone: 'neutral', at: session?.statusUpdatedAt, words: text, quiet: noPr && idle ? 'No PR' : null })
 }
 
 /** A name split after `-`, `_` and (v47, branch names) `/`, where it may wrap ("Synchronizations-" / "History-migration") */
