@@ -52,10 +52,10 @@ scrolled under half cut, glyphs at 1.4:1 on its blue, and long coloured state li
   "N worktrees" in the tooltip) and its control: "All N ›", a small raised button (pressed while All reviews is open),
   and the sort (Dev | OpenCode, the chosen one in ink). The violet rail beside the reviews is gone (the header says
   it). Rows sit on white with a 1 px `--divider` between them; ~~"+N more to do" is the reviews card's last row (violet:
-  pr.css's `button.link` had turned it blue)~~ (superseded in vNEXT: the reviews card lists every review to do, at full
+  pr.css's `button.link` had turned it blue)~~ (superseded in v78: the reviews card lists every review to do, at full
   height, and only one card shows at a time, see "The rail").
 - ~~**"Since you last looked" is a button** like the others: raised, and when open filled blue and pressed into its
-  shadow. Its count is a framed pill.~~ (Superseded in vNEXT: it is the rail's Home tile, chosen the same way.)
+  shadow. Its count is a framed pill.~~ (Superseded in v78: it is the rail's Home tile, chosen the same way.)
 - **Selected entry**: its tint (`--selected`, `--review-selected`) and ~~an ink frame drawn inside (an inset shadow:
   nothing moves)~~ (superseded in v60: its side lines doubled up with the card's 2 px frame, so the entry keeps only an
   ink line above and below); the focus ring sits inside the entry. Hover stays a plain tint.
@@ -72,7 +72,7 @@ scrolled under half cut, glyphs at 1.4:1 on its blue, and long coloured state li
   or white: 3:1 and more on every background. Changed became a white ring with an amber core, apart from Stuck's
   amber disc without needing its "!". The unseen dot and the sync dot got an ink ring too, avatars in the sidebar an
   ink outline.
-- **Smaller**: a logo tile (a blue framed square with a crosshair) beside the wordmark, now 15 px / 800 (vNEXT: the
+- **Smaller**: a logo tile (a blue framed square with a crosshair) beside the wordmark, now 15 px / 800 (v78: the
   tile alone, atop the rail; the wordmark is gone); ~~a thin ink
   scrollbar on the work list~~ (superseded below: every scroller has the style's scrollbar).
 - **Main pane**: folder tabs. The open tab of a worktree and of the review view is framed in ink on the header's line,
@@ -385,7 +385,7 @@ only; not discoverable).
 - **Due on the note**: the chip turns `--amber-solid` with a ringing bell, "Due 14:00" (`dueLabel`), its bell rings
   once when it shows due (opening the tab included); Done and Snooze 1 h on the row under it, not while writing.
 - **Overview** (`components/OverviewReminders.tsx`, `lib/reminderList.ts`): a Reminders area above Your reviews (both
-  columns when wide; vNEXT: on Home, above the main checkouts' chips and the board), only while there is one: its tile and count on the notes' paper, "1 due · from your sticky
+  columns when wide; v78: on Home, above the main checkouts' chips and the board), only while there is one: its tile and count on the notes' paper, "1 due · from your sticky
   notes"; due ones first (amber tile, "Due today 14:00" · the worktree, Done and Snooze 1 h always shown), then the
   upcoming ones, quieter. A click opens the worktree's PR tab (not in browser mode, where Done and Snooze still
   work). No bell swings there: the ring stays on the note.
@@ -549,14 +549,14 @@ labels, the overview's area titles, the panes' eyebrows).
   with one neutral count: the items with an unseen dot, the same number as the overview's "N new"; **Your reviews**
   (violet label, "N to do", "All N ›" for the full list, a thin violet rail beside the list; v57: a card under a violet
   header, the rail gone, see "The sidebar in the style"): the reviews to do
-  (below), at most ~~8~~ ~~6~~ (v21: leaves room for the work list on the laptop) ~~then "+N more to do"~~ (vNEXT: every one), each its author's avatar (OpenCode's state as a badge), the title on one
+  (below), at most ~~8~~ ~~6~~ (v21: leaves room for the work list on the laptop) ~~then "+N more to do"~~ (v78: every one), each its author's avatar (OpenCode's state as a badge), the title on one
   line (number, author, size and every change in the tooltip), the violet unseen dot and its age; **Your work** ("N
   worktrees" and a compact ~~**Stage | A–Z**~~ **Dev | OpenCode** sort (v24, below), moved from v19's
   header): the **main checkout pinned first** (v33, below), then ~~v19's stage groups~~ the dev status groups by
   default, v19's stage groups as OpenCode status (`SidebarRow`, folded Waiting and Clean up, pins); then the **sync footer** (`SyncStatus`): "Synced 3s ago" (the latest refresh) or which
   sources fail, in words, every source's age in the tooltip and, on click, in a list above it, and refresh. Errors
   still get their banner. Only the work list scrolls (at 1512×945 with 10 reviews to do and 12 worktrees, the rest
-  stays put). Superseded (vNEXT, see "The rail" below): the top bar (app name, +, gear, hide), "Since you last looked",
+  stays put). Superseded (v78, see "The rail" below): the top bar (app name, +, gear, hide), "Since you last looked",
   the sync footer and the hidden sidebar's button moved to the rail, and the column shows one card at full height,
   Your reviews or Your work: the reviews card's fixed height left 8 work entries on the laptop.
 - **Reviews to do** (`listedReviews`, `web/lib/overview.ts`): never reviewed by you, or new commits since your
@@ -577,7 +577,7 @@ labels, the overview's area titles, the panes' eyebrows).
   - Never under "Your work" (sidebar groups, the overview's work, the counts and "N new"). Under **Your reviews**:
     the review's entry gets a branch icon ("Checked out in a worktree", the worktree in the tooltip) and **opens the
     worktree**; one entry per PR, so the selected one is never ambiguous (selected while its worktree is open). A
-    review worktree no shown review stands for (GitHub no longer asks you once you reviewed, or, before vNEXT, past the first 6) gets
+    review worktree no shown review stands for (GitHub no longer asks you once you reviewed, or, before v78, past the first 6) gets
     its own entry after them (`SidebarReviewWorktreeRow`: avatar, PR title, branch icon; its menu deletes the
     worktree). The overview's review cards open the worktree the same way; "Watch" and "Read findings" still open the
     review view, where OpenCode's local review lives.
@@ -619,7 +619,7 @@ labels, the overview's area titles, the panes' eyebrows).
     they keep their meaning (start / end of the line); in a terminal they navigate.
 - **Search (v52, ⌘K, `web/lib/search.ts`, `SearchPalette`)**, app only: a Spotlight-like field over the snapshot, to
   jump to a worktree without scanning a 45-row sidebar. Opened by ⌘K from anywhere, terminals included (window capture
-  phase, like ⌘\), or the sidebar's magnifier (vNEXT: the rail's Search); ⌘K again, Esc or a click outside closes it and gives the focus back.
+  phase, like ⌘\), or the sidebar's magnifier (v78: the rail's Search); ⌘K again, Esc or a click outside closes it and gives the focus back.
   Not over another dialog or the lightbox; the navigation keys, Esc-to-overview and ⌘W stay off while it is open (it
   is a `Modal`).
   - **What it finds**: your work as the sidebar lists it (main checkout, then the current grouping's rows, stacked
@@ -654,7 +654,7 @@ labels, the overview's area titles, the panes' eyebrows).
     groupings, out of the scroll (always in reach) with a hairline under it (`splitMain`, `web/lib/stages.ts`): its
     stage glyph (OpenCode's state there still matters), its name, a house icon ("Main checkout"), then its branch and
     its latest session ("master · Fixing the seed"; never "No PR"). Not counted in "N worktrees". ~~The overview still
-    lists it by stage~~ (vNEXT: Home shows it as a chip above the board, its stage glyph included: OpenCode finishing
+    lists it by stage~~ (v78: Home shows it as a chip above the board, its stage glyph included: OpenCode finishing
     there is your turn like anywhere else). (v74) With more than one repo, each
     repo's section pins its own, inside the one scroll (see "Repos").
   - Inside a group, ~~the main checkout first~~ (v33: pinned above them), the **oldest worktree first** (`Worktree.createdAt`, see
@@ -675,19 +675,19 @@ labels, the overview's area titles, the panes' eyebrows).
     solid green pill instead, whatever its state, like the PR tab's switch when on: the apps I'm testing stand out
     from the ones merely awake, and a kept app that fell asleep still shows (it is being woken).
   - **OpenCode status** is v19's stage grouping, unchanged (most recent activity first, pins). ~~The overview's links
-    to a stage ("N to clean up"…) switch the sidebar to OpenCode status to show that group.~~ (vNEXT: gone with the
+    to a stage ("N to clean up"…) switch the sidebar to OpenCode status to show that group.~~ (v78: gone with the
     overview's "Not listed"; Home lists every piece of work.)
   - Why: the work is followed through the PR's life (QA, review, queue); what OpenCode is doing is on each row's glyph
     anyway. Creation order keeps a row in place for days, where activity order reshuffled the list all the time.
 - **Motion**: a worktree whose stage changes fades in where it lands (opacity, `--dur-base` 200 ms), in the sidebar and
-  on Home's board (vNEXT); nothing under reduced motion. Detected in a layout effect, so it never shows a frame at full opacity
+  on Home's board (v78); nothing under reduced motion. Detected in a layout effect, so it never shows a frame at full opacity
   first.
 - Superseded (v20): the dashboard layout (its sticky header with the counts, the worktrees | reviews toggle, the sort
   and "Mark all seen", `AppHeader`, its `h1.page-title`, its full list of worktree rows, `WorktreeRow`, and their
   stage-coloured left edge), the split view's own sidebar with that header and the freshness row, the panel's ×, and
   the review view's "← Reviews". The sidebar is the way back; Esc too.
 
-## The rail (vNEXT)
+## The rail (v78)
 
 The reviews card's fixed height (~350 px: 6 reviews and "+8 more to do") left Your work 8 entries out of 22 on the
 laptop, and Antoine scrolled a narrow list to see where his work stood. Option S2 of `tmp/artifacts/Home and layout
@@ -698,7 +698,7 @@ on screen together, only their counts on the rail.
 
 - **The rail** (`Rail`, a `nav` labelled "Places", 64 px on the sidebar's blue, an ink line on its right; always there),
   top to bottom: the app's logo tile (the wordmark is gone); **Home** (`SquaresFour`: the overview route, which became a board named
-  Home, see "Home: the board (vNEXT)"; its count the items with an unseen dot, as "Since you last looked" had); **Reviews** (its
+  Home, see "Home: the board (v78)"; its count the items with an unseen dot, as "Since you last looked" had); **Reviews** (its
   count the reviews to do, in violet, the violet unseen dot when one is new) and **Work** (the worktree count of Your
   work's header, the unseen dot when any of your work is new), which pick the list; an ink separator, **Search** (⌘K)
   and **New** (New worktree, off with its tooltip while `wt` is missing); then **Settings** (the gear), the **list's
@@ -766,7 +766,7 @@ two main checkouts can't both be pinned).
   the tooltip); Settings says more on its page.
 - **"No PRs"** (`prsState`, `noPrLabel`): a repo without PRs (switched off, or no GitHub remote: `features.prs` is
   false) has no PR badges (its rows have no PR), and each row says a quiet "No PRs" where another repo's says "No PR"
-  (`steadyLine`, one line when that is all it has to say; Home's card too, vNEXT: `cardContext`). In Dev grouping its rows all land
+  (`steadyLine`, one line when that is all it has to say; Home's card too, v78: `cardContext`). In Dev grouping its rows all land
   in **WIP** (`devStatusOf`: no PR yet), the natural group: no new group for them, nothing to tell apart in a repo
   that never has a PR.
 - **⌥Tab / ⌥⇧Tab** (`sidebarOrder`) follow the sections in repo order: each section's main checkout, then its groups'
@@ -785,7 +785,7 @@ badge (a badge says a status; the tag only says where). With one repo set up not
   once the work the overview lists comes from more than one repo (`mixesRepos` on the listed rows, not `showsRepo`:
   two repos set up with only jeancaisse needing you tag nothing, the sidebar's sections already say where). Reviews
   get it on the same rule, apart (`mixesRepos` on the listed reviews): today every review is jeancaisse's, and 14
-  identical tags would be noise.~~ Superseded (vNEXT): Home's board lists every piece of work, so the work always
+  identical tags would be noise.~~ Superseded (v78): Home's board lists every piece of work, so the work always
   mixes repos and 18 identical jeancaisse tags were noise; a card is tagged only when its repo isn't the first in the
   settings' order (`homeRepoTag`), on its context line; reviews are never tagged (see "Home: the board").
 - **⌘K** lists every repo's items (each `SearchItem` has its `repo`), the tag on each result while more than one repo is
@@ -848,7 +848,7 @@ tab, and its seen state (one PR per worktree path, so the other PR read as all n
   everywhere, worktrees included (a worktree's terminals would show several times, and OpenCode's state is per
   worktree).
 
-## Home: the board (vNEXT)
+## Home: the board (v78)
 
 The `overview` route (stored `mc.route` values stay valid) is now **Home**, a board of every piece of work by dev
 status: Antoine scrolled the sidebar to see where his ~20 worktrees stood, the board shows it on the whole pane. Why
@@ -908,7 +908,7 @@ sidebar while Home is open).
 
 ## Since you last looked (the overview, v20)
 
-**Superseded (vNEXT)** by Home's board above: the list by urgency repeated the sidebar, hid the work below the fold on
+**Superseded (v78)** by Home's board above: the list by urgency repeated the sidebar, hid the work below the fold on
 the laptop and gave every item 6–9 equal badges. Kept for the record.
 
 The main pane when nothing is selected, titled "Since you last looked", with "N new since 9:12 · M items" (N: items
@@ -1192,9 +1192,9 @@ persistent sidebar and the overview.
      unanswered: the session stays busy). A subagent's updates and a status change count as signs of life. First, since it is the one
      state that asks you to step in. Its glyph is the amber "!", which until v35 was Changed's: Changed's badges
      already say CI failed or N threads, so the loud glyph there said nothing new. The state line and the overview's
-     session (vNEXT: Home's card) say what it is on ("Stuck on shell: npm test", aged from the last sign of life; "Stuck" alone when no
+     session (v78: Home's card) say what it is on ("Stuck on shell: npm test", aged from the last sign of life; "Stuck" alone when no
      tool call is open: a reply that doesn't come), and lead over what changed in the sidebar. The
-     overview always listed it (vNEXT: Home lists every piece of work).
+     overview always listed it (v78: Home lists every piece of work).
   1. **Your turn**: a session finished since seen (idle, and v45 no subagent running), or a new worktree never opened.
   2. **Working**: a session is active (any status but idle), or (v45) one of its subagents is (`isWorking`,
      `Session.subagentsRunning`): opencode runs subagents in the background, so the session's own turn often ends

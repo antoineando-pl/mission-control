@@ -1,5 +1,5 @@
 // End-to-end check of the Electron app with an isolated terminal daemon (temp MC_HOME), at the laptop's 1512×945:
-//   1. Home (vNEXT: the board); vNEXT: the rail picks the list column's list (Your reviews lists every review to do); open a
+//   1. Home (v78: the board); v78: the rail picks the list column's list (Your reviews lists every review to do); open a
 //      worktree from the list with the keyboard, start a shell from the UI, type a command
 //   1c. v72: Settings… (the app menu's ⌘, item) and the rail's gear open Settings; its Prerequisites card has a
 //       line per tool (the checks run for real, read-only), the editor CLI's never failed; Esc goes back
@@ -22,7 +22,7 @@
 //       Home's review card's "OpenCode review ready · 2 findings" and "Read findings", which opens Submit review with them loaded
 //       ("Add to my review" and the submit buttons are not clicked); the OpenCode tab says "Findings ready"
 //   3m. a worktree on someone else's PR (v32), if there is one: not under "Your work"; opened from ⌘K the list shows
-//       "Your reviews" (vNEXT); Home leaves it there; its entry under "Your reviews"
+//       "Your reviews" (v78); Home leaves it there; its entry under "Your reviews"
 //       opens it, "Reviewing" eyebrow, its "Review #N" tab is the review (Overview | Changes | Submit review; the
 //       submit buttons are only checked)
 //   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check opencode opens in it
@@ -175,7 +175,7 @@ async function launch(launchEnv = env, { keepRoute = false } = {}): Promise<{ ap
   return { app, page }
 }
 
-/** vNEXT: shows one of the list column's lists, from the rail */
+/** v78: shows one of the list column's lists, from the rail */
 async function showList(page: Page, list: 'reviews' | 'work') {
   await page.locator(`.rail .rail-${list}`).click()
   await page.waitForSelector(`.sidebar .terr-${list === 'reviews' ? 'review' : 'work'}`)
@@ -219,7 +219,7 @@ try {
   if (!(await page.locator('.sidebar .terr-label', { hasText: 'Your work' }).count())) throw new Error('the list column without "Your work"')
   if (await page.getByRole('group', { name: 'View' }).count()) throw new Error('the worktrees | reviews toggle is back')
   await page.screenshot({ path: join(shots, 'mc-1-overview.png') })
-  // vNEXT: one list at a time, picked on the rail; Your reviews lists every review to do (no "+N more to do")
+  // v78: one list at a time, picked on the rail; Your reviews lists every review to do (no "+N more to do")
   await showList(page, 'reviews')
   if (await page.locator('.sidebar .terr-work').count()) throw new Error('both lists show')
   await page.locator('.sidebar .terr-review .terr-count').waitFor({ timeout: 60_000 }).catch(() => undefined)
@@ -795,7 +795,7 @@ try {
     await showAllRows(page)
     const names = (await page.locator('.sidebar .side-row .side-name').allInnerTexts()).map((t) => t.replace(/\s+/g, ''))
     if (names.includes(reviewWorktree.name)) throw new Error(`${reviewWorktree.name} is still under "Your work"`)
-    // vNEXT: opened (from ⌘K) while Your work shows, the list follows the route to Your reviews, its entry selected
+    // v78: opened (from ⌘K) while Your work shows, the list follows the route to Your reviews, its entry selected
     await page.keyboard.press('Meta+k')
     await page.waitForSelector('.search-palette input:focus', { timeout: 2_000 })
     await page.locator('.search-palette input').fill(reviewWorktree.name)

@@ -5,7 +5,7 @@ import type { PullRequest, RepoId, RepoInfo, WorktreeRow } from '../../shared/ty
 import { sinceLabel } from './overview.ts'
 import { groupByDevStatus, noPrLabel, sessionsByRecency, sessionState, type DevGroup, type PrsState } from './stages.ts'
 
-// Home (vNEXT, components/HomeBoard.tsx): a board of every piece of work by dev status, Your reviews first, the main
+// Home (v78, components/HomeBoard.tsx): a board of every piece of work by dev status, Your reviews first, the main
 // checkouts as chips above it. What its header says, its columns, and what a card shows. Pure, tested in
 // test/home.test.ts.
 

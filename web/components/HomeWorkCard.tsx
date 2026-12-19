@@ -43,7 +43,7 @@ function BlockerBadge({ blocker }: { blocker: Blocker }) {
 }
 
 /**
- * A piece of work on Home's board (vNEXT): its stage glyph (OpenCode's state), its name, its repo's tag (a repo other
+ * A piece of work on Home's board (v78): its stage glyph (OpenCode's state), its name, its repo's tag (a repo other
  * than the first), the unseen dot and its age; the Linear id, PR and stack place in mono; what changed since you
  * looked; the latest session on one line; then only what blocks the PR. Branch, path, the PR's full state and the
  * local git state are in its tooltip. The name is its button (Tab, Enter / Space open it); a click anywhere opens it

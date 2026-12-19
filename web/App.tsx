@@ -92,9 +92,9 @@ import {
 const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root, .note-when'
 
 /**
- * One layout (v20): the rail (vNEXT: Home, Reviews, Work, Search, New, Settings, the sync status), the list column
+ * One layout (v20): the rail (v78: Home, Reviews, Work, Search, New, Settings, the sync status), the list column
  * next to it (your reviews or your work, picked on the rail, `mc.sideList`) and the main pane, which shows the route:
- * Home (the `overview` route; vNEXT: a board of every piece of work), a worktree's panel, a review, or every review.
+ * Home (the `overview` route; v78: a board of every piece of work), a worktree's panel, a review, or every review.
  * The route is remembered (`mc.route`, in useAppActions); the list column can be hidden (`mc.sidebar`), the rail stays.
  */
 export function App() {
@@ -115,7 +115,7 @@ export function App() {
   // Folded sidebar groups: stages (Waiting, Clean up) and dev statuses (Merged / closed by default)
   const [collapsed, setCollapsed] = useLocalStorage<Collapsed>('mc.collapsed', defaultCollapsed, parseCollapsed)
   const [devCollapsed, setDevCollapsed] = useLocalStorage<DevCollapsed>('mc.devCollapsed', defaultDevCollapsed, parseDevCollapsed)
-  // The list column is shown (`mc.sidebar`, the sidebar before vNEXT); vNEXT: which list it shows
+  // The list column is shown (`mc.sidebar`, the sidebar before v78); v78: which list it shows
   const [sidebarOpen, setSidebarOpen] = useLocalStorage<boolean>('mc.sidebar', true, (v) => v !== false)
   const [sideList, setSideList] = useLocalStorage<SideList>('mc.sideList', 'work', parseSideList)
   // v74: folded repo sections (with more than one repo)
@@ -246,7 +246,7 @@ export function App() {
   // worktree is for typing into OpenCode), or (v76) anything took it before the next frame: a background window's
   // frame can come late, and stole the focus from a switch focused meanwhile. Not on the first load
   const key = snapshot ? routeKey(route) : null
-  // vNEXT: a route opening something (a worktree, a review, All reviews) shows the list its entry is in, so the open
+  // v78: a route opening something (a worktree, a review, All reviews) shows the list its entry is in, so the open
   // entry is in view; not on the first load (the list stored stays). While rendering, so a scroll to the open entry
   // right after (⌥Tab) finds it
   const [followedKey, setFollowedKey] = useState<string | null>(null)
@@ -270,7 +270,7 @@ export function App() {
   }, [key])
 
   // Esc in the main pane (not in a terminal, a text field, a dialog or the lightbox) goes back to the overview;
-  // ⌘\ shows or hides the list column (vNEXT: the rail stays); ⌘K (v52, app only) opens or closes the search, from a terminal too. Capture
+  // ⌘\ shows or hides the list column (v78: the rail stays); ⌘K (v52, app only) opens or closes the search, from a terminal too. Capture
   // phase: the lightbox and dialogs close on the same Esc, and xterm never reads ⌘K
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -475,7 +475,7 @@ export function App() {
     )
   }
 
-  // Home's cards (vNEXT): any click marks it seen first, its stage pinned until the pointer leaves (in the app, the
+  // Home's cards (v78): any click marks it seen first, its stage pinned until the pointer leaves (in the app, the
   // open worktree's baseline then reads the seen state from before the click)
   const homeCard = (row: Row) => {
     const { stage, changes, newThreads } = infoOf(row)

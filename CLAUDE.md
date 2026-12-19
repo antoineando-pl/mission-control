@@ -158,19 +158,19 @@ electron/notifications.ts  Notifications (v39): polls the snapshot, shows native
                          click (`app:open`), skips the one shown while focused (`app:shown`), Notifications menu.
 electron/githubWeb.ts    github.com signed in (v22, own `persist:github` session + sign-in window): images pasted in
                          comments, uploaded by server/actions/imageUpload.ts (`pr:uploadImage`).
-web/                     React UI (Vite). App.tsx: one layout (v20; vNEXT: the Rail, the list column next to it, the
+web/                     React UI (Vite). App.tsx: one layout (v20; v78: the Rail, the list column next to it, the
                          Sidebar, showing one list, `mc.sideList`) and the main pane, which shows the route
-                         (lib/route.ts: overview (vNEXT: Home) | worktree | review | all reviews | v72: settings,
+                         (lib/route.ts: overview (v78: Home) | worktree | review | all reviews | v72: settings,
                          v73: a repo's settings page, `mc.route`);
                          hooks/useSnapshot.ts polls the snapshot every 3 s; hooks/useAppActions.ts holds the route
                          and what the user does (open, terminals, menus, dialogs).
   components/            One component per file; Banner (⚠ errors), Toast (+ Toasts: a view's toasts, v57), Modal
                          (dialog backdrop), PrView + Pr*.tsx
                          (PrTimeline: the conversation, v41),
-                         vNEXT: Rail (the window's left column: Home, Reviews, Work, Search, New, Settings, the list's
+                         v78: Rail (the window's left column: Home, Reviews, Work, Search, New, Settings, the list's
                          toggle, the sync status `SyncStatus` from Freshness.tsx), Sidebar (the list column: Your
                          reviews or Your work at full height; + SidebarRow, SidebarReviewRow; v74: a section per repo
-                         in Your work, `SidebarSection`, its header `RepoSectionView`), vNEXT: HomeBoard (Home: the
+                         in Your work, `SidebarSection`, its header `RepoSectionView`), v78: HomeBoard (Home: the
                          board; + HomeMainChip, HomeReviewCard, HomeWorkCard, OverviewReminders, ElsewhereSections),
                          Avatar (a PR author: initials, tint, OpenCode badge), StageGlyph, ChangeLine, v72:
                          SettingsView (Settings: the Prerequisites, v73: Repositories and General cards), v73:
@@ -186,7 +186,7 @@ web/                     React UI (Vite). App.tsx: one layout (v20; vNEXT: the R
                          stages (stage groups, the state line, the latest session: pure, test/stages.test.ts),
                          route (the route, its migration), overview (reviews to do, OpenCode's review in words, "since",
                          review worktrees), avatar (initials, tint): pure, test/route.test.ts and test/overview.test.ts;
-                         home (vNEXT: Home's header line, its columns `homeColumns`, a card's repo tag `homeRepoTag`,
+                         home (v78: Home's header line, its columns `homeColumns`, a card's repo tag `homeRepoTag`,
                          context, session and blockers `cardBlockers`; test/home.test.ts); since (v21:
                          the open worktree against its baseline when opened: the "Since 9:12" toast, Files' "N new",
                          the OpenCode tab's state; test/since.test.ts); timeline (v41: the PR's conversation as one
@@ -212,7 +212,7 @@ web/                     React UI (Vite). App.tsx: one layout (v20; vNEXT: the R
                          sections, `showsRepo`, `repoSections`, the fold `mc.repoCollapsed`, `sectionRows` and
                          `sidebarOrder` (what a section shows, ⌥Tab), the folded header's `urgentStage`, `prsState`
                          for "No PRs"; v75: `repoTagOf` (⌘K's tag),
-                         `defaultRepo` (the New worktree dialog's), `noPrsReason`; test/repos.test.ts); rail (vNEXT:
+                         `defaultRepo` (the New worktree dialog's), `noPrsReason`; test/repos.test.ts); rail (v78:
                          the list shown, `mc.sideList`, and `listForRoute`, the list a route opening something shows;
                          the rail's accessible names; test/rail.test.ts).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported
@@ -237,7 +237,7 @@ Restarting ptyd kills every terminal it hosts, including the user's running Open
 ## How to add things
 
 **A new field or column**: add it to `shared/types.ts`, fill it in the collector (or in `server/snapshot.ts` if derived
-from several sources), render it in `web/components/HomeWorkCard.tsx` (vNEXT; only if it blocks the PR or says what
+from several sources), render it in `web/components/HomeWorkCard.tsx` (v78; only if it blocks the PR or says what
 OpenCode does, else its tooltip) and `SidebarRow.tsx` if it matters in the sidebar, add a test next to the parser.
 
 **Anything keyed by PR** (v68: a map, a set, a cache entry, a React key, a lookup): by `prKey(p)` (shared/prKey.ts),
@@ -263,11 +263,11 @@ rule in `test/attention.test.ts`. A stage says where the worktree is, not whethe
 **Showing them** (v19: the old "needs me" reasons and their `.attn-*` edges are gone, stages and changes replace
 them): a new change kind also needs its icon in `CHANGE_ICONS` (`web/components/StageGlyph.tsx`; its tone's
 `.tone-<tone>` class is in `web/styles/overview.css`); a new stage its glyph in `StageGlyph`, a `.g-<stage>`
-colour (overview.css), and `COLLAPSIBLE` in `web/lib/stages.ts` if it folds (vNEXT: Home lists every piece of
+colour (overview.css), and `COLLAPSIBLE` in `web/lib/stages.ts` if it folds (v78: Home lists every piece of
 work by dev status, so no `LISTED_STAGES` any more).
 A dev status rule (v24, the sidebar's default grouping) is `devStatusOf` in `shared/devStatus.ts` (`DEV_STATUSES` is
 the display order, `DEV_STATUS_LABELS` the words), its rule in `docs/ui.md` ("Your work's groupings"), a test in
-`test/devStatus.test.ts`; (vNEXT) Home's board gets its column by itself (`homeColumns`).
+`test/devStatus.test.ts`; (v78) Home's board gets its column by itself (`homeColumns`).
 Grouping, the state line and the sidebar's short form live in `web/lib/stages.ts`, tested in
 `test/stages.test.ts`. (v74) With more than one repo each repo's section runs the groupings on its own rows
 (`repoSections`, `web/lib/repos.ts`), so a new stage, dev status or group must work per section: ids made per repo
