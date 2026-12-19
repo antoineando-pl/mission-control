@@ -37,7 +37,13 @@ opencode's local background service ([data-sources.md](data-sources.md)).
     of the bundle, and macOS ties what it allowed the app (reading Documents, the Keychain's "Mission Control Safe
     Storage", notifications) to that signature, so a bundle holding the app would ask again after each update. The
     launcher is only rebuilt when Electron, its code or the icon change (a hash in its package.json), which needs the
-    app quit. Not a symlink to the checkout: codesign refuses links out of a bundle, and the installed app would change
+    app quit.
+  - **Updating relaunches it** (v86): once built, `npm run app` quits a running app (SIGTERM to that bundle's main
+    process, found by its path: a test bundle shares the bundle id), copies the build (and rebuilds the launcher if
+    needed), then reopens the same bundle, the one the Dock keeps, so the Dock's icon runs the new build. Quitting only
+    detaches the terminals (ptyd and the OpenCode TUIs keep running), so it is safe mid-work; a test run's `MC_HOME`
+    and `MC_USER_DATA` go to the reopened app. `--no-relaunch` keeps v65's way: the app left running on the old build.
+    Superseded (v86): v65–v85 only said "quit and reopen it", and refused to rebuild the launcher while it ran. Not a symlink to the checkout: codesign refuses links out of a bundle, and the installed app would change
     whenever an agent builds the checkout (smoke tests do).
   - **A copy, not the checkout**: what runs is what `npm run app` installed, so work in progress, `npm run dev` and the
     smoke test never change it. rsync renames new files over old ones, so a running ptyd started from the copy keeps

@@ -14,7 +14,8 @@ to github.com like its own page does.
 
 ```sh
 npm install        # also fixes node-pty's spawn-helper permissions (scripts/postinstall.ts)
-npm run app        # installs Mission Control.app (~/Applications here) to open from Spotlight; again to update (v65)
+npm run app        # installs Mission Control.app (~/Applications here) to open from Spotlight; again to update (v65),
+                   # relaunching a running app on the new build (v86; -- --no-relaunch to leave it)
 npm start          # builds and launches the Electron app
 npm run dev        # Electron + vite hot reload for web/ (restart it for electron/ or server/ changes)
 npm run web        # rail, list column + Home only, in a browser at http://127.0.0.1:4242 (no terminals)
@@ -455,8 +456,8 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
 
 ## Rules
 
-- **`npm run app` updates the user's installed app** (v65): run it only when asked. It never needs the app quit
-  except to rebuild the launcher (it says so), and never touches ptyd. Test it with `MC_HOME=<tmp> MC_APP_DIR=<tmp>`,
+- **`npm run app` updates the user's installed app** (v65): run it only when asked. v86: it quits and reopens a running
+  app itself (its terminals stay in ptyd), and never touches ptyd. Test it with `MC_HOME=<tmp> MC_APP_DIR=<tmp>`,
   then `lsregister -u` that bundle so Spotlight forgets it.
 - **Settings are only written on the user's click, and only `settings.json`** (v71, `server/actions/settings.ts`):
   atomically, never when it was unreadable at start (`settingsError`), never while an env override (`MC_REPO_PATH`…)

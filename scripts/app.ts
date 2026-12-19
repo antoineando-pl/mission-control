@@ -1,8 +1,9 @@
 // Installs Mission Control as a macOS app (v65): Mission Control.app in /Applications, or ~/Applications when the
 // account can't write there (not an admin), found by Spotlight, the Dock, Finder. Run it again to update the app to
-// this checkout.
+// this checkout: once built, a running app is quit and reopened on the new build (v86), the same bundle the Dock
+// keeps. Quitting only detaches its terminals: ptyd keeps them, and the OpenCode TUIs in them, running.
 //
-//   npm run app
+//   npm run app [-- --no-relaunch]
 //
 // The bundle is only a launcher, which starts the copy of the app in ~/.mission-control/app (dist/, dist-electron/,
 // ptyd/ and the daemon's modules), so an update leaves the bundle as it is: macOS keeps what it allowed it (Documents,
@@ -54,6 +55,8 @@ try {
 const step = (what: string) => console.log(`\n· ${what}`)
 const sh = (cmd: string, args: string[], cwd = root) => execFileSync(cmd, args, { cwd, stdio: 'inherit' })
 
+const relaunch = !process.argv.includes('--no-relaunch')
+
 /** The installed app's main process, if it runs */
 function running(): boolean {
   try {
@@ -72,15 +75,36 @@ const installedId = (() => {
     return null
   }
 })()
-const isRunning = running()
-if (installedId !== launcherId && isRunning) {
+const wasRunning = running()
+if (installedId !== launcherId && wasRunning && !relaunch) {
   console.error(`${NAME}'s launcher needs rebuilding (Electron ${electronVersion}, its icon or its code changed): quit the app, then run npm run app again.`)
   process.exit(1)
 }
 
+/**
+ * Quits this bundle's app (SIGTERM to its main process: Electron quits as on ⌘Q; ptyd and its terminals stay), and
+ * waits for it to be gone. By its path, not its bundle id, which a test bundle (`MC_APP_DIR`) shares with the real one
+ */
+async function quitApp(): Promise<void> {
+  const pids = execFileSync('pgrep', ['-f', `${bundle}/Contents/MacOS/`], { encoding: 'utf8' }).split('\n').filter(Boolean).map(Number)
+  for (const pid of pids) process.kill(pid, 'SIGTERM')
+  const deadline = Date.now() + 20_000
+  while (running()) {
+    if (Date.now() > deadline) throw new Error(`${NAME} didn't quit within 20 s: quit it (⌘Q), then run npm run app again.`)
+    await new Promise((r) => setTimeout(r, 250))
+  }
+}
+
+// Built while the app still runs: it is only closed for the copy
 step('building')
 sh('node', ['scripts/build-electron.ts'])
 sh(join(root, 'node_modules/.bin/vite'), ['build', '--logLevel', 'warn'])
+
+if (wasRunning && relaunch) {
+  step(`quitting ${NAME} (its terminals keep running)`)
+  await quitApp()
+}
+const isRunning = running()
 
 step(`copying the app to ${installDir}`)
 mkdirSync(installDir, { recursive: true })
@@ -134,5 +158,10 @@ if (installedId === launcherId) {
   console.log(`\ninstalled ${bundle}`)
 }
 
-if (isRunning) console.log(`${NAME} is running: quit and reopen it (⌘Q, then Spotlight) to use this build.`)
-else console.log(`Open it from Spotlight (⌘Space, "${NAME}"), or: open "${bundle}"`)
+if (wasRunning && relaunch) {
+  step(`reopening ${NAME}`)
+  // A test run's (MC_HOME, MC_USER_DATA) reopens on its own home and profile, never the user's
+  const keep = ['MC_HOME', 'MC_USER_DATA'].flatMap((k) => (process.env[k] ? ['--env', `${k}=${process.env[k]}`] : []))
+  sh('open', [...keep, bundle])
+} else if (isRunning) console.log(`${NAME} is running: quit and reopen it (⌘Q, then the Dock) to use this build.`)
+else console.log(`Open it from the Dock or Spotlight (⌘Space, "${NAME}"), or: open "${bundle}"`)

@@ -373,3 +373,6 @@ One line per version; details live in the topic files.
   the new worktree before its tabs open, `{mainCheckout}` `{worktree}` `{branch}` filled in) and a before-delete one;
   the New worktree and Delete dialogs say what runs, and a failed after-create hook opens the worktree with an alert.
   → [Actions](actions.md#new-worktree-v3), [UI](ui.md#settings-v72)
+- **v86** (2026-12-19): **`npm run app` relaunches the app**: once the build is ready, a running Mission Control is
+  quit and reopened on it, from the same bundle the Dock keeps, so the Dock's icon runs the new build. Its terminals
+  and OpenCode sessions keep running through it. `-- --no-relaunch` leaves it as it was. → [Overview](overview.md)
