@@ -290,6 +290,20 @@
 .badge.strong {
   box-shadow: inset 0 0 0 1px currentColor;
 }
+/* v75: an item's repo where several mix (the overview, ⌘K): mono, a 1 px ink frame, no fill, quieter than a badge */
+.repo-tag {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  line-height: 16px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  background: var(--surface);
+  white-space: nowrap;
+}
 
 .copy {
   font-size: var(--fs-xs);

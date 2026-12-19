@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detectNotifications, parseReminderNotice, reminderNotification, type NotifyState } from '../shared/notifications.ts'
+import { detectNotifications, notifySubtitle, parseReminderNotice, reminderNotification, type NotifyState } from '../shared/notifications.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { Session, Snapshot, SourceStatus, WorktreeRow } from '../shared/types.ts'
 import { pr, repoInfo, row, session } from './fixtures.ts'
@@ -189,5 +189,31 @@ describe('notifications: sticky note reminders (v63)', () => {
     expect(parseReminderNotice({ ...notice, text: 3 })).toBeNull()
     expect(parseReminderNotice({ path: '/r' })).toBeNull()
     expect(parseReminderNotice(null)).toBeNull()
+  })
+})
+
+describe('notifications: subtitles across repos (v75)', () => {
+  const repos = [repoInfo({ id: 'jc', name: 'jeancaisse' }), repoInfo({ id: 'mc', name: 'mission-control', github: null })]
+  const mcRow = (over: Partial<Session> = {}) =>
+    row({
+      worktree: { ...row().worktree, repo: 'mc', name: 'dev-server', path: '/r/mc.dev-server' },
+      sessions: [session({ terminalId: 't1', title: 'Fix the spec', ...over })],
+      terminals: [terminal('t1')],
+    })
+
+  it('names the repo before the worktree while more than one is set up', () => {
+    expect(notifySubtitle(repos, 'mc', 'dev-server')).toBe('mission-control · dev-server')
+    expect(notifySubtitle(repos.slice(1), 'mc', 'dev-server')).toBe('dev-server')
+    // A directory outside every repo
+    expect(notifySubtitle(repos, null, 'notes')).toBe('notes')
+  })
+
+  it('in what OpenCode and your PRs notify', () => {
+    expect(run(snap([mcRow({ status: 'busy' })], { repos }), snap([mcRow(asking('f1'))], { repos }))).toMatchObject([
+      { kind: 'question', subtitle: 'mission-control · dev-server' },
+    ])
+    expect(run(snap([mcRow({ status: 'busy' })]), snap([mcRow(asking('f1'))]))).toMatchObject([{ subtitle: 'dev-server' }])
+    const orphan = (d: 'APPROVED' | 'REVIEW_REQUIRED') => snap([], { repos, orphanPrs: [pr({ repo: 'jc', number: 7, reviewDecision: d })] })
+    expect(run(orphan('REVIEW_REQUIRED'), orphan('APPROVED'))).toMatchObject([{ subtitle: 'jeancaisse · #7' }])
   })
 })

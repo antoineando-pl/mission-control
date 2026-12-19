@@ -24,7 +24,8 @@ const items = searchItems({
   orphanPrs: [orphan],
 })
 const keys = (results: SearchItem[]) => results.map((r) => r.key)
-const find = (q: string) => keys(searchResults(items, q, 'o/r'))
+const GH = [{ id: 'repo', github: 'o/r' }]
+const find = (q: string) => keys(searchResults(items, q, GH))
 
 describe('searchItems', () => {
   it('lists your work, the review worktrees, the reviews checked out nowhere, then your other PRs', () => {
@@ -53,7 +54,7 @@ describe('searchResults', () => {
   it('finds a PR by its number, with or without #, the exact one first', () => {
     expect(find('4521')[0]).toBe('worktree:/r/repo.fro-1880-billing')
     expect(find('#4800')).toEqual(['review:repo#4800'])
-    expect(find('45')).toEqual(['worktree:/r/repo.fro-1880-billing', 'github:45'])
+    expect(find('45')).toEqual(['worktree:/r/repo.fro-1880-billing', 'github:repo#45'])
     expect(find('4700')).toEqual(['worktree:/r/repo.their-pr'])
   })
 
@@ -70,7 +71,7 @@ describe('searchResults', () => {
 
   it('ranks a name above a PR title or branch', () => {
     const named = wt('export-csv')
-    const results = searchResults(searchItems({ work: [named], rows: [named], reviews: [asked], orphanPrs: [] }), 'export', 'o/r')
+    const results = searchResults(searchItems({ work: [named], rows: [named], reviews: [asked], orphanPrs: [] }), 'export', GH)
     expect(keys(results)).toEqual(['worktree:/r/repo.export-csv', 'review:repo#4800'])
   })
 
@@ -80,10 +81,55 @@ describe('searchResults', () => {
   })
 
   it('offers a PR number nothing has, on GitHub, last', () => {
-    const results = searchResults(items, '#123', 'o/r')
+    const results = searchResults(items, '#123', GH)
     expect(results.at(-1)?.target).toEqual({ kind: 'github', number: 123, url: 'https://github.com/o/r/pull/123' })
-    expect(find('4521')).not.toContain('github:4521')
+    expect(find('4521')).not.toContain('github:repo#4521')
     expect(find('nothing')).toEqual([])
+  })
+})
+
+describe('across repos (v75)', () => {
+  const other = (name: string, over: Partial<WorktreeRow> = {}) =>
+    row({ worktree: worktree({ repo: 'mc', path: `/r/mc.${name}`, name, branch: `me/${name}` }), ...over })
+  const mcSearch = other('search-box', { pr: pr({ repo: 'mc', number: 12, title: 'Search box' }) })
+  const mcReview = review({ repo: 'mc', number: 30, title: 'Their mc change', headRefName: 'nina/mc' })
+  const mcOrphan = pr({ repo: 'mc', number: 31, title: 'Old mc cleanup', headRefName: 'me/mc-cleanup' })
+  const both = searchItems({ work: [search, mcSearch], rows: [search, mcSearch], reviews: [mcReview], orphanPrs: [mcOrphan] })
+  const repos = [
+    { id: 'repo', github: 'o/r' },
+    { id: 'mc', github: 'me/mc' },
+  ]
+
+  it('lists every repo’s items, each with its repo', () => {
+    expect(both.map((i) => [i.key, i.repo])).toEqual([
+      ['worktree:/r/repo.search-bar', 'repo'],
+      ['worktree:/r/mc.search-box', 'mc'],
+      ['review:mc#30', 'mc'],
+      ['pr:mc#31', 'mc'],
+    ])
+  })
+
+  it('puts the open repo’s items first when scores tie, else keeps their order', () => {
+    expect(keys(searchResults(both, 'search', repos))).toEqual(['worktree:/r/repo.search-bar', 'worktree:/r/mc.search-box'])
+    expect(keys(searchResults(both, 'search', repos, 'mc'))).toEqual(['worktree:/r/mc.search-box', 'worktree:/r/repo.search-bar'])
+    // A better match stays first, whatever the repo
+    expect(keys(searchResults(both, 'search bar', repos, 'mc'))).toEqual(['worktree:/r/repo.search-bar'])
+    // An empty query lists them as given
+    expect(keys(searchResults(both, '', repos, 'mc'))).toEqual(keys(both))
+  })
+
+  it('offers a PR number on GitHub in each GitHub repo none of whose items has it, the open repo first', () => {
+    const github = (q: string, open: string | null = null) =>
+      searchResults(both, q, repos, open)
+        .filter((i) => i.target.kind === 'github')
+        .map((i) => (i.target.kind === 'github' ? i.target.url : ''))
+    expect(github('77')).toEqual(['https://github.com/o/r/pull/77', 'https://github.com/me/mc/pull/77'])
+    expect(github('77', 'mc')).toEqual(['https://github.com/me/mc/pull/77', 'https://github.com/o/r/pull/77'])
+    // mc has a #12: only the other repo's is offered
+    expect(github('12')).toEqual(['https://github.com/o/r/pull/12'])
+    // Only GitHub repos are offered
+    expect(keys(searchResults(both, '77', repos.slice(0, 1)))).toEqual(['github:repo#77'])
+    expect(searchResults(both, '77', [])).toEqual([])
   })
 })
 

@@ -10,6 +10,7 @@ import { CopyButton } from './CopyButton.tsx'
 import { GitState } from './GitState.tsx'
 import { Icon } from './Icon.tsx'
 import { ClosedPr, PrBadges } from './PrBadges.tsx'
+import { RepoTag } from './RepoTag.tsx'
 import { SessionInfo } from './SessionInfo.tsx'
 import { StageGlyph, UnseenDot } from './StageGlyph.tsx'
 
@@ -32,6 +33,7 @@ export function OverviewWorkItem({
   onOpen,
   onContextMenu,
   noPrs = false,
+  repoTag = null,
 }: {
   row: WorktreeRow
   stage: Stage
@@ -50,6 +52,8 @@ export function OverviewWorkItem({
   onContextMenu?: (e: MouseEvent) => void
   /** v74: its repo has no PRs (switched off, no GitHub): "No PRs" rather than "No PR" */
   noPrs?: boolean
+  /** v75: its repo's name, tagged after its name while the overview lists work from more than one repo */
+  repoTag?: string | null
 }) {
   const [expanded, setExpanded] = useState(false)
   const { worktree, pr, closedPr, linear, terminals } = row
@@ -88,6 +92,7 @@ export function OverviewWorkItem({
           ) : (
             <span className="ov-name">{name}</span>
           )}
+          {repoTag && <RepoTag name={repoTag} />}
           <span className="ov-ctx">
             {linear && (
               <a href={linear.url} target="_blank" rel="noreferrer" title="Open in Linear">

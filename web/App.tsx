@@ -50,7 +50,20 @@ import { hasTerminals } from './lib/mode.ts'
 import { notesToPrune } from './lib/notes.ts'
 import { dueTexts, reminderItems } from './lib/reminderList.ts'
 import { opencodeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
-import { parseRepoCollapsed, prsState, repoSections, sectionRows, showsRepo, sidebarOrder, urgentStage, type RepoCollapsed } from './lib/repos.ts'
+import {
+  defaultRepo,
+  mixesRepos,
+  noPrsReason,
+  parseRepoCollapsed,
+  prsState,
+  repoSections,
+  repoTagOf,
+  sectionRows,
+  showsRepo,
+  sidebarOrder,
+  urgentStage,
+  type RepoCollapsed,
+} from './lib/repos.ts'
 import { escapeRoute, OVERVIEW, routeKey, SETTINGS, shownRoute, type Route } from './lib/route.ts'
 import { cycle, panelTabs, REVIEW_TABS, type NavKey } from './lib/navigation.ts'
 import { searchItems, type SearchTarget } from './lib/search.ts'
@@ -298,7 +311,7 @@ export function App() {
     [setRoute],
   )
   // v63: sticky note reminders coming due, for their macOS notification
-  useReminderAlerts(snapshot?.rows ?? null, snapshot?.generatedAt ?? null)
+  useReminderAlerts(snapshot?.rows ?? null, snapshot?.repos ?? null, snapshot?.generatedAt ?? null)
 
   // v62: a worktree deleted outside the app (wt remove, wt merge) takes its sticky notes with it, once git's list of
   // worktrees has been read without error (v70: in each repo, by its own worktrees source)
@@ -311,6 +324,8 @@ export function App() {
   const now = snapshot.generatedAt
   // v70: a row's or review's own repo
   const repoInfo = (id: RepoId) => snapshot.repos.find((r) => r.id === id) ?? null
+  // v75: the open worktree's (or review's) repo: the New worktree dialog's default, ⌘K's first on a tie
+  const openRepo = target?.row?.worktree.repo ?? routeReview?.repo ?? null
   // OpenCode reviews read their repo's main checkout's objects from their own empty directory (shared/review.ts)
   const reviewCtxOf = (pr: Pick<ReviewRequest, 'repo'>): ReviewContext => {
     const repo = repoInfo(pr.repo)
@@ -410,6 +425,10 @@ export function App() {
   const unseenReviews = reviewItems.filter((i) => i.changes).map((i) => i.pr)
   const unseen = unseenRows.length + unseenReviews.length
   const work = overviewWork(groups, (r) => !!infoOf(r).changes)
+  // v75: the overview tags its work, and apart its reviews, with their repo while that list mixes repos
+  const workTagged = mixesRepos(work.groups.flatMap((g) => g.rows).map((r) => r.worktree))
+  const reviewsTagged = mixesRepos(reviewItems.map((i) => i.pr))
+  const repoTag = (id: RepoId, tagged: boolean) => (tagged ? (repoInfo(id)?.name ?? id) : null)
   // v63: the sticky notes' reminders of the listed worktrees (the overview's list, the sidebar's bell)
   const reminders = reminderItems(notes, snapshot.rows, now)
 
@@ -480,6 +499,7 @@ export function App() {
         onOpen={hasTerminals ? () => actions.open(row) : undefined}
         onContextMenu={actions.rowContextMenu(row)}
         noPrs={prsState(repoInfo(row.worktree.repo), true) === 'off'}
+        repoTag={repoTag(row.worktree.repo, workTagged)}
       />
     )
   }
@@ -489,7 +509,6 @@ export function App() {
       <OrphanPrs prs={snapshot.orphanPrs} onContextMenu={actions.prContextMenu} />
       <OtherSessions
         sessions={otherSessions}
-        repoName={snapshot.repo.github.split('/')[1]}
         now={now}
         onOpen={(s) => actions.openTerminal(s.cwd, s.terminalId)}
       />
@@ -571,6 +590,7 @@ export function App() {
         defaultBranch={(target.row ? repoInfo(target.row.worktree.repo)?.defaultBranch : null) ?? snapshot.repo.defaultBranch}
         repoPath={(target.row ? repoInfo(target.row.worktree.repo)?.path : null) ?? snapshot.repo.path}
         legacyRepo={snapshot.legacyRepo}
+        noPrs={target.row ? noPrsReason(repoInfo(target.row.worktree.repo)) : null}
         stackUnseen={(n) => workRows.some((r) => r.worktree.repo === target.row?.worktree.repo && r.pr?.number === n && !!infoOf(r).changes)}
         onPickStackPr={(n) => setRoute({ ...route, view: 'pr', pr: n === ownPr ? null : n })}
         onOpenWorktree={openStackPr}
@@ -651,6 +671,7 @@ export function App() {
             onWatch={() => openReview(item.pr, 'opencode')}
             onReadFindings={() => openReview(item.pr, 'submit')}
             onContextMenu={actions.reviewContextMenu(item.pr)}
+            repoTag={repoTag(item.pr.repo, reviewsTagged)}
           />
         )}
         work={work.groups}
@@ -733,7 +754,10 @@ export function App() {
             sources={snapshot.sources}
             now={now}
             onRefresh={() => void refresh()}
-            onNewWorktree={() => actions.newWorktree(snapshot.repo.id)}
+            onNewWorktree={() => {
+              const repo = defaultRepo(snapshot.repos, openRepo)
+              if (repo) actions.newWorktree(repo)
+            }}
             onSearch={() => {
               focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
               setSearching(true)
@@ -769,7 +793,9 @@ export function App() {
               reviews: snapshot.reviewRequests,
               orphanPrs: snapshot.orphanPrs,
             })}
-            githubRepo={snapshot.repo.github}
+            githubRepos={snapshot.repos.flatMap((r) => (r.github ? [{ id: r.id, github: r.github }] : []))}
+            openRepo={openRepo}
+            repoName={(id) => repoTagOf(snapshot.repos, id)}
             stageOf={(row) => infoOf(row).stage}
             onPick={pickSearch}
             onCancel={() => {

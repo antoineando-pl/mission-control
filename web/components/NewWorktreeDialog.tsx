@@ -1,9 +1,26 @@
 import { useRef, useState } from 'react'
+import type { RepoId } from '../../shared/types.ts'
 import { useBlocked } from '../hooks/usePrerequisites.ts'
-import { errorMessage } from '../lib/format.ts'
+import { errorMessage, shortenHome } from '../lib/format.ts'
 import { blockedTitle } from '../lib/prerequisites.ts'
 import { Button } from './Buttons.tsx'
 import { Modal } from './Modal.tsx'
+import { RepoTag } from './RepoTag.tsx'
+import { SegmentedControl } from './SegmentedControl.tsx'
+
+/** What the dialog shows of a repo it can create in (WorktreeDialogs' `newWorktreeRepos`) */
+export interface NewWorktreeRepo {
+  id: RepoId
+  /** Its name in Mission Control (the choice, the tag) */
+  name: string
+  path: string
+  /** Its main checkout's folder name, which new worktree folders start with */
+  repoName: string
+  defaultBranch: string
+  branchPrefix: string
+  setupCommand: string | null
+  ticketKey: string | null
+}
 
 export interface NewWorktreeForm {
   branch: string
@@ -41,31 +58,49 @@ export function commonPrefix(branches: (string | null)[]): string {
 }
 
 /**
+ * v75: the form once another repo is picked: its branch prefix replaces the branch while the branch is only the last
+ * repo's prefix (else what was typed stays), its setup tab is its own (ticked when it has one)
+ */
+export function formForRepo(
+  form: NewWorktreeForm,
+  from: Pick<NewWorktreeRepo, 'branchPrefix'>,
+  to: Pick<NewWorktreeRepo, 'branchPrefix' | 'setupCommand'>,
+): NewWorktreeForm {
+  return {
+    ...form,
+    branch: form.branch === from.branchPrefix ? to.branchPrefix : form.branch,
+    setup: to.setupCommand !== null,
+    setupCommand: to.setupCommand,
+  }
+}
+
+/**
  * Form to create a worktree with Worktrunk, then open opencode (and setup) terminals in it. With `pr`, the
  * worktree checks out that PR's existing branch: the branch is fixed and there is no base to pick. `setupCommand`
  * (the repo's setup tab, null: none) and `ticketKey` (its Linear key, for the branch's placeholder) come from the
- * repo's settings.
+ * repo's settings. v75: with more than one repo and no `pr`, a repo choice on top (`initialRepo` first, see
+ * `defaultRepo`); the branch prefix, folder, base, setup and placeholder follow the repo chosen. A PR's worktree goes in
+ * the PR's repo, named in a tag next to the title.
  */
 export function NewWorktreeDialog({
-  repoName,
-  defaultBranch,
-  branchPrefix,
-  setupCommand,
-  ticketKey,
+  repos,
+  initialRepo,
   pr,
   onCreate,
   onCancel,
 }: {
-  repoName: string
-  defaultBranch: string
-  branchPrefix: string
-  setupCommand: string | null
-  ticketKey: string | null
+  /** The repos it can create in, in the settings' order (with one, nothing about repos shows) */
+  repos: NewWorktreeRepo[]
+  initialRepo: RepoId
   pr?: PrForWorktree
   /** Resolves when done; rejects with the message to show */
-  onCreate: (form: NewWorktreeForm) => Promise<void>
+  onCreate: (repo: RepoId, form: NewWorktreeForm) => Promise<void>
   onCancel: () => void
 }) {
+  const [repoId, setRepoId] = useState(initialRepo)
+  const repo = repos.find((r) => r.id === repoId) ?? repos[0]!
+  const { repoName, defaultBranch, branchPrefix, setupCommand, ticketKey } = repo
+  const choose = !pr && repos.length > 1
   const [form, setForm] = useState<NewWorktreeForm>({
     branch: pr?.headRefName ?? branchPrefix,
     folder: '',
@@ -81,6 +116,15 @@ export function NewWorktreeDialog({
   const [error, setError] = useState<string | null>(null)
   const folder = folderEdited ? form.folder : folderFor(repoName, form.branch)
 
+  /** Another repo: its prefix replaces the branch while it is only the last one's, its setup tab its own */
+  const pickRepo = (id: RepoId) => {
+    const next = repos.find((r) => r.id === id)
+    if (!next || id === repoId) return
+    setRepoId(id)
+    setForm(formForRepo(form, repo, next))
+    setError(null)
+  }
+
   // v72: off while wt is missing (Settings › Prerequisites)
   const blocked = useBlocked('new-worktree')
   const canCreate = !busy && !blocked && !!form.branch.trim() && (!!pr || form.branch !== branchPrefix)
@@ -92,7 +136,7 @@ export function NewWorktreeDialog({
     setBusy(true)
     setError(null)
     try {
-      await onCreate({ ...form, folder })
+      await onCreate(repo.id, { ...form, folder })
     } catch (e) {
       setError(errorMessage(e))
       setBusy(false)
@@ -103,14 +147,28 @@ export function NewWorktreeDialog({
   return (
     <Modal busy={busy} onCancel={onCancel}>
       <form
-        className="modal"
+        className="modal new-worktree-dialog"
         onSubmit={(e) => {
           e.preventDefault()
           void submit()
         }}
       >
-        <h2>{pr ? `Worktree for PR #${pr.number}` : 'New worktree'}</h2>
+        <h2>
+          {pr ? `Worktree for PR #${pr.number}` : 'New worktree'}
+          {pr && repos.length > 1 && <RepoTag name={repo.name} />}
+        </h2>
         {pr && <p className="modal-subtitle">{pr.title}</p>}
+        {choose && (
+          <div className="modal-field">
+            <span>Repository</span>
+            <SegmentedControl
+              options={repos.map((r) => ({ value: r.id, label: r.name, title: shortenHome(r.path) }))}
+              value={repo.id}
+              onChange={pickRepo}
+              label="Repository"
+            />
+          </div>
+        )}
         <label>
           Branch
           <input

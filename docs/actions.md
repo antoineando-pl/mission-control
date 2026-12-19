@@ -19,6 +19,12 @@ v37: the agent is opencode (`opencode`, `opencode --prompt <text>`, `opencode --
   replaces. It is looked up by branch in git's worktree list afterwards (path symlinks differ). v67: the setup tab
   runs the repo's setup command (`newWorktrees.setupCommand` in its settings, `wt setup` for jeancaisse); a repo with
   the setup tab off gets no checkbox and no second tab. The branch placeholder uses the repo's Linear key, if any.
+- **Which repo** (v75): with more than one repo set up, the dialog opens with a repo choice (a segmented control)
+  on the open worktree's (or review's) repo, else the first; the "+" uses the same default. Name, default branch,
+  branch prefix, folder, setup command and ticket key follow the repo chosen, and `worktree.create` gets its id, which
+  the main process resolves to that repo's main checkout (`wt -C <its path> switch --create`). A repo whose worktrees
+  can't be listed isn't offered. "Create worktree…" from a PR's or a review's menu always uses that PR's repo, with no
+  choice shown.
 
 ## Worktree for an existing PR (v7)
 

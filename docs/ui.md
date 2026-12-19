@@ -621,8 +621,9 @@ labels, the overview's area titles, the panes' eyebrows).
     checked out nowhere. An empty field lists them all in that order.
   - **How it matches** (`searchResults`): every word of the query must match one of the PR number (exact, then its
     start; `#` allowed), the Linear ticket (`FRO-1880`, `fro1880` or just `1880`), the name (exact, start, start of a
-    word, anywhere), then the branch and the PR title, ranked in that order; ties keep the listing order. A PR number
-    nothing has gets an "Open on GitHub" result, last (another team's PR, an old one).
+    word, anywhere), then the branch and the PR title, ranked in that order; ties keep the listing order (v75: the open
+    repo's items first). A PR number nothing has gets an "Open on GitHub" result, last (another team's PR, an old
+    one); v75: one per GitHub repo, see "Repos".
   - **Keys**: ↓ or Tab the next result, ↑ or ⇧Tab the previous one, both wrapping around; Enter or a click opens it.
     The focus never leaves the field (`aria-activedescendant` on a combobox), so typing and moving mix freely.
   - **Opening** is a click on it elsewhere: a worktree or stacked PR opens like its sidebar row (`open`), a review
@@ -722,7 +723,41 @@ two main checkouts can't both be pinned).
   rows as shown; a folded section gives only its open entry, so ⌥Tab skips it otherwise. ⌘K lists every section's
   work in that order too.
 - Still to come (step 10): the overview's and ⌘K's repo tags, notifications naming the repo, the New worktree dialog's
-  repo choice (the "+" creates in the first repo until then), "Sessions outside your repos".
+  repo choice (the "+" creates in the first repo until then), "Sessions outside your repos". Done in v75, below.
+
+### Tags and choices across repos (v75)
+
+Everything that lists items runs across every repo; where items of several repos mix, each says its repo with a **repo
+tag** (`RepoTag`, `.repo-tag`): its repo's name, mono, `--fs-xs`, a 1 px ink frame on white, no fill, quieter than a
+badge (a badge says a status; the tag only says where). With one repo set up nothing new shows anywhere.
+
+- **The overview** stays one list by urgency, "Your reviews" one card. A work item gets the tag right after its name
+  once the work the overview lists comes from more than one repo (`mixesRepos` on the listed rows, not `showsRepo`:
+  two repos set up with only jeancaisse needing you tag nothing, the sidebar's sections already say where). Reviews
+  get it on the same rule, apart (`mixesRepos` on the listed reviews): today every review is jeancaisse's, and 14
+  identical tags would be noise.
+- **⌘K** lists every repo's items (each `SearchItem` has its `repo`), the tag on each result while more than one repo is
+  set up (`repoTagOf`: there, results of a single repo still need it, a name can exist in both), in a column of its
+  own right of the text, before where it opens, so names stay aligned. Ranking: on a tie the open worktree's (or
+  review's) repo comes first, then the items' order; an empty query lists them as the sidebar does. **"#N on GitHub"**
+  is one result per GitHub repo none of whose items has that number (`GithubRepo`, every repo with a GitHub name), the
+  open repo's first, then in the settings' order, last of all, each with its tag. Turned down: only the open repo's
+  (the PR you're after is often in the other one, and with no worktree open there'd be no good pick), a submenu.
+- **Notifications** name the repo before the worktree in their subtitle while more than one repo is set up
+  (`notifySubtitle`, shared/notifications.ts: "mission-control · dev-server", "jeancaisse · #7"), OpenCode's, PR
+  approved, review apps and (from the window, `useReminderAlerts`) sticky note reminders. A directory outside every
+  repo keeps its folder's name.
+- **The New worktree dialog** has a repo choice on top (a `<SegmentedControl>` labelled "Repository", each option's
+  tooltip its path) with more than one repo, defaulting to the open worktree's (or review's) repo, else the first
+  (`defaultRepo`); the "+" opens on that default. Picking another repo changes the folder (its main checkout's folder
+  name), the base placeholder (its default branch), the branch prefix (`formForRepo`: only while the branch is still
+  the last repo's bare prefix; what was typed stays), the setup checkbox and its command (shown only when that repo
+  has a setup tab), and the placeholder's ticket key. The focus still starts in Branch. A repo whose worktrees can't be
+  listed isn't offered (it can't take one). "Create worktree…" from a PR's or a review's menu uses that PR's repo: no
+  choice, its repo's tag next to the title (with several repos).
+- **Wording**: the overview's other sessions are "Sessions outside your repos". A worktree's disabled PR tab, in a repo
+  without PRs, says why in its tooltip (`noPrsReason`): "<repo> has no pull requests here: switched off in its
+  settings, or no GitHub remote" (the snapshot can't tell the two apart), rather than "No PR for this branch yet".
 
 ## Stacked PRs (v47)
 
@@ -1393,7 +1428,8 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
 
 macOS notifications for what needs you right now, from the Electron main process (`electron/notifications.ts`): every
 3 s it runs the snapshot through `detectNotifications` (`shared/notifications.ts`, pure, `test/notifications.test.ts`)
-and shows what is new with Electron's `Notification` (title, the worktree as subtitle, a body).
+and shows what is new with Electron's `Notification` (title, the worktree as subtitle, a body). v75: with more than one
+repo set up the subtitle names the repo first ("mission-control · dev-server", `notifySubtitle`; see "Repos").
 
 - **What notifies**: OpenCode **asks a question** ("OpenCode has a question", the first question, "(+2 more)") or
   **asks for approval** ("OpenCode needs your approval", the command), once per question or request (by opencode's

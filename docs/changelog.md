@@ -302,3 +302,11 @@ One line per version; details live in the topic files.
   ⌥Tab follows the sections. With one repo the sidebar is unchanged, pixel for pixel. Leaving a repo's Settings page
   with changes not saved asks "Discard changes?" (Esc, its back button, the sidebar, ⌘K, ⌥Tab, ⌘← / ⌘→). The bot
   reviewers hint loses its stray apostrophe. → [UI](ui.md#repos-v74)
+- **v75** (2026-12-19): Tags and choices across repos (multi-repo, step 10). The overview tags a work item with its
+  repo (a quiet mono tag after its name) once the work it lists comes from more than one repo, and a review on the same
+  rule, apart; "Your reviews" stays one card. ⌘K lists every repo's items, each tagged with more than one repo set up,
+  the open repo's first on a tie, and "#N on GitHub" once per GitHub repo, the open one first. Notifications name the
+  repo before the worktree ("mission-control · dev-server") with several repos. The New worktree dialog gets a repo
+  choice (on the open worktree's repo, else the first; the "+" too), its folder, prefix, base, setup tab and placeholder
+  following it; "Create worktree…" from a PR uses its repo. "Sessions outside your repos"; a no-PRs repo's PR tab says
+  why. mission-control is added to the settings. → [UI](ui.md#tags-and-choices-across-repos-v75)

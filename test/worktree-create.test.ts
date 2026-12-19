@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { wtCreateArgs, wtEnv } from '../server/actions/worktree.ts'
-import { commonPrefix, folderFor } from '../web/components/NewWorktreeDialog.tsx'
+import { commonPrefix, folderFor, formForRepo } from '../web/components/NewWorktreeDialog.tsx'
 
 describe('wtCreateArgs', () => {
   it('creates without changing directory and asks for JSON output', () => {
@@ -52,5 +52,17 @@ describe('new worktree form helpers', () => {
   it('finds the most common branch prefix', () => {
     expect(commonPrefix(['antoineando/a', 'aa/b', 'antoineando/c', null, 'main'])).toBe('antoineando/')
     expect(commonPrefix(['main'])).toBe('')
+  })
+})
+
+describe('new worktree dialog: another repo picked (v75)', () => {
+  const form = { branch: 'antoineando/', folder: '', base: '', prompt: '', setup: true, setupCommand: 'yarn install' }
+  const jc = { branchPrefix: 'antoineando/', setupCommand: 'yarn install' }
+  const mc = { branchPrefix: 'me/', setupCommand: null }
+
+  it('takes its branch prefix while the branch is only the last repo’s, and its own setup tab', () => {
+    expect(formForRepo(form, jc, mc)).toEqual({ ...form, branch: 'me/', setup: false, setupCommand: null })
+    expect(formForRepo({ ...form, branch: 'antoineando/fro-1-x' }, jc, mc).branch).toBe('antoineando/fro-1-x')
+    expect(formForRepo({ ...form, branch: 'me/', setup: false, setupCommand: null }, mc, jc)).toEqual(form)
   })
 })

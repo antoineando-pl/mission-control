@@ -1,10 +1,11 @@
 import { prKey } from '../../shared/prKey.ts'
-import type { PullRequest, ReviewRequest, WorktreeRow } from '../../shared/types.ts'
+import type { PullRequest, RepoId, ReviewRequest, WorktreeRow } from '../../shared/types.ts'
 import { reviewWorktreeOf } from './overview.ts'
 import { rowName } from './stages.ts'
 
 // ⌘K search (v52): find a worktree, a review or one of your PRs by PR number, Linear ticket or name, and open it.
-// Pure, tested in test/search.test.ts; the palette is components/SearchPalette.tsx.
+// v75: across every repo (each item says its repo, tagged with more than one set up). Pure, tested in
+// test/search.test.ts; the palette is components/SearchPalette.tsx.
 
 /** What picking a result opens */
 export type SearchTarget =
@@ -14,12 +15,14 @@ export type SearchTarget =
   | { kind: 'review'; pr: ReviewRequest }
   /** One of your open PRs checked out nowhere: on GitHub, the app has no view of it */
   | { kind: 'pr'; pr: PullRequest }
-  /** A PR number the app doesn't know: on GitHub */
+  /** A PR number the app doesn't know: on GitHub, in that repo */
   | { kind: 'github'; number: number; url: string }
 
 export interface SearchItem {
   key: string
   target: SearchTarget
+  /** Its repo */
+  repo: RepoId
   /** What it is called: the worktree's name, the PR's title */
   name: string
   number: number | null
@@ -27,6 +30,13 @@ export interface SearchItem {
   ticket: string | null
   /** Also searched, ranked lower: branch, PR title */
   texts: string[]
+}
+
+/** v75: a repo the "#N on GitHub" result can open a PR of */
+export interface GithubRepo {
+  id: RepoId
+  /** owner/name */
+  github: string
 }
 
 /**
@@ -38,15 +48,30 @@ export function searchItems(input: { work: WorktreeRow[]; rows: WorktreeRow[]; r
     const pr = row.pr ?? row.closedPr
     const key = row.offBranch && row.pr ? `stack:${prKey(row.pr)}` : `worktree:${row.worktree.path}`
     const texts = row.offBranch ? [pr?.headRefName, pr?.title] : [row.worktree.branch, pr?.title]
-    return { key, target: { kind: 'worktree', row }, name: rowName(row), number: pr?.number ?? null, ticket: row.linear?.id ?? null, texts: texts.filter((t): t is string => !!t) }
+    return {
+      key,
+      target: { kind: 'worktree', row },
+      repo: row.worktree.repo,
+      name: rowName(row),
+      number: pr?.number ?? null,
+      ticket: row.linear?.id ?? null,
+      texts: texts.filter((t): t is string => !!t),
+    }
   }
+  const ofPr = <T extends PullRequest | ReviewRequest>(prefix: string, target: (pr: T) => SearchTarget) => (pr: T): SearchItem => ({
+    key: `${prefix}:${prKey(pr)}`,
+    target: target(pr),
+    repo: pr.repo,
+    name: pr.title,
+    number: pr.number,
+    ticket: null,
+    texts: [pr.headRefName],
+  })
   return [
     ...input.work.map(ofRow),
     ...input.rows.filter((r) => r.reviewing).map(ofRow),
-    ...input.reviews
-      .filter((pr) => !reviewWorktreeOf(input.rows, pr))
-      .map((pr): SearchItem => ({ key: `review:${prKey(pr)}`, target: { kind: 'review', pr }, name: pr.title, number: pr.number, ticket: null, texts: [pr.headRefName] })),
-    ...input.orphanPrs.map((pr): SearchItem => ({ key: `pr:${prKey(pr)}`, target: { kind: 'pr', pr }, name: pr.title, number: pr.number, ticket: null, texts: [pr.headRefName] })),
+    ...input.reviews.filter((pr) => !reviewWorktreeOf(input.rows, pr)).map(ofPr<ReviewRequest>('review', (pr) => ({ kind: 'review', pr }))),
+    ...input.orphanPrs.map(ofPr<PullRequest>('pr', (pr) => ({ kind: 'pr', pr }))),
   ]
 }
 
@@ -81,25 +106,33 @@ function tokenScore(item: SearchItem, token: string): number {
 }
 
 /**
- * The items matching `query`, best first (ties keep the items' order). Every word must match: the PR number (exact,
- * then its start; "#" allowed), the Linear ticket ("FRO-1880", "fro1880" or "1880"), the name, then the branch and
- * the PR title. An empty query lists them all. A PR number no item has gets an "open it on GitHub" result, last.
+ * The items matching `query`, best first; ties put the open repo's items first (v75), then keep the items' order. Every
+ * word must match: the PR number (exact, then its start; "#" allowed), the Linear ticket ("FRO-1880", "fro1880" or
+ * "1880"), the name, then the branch and the PR title. An empty query lists them all, as given. A PR number gets an
+ * "open it on GitHub" result per GitHub repo none of whose items has it (v75), last: the open repo's first, then in
+ * `githubRepos` order (the settings').
  */
-export function searchResults(items: SearchItem[], query: string, githubRepo: string): SearchItem[] {
+export function searchResults(items: SearchItem[], query: string, githubRepos: GithubRepo[], openRepo: RepoId | null = null): SearchItem[] {
   const tokens = query.toLowerCase().split(/\s+/).map((t) => t.replace(/^#/, '')).filter(Boolean)
   if (!tokens.length) return items
+  const away = (repo: RepoId) => (repo === openRepo ? 0 : 1)
   const scored = items
     .map((item, i) => {
       const scores = tokens.map((t) => tokenScore(item, t))
       return { item, i, score: scores.every((s) => s > 0) ? scores.reduce((a, b) => a + b, 0) : 0 }
     })
     .filter((s) => s.score > 0)
-    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .sort((a, b) => b.score - a.score || away(a.item.repo) - away(b.item.repo) || a.i - b.i)
     .map((s) => s.item)
   const number = /^#?(\d+)$/.exec(query.trim())?.[1]
-  if (number && Number(number) > 0 && !items.some((i) => i.number === Number(number))) {
+  if (number && Number(number) > 0) {
     const n = Number(number)
-    scored.push({ key: `github:${n}`, target: { kind: 'github', number: n, url: `https://github.com/${githubRepo}/pull/${n}` }, name: `#${n}`, number: n, ticket: null, texts: [] })
+    const repos = [...githubRepos].sort((a, b) => away(a.id) - away(b.id))
+    for (const { id, github } of repos) {
+      if (items.some((i) => i.repo === id && i.number === n)) continue
+      const target: SearchTarget = { kind: 'github', number: n, url: `https://github.com/${github}/pull/${n}` }
+      scored.push({ key: `github:${id}#${n}`, target, repo: id, name: `#${n}`, number: n, ticket: null, texts: [] })
+    }
   }
   return scored
 }

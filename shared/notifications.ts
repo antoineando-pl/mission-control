@@ -1,7 +1,7 @@
 import { isWorking } from './attention.ts'
 import { prKey } from './prKey.ts'
 import { stackRows } from './stack.ts'
-import type { PullRequest, Session, Snapshot, WorktreeRow } from './types.ts'
+import type { PullRequest, RepoId, RepoInfo, Session, Snapshot, WorktreeRow } from './types.ts'
 
 // macOS notifications (v39): what needs you right now. OpenCode asking a question or for an approval, finishing its
 // work or stopping on an error (only sessions in Mission Control's terminals), your PR becoming approved, and (v46) a
@@ -64,10 +64,21 @@ interface Watched {
 
 const lastSegment = (path: string) => path.replace(/\/+$/, '').split('/').at(-1) || path
 
+/**
+ * v75: a notification's subtitle: the worktree (or directory), after its repo's name while more than one repo is set
+ * up ("mission-control · dev-server"); `repo` null for a directory outside every repo
+ */
+export function notifySubtitle(repos: Pick<RepoInfo, 'id' | 'name'>[], repo: RepoId | null, name: string): string {
+  const repoName = repos.length > 1 ? repos.find((r) => r.id === repo)?.name : undefined
+  return repoName ? `${repoName} · ${name}` : name
+}
+
 function watchedSessions(snap: Snapshot): Watched[] {
   const out: Watched[] = []
   for (const row of snap.rows)
-    for (const s of row.sessions) if (s.terminalId) out.push({ session: s, path: row.worktree.path, name: row.worktree.name })
+    for (const s of row.sessions)
+      if (s.terminalId)
+        out.push({ session: s, path: row.worktree.path, name: notifySubtitle(snap.repos, row.worktree.repo, row.worktree.name) })
   for (const s of snap.otherSessions) if (s.terminalId) out.push({ session: s, path: s.cwd, name: lastSegment(s.cwd) })
   return out
 }
@@ -78,7 +89,7 @@ function yourPrs(snap: Snapshot): { pr: PullRequest; row: WorktreeRow | null; na
   for (const row of snap.rows) if (row.pr && !row.reviewing) out.push({ pr: row.pr, row, name: row.worktree.name })
   for (const row of stackRows(snap.rows.filter((r) => !r.reviewing))) out.push({ pr: row.pr!, row, name: row.pr!.headRefName })
   for (const pr of snap.orphanPrs) out.push({ pr, row: null, name: `#${pr.number}` })
-  return out
+  return out.map((p) => ({ ...p, name: notifySubtitle(snap.repos, p.pr.repo, p.name) }))
 }
 
 const sessionLabel = (s: Session) => s.title || s.lastPrompt || s.name
@@ -211,13 +222,14 @@ export function detectNotifications(prev: NotifyState | null, snap: Snapshot): {
       terminalId: worktreeTerminalId(row),
       ...(row.offBranch ? { pr: pr.number } : {}),
     }
+    const subtitle = notifySubtitle(snap.repos, row.worktree.repo, row.worktree.name)
     out.push(
       wake.state === 'awake'
-        ? { kind: 'reviewApp', title: 'Review app awake', subtitle: row.worktree.name, body: `#${pr.number} ${pr.title}`, target }
+        ? { kind: 'reviewApp', title: 'Review app awake', subtitle, body: `#${pr.number} ${pr.title}`, target }
         : {
             kind: 'reviewApp',
             title: "Review app didn't wake up",
-            subtitle: row.worktree.name,
+            subtitle,
             body: wake.error ?? `#${pr.number} ${pr.title}`,
             target,
           },

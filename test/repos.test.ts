@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Stage } from '../shared/attention.ts'
 import { rowKey } from '../shared/stack.ts'
 import type { WorktreeRow } from '../shared/types.ts'
-import { parseRepoCollapsed, prsState, repoSections, sectionRows, showsRepo, urgentStage } from '../web/lib/repos.ts'
+import { defaultRepo, mixesRepos, noPrsReason, parseRepoCollapsed, prsState, repoSections, repoTagOf, sectionRows, showsRepo, urgentStage } from '../web/lib/repos.ts'
 import { pr, repoInfo, row, worktree } from './fixtures.ts'
 
 const jc = repoInfo({ id: 'jc', name: 'jeancaisse', path: '/r/jc' })
@@ -94,5 +94,34 @@ describe('"No PRs"', () => {
     expect(prsState(jc, true)).toBe('loaded')
     expect(prsState(jc, false)).toBe('loading')
     expect(prsState(null, true)).toBe('loaded')
+  })
+})
+
+describe('repo tags and choices (v75)', () => {
+  it('tag a list only when its items come from more than one repo', () => {
+    expect(mixesRepos([])).toBe(false)
+    // Every review from jeancaisse: no tag, even with two repos set up
+    expect(mixesRepos([{ repo: 'jc' }, { repo: 'jc' }])).toBe(false)
+    expect(mixesRepos([{ repo: 'jc' }, { repo: 'mc' }, { repo: 'jc' }])).toBe(true)
+  })
+
+  it('tag ⌘K’s items with their repo’s name while more than one repo is set up', () => {
+    expect(repoTagOf([jc], 'jc')).toBeNull()
+    expect(repoTagOf([jc, mc], 'mc')).toBe('mission-control')
+    expect(repoTagOf([jc, mc], 'gone')).toBe('gone')
+  })
+
+  it('create a new worktree in the open worktree’s repo, else the first one', () => {
+    expect(defaultRepo([jc, mc], 'mc')).toBe('mc')
+    expect(defaultRepo([jc, mc], null)).toBe('jc')
+    // A repo since removed from the settings
+    expect(defaultRepo([jc, mc], 'gone')).toBe('jc')
+    expect(defaultRepo([], 'mc')).toBeNull()
+  })
+
+  it('say why a repo without PRs has no PR tab', () => {
+    expect(noPrsReason(jc)).toBeNull()
+    expect(noPrsReason(null)).toBeNull()
+    expect(noPrsReason(mc)).toBe('mission-control has no pull requests here: switched off in its settings, or no GitHub remote')
   })
 })

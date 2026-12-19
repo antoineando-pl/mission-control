@@ -33,22 +33,20 @@ export function OrphanPrs({ prs, onContextMenu }: { prs: PullRequest[]; onContex
   )
 }
 
-/** OpenCode sessions running outside the repo's worktrees. */
+/** OpenCode sessions running outside every repo's worktrees. */
 export function OtherSessions({
   sessions,
-  repoName,
   now,
   onOpen,
 }: {
   sessions: Session[]
-  repoName: string | undefined
   now: number
   onOpen: (session: Session) => void
 }) {
   if (sessions.length === 0) return null
   return (
     <section>
-      <h2>Sessions outside {repoName}</h2>
+      <h2>Sessions outside your repos</h2>
       <ul className="simple">
         {sessions.map((s) => (
           <li key={s.sessionId} className={hasTerminals ? 'clickable' : ''} onClick={hasTerminals ? () => onOpen(s) : undefined}>

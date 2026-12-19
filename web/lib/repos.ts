@@ -7,8 +7,33 @@ import { shownRows, splitMain, type PrsState } from './stages.ts'
 // each with its own pinned main checkout and its own Dev or OpenCode groups (one grouping mode and one fold state per
 // group name for all). Pure, tested in test/repos.test.ts.
 
-/** More than one repo is set up: Your work has a section per repo. With one, nothing about repos shows */
+/** More than one repo is set up: Your work has a section per repo, ⌘K tags its items. With one, nothing about repos shows */
 export const showsRepo = (snapshot: Pick<Snapshot, 'repos'>) => snapshot.repos.length > 1
+
+/**
+ * v75: a list's items come from more than one repo: the overview tags them with their repo (its work, and separately
+ * its reviews; with every listed review from jeancaisse, 14 identical tags would be noise)
+ */
+export const mixesRepos = (items: { repo: RepoId }[]) => new Set(items.map((i) => i.repo)).size > 1
+
+/** v75: an item's repo tag in ⌘K: its repo's name while more than one repo is set up, else none */
+export function repoTagOf(repos: Pick<RepoInfo, 'id' | 'name'>[], id: RepoId): string | null {
+  return repos.length > 1 ? (repos.find((r) => r.id === id)?.name ?? id) : null
+}
+
+/** v75: the repo a new worktree goes in by default: the open worktree's (or review's) repo, else the first one */
+export function defaultRepo(repos: Pick<RepoInfo, 'id'>[], open: RepoId | null): RepoId | null {
+  return repos.find((r) => r.id === open)?.id ?? repos[0]?.id ?? null
+}
+
+/**
+ * v75: why a worktree's PR tab is off when its repo has no PRs (its tooltip, rather than "No PR for this branch yet");
+ * null when its repo has PRs. The snapshot doesn't tell a switch turned off from an origin not on GitHub: both are said
+ */
+export function noPrsReason(repo: Pick<RepoInfo, 'name' | 'features'> | null | undefined): string | null {
+  if (!repo || repo.features.prs) return null
+  return `${repo.name} has no pull requests here: switched off in its settings, or no GitHub remote`
+}
 
 export interface RepoSection {
   repo: RepoInfo

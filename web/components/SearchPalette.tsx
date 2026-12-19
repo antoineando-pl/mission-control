@@ -3,11 +3,12 @@ import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/MagnifyingGlass'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { Stage } from '../../shared/attention.ts'
-import type { WorktreeRow } from '../../shared/types.ts'
-import { moveActive, searchResults, type SearchItem, type SearchTarget } from '../lib/search.ts'
+import type { RepoId, WorktreeRow } from '../../shared/types.ts'
+import { moveActive, searchResults, type GithubRepo, type SearchItem, type SearchTarget } from '../lib/search.ts'
 import { Avatar } from './Avatar.tsx'
 import { Icon } from './Icon.tsx'
 import { Modal } from './Modal.tsx'
+import { RepoTag } from './RepoTag.tsx'
 import { StageGlyph } from './StageGlyph.tsx'
 
 /** The result's leading mark: a worktree's stage glyph, a review's author, a PR icon for what opens on GitHub */
@@ -42,17 +43,25 @@ function detail(item: SearchItem): string {
 
 /**
  * ⌘K (v52): a Spotlight-like search over your worktrees, reviews and PRs (web/lib/search.ts). ↑ ↓ or Tab ⇧Tab move
- * through the results (wrapping around), Enter or a click opens one, Esc or a click outside closes it.
+ * through the results (wrapping around), Enter or a click opens one, Esc or a click outside closes it. v75: every
+ * repo's, each result with its repo's tag while more than one is set up (`repoName` gives null with one).
  */
 export function SearchPalette({
   items,
-  githubRepo,
+  githubRepos,
+  openRepo,
+  repoName,
   stageOf,
   onPick,
   onCancel,
 }: {
   items: SearchItem[]
-  githubRepo: string
+  /** The repos a PR number can be opened on GitHub in */
+  githubRepos: GithubRepo[]
+  /** The open worktree's or review's repo: its items first when scores tie, its GitHub result first */
+  openRepo: RepoId | null
+  /** A repo's tag, null for none */
+  repoName: (id: RepoId) => string | null
   stageOf: (row: WorktreeRow) => Stage
   onPick: (target: SearchTarget) => void
   onCancel: () => void
@@ -60,7 +69,7 @@ export function SearchPalette({
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const list = useRef<HTMLUListElement>(null)
-  const results = searchResults(items, query, githubRepo)
+  const results = searchResults(items, query, githubRepos, openRepo)
   const shown = results.length ? Math.min(active, results.length - 1) : -1
   const optionId = (i: number) => `search-option-${i}`
 
@@ -124,6 +133,7 @@ export function SearchPalette({
                 <span className="search-name">{item.name}</span>
                 <span className="search-detail">{detail(item)}</span>
               </span>
+              {repoName(item.repo) && <RepoTag name={repoName(item.repo)!} />}
               <span className={`search-kind ${item.target.kind === 'review' || (item.target.kind === 'worktree' && item.target.row.reviewing) ? 'is-review' : ''}`}>
                 {kindLabel(item.target)}
               </span>

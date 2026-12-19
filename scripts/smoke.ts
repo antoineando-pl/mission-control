@@ -36,6 +36,9 @@
 //   7. v74: relaunched on a temp settings.json with two scratch repos and one whose folder is gone: a section each in
 //      that order, both mains pinned, "No PRs", the unreadable one says so, ⌥Tab across them, a fold from the keyboard;
 //      step 4's one-repo run (MC_REPO_PATH) shows no repo header
+//      v75: a worktree created in the second repo from the New worktree dialog's repo choice (opened on the open
+//      worktree's repo; folder and setup tab follow the choice), both repos' items tagged in the overview (seeded as
+//      never looked at) and ⌘K, then deleted; the one-repo runs show no tag (⌘K, overview) and no repo choice
 // Screenshots go to the directory given as argument (default /tmp). Run `npm start` once first (builds).
 //
 // Usage: npm run smoke [-- <screenshot dir>]
@@ -488,6 +491,8 @@ try {
   await page.keyboard.press('ArrowUp')
   if ((await activeKey()) !== firstResult) throw new Error('Tab then ↑ did not come back')
   await page.screenshot({ path: join(shots, 'mc-3c-search.png') })
+  // v75: one repo set up: no repo tag
+  if (await page.locator('.search-palette .repo-tag').count()) throw new Error('⌘K tags its results with a single repo')
   await page.keyboard.press('Escape')
   await page.waitForSelector('.search-palette', { state: 'detached', timeout: 2_000 })
   const otherName = await page.evaluate(() =>
@@ -899,6 +904,9 @@ try {
   execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo })
   ;({ app, page } = await launch({ ...env, MC_REPO_PATH: repo }))
   await page.getByRole('button', { name: 'New worktree', exact: true }).click()
+  // v75: one repo: no repo choice
+  await page.getByLabel('Branch').waitFor()
+  if (await page.locator('.new-worktree-dialog [role="group"][aria-label="Repository"]').count()) throw new Error('the dialog offers a repo choice with a single repo')
   await page.getByLabel('Branch').fill('me/fro-1-smoke')
   if ((await page.getByLabel('Folder').inputValue()) !== 'repo.fro-1-smoke') throw new Error('folder not suggested from branch')
   await page.getByLabel(/Run setup/).uncheck() // `wt setup` is a jeancaisse alias
@@ -962,6 +970,7 @@ try {
 
   step('reopened after an older look: the "Since …" toast and Files "3 new"')
   await toOverview(page)
+  if (await page.locator('.overview .repo-tag').count()) throw new Error('the overview tags its items with a single repo')
   const seededPath = await page.evaluate(async () => {
     const snap = await window.mc!.snapshot()
     return snap.rows.find((r) => r.worktree.branch === 'me/fro-1-smoke')?.worktree.path ?? null
@@ -1181,6 +1190,71 @@ try {
   await secondHead.click()
   if ((await secondHead.getAttribute('aria-expanded')) !== 'true' || !(await feat.isVisible())) throw new Error('the repo section did not unfold')
   step(`sections ${repoOrder.join(', ')}: pinned mains, "No PRs", the unreadable one said so, folded and unfolded, ⌥Tab followed them`)
+
+  // v75: the "+" opens on the open worktree's repo (scratch's main checkout is open); the choice moves it to second,
+  // whose prefix, folder and setup tab (none) the form takes
+  step('two repos: a worktree created in the second one from the dialog’s repo choice, tagged in the overview and ⌘K, then deleted')
+  await page.getByRole('button', { name: 'New worktree', exact: true }).click()
+  const repoChoice = page.locator('.new-worktree-dialog [role="group"][aria-label="Repository"]')
+  await repoChoice.waitFor({ timeout: 5_000 })
+  const chosen = () => repoChoice.locator('button[aria-pressed="true"]').innerText()
+  if ((await chosen()) !== 'scratch') throw new Error(`the dialog opened on ${await chosen()}, not the open worktree's repo`)
+  if (!(await page.getByLabel(/Run setup/).count())) throw new Error("scratch's setup tab is not offered")
+  await page.getByLabel('Branch').fill('me/fro-2-second')
+  await repoChoice.getByRole('button', { name: 'second', exact: true }).click()
+  if ((await chosen()) !== 'second') throw new Error('the repo choice did not move')
+  if ((await page.getByLabel('Folder').inputValue()) !== 'second.fro-2-second') throw new Error(`folder: ${await page.getByLabel('Folder').inputValue()}`)
+  if (await page.getByLabel(/Run setup/).count()) throw new Error('second has no setup tab, yet it is offered')
+  if ((await page.getByLabel('Base').getAttribute('placeholder')) !== 'main') throw new Error("the base is not second's default branch")
+  await page.screenshot({ path: join(shots, 'mc-13-new-worktree-repo-choice.png') })
+  await page.getByRole('button', { name: 'create' }).click()
+  await page.waitForSelector('.terminal-view .xterm', { timeout: 30_000 })
+  await page.waitForSelector('.side-repo[data-repo="second"] .side-row.selected:has-text("fro-2-second")', { timeout: 30_000 })
+  const secondWt = join(home, 'second.fro-2-second')
+  if (!execFileSync('git', ['worktree', 'list'], { cwd: second, encoding: 'utf8' }).includes('second.fro-2-second')) throw new Error('not created in second')
+  if (execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' }).includes('fro-2-second')) throw new Error('created in scratch too')
+  // In the overview, items of both repos (scratch's main and the new one, seeded as never looked at) carry their tag
+  await toOverview(page)
+  const seedPaths = await page.evaluate(async () => {
+    const { rows } = await window.mc!.snapshot()
+    return rows.filter((r) => (r.worktree.repo === 'scratch' && r.worktree.isMain) || r.worktree.branch === 'me/fro-2-second').map((r) => r.worktree.path)
+  })
+  if (seedPaths.length !== 2) throw new Error(`rows to seed: ${JSON.stringify(seedPaths)}`)
+  const tagged = await page.evaluate((paths) => {
+    const seen = JSON.parse(localStorage.getItem('mc.seen') ?? 'null')
+    if (!paths.every((p) => seen?.worktrees?.[p])) return Object.keys(seen?.worktrees ?? {})
+    for (const p of paths) seen.worktrees[p] = { ...seen.worktrees[p], seenAt: null }
+    localStorage.setItem('mc.seen', JSON.stringify(seen))
+    const setItem = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key !== 'mc.seen') setItem.call(this, key, value)
+    }
+    return true
+  }, seedPaths)
+  if (tagged !== true) throw new Error(`not in the seen state: ${JSON.stringify(tagged)}`)
+  await page.reload()
+  await page.waitForSelector('.overview .area-work .ov-item', { timeout: 15_000 })
+  const tags = await page.locator('.overview .area-work .repo-tag').allInnerTexts()
+  if (!tags.includes('scratch') || !tags.includes('second')) throw new Error(`overview tags: ${tags.join(', ')}`)
+  await page.screenshot({ path: join(shots, 'mc-13b-overview-repo-tags.png') })
+  await page.keyboard.press('Meta+k')
+  await page.waitForSelector('.search-palette input:focus', { timeout: 2_000 })
+  const searchTags = await page.locator('.search-result .repo-tag').allInnerTexts()
+  if (!searchTags.includes('scratch') || !searchTags.includes('second')) throw new Error(`⌘K tags: ${searchTags.join(', ')}`)
+  await page.screenshot({ path: join(shots, 'mc-13c-search-repo-tags.png') })
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.search-palette', { state: 'detached', timeout: 2_000 })
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('wt:contextMenu')
+    ipcMain.handle('wt:contextMenu', () => 'delete')
+  })
+  await page.locator('.side-repo[data-repo="second"] .side-row', { hasText: 'fro-2-second' }).click({ button: 'right' })
+  await page.waitForSelector('.delete-dialog', { timeout: 15_000 })
+  await page.locator('.delete-dialog').getByRole('button', { name: 'delete' }).click()
+  await page.waitForSelector('.notice', { timeout: 30_000 })
+  if (existsSync(secondWt)) throw new Error("second's worktree folder still exists")
+  if (execFileSync('git', ['worktree', 'list'], { cwd: second, encoding: 'utf8' }).includes('fro-2-second')) throw new Error('git still lists it')
+  step(`created in second (its folder, no setup tab), tagged ${tags.join(', ')} in the overview and in ⌘K, deleted`)
   await app.close()
   ok = true
   step(`passed; screenshots in ${shots}/mc-*.png`)

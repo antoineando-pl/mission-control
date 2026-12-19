@@ -1,4 +1,21 @@
 /* Dialogs: new worktree, delete worktree */
+/* v75: the New worktree dialog's repo choice, a field whose control is a segmented control */
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--text-2);
+}
+/* Many repos wrap to a second line (the fill follows an option's top too) */
+.modal-field .toggle {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.modal h2 .repo-tag {
+  margin-left: var(--sp-2);
+  vertical-align: 2px;
+}
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -212,6 +229,16 @@
   flex-shrink: 0;
   color: var(--text-3);
   font-size: var(--fs-xs);
+}
+/* v75: the repo tag (several repos set up) sits before where it opens, a column of its own on the right: that label
+   gets a fixed width then, so the tags line up */
+.search-result .repo-tag {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-result:has(.repo-tag) .search-kind {
+  min-width: 88px;
 }
 .search-kind.is-review {
   color: var(--review-text);

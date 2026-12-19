@@ -69,6 +69,7 @@ export function TerminalPanel({
   defaultBranch,
   repoPath,
   legacyRepo,
+  noPrs = null,
   stackUnseen,
   onPickStackPr,
   onOpenWorktree,
@@ -115,6 +116,8 @@ export function TerminalPanel({
   repoPath: string
   /** v69: the repo whose review drafts from before v69 are stored by PR number alone */
   legacyRepo: RepoId | null
+  /** v75: why its repo has no PRs (the disabled PR tab's tooltip); null when it has them */
+  noPrs?: string | null
   /** v47: a stacked PR changed since you last looked */
   stackUnseen: (number: number) => boolean
   /** v47: shows this PR of the worktree's stack in the PR tab */
@@ -235,7 +238,7 @@ export function TerminalPanel({
             </button>
           ) : (
             row && (
-              <button type="button" role="tab" aria-selected={false} disabled title="No PR for this branch yet">
+              <button type="button" role="tab" aria-selected={false} disabled title={noPrs ?? 'No PR for this branch yet'}>
                 <Icon of={GitPullRequestIcon} />
                 PR
               </button>

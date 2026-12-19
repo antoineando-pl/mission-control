@@ -172,7 +172,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          RepoSettingsPage (a repo's page: its cards, Save / Cancel, Remove), SettingsFields (a
                          form's line, input and save status), Switch (the shared on/off switch, `.switch`), v74:
                          DiscardChangesDialog (leaving a page with changes not saved: useAppActions' route setter
-                         holds the route until Discard / Keep editing; a page says so with `setUnsaved`).
+                         holds the route until Discard / Keep editing; a page says so with `setUnsaved`), v75: RepoTag
+                         (an item's repo where repos mix: the overview, ⌘K, a PR worktree dialog's title).
   hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Files, PR tabs).
   hooks/useCachedQuery.ts  A fetch whose result outlives the view (lib/queryCache.ts, in memory): PR detail,
                          conflicts, diff show at once when coming back, then refetch.
@@ -203,7 +204,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          reorder, the General card's checks; test/settings-form.test.ts); repos (v74: Your work's
                          sections, `showsRepo`, `repoSections`, the fold `mc.repoCollapsed`, `sectionRows` and
                          `sidebarOrder` (what a section shows, ⌥Tab), the folded header's `urgentStage`, `prsState`
-                         for "No PRs"; test/repos.test.ts).
+                         for "No PRs"; v75: `mixesRepos` (when the overview tags), `repoTagOf` (⌘K's tag),
+                         `defaultRepo` (the New worktree dialog's), `noPrsReason`; test/repos.test.ts).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported
                          in this order by main.tsx, which matters (equal-specificity rules of different areas override
                          each other).

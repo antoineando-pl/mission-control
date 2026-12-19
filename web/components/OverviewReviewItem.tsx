@@ -10,6 +10,7 @@ import { OpenCodeButton, OpenCodeIcon } from './Buttons.tsx'
 import { ChangeLine } from './ChangeLine.tsx'
 import { CopyButton } from './CopyButton.tsx'
 import { Icon } from './Icon.tsx'
+import { RepoTag } from './RepoTag.tsx'
 import { UnseenDot } from './StageGlyph.tsx'
 
 /**
@@ -30,6 +31,7 @@ export function OverviewReviewItem({
   onWatch,
   onReadFindings,
   onContextMenu,
+  repoTag = null,
 }: {
   item: ReviewItem
   now: number
@@ -45,6 +47,8 @@ export function OverviewReviewItem({
   /** Opens the review on Submit review, where its findings load */
   onReadFindings: () => void
   onContextMenu: (e: MouseEvent) => void
+  /** v75: its repo's name, tagged after its title while the listed reviews come from more than one repo */
+  repoTag?: string | null
 }) {
   const { pr, changes, at } = item
   const state = pr.opencodeReview.state
@@ -70,6 +74,7 @@ export function OverviewReviewItem({
           <button type="button" className="ov-open ov-name">
             {pr.title}
           </button>
+          {repoTag && <RepoTag name={repoTag} />}
           <span className="ov-ctx">
             <a href={pr.url} target="_blank" rel="noreferrer" title="Open on GitHub">
               #{pr.number}
