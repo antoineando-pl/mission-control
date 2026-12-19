@@ -392,5 +392,7 @@ One line per version; details live in the topic files.
   now records what it installed (`~/.mission-control/app/build.json`). → [UI](ui.md#the-update-toast-v89),
   [Actions](actions.md#rebuild-and-relaunch-the-app-v89)
 - **vNEXT** (2026-12-19): internal, nothing changes on screen: the coding agent behind one seam (`shared/harness.ts`,
-  `server/harness/`), OpenCode its only harness, every command and keystroke typed for it the same as before.
+  `server/harness/`), OpenCode its only harness, every command and keystroke typed for it the same as before. The
+  internal names that meant the agent say so (`agentReview`, `AgentButton`, `--agent*`…); the stored tab, Your work's
+  grouping and ⌘K commands carry over.
   → [Overview](overview.md)

@@ -463,7 +463,7 @@
   height: 10px;
 }
 .av-badge-reviewing {
-  color: var(--opencode);
+  color: var(--agent);
 }
 .av-badge-reviewing .arc {
   transform-origin: 8px 8px;
@@ -739,7 +739,7 @@ button.home-main > .ic {
 }
 .home-card-ctx,
 .home-session,
-.home-opencode,
+.home-agent,
 .home-blockers,
 .home-card > .change-line {
   padding-left: var(--lead);
@@ -803,16 +803,16 @@ button.home-main > .ic {
   line-height: 16px;
 }
 /* OpenCode's review in words, in OpenCode's colour while it reviews or has findings */
-.home-opencode {
+.home-agent {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--fs-sm);
 }
-.home-opencode.live {
-  color: var(--opencode-text);
+.home-agent.live {
+  color: var(--agent-text);
 }
-.home-opencode .opencode-icon {
+.home-agent .agent-icon {
   width: 13px;
   height: 13px;
   margin-right: 4px;
@@ -1051,10 +1051,10 @@ button.home-main > .ic {
 }
 
 /* OpenCode's own colour on OpenCode's states (v21): findings ready in a change line */
-.tone-opencode {
-  color: var(--opencode-text);
+.tone-agent {
+  color: var(--agent-text);
 }
-.change-line .opencode-icon {
+.change-line .agent-icon {
   width: 13px;
   height: 13px;
   vertical-align: -2px;

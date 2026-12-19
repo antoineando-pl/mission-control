@@ -1,5 +1,5 @@
 import type { CiState, RepoId, ReviewRequest } from '../../shared/types.ts'
-import { NO_OPENCODE_REVIEW } from '../../shared/review.ts'
+import { NO_AGENT_REVIEW } from '../../shared/review.ts'
 import type { RepoConfig } from '../config.ts'
 import { yourReview } from './prDetail.ts'
 import { ghGraphql } from './prs.ts'
@@ -79,7 +79,7 @@ export function mapReviewRequest(repo: RepoId, n: any, viewer: string): ReviewRe
     requestedTeams,
     yourLastReview: yourReview(n.viewerLatestReview),
     // Joined in the snapshot (review sessions, their status, terminals)
-    opencodeReview: NO_OPENCODE_REVIEW,
+    agentReview: NO_AGENT_REVIEW,
   }
 }
 

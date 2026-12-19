@@ -16,7 +16,7 @@ import { forgetNotes } from './useNotes.ts'
 const harness = harnessCommands(DEFAULT_HARNESS)
 
 /** Shows a directory's terminals in the main pane (a worktree, or another directory), on its OpenCode tab */
-const terminalRoute = (path: string, terminalId: string | null): Route => ({ kind: 'worktree', path, view: 'opencode', terminalId })
+const terminalRoute = (path: string, terminalId: string | null): Route => ({ kind: 'worktree', path, view: 'agent', terminalId })
 
 /**
  * What the user does from the sidebar and the main pane: where the main pane is (the route, remembered in
@@ -83,7 +83,7 @@ export function useAppActions(reload: () => Promise<void>) {
     setRoute({
       kind: 'worktree',
       path: row.worktree.path,
-      view: row.pr || row.closedPr || row.stack ? 'pr' : 'opencode',
+      view: row.pr || row.closedPr || row.stack ? 'pr' : 'agent',
       terminalId: worktreeTerminalId(row),
       pr: row.offBranch ? (row.pr?.number ?? null) : null,
     })
@@ -141,7 +141,7 @@ export function useAppActions(reload: () => Promise<void>) {
    * running OpenCode; while it works, OpenCode queues it for when it finishes its turn) or, without one, a new
    * `opencode` tab started with it. Then shows that terminal.
    */
-  const sendToOpenCode = (path: string, terminalId: string | null, prompt: string) =>
+  const sendToAgent = (path: string, terminalId: string | null, prompt: string) =>
     act(async () => {
       const mc = window.mc!
       if (!terminalId) {
@@ -160,7 +160,7 @@ export function useAppActions(reload: () => Promise<void>) {
    * Files tab, on the user's click: types `text` (an artifact's path) into OpenCode's prompt in `terminalId`
    * without Enter, and shows that terminal, for the user to finish the message and send it.
    */
-  const prefillOpenCode = (path: string, terminalId: string, text: string) =>
+  const prefillAgent = (path: string, terminalId: string, text: string) =>
     act(async () => {
       for (const w of harness.prefillSequence(text)) window.mc!.pty.input(terminalId, w.data)
       setRoute(terminalRoute(path, terminalId))
@@ -187,9 +187,9 @@ export function useAppActions(reload: () => Promise<void>) {
     const { path, hookError } = await mc.worktree.create({ repo, branch: form.branch, base: form.base, folder: form.folder, pr: form.pr })
     setCreatingWorktree(null)
     await act(async () => {
-      const opencode = await mc.pty.create(path, 120, 40, harness.start(form.prompt.trim()))
+      const agent = await mc.pty.create(path, 120, 40, harness.start(form.prompt.trim()))
       if (form.setup && form.setupCommand) await mc.pty.create(path, 120, 40, form.setupCommand)
-      setRoute(terminalRoute(path, opencode.id))
+      setRoute(terminalRoute(path, agent.id))
       await reload()
       // v85: the worktree is made and open all the same; the failure goes to the alerts
       if (hookError) throw new Error(`The worktree is made, but its after-create hook failed: ${hookError}`)
@@ -264,8 +264,8 @@ export function useAppActions(reload: () => Promise<void>) {
     prContextMenu,
     reviewContextMenu,
     start,
-    sendToOpenCode,
-    prefillOpenCode,
+    sendToAgent,
+    prefillAgent,
     startReview,
     createWorktree,
     deleted,

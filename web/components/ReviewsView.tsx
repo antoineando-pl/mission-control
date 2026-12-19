@@ -1,7 +1,7 @@
 import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
 import { ClockIcon } from '@phosphor-icons/react/Clock'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
-import { OpenCodeButton } from './Buttons.tsx'
+import { AgentButton } from './Buttons.tsx'
 import type { MouseEvent } from 'react'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { prKey } from '../../shared/prKey.ts'
@@ -12,7 +12,7 @@ import { useLocalStorage } from '../hooks/useLocalStorage.ts'
 import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { storedDraft } from '../lib/reviewDraft.ts'
-import { opencodeBadge, isToDo, newSinceYourReview } from '../lib/overview.ts'
+import { agentBadge, isToDo, newSinceYourReview } from '../lib/overview.ts'
 import { changeLine, type ChangeLine as Line } from '../lib/stages.ts'
 import { Avatar } from './Avatar.tsx'
 import { ChangeLine } from './ChangeLine.tsx'
@@ -110,7 +110,7 @@ function ReviewCard({
   return (
     <li className={`review-card ${changes ? 'unseen' : ''}`} onClick={open} onContextMenu={onContextMenu}>
       <div className="review-title">
-        <Avatar login={pr.author} badge={opencodeBadge(pr)} />
+        <Avatar login={pr.author} badge={agentBadge(pr)} />
         <span className="review-title-text">
           <a className="pr-link" href={pr.url} target="_blank" rel="noreferrer">
             #{pr.number}
@@ -176,7 +176,7 @@ function ReviewCard({
             <button type="button" className="primary" onClick={onOpen} title="Read the PR, its diff and threads, and submit your review">
               Open
             </button>
-            <OpenCodeButton
+            <AgentButton
               onClick={onReview}
               title={
                 running
@@ -185,7 +185,7 @@ function ReviewCard({
               }
             >
               {running ? 'Open OpenCode review' : 'OpenCode review'}
-            </OpenCodeButton>
+            </AgentButton>
           </>
         ) : (
           <CopyButton

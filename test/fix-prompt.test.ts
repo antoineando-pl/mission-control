@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { approvalOf } from '../shared/approval.ts'
 import { fixPrompt, hasIssues, prIssues } from '../shared/fixPrompt.ts'
 import type { PrCheck, PrDetail, PrThread } from '../shared/types.ts'
-import { opencodeTarget } from '../web/lib/selection.ts'
+import { agentTarget } from '../web/lib/selection.ts'
 import { session } from './fixtures.ts'
 
 const thread = (isResolved: boolean): PrThread => ({
@@ -66,7 +66,7 @@ describe('approvalOf', () => {
   })
 })
 
-describe('opencodeTarget', () => {
+describe('agentTarget', () => {
   const term = (id: string, exited = false) => ({ id, exited }) as never
   it('picks the live terminal hosting the most recently updated session', () => {
     const sessions = [
@@ -74,10 +74,10 @@ describe('opencodeTarget', () => {
       session({ terminalId: 't2', statusUpdatedAt: 2, status: 'busy' }),
       session({ terminalId: null, statusUpdatedAt: 3 }),
     ]
-    expect(opencodeTarget(sessions, [term('t1'), term('t2')])).toEqual({ terminalId: 't2', status: 'busy' })
-    expect(opencodeTarget(sessions, [term('t1'), term('t2', true)])).toEqual({ terminalId: 't1', status: 'idle' })
+    expect(agentTarget(sessions, [term('t1'), term('t2')])).toEqual({ terminalId: 't2', status: 'busy' })
+    expect(agentTarget(sessions, [term('t1'), term('t2', true)])).toEqual({ terminalId: 't1', status: 'idle' })
   })
   it('is null when OpenCode only runs outside Mission Control', () => {
-    expect(opencodeTarget([session({ terminalId: null })], [term('t1')])).toBeNull()
+    expect(agentTarget([session({ terminalId: null })], [term('t1')])).toBeNull()
   })
 })

@@ -62,8 +62,8 @@ export function askedLine(pr: ReviewRequest, now: number): string {
 }
 
 /** OpenCode's review of a PR as its avatar badge shows it: the arc while reviewing, its mark once findings are ready */
-export const opencodeBadge = (pr: Pick<ReviewRequest, 'opencodeReview'>): 'reviewing' | 'findings' | null =>
-  pr.opencodeReview.state === 'reviewing' ? 'reviewing' : pr.opencodeReview.state === 'findings' ? 'findings' : null
+export const agentBadge = (pr: Pick<ReviewRequest, 'agentReview'>): 'reviewing' | 'findings' | null =>
+  pr.agentReview.state === 'reviewing' ? 'reviewing' : pr.agentReview.state === 'findings' ? 'findings' : null
 
 const findingsWords = (n: number) => `${n} finding${n === 1 ? '' : 's'}`
 
@@ -72,8 +72,8 @@ const findingsWords = (n: number) => `${n} finding${n === 1 ? '' : 's'}`
  * 6m" (its terminal's age), "OpenCode review ready · 4 findings", "OpenCode reviewed an older commit · 4 findings",
  * "OpenCode review ended" (without findings), "OpenCode: not started".
  */
-export function opencodeReviewText(pr: Pick<ReviewRequest, 'opencodeReview' | 'headRefOid'>, terminal: TerminalInfo | null, now: number): string {
-  const { state, findings } = pr.opencodeReview
+export function agentReviewText(pr: Pick<ReviewRequest, 'agentReview' | 'headRefOid'>, terminal: TerminalInfo | null, now: number): string {
+  const { state, findings } = pr.agentReview
   if (state === 'reviewing') return terminal && !terminal.exited ? `OpenCode reviewing · ${ago(terminal.createdAt, now)}` : 'OpenCode reviewing'
   if (state === 'findings' && findings)
     return `${findingsOnOlderCommit(findings, pr.headRefOid) ? 'OpenCode reviewed an older commit' : 'OpenCode review ready'} · ${findingsWords(findings.count)}`

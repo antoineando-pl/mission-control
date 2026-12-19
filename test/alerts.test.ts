@@ -10,7 +10,7 @@ const sources = (over: Partial<Record<SourceName, SourceStatus>>): Record<Source
   prs: ok,
   reviews: ok,
   artifacts: ok,
-  opencodeReviews: ok,
+  agentReviews: ok,
   reviewApps: ok,
   stacks: ok,
   ...over,

@@ -531,7 +531,7 @@ p.review-embedded {
   height: calc(100vh - 256px);
   min-height: 354px;
 }
-.review-opencode-empty {
+.review-agent-empty {
   max-width: 720px;
 }
 
@@ -542,6 +542,6 @@ p.review-embedded {
   font-weight: var(--fw-medium);
   color: var(--text-3);
 }
-.review-tabs .opencode-state {
-  color: var(--opencode-text);
+.review-tabs .agent-state {
+  color: var(--agent-text);
 }

@@ -12,7 +12,7 @@ import { findingsInReplies } from './reviewFindings.ts'
 const cache = new Map<string, { updatedAt: number; number: number; findings: ReviewFindings | null }>()
 
 /** PR key -> its latest review session; PRs without any are left out */
-export async function collectOpenCodeReviews(harness: Pick<HarnessAdapter, 'reviewSessions'>, prs: ReviewedPr[]): Promise<Map<PrKey, ReviewSession>> {
+export async function collectAgentReviews(harness: Pick<HarnessAdapter, 'reviewSessions'>, prs: ReviewedPr[]): Promise<Map<PrKey, ReviewSession>> {
   const out = new Map<PrKey, ReviewSession>()
   if (!prs.length) return out
   const sessions = await harness.reviewSessions(prs)

@@ -129,17 +129,17 @@ export function Button({
 }
 
 /** OpenCode's mark in the app: angle brackets ("code"), in OpenCode's colour */
-export function OpenCodeIcon() {
-  return <Icon of={BracketsAngleIcon} className="opencode-icon" />
+export function AgentIcon() {
+  return <Icon of={BracketsAngleIcon} className="agent-icon" />
 }
 
 /**
  * An action OpenCode performs: secondary look with OpenCode's icon. v72: off while opencode is missing (Settings ›
  * Prerequisites), the reason in its tooltip
  */
-export function OpenCodeButton({ disabled, title, ...props }: Omit<ButtonProps, 'variant' | 'icon'>) {
-  const blocked = useBlocked('opencode')
-  return <Button variant="ai" icon={<OpenCodeIcon />} disabled={disabled || !!blocked} title={blocked ? blockedTitle(blocked) : title} {...props} />
+export function AgentButton({ disabled, title, ...props }: Omit<ButtonProps, 'variant' | 'icon'>) {
+  const blocked = useBlocked('agent')
+  return <Button variant="ai" icon={<AgentIcon />} disabled={disabled || !!blocked} title={blocked ? blockedTitle(blocked) : title} {...props} />
 }
 
 /** Icon-only refresh; while `loading`, the ink asterisk turns in the arrow's place (v59) */

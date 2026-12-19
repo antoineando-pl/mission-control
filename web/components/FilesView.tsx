@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react
 import type { ArtifactFile, Artifacts } from '../../shared/types.ts'
 import { usePolling } from '../hooks/usePolling.ts'
 import { errorMessage, promptPath } from '../lib/format.ts'
-import type { OpenCodeTarget } from '../lib/selection.ts'
+import type { AgentTarget } from '../lib/selection.ts'
 import { ArtifactLightbox } from './ArtifactLightbox.tsx'
 import { ArtifactTile } from './ArtifactTile.tsx'
 import { Banner } from './Banner.tsx'
@@ -17,15 +17,15 @@ const REFRESH_MS = 3_000
  */
 export function FilesView({
   root,
-  opencode,
-  onPrefillOpenCode,
+  agent,
+  onPrefillAgent,
   newAfter = null,
   focus = null,
 }: {
   root: string
   /** The worktree's running OpenCode, where "send to OpenCode" types the path; null: none */
-  opencode: OpenCodeTarget | null
-  onPrefillOpenCode: (terminalId: string, text: string) => void
+  agent: AgentTarget | null
+  onPrefillAgent: (terminalId: string, text: string) => void
   /** Files modified after this (ms) are new since the worktree was opened (v21): their tile says so; null: none */
   newAfter?: number | null
   /** Scroll to this folder (a strip link: "3 files saved in QA 2nd round"); `n` changes on each click */
@@ -54,20 +54,20 @@ export function FilesView({
   usePolling(load, REFRESH_MS)
 
   const report = (p: Promise<unknown>) => p.catch((e: unknown) => setError(errorMessage(e)))
-  const sendToOpenCode = (file: ArtifactFile) => {
-    if (!opencode) return
+  const sendToAgent = (file: ArtifactFile) => {
+    if (!agent) return
     setOpen(null)
-    onPrefillOpenCode(opencode.terminalId, promptPath(file.path))
+    onPrefillAgent(agent.terminalId, promptPath(file.path))
   }
   const openInEditor = (file: ArtifactFile) => void report(window.mc!.files.openInEditor(root, file.path))
   const quickLook = (file: ArtifactFile) => void report(window.mc!.files.quickLook(root, file.path))
   const contextMenu = (file: ArtifactFile) => (e: MouseEvent) => {
     e.preventDefault()
     void report(
-      window.mc!.files.contextMenu(root, file.path, opencode !== null).then((action) => {
+      window.mc!.files.contextMenu(root, file.path, agent !== null).then((action) => {
         if (action === 'open') setOpen(file.path)
         if (action === 'open-in-editor') openInEditor(file)
-        if (action === 'send-to-opencode') sendToOpenCode(file)
+        if (action === 'send-to-agent') sendToAgent(file)
       }),
     )
   }
@@ -134,10 +134,10 @@ export function FilesView({
           root={root}
           files={files}
           index={openIndex}
-          canSendToOpenCode={opencode !== null}
+          canSendToAgent={agent !== null}
           onIndex={(i) => setOpen(files[i]?.path ?? null)}
           onClose={() => setOpen(null)}
-          onSendToOpenCode={sendToOpenCode}
+          onSendToAgent={sendToAgent}
           onQuickLook={quickLook}
           onOpenInEditor={openInEditor}
         />

@@ -151,7 +151,7 @@ describe('blockedBy', () => {
   it('nothing is off before the first check, nor when every tool is ok', () => {
     expect(blockedBy('delete-worktree', [])).toBeNull()
     const ok = (['git', 'gh', 'opencode', 'kubectl', 'editor'] as const).map((t) => p(t, 'ok'))
-    for (const a of ['new-worktree', 'delete-worktree', 'opencode', 'pr-actions', 'open-in-editor', 'review-app-status'] as const)
+    for (const a of ['new-worktree', 'delete-worktree', 'agent', 'pr-actions', 'open-in-editor', 'review-app-status'] as const)
       expect(blockedBy(a, ok)).toBeNull()
   })
 
@@ -160,7 +160,7 @@ describe('blockedBy', () => {
     expect(blockedBy('new-worktree', [p('git', 'missing')])).toBe('git missing')
     expect(blockedBy('delete-worktree', [p('git', 'missing')])).toBe('git missing')
     expect(blockedBy('delete-worktree', [p('git', 'error')])).toBe('git not working')
-    expect(blockedBy('opencode', [p('opencode', 'missing')])).toBe('opencode missing')
+    expect(blockedBy('agent', [p('opencode', 'missing')])).toBe('opencode missing')
     expect(blockedBy('pr-actions', [p('gh', 'signed-out')])).toBe('gh not signed in')
     expect(blockedBy('pr-actions', [p('gh', 'missing')])).toBe('gh missing')
     expect(blockedBy('open-in-editor', [p('editor', 'skipped', { command: 'cursor' })])).toBe('cursor missing')
@@ -170,7 +170,7 @@ describe('blockedBy', () => {
   })
 
   it("opencode's service not running doesn't stop starting OpenCode; gh not needed (skipped) stops nothing", () => {
-    expect(blockedBy('opencode', [p('opencode', 'error')])).toBeNull()
+    expect(blockedBy('agent', [p('opencode', 'error')])).toBeNull()
     expect(blockedBy('pr-actions', [p('gh', 'skipped')])).toBeNull()
   })
 

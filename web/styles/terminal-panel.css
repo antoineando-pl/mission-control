@@ -136,7 +136,7 @@
 
 /* OpenCode tab: one dark frame, inset in the light panel, holding the terminal toolbar and the terminal (or the
    empty state), so the page goes from light to dark only once, at the frame's edge */
-.opencode-body {
+.agent-body {
   flex: 1;
   min-height: 0;
   display: flex;

@@ -60,7 +60,7 @@ export type WorktreeMenuAction = 'open' | 'copy-path' | 'copy-branch' | 'delete'
 /** Right-click menu of an open PR without a worktree; copying and opening on GitHub happen in the menu itself */
 export type PrMenuAction = 'create-worktree'
 /** Right-click menu of a file in the Files tab */
-export type FileMenuAction = 'open' | 'open-in-editor' | 'send-to-opencode'
+export type FileMenuAction = 'open' | 'open-in-editor' | 'send-to-agent'
 
 export interface MissionControlBridge {
   snapshot(): Promise<Snapshot>
@@ -194,8 +194,8 @@ export interface MissionControlBridge {
     /** Opens the worktree in the editor of the settings (`editor` in settings.json; `MC_EDITOR` overrides it) with the file `path` */
     openInEditor(root: string, path: string): Promise<void>
     /** Native context menu of an artifact (reveal, copy and Quick Look happen in the menu); resolves with the chosen
-     * action. "Send path to OpenCode" is only offered with `canSendToOpenCode` (an OpenCode runs in the worktree's terminals). */
-    contextMenu(root: string, path: string, canSendToOpenCode: boolean): Promise<FileMenuAction | null>
+     * action. "Send path to OpenCode" is only offered with `canSendToAgent` (the agent runs in the worktree's terminals). */
+    contextMenu(root: string, path: string, canSendToAgent: boolean): Promise<FileMenuAction | null>
   }
   pty: {
     /** Starts a login shell in `cwd`, optionally typing `command` (e.g. "opencode") into it */

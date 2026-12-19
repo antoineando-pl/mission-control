@@ -88,7 +88,7 @@ export function registerFilesHandlers({ sources, ptyd, config }: IpcContext): vo
     artifact(root, path)
     return openInEditor(config, root, path)
   })
-  ipcMain.handle('files:contextMenu', (event, root: string, path: string, canSendToOpenCode: boolean) => {
+  ipcMain.handle('files:contextMenu', (event, root: string, path: string, canSendToAgent: boolean) => {
     const abs = artifact(root, path)
     // v72: off while the editor CLI is missing, the reason in its label (a native menu item has no tooltip)
     const editorBlocked = blockedBy('open-in-editor', sources.lastPrerequisites())
@@ -100,7 +100,7 @@ export function registerFilesHandlers({ sources, ptyd, config }: IpcContext): vo
         enabled: !editorBlocked,
         click: pick('open-in-editor'),
       },
-      ...(canSendToOpenCode ? [{ label: 'Send path to OpenCode', click: pick('send-to-opencode') }] : []),
+      ...(canSendToAgent ? [{ label: 'Send path to OpenCode', click: pick('send-to-agent') }] : []),
       { type: 'separator' },
       { label: 'Reveal in Finder', click: () => shell.showItemInFolder(abs) },
       { label: 'Copy path', click: () => clipboard.writeText(abs) },

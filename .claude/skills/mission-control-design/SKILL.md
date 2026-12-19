@@ -109,7 +109,7 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
   - No gradients other than hard-stop stripes.
 - **Meanings, never broken:**
   - Violet (`--review*`) only means reviewing someone else's PR.
-  - Orange (`--opencode*`) only means OpenCode.
+  - Orange (`--agent*`, renamed vNEXT from `--opencode*`) only means the agent (OpenCode today).
   - Green: merge and approve. Red: delete and failures. Amber: warning, and "working" (the asterisk, the tape).
   - Status is never colour alone: an icon or a word goes with it.
 - **Type:**
@@ -139,7 +139,7 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
 - **Buttons** (`components/Buttons.tsx`):
   - Use the shared button with its variants (primary, merge/approve, danger, ghost, small, icon) and its busy state:
     pressed in, colour kept, amber asterisk, label width held.
-  - `<OpenCodeButton>` for anything OpenCode performs, `<RefreshButton>` for refresh.
+  - `<AgentButton>` (vNEXT: was `OpenCodeButton`) for anything the agent performs, `<RefreshButton>` for refresh.
   - **An action that needs a confirmation asks by itself: click again to confirm** (v87, `docs/ui.md`):
     `<Button confirm={{ label, resetKey }}>` (`hooks/useConfirmArm.ts`, rules in `web/lib/confirmArm.ts`). `label` is
     its accessible name while armed ("Confirm: add #12 to the merge queue"); a PR button's `resetKey` is the head

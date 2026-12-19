@@ -3,15 +3,15 @@ import type { Prerequisite, PrerequisiteState, PrerequisiteTool, RepoId } from '
 // v71: which actions a missing tool turns off, and the reason shown on them (a tooltip, or a native menu item's label,
 // which has no tooltip). Pure: the window and the main process read the same snapshot field (`prerequisites`).
 
-export type PrerequisiteAction = 'new-worktree' | 'delete-worktree' | 'opencode' | 'pr-actions' | 'open-in-editor' | 'review-app-status'
+export type PrerequisiteAction = 'new-worktree' | 'delete-worktree' | 'agent' | 'pr-actions' | 'open-in-editor' | 'review-app-status'
 
 /** The tool each action runs, and the states of it that turn the action off */
 const NEEDS: Record<PrerequisiteAction, { tool: PrerequisiteTool; blocking: PrerequisiteState[] }> = {
   // v85: git itself makes and removes worktrees (was Worktrunk's wt)
   'new-worktree': { tool: 'git', blocking: ['missing', 'error'] },
   'delete-worktree': { tool: 'git', blocking: ['missing', 'error'] },
-  // Its service not running doesn't stop a TUI: the first `opencode` starts it
-  opencode: { tool: 'opencode', blocking: ['missing'] },
+  // The agent's program (vNEXT: was the action 'opencode'). Its service not running doesn't stop a TUI: the first `opencode` starts it
+  agent: { tool: 'opencode', blocking: ['missing'] },
   'pr-actions': { tool: 'gh', blocking: ['missing', 'signed-out'] },
   'open-in-editor': { tool: 'editor', blocking: ['missing', 'skipped', 'error'] },
   'review-app-status': { tool: 'kubectl', blocking: ['missing', 'error'] },

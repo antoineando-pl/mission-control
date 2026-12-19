@@ -38,7 +38,7 @@ behaviour changed; the token names stayed, so the area stylesheets kept their vo
   saturated with a **black** label (`--text-on-solid`): the main blue for primary buttons and the chosen toggle,
   green for merge and approve, red for delete and "changes requested", OpenCode's orange tint on its buttons, the
   reviews' violet. Those fills are too light for text, so every hue also has a deep text tone (`--accent-text`,
-  `--green`, `--red`, `--amber`, `--review-text`, `--opencode-text`) and a `-subtle` tint (neobrutalism's theme
+  `--green`, `--red`, `--amber`, `--review-text`, `--agent-text`) and a `-subtle` tint (neobrutalism's theme
   backgrounds). New: `--red-solid`, since `--red` is now the text tone. Every text pair is 4.5:1 or more
   (`--text-3` `#555` on `--selected` 4.6).
 - **Type**: DM Sans (neobrutalism.dev's font), weight 500 for text, 700–800 for headings; bundled
@@ -275,7 +275,7 @@ for a refresh, and v58's "Queuing…" look for every busy button. The conflictin
     their greyed or faded look.
   - Built on it: the merge queue's three buttons ("…" became "Removing…"), Re-request, Re-run failed jobs, Post /
     Reply, Resolve / Unresolve, "Look for OpenCode's findings", the review's Submit, the worktree dialogs' Create and
-    Delete, and "Start a new review". `OpenCodeButton` is `Button variant="ai"`; `RefreshButton` is a `Button` whose
+    Delete, and "Start a new review". `AgentButton` is `Button variant="ai"`; `RefreshButton` is a `Button` whose
     busy icon is the ink asterisk, and a ghost refresh stays flat while busy (only the asterisk turns).
 - **Reduced motion**: all of it is CSS, so the global rule stops it: the hatch and the tape stay as static stripes, the
   asterisks stand still, the skeleton and the page show without fading or waiting.
@@ -587,7 +587,8 @@ layouts with no layout or behaviour change; the persistent sidebar, stage groups
   entry (`--review-selected`) and unseen dots, and the overview's "Your reviews" icon tile and count. Never a large
   surface.
 - **Merged / closed PRs are neutral grey** (with a merge or PR icon): violet only ever means "review".
-- **OpenCode orange** (`--opencode*`) only on what OpenCode does: the mark of `OpenCodeButton` and its hover / press tint.
+- **OpenCode orange** (`--agent*`, renamed vNEXT from `--opencode*`) only on what OpenCode does: the mark of `AgentButton`
+  (vNEXT: was `OpenCodeButton`) and its hover / press tint.
   v37: the tokens were `--claude*`, renamed with the switch to opencode; the hue stays (it is the app's colour for
   the agent, not opencode's brand, which is black and white).
 - **Buttons** are the mockup's: white, 1 px `--border-strong`, a hairline shadow; primary blue, merge and approve
@@ -607,7 +608,7 @@ layouts with no layout or behaviour change; the persistent sidebar, stage groups
   theme: OpenCode's own dark colours keep working.
 - **Icons**: Phosphor, regular weight, through `components/Icon.tsx` (`<Icon of={XIcon} size="xs" />`), imported
   one per module (`@phosphor-icons/react/X`). They replace the text glyphs used as icons (▣ ✗ ⚠ ± 💬 ↗ ↑ ↓ ✓ × ← →
-  ⟳ and the 💬 emoji). OpenCode's mark, `OpenCodeIcon`, is Phosphor's angle brackets (`BracketsAngle`, "code") in
+  ⟳ and the 💬 emoji). OpenCode's mark, `AgentIcon`, is Phosphor's angle brackets (`BracketsAngle`, "code") in
   OpenCode's orange (v37; v16–v36 drew Claude's spark as the app's own SVG). Next to a word that says the same, an icon is
   decorative (`aria-hidden`); when it carries the meaning alone (the CI cross next to "CI", the sidebar's CI /
   conflict / thread marks), it gets a label (`role="img"`, a `<title>`), so status is never colour or shape only.
@@ -639,7 +640,7 @@ theme, which a light terminal would garble. Code is highlighted with Shiki's `gi
 v15 on top of it:
 - **Labels in sentence case**: buttons, toggles, tabs, badges, pills, states ("Address all issues", "Approved",
   "Idle"). Running text after a label stays lower case ("opened 3d ago").
-- **OpenCode buttons** (`OpenCodeButton` in `components/Buttons.tsx`, class `ai`): every action OpenCode performs
+- **OpenCode buttons** (`AgentButton` in `components/Buttons.tsx`, class `ai`): every action OpenCode performs
   (address all issues, OpenCode review / open OpenCode review, start OpenCode review, new OpenCode, continue last
   conversation) is a secondary button with OpenCode's mark, so it reads apart from plain actions. Reading OpenCode's
   findings isn't an action of OpenCode's: a plain button.
@@ -697,7 +698,7 @@ labels, the overview's area titles, the panes' eyebrows).
   person keeps their colour. Drawn locally, no image fetched. Decorative (the author is in the text or tooltip next to
   it); its **badge** is named and carries OpenCode's review state: a turning arc while OpenCode reviews it (its terminal
   runs), none otherwise. ~~The spark ("findings ready") is the badge's other variant, left for PR C2 to set.~~ (v21)
-  OpenCode's mark once its findings are ready, from the snapshot's OpenCode review status (`opencodeBadge`), in the
+  OpenCode's mark once its findings are ready, from the snapshot's OpenCode review status (`agentBadge`), in the
   sidebar, the overview, the review cards and the review view's header; the arc while it reviews.
 - **Review worktrees (v32)**: a worktree checked out on someone else's PR ("Create worktree…" from a review's menu, or
   any other way; the rule is in [data-sources.md](data-sources.md), "Joins") was a "Your work" row whose PR tab was
@@ -821,7 +822,7 @@ labels, the overview's area titles, the panes' eyebrows).
     command like `/wt` that acts on nothing found. Proposals in `tmp/artifacts/Palette commands proposals/`.
 - **Your work's groupings (v24)**: **Dev status** (the default) or **OpenCode status**, a compact toggle that reads
   "Dev | OpenCode" (the full names are its accessible names and tooltips; longer words pushed out the worktree count) (`mc.sort`:
-  `'dev'` | `'opencode'`; v24–v36 stored `'claude'`, read as OpenCode status; every value stored before v24, `'stage'`, `'name'`, `'attention'`, reads as Dev status once).
+  `'dev'` | `'agent'`; v24–v36 stored `'claude'` and v37 until vNEXT `'opencode'`, both read as OpenCode status; every value stored before v24, `'stage'`, `'name'`, `'attention'`, reads as Dev status once).
   - **Dev status** says where the PR stands on its way to main (`devStatusOf`, `shared/devStatus.ts`, from the PR
     alone: no seen state, no sessions), first match wins: **Merged / closed** (no open PR, the latest one merged or
     closed), **In queue** (the open PR has a merge queue entry; checked before Approved, a queued PR is approved too),
@@ -1122,7 +1123,7 @@ and **Mark all seen** (every worktree and review request).
   **Watch** while OpenCode reviews it, or (v21) **Read findings** once they are ready (a plain button: reading isn't an
   action of OpenCode's), which opens the review on Submit review, its findings loaded. The item opens the review view.
 - **OpenCode's findings are a your-turn moment** (v21): findings reported after the review was last opened are a
-  change of their own, `opencode-findings` (first in `CHANGE_KINDS`, OpenCode's tone): "OpenCode review ready · 4 findings",
+  change of their own, `agent-findings` (first in `CHANGE_KINDS`, OpenCode's tone): "OpenCode review ready · 4 findings",
   or "OpenCode reviewed an older commit" when they name another commit than the head. The review gets its dot; opening
   it (or findings arriving while it is open) marks them seen. Findings older than the last look flag nothing.
 - **Your work N** ("· 6 new", Mark seen): the groups Stuck (v35), Your turn, Changed and Ready to merge in full (`stageOf`, v19's
@@ -1190,7 +1191,7 @@ has no Settings: a stored Settings route shows the overview there (`shownRoute`)
   ("New worktree is off: git missing. See Settings › Prerequisites", `blockedTitle`). The window reads the last check
   through a context (`web/hooks/usePrerequisites.ts`, `useBlocked(action, repo?)`), so no view threads it:
   - git (v85; wt before): the sidebar's "+" and the New worktree dialog's Create (its hint says why), the worktree menu's Delete (v71);
-  - opencode: every `<OpenCodeButton>` (Start OpenCode, Continue, OpenCode review, Address all issues, Restack);
+  - opencode: every `<AgentButton>` (Start OpenCode, Continue, OpenCode review, Address all issues, Restack);
   - gh (missing or signed out): Add to / Remove from merge queue, Ready for review, Re-request, Re-run failed jobs,
     the three submit buttons, Write a reply / Reply, Resolve / Unresolve, and the conversation's Comment (a draft can
     still be written);
@@ -1509,7 +1510,7 @@ last review (and "new commits since"), a pending github.com review, the approver
   **Comment / Approve / Request changes**, disabled with the reason when they can't apply (own PR: comment only; a
   change request needs a body). Each opens a confirmation with the commit, the number of comments and the body.
 - **OpenCode** (v12): the terminal of OpenCode's review of this PR (its status in the tab name: working / waiting for
-  you; v21: "Findings ready" in OpenCode's colour once its latest review reported them, `reviewOpenCodeTabState`), with
+  you; v21: "Findings ready" in OpenCode's colour once its latest review reported them, `reviewAgentTabState`), with
   kill; the last screen of an ended one, with "start a new review"; else what it does and a start button.
 - **The draft** (body + line comments) lives in localStorage per PR until submitted or discarded: nothing reaches
   GitHub before that click, and it survives reloads. It remembers the head it was written on; if the PR moved, Submit

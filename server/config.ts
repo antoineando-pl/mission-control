@@ -62,7 +62,7 @@ export const machineConfig = {
     /** Artifacts directory of every worktree, for "N new files" (the Files tab rereads its own every 3 s) */
     artifacts: 15_000,
     /** OpenCode reviews' sessions (one directory per PR asking for your review): findings show within seconds */
-    opencodeReviews: 5_000,
+    agentReviews: 5_000,
     /** The review apps' pods (one kubectl call, ~2 s): a wake you asked for shows at once, through its own requests */
     reviewApps: 60_000,
     /** v47: local git about stacked PRs (restack needed, a branch started on a stack): a few ms per check */

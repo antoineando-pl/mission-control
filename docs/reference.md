@@ -38,7 +38,7 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 
 | Path | Written by | What |
 | --- | --- | --- |
-| `~/.mission-control/settings.json` | `server/actions/settings.ts`, on a save in Settings | The repos and preferences (v66). Never written before the first save (v76), nor over a file it couldn't read. |
+| `~/.mission-control/settings.json` | `server/actions/settings.ts`, on a save in Settings | The repos and preferences (v66). Never written before the first save (v76), nor over a file it couldn't read. vNEXT: ⌘K commands of kind `opencode` and the built-in `opencode-review` read as `agent` and `agent-review` (`parseCommands`); a save writes the new names. |
 | `~/.mission-control/ptyd.sock`, `ptyd.log` | ptyd | The daemon's socket and log. |
 | `~/.mission-control/keep-awake.json` | `server/actions/keepAwake.ts` | The review apps kept awake (v48), keyed by PR key. |
 | `~/.mission-control/reviews/<repo id>/pr-N/` (the legacy repo: `reviews/pr-N/`) | `pr:reviewDir`, on "OpenCode review" | A review's empty directory, holding only its `opencode.json` (the denied tools). |
@@ -60,8 +60,8 @@ number stored before v69 belongs to the settings' `legacyRepo`.
 | Key | Defined in | Holds |
 | --- | --- | --- |
 | `mc.seen` | `App.tsx` (`migrateSeen`, `upgradeSeen`) | What you last saw per worktree and PR (v3 since v69). |
-| `mc.route` | `hooks/useAppActions.ts` (`parseRoute`, `legacyRoute`) | The place open, and its tab. |
-| `mc.sort` | `App.tsx` (`parseSortMode`) | Your work's grouping: Dev or OpenCode status. |
+| `mc.route` | `hooks/useAppActions.ts` (`parseRoute`, `legacyRoute`) | The place open, and its tab. The agent's tab (worktree and review) is `'agent'` (vNEXT); `'opencode'` (v37 until vNEXT) and `'claude'` (before) read as it. |
+| `mc.sort` | `App.tsx` (`parseSortMode`) | Your work's grouping: Dev or OpenCode status (`'dev'` \| `'agent'`; `'opencode'` and `'claude'` read as `'agent'`). |
 | `mc.collapsed`, `mc.devCollapsed` | `App.tsx` | The folded stage and dev-status groups. |
 | `mc.repoCollapsed` | `App.tsx` (`parseRepoCollapsed`) | v74: the folded repo sections. |
 | `mc.sidebar` | `App.tsx` | Whether the list column shows (⌘\). |

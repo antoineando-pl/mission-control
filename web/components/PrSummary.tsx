@@ -2,7 +2,7 @@ import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
 import { ClockIcon } from '@phosphor-icons/react/Clock'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
-import { Button, OpenCodeButton } from './Buttons.tsx'
+import { Button, AgentButton } from './Buttons.tsx'
 import { useRef, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import { prRef } from '../../shared/prKey.ts'
@@ -12,7 +12,7 @@ import type { PrConflicts, PrDetail } from '../../shared/types.ts'
 import { ago, capitalize, errorMessage } from '../lib/format.ts'
 import { blockedTitle } from '../lib/prerequisites.ts'
 import { useBlocked } from '../hooks/usePrerequisites.ts'
-import type { OpenCodeTarget } from '../lib/selection.ts'
+import type { AgentTarget } from '../lib/selection.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
 import { PrReviewers } from './PrReviewers.tsx'
 import { RerunFailedJobs } from './RerunFailedJobs.tsx'
@@ -41,9 +41,9 @@ export function PrSummary({
   pr,
   refreshing,
   conflicts,
-  opencode,
-  opencodeElsewhere,
-  onSendToOpenCode,
+  agent,
+  agentElsewhere,
+  onSendToAgent,
   wrapFixPrompt,
   onChanged,
 }: {
@@ -51,10 +51,10 @@ export function PrSummary({
   /** The PR detail is being fetched again */
   refreshing: boolean
   conflicts: ConflictState
-  opencode: OpenCodeTarget | null
+  agent: AgentTarget | null
   /** An OpenCode session runs in this worktree outside Mission Control (herdr, iTerm), where the app can't type */
-  opencodeElsewhere: boolean
-  onSendToOpenCode: (prompt: string) => void
+  agentElsewhere: boolean
+  onSendToAgent: (prompt: string) => void
   /** v47: the prompt for a stacked PR (its branch, switching to it, the branches stacked on it) */
   wrapFixPrompt?: (prompt: string) => string
   onChanged: () => Promise<void>
@@ -120,8 +120,8 @@ export function PrSummary({
   const head = pr.headRefOid.slice(0, 8)
 
   // No confirmation: one click hands it over (queued if OpenCode is busy)
-  const fixAll = () => onSendToOpenCode(wrapFixPrompt ? wrapFixPrompt(fixPrompt(issues)) : fixPrompt(issues))
-  const fixBlocked = !opencode && opencodeElsewhere
+  const fixAll = () => onSendToAgent(wrapFixPrompt ? wrapFixPrompt(fixPrompt(issues)) : fixPrompt(issues))
+  const fixBlocked = !agent && agentElsewhere
 
   const ciTone = pr.ci === 'SUCCESS' ? 'good' : failing.length || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? 'bad' : 'warn'
   const ciText = failing.length
@@ -167,7 +167,7 @@ export function PrSummary({
         )}
         <div className="spacer" />
         {open && hasIssues(issues) && (
-          <OpenCodeButton
+          <AgentButton
             disabled={fixBlocked}
             onClick={fixAll}
             title={
@@ -177,7 +177,7 @@ export function PrSummary({
             }
           >
             Address all issues
-          </OpenCodeButton>
+          </AgentButton>
         )}
         {/* A draft can't be queued: its next step is review, so that button takes the queue button's place */}
         {entry ? (

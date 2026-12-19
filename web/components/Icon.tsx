@@ -6,7 +6,7 @@ import { StatusSticker } from './StatusSticker.tsx'
 // Every icon of the UI is a Phosphor icon (MIT), imported one by one from `@phosphor-icons/react` and drawn through
 // this component, sized by the --icon-* tokens. v64: in Phosphor's bold weight, whose stroke matches the 2 px frames
 // and DM Sans 500–700; the fill weight says "chosen" (the open tab). A status shown by a bare icon is a
-// <StatusSticker> instead. OpenCode's mark (OpenCodeIcon in Buttons.tsx) is one too, in OpenCode's colour.
+// <StatusSticker> instead. OpenCode's mark (AgentIcon in Buttons.tsx) is one too, in OpenCode's colour.
 
 export type IconSize = 'xs' | 'sm' | 'md' | 'lg'
 export type IconWeight = 'bold' | 'fill'

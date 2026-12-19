@@ -27,7 +27,7 @@ describe('stickers (v58)', () => {
       expect(STICKER_COLOURS).toContain(s.colour)
     }
     expect(STICKER_COLOURS).not.toContain('--review')
-    expect(STICKER_COLOURS).not.toContain('--opencode')
+    expect(STICKER_COLOURS).not.toContain('--agent')
     expect(BURST_MS).toBeGreaterThanOrEqual(STICKER_MS)
   })
 

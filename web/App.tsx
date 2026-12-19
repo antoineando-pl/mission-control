@@ -56,7 +56,7 @@ import { notesToPrune } from './lib/notes.ts'
 import { homeColumns, homeRepoTag, homeSub } from './lib/home.ts'
 import { listForRoute, parseSideList, type SideList } from './lib/rail.ts'
 import { dueTexts, reminderItems } from './lib/reminderList.ts'
-import { opencodeBadge, listedReviews, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
+import { agentBadge, listedReviews, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
 import {
   defaultRepo,
   noPrsReason,
@@ -74,8 +74,8 @@ import { escapeRoute, OVERVIEW, routeKey, SETTINGS, shownRoute, type Route } fro
 import { cycle, panelTabs, REVIEW_TABS, type NavKey } from './lib/navigation.ts'
 import { commandResults, type CommandRun } from './lib/commands.ts'
 import { searchItems, type SearchTarget } from './lib/search.ts'
-import { opencodeTarget, selectedTarget } from './lib/selection.ts'
-import { opencodeTabState, newFilesSince, sinceStrip } from './lib/since.ts'
+import { agentTarget, selectedTarget } from './lib/selection.ts'
+import { agentTabState, newFilesSince, sinceStrip } from './lib/since.ts'
 import {
   changeLine,
   COLLAPSIBLE,
@@ -213,7 +213,7 @@ export function App() {
   const viewedNumber = viewedReview?.number ?? null
   const viewedHead = viewedReview?.headRefOid ?? null
   // OpenCode's findings arriving while it is open are seen too
-  const viewedFindings = viewedReview?.opencodeReview.findings?.at ?? null
+  const viewedFindings = viewedReview?.agentReview.findings?.at ?? null
   useEffect(() => {
     if (viewedRepo !== null && viewedNumber !== null && viewedHead !== null)
       setSeen((prev) => markReviewSeen(prev, { repo: viewedRepo, number: viewedNumber, headRefOid: viewedHead }, Date.now()))
@@ -395,9 +395,9 @@ export function App() {
     else window.open(pr.url, '_blank', 'noreferrer')
   }
   /** "OpenCode review": starts it unless one runs, then opens the PR's view on its OpenCode tab */
-  const opencodeReview = (pr: ReviewRequest) => {
+  const agentReview = (pr: ReviewRequest) => {
     if (!runningReview(pr)) startReview(pr)
-    openReview(pr, 'opencode')
+    openReview(pr, 'agent')
   }
   /** ⌘K's result picked: opens it as a click on it would; what the app has no view of opens on GitHub */
   const pickSearch = (picked: SearchTarget) => {
@@ -429,7 +429,7 @@ export function App() {
       const entry = run.row.stack?.entries.find((e) => samePr(e.pr, run.pr)) ?? null
       const prompt = run.row.stack && entry ? stackFixPrompt(fixPrompt(issues), run.row.stack, entry, run.row.worktree.path) : fixPrompt(issues)
       setSearching(false)
-      await actions.sendToOpenCode(run.row.worktree.path, run.terminalId, prompt)
+      await actions.sendToAgent(run.row.worktree.path, run.terminalId, prompt)
       return
     }
     const stay = () => focusBeforeSearch.current?.focus({ preventScroll: true })
@@ -446,15 +446,15 @@ export function App() {
         return stay()
       case 'terminal':
         return actions.start(run.path, run.command || undefined)
-      case 'opencode':
-        return actions.sendToOpenCode(run.path, run.terminalId, run.prompt)
+      case 'agent':
+        return actions.sendToAgent(run.path, run.terminalId, run.prompt)
       case 'worktree-dialog':
         return actions.newWorktree(run.repo, { branch: run.branch, prompt: run.prompt })
       case 'wake':
         stay()
         return actions.wakeReviewApps([run.pr])
       case 'review':
-        return opencodeReview(run.pr)
+        return agentReview(run.pr)
       case 'settings':
         return setRoute(SETTINGS)
       case 'rebuild':
@@ -601,7 +601,7 @@ export function App() {
       actions.open(row)
       requestAnimationFrame(() => document.querySelector('.sidebar .side-row.selected')?.scrollIntoView({ block: 'nearest' }))
     } else if (route.kind === 'worktree' && target) {
-      const current = route.view === 'pr' && !shownPr ? 'opencode' : route.view
+      const current = route.view === 'pr' && !shownPr ? 'agent' : route.view
       setRoute({ ...route, view: cycle(panelTabs(!!shownPr), current, step) ?? current })
     } else if (route.kind === 'review') {
       setRoute({ ...route, view: cycle(REVIEW_TABS, route.view, step) ?? route.view })
@@ -627,7 +627,7 @@ export function App() {
     const since = {
       strip: target.row && base && !baseline.dismissed ? sinceStrip(target.row, base, now) : null,
       newFiles: target.row && base ? newFilesSince(target.row, base) : null,
-      opencodeState: target.row ? opencodeTabState(target.row, base) : null,
+      agentState: target.row ? agentTabState(target.row, base) : null,
     }
     const ownPr = target.row?.pr?.number ?? null
     // The row's repo; a path no repo lists (a worktree just deleted) falls back to the first repo
@@ -651,14 +651,14 @@ export function App() {
         terminals={target.terminals}
         pr={shownPr}
         externalSessions={target.externalSessions}
-        opencode={target.opencode}
+        agent={target.agent}
         view={route.view}
         selectedId={route.terminalId}
         onView={(v) => setRoute({ ...route, view: v })}
-        onSelect={(id) => setRoute({ ...route, view: 'opencode', terminalId: id })}
+        onSelect={(id) => setRoute({ ...route, view: 'agent', terminalId: id })}
         onStart={(command) => void actions.start(route.path, command)}
-        onSendToOpenCode={(prompt) => void actions.sendToOpenCode(route.path, target.opencode?.terminalId ?? null, prompt)}
-        onPrefillOpenCode={(terminalId, text) => void actions.prefillOpenCode(route.path, terminalId, text)}
+        onSendToAgent={(prompt) => void actions.sendToAgent(route.path, target.agent?.terminalId ?? null, prompt)}
+        onPrefillAgent={(terminalId, text) => void actions.prefillAgent(route.path, terminalId, text)}
         onKill={(id) => void actions.kill(id)}
         since={since}
         now={now}
@@ -690,10 +690,10 @@ export function App() {
           request={viewedReview}
           view={route.view}
           onView={(v) => setRoute({ kind: 'review', ...routeReview, view: v })}
-          opencodeReview={terminal}
-          opencodeState={reviewState(terminal?.id)}
-          opencodeStarting={startingReview === prKey(routeReview)}
-          onStartOpenCodeReview={startReview}
+          agentReview={terminal}
+          agentState={reviewState(terminal?.id)}
+          agentStarting={startingReview === prKey(routeReview)}
+          onStartAgentReview={startReview}
           legacyRepo={snapshot.legacyRepo}
         />
       </div>
@@ -723,7 +723,7 @@ export function App() {
               legacyRepo={snapshot.legacyRepo}
               runningReview={runningReview}
               onOpen={(pr) => openReview(pr)}
-              onReview={opencodeReview}
+              onReview={agentReview}
               onContextMenu={actions.reviewContextMenu}
             />
           </div>
@@ -786,8 +786,8 @@ export function App() {
             reviewCtx={reviewCtxOf(item.pr)}
             starting={startingReview === prKey(item.pr)}
             onOpen={() => openReview(item.pr)}
-            onOpenCodeReview={() => opencodeReview(item.pr)}
-            onWatch={() => openReview(item.pr, 'opencode')}
+            onAgentReview={() => agentReview(item.pr)}
+            onWatch={() => openReview(item.pr, 'agent')}
             onReadFindings={() => openReview(item.pr, 'submit')}
             onContextMenu={actions.reviewContextMenu(item.pr)}
           />
@@ -854,7 +854,7 @@ export function App() {
                 key={prKey(item.pr)}
                 item={item}
                 now={now}
-                badge={opencodeBadge(item.pr)}
+                badge={agentBadge(item.pr)}
                 worktree={worktreeOf(item.pr)?.worktree.name ?? null}
                 selected={
                   samePr(routeReview, item.pr) ||
@@ -923,7 +923,7 @@ export function App() {
                   reviews: snapshot.reviewRequests,
                   orphanPrs: snapshot.orphanPrs,
                   open: { row: shownOffBranch ?? openRow, review: openRow ? null : viewedReview },
-                  opencodeTerminal: (row) => opencodeTarget(row.sessions, row.terminals)?.terminalId ?? null,
+                  agentTerminal: (row) => agentTarget(row.sessions, row.terminals)?.terminalId ?? null,
                   branchPrefix: (repo) => commonPrefix(snapshot.rows.filter((r) => r.worktree.repo === repo).map((r) => r.worktree.branch)),
                   blocked: (action) => blockedBy(action, snapshot.prerequisites),
                   appUpdate: snapshot.appUpdate,

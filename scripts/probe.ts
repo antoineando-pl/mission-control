@@ -1,11 +1,11 @@
 // Prints what each collector returns, with timings. Debugging aid:
-// `npm run probe [sessions|worktrees|prs|reviews|artifacts|opencodeReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]`.
-// v70: over each repo of the settings (or the one named), then the global sources (sessions, OpenCode reviews).
+// `npm run probe [sessions|worktrees|prs|reviews|artifacts|agentReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]`.
+// v70: over each repo of the settings (or the one named), then the global sources (sessions, the agent's reviews).
 import { join } from 'node:path'
 import { mcHome } from '../ptyd/paths.ts'
 import { collectAppUpdate } from '../server/collectors/appUpdate.ts'
 import { collectArtifactSummaries } from '../server/collectors/artifacts.ts'
-import { collectOpenCodeReviews } from '../server/collectors/opencodeReviews.ts'
+import { collectAgentReviews } from '../server/collectors/agentReviews.ts'
 import { collectPrs } from '../server/collectors/prs.ts'
 import { collectReviewAppPods } from '../server/collectors/reviewApps.ts'
 import { collectReviewRequests } from '../server/collectors/reviews.ts'
@@ -26,7 +26,9 @@ const config = await loadConfig()
 const args = process.argv.slice(2)
 const repoFlag = args.indexOf('--repo')
 const repoId = repoFlag >= 0 ? args[repoFlag + 1] : undefined
-const only = args.filter((_, i) => repoFlag < 0 || (i !== repoFlag && i !== repoFlag + 1))[0]
+const named = args.filter((_, i) => repoFlag < 0 || (i !== repoFlag && i !== repoFlag + 1))[0]
+// vNEXT: `opencodeReviews` is the old name of `agentReviews`, still accepted
+const only = named === 'opencodeReviews' ? 'agentReviews' : named
 const repos = repoId ? config.repos.filter((r) => r.id === repoId) : config.repos
 if (repoId && !repos.length) throw new Error(`No repo "${repoId}" in the settings (${config.repos.map((r) => r.id).join(', ') || 'none'})`)
 const gitLimit = limiter(config.gitStatusConcurrency)
@@ -88,9 +90,9 @@ async function probeRepo(repo: RepoConfig) {
     const summaries = await timed(label('artifacts'), () => collectArtifactSummaries(worktrees.map((w) => w.path), config.artifactsDir))
     console.log(JSON.stringify(Object.fromEntries(summaries), null, 2))
   }
-  if (repo.github && (!only || only === 'reviews' || only === 'opencodeReviews')) {
+  if (repo.github && (!only || only === 'reviews' || only === 'agentReviews')) {
     const reviews = await timed(label('reviews'), () => collectReviewRequests(repo))
-    if (only !== 'opencodeReviews') console.log(JSON.stringify(reviews, null, 2))
+    if (only !== 'agentReviews') console.log(JSON.stringify(reviews, null, 2))
     reviewed.push(...reviews.map((r) => ({ key: prKey(r), dir: reviewDirOf(repo.reviewsDir, r.number), number: r.number })))
   }
 }
@@ -104,10 +106,10 @@ if (!only || only === 'sessions') {
   }
   console.log(JSON.stringify(await timed('sessions', () => harness.collectSessions(githubAt)), null, 2))
 }
-if (!only || only === 'opencodeReviews') {
-  const found = await timed('opencodeReviews', () => collectOpenCodeReviews(harness, reviewed))
+if (!only || only === 'agentReviews') {
+  const found = await timed('agentReviews', () => collectAgentReviews(harness, reviewed))
   // Again: what each 5 s refresh costs once the sessions' messages are cached
-  await timed('opencodeReviews (cached)', () => collectOpenCodeReviews(harness, reviewed))
+  await timed('agentReviews (cached)', () => collectAgentReviews(harness, reviewed))
   console.log(JSON.stringify(Object.fromEntries(found), null, 2))
 }
 if (!only || only === 'prerequisites') {

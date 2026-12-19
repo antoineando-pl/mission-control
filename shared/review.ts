@@ -1,6 +1,6 @@
 import type { HarnessCommands } from './harness.ts'
 import { shellQuote } from './shell.ts'
-import type { OpenCodeFindingsSummary, OpenCodeReviewStatus, ReviewFindings, ReviewRequest, SessionStatus } from './types.ts'
+import type { AgentFindingsSummary, AgentReviewStatus, ReviewFindings, ReviewRequest, SessionStatus } from './types.ts'
 
 // The Reviews tab's "OpenCode review": an `opencode` session that reviews a PR locally. It runs in an empty directory
 // of its own (`reviewDirOf`), not in a checkout: the main checkout is where the user works, on another branch, and a
@@ -159,18 +159,18 @@ export const namesReviewOf = (text: string, pr: Pick<ReviewRequest, 'number' | '
 
 // ---- OpenCode review status (v21) ----
 
-export const NO_OPENCODE_REVIEW: OpenCodeReviewStatus = { state: 'none', findings: null, at: null }
+export const NO_AGENT_REVIEW: AgentReviewStatus = { state: 'none', findings: null, at: null }
 
-/** What the latest review session of a PR says (server/collectors/opencodeReviews.ts) */
+/** What the latest review session of a PR says (server/collectors/agentReviews.ts) */
 export interface ReviewSession {
   sessionId: string
   /** Last update (ms) */
   updatedAt: number
   /** Its last findings block, null when it has none (yet) */
-  findings: OpenCodeFindingsSummary | null
+  findings: AgentFindingsSummary | null
 }
 
-export const summarizeFindings = (f: ReviewFindings): OpenCodeFindingsSummary => ({ count: f.comments.length, commit: f.commit, at: f.at })
+export const summarizeFindings = (f: ReviewFindings): AgentFindingsSummary => ({ count: f.comments.length, commit: f.commit, at: f.at })
 
 /**
  * The latest OpenCode review of a PR, first match wins:
@@ -181,20 +181,20 @@ export const summarizeFindings = (f: ReviewFindings): OpenCodeFindingsSummary =>
  * - none.
  * Only the latest session counts: a new review hides the previous one's findings until it reports its own.
  */
-export function opencodeReviewStatus(
+export function agentReviewStatus(
   review: ReviewSession | null,
   sessionStatuses: SessionStatus[],
   terminalRunning: boolean,
-): OpenCodeReviewStatus {
+): AgentReviewStatus {
   const findings = review?.findings ?? null
   const at = review?.updatedAt ?? null
   if (sessionStatuses.some((s) => s !== 'idle')) return { state: 'reviewing', findings, at }
   if (findings) return { state: 'findings', findings, at }
   if (terminalRunning) return { state: 'reviewing', findings: null, at }
   if (review) return { state: 'ended', findings: null, at }
-  return NO_OPENCODE_REVIEW
+  return NO_AGENT_REVIEW
 }
 
 /** The findings are about another commit than the PR's head (full or abbreviated SHAs) */
-export const findingsOnOlderCommit = (f: Pick<OpenCodeFindingsSummary, 'commit'>, head: string) =>
+export const findingsOnOlderCommit = (f: Pick<AgentFindingsSummary, 'commit'>, head: string) =>
   !!f.commit && !!head && !head.startsWith(f.commit) && !f.commit.startsWith(head)

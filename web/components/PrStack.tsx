@@ -5,7 +5,7 @@ import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { hasFailedCi } from '../../shared/attention.ts'
 import { DEV_STATUS_LABELS, devStatusOf } from '../../shared/devStatus.ts'
 import type { Stack, StackEntry } from '../../shared/types.ts'
-import { OpenCodeButton } from './Buttons.tsx'
+import { AgentButton } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
 import { UnseenDot } from './StageGlyph.tsx'
 
@@ -86,13 +86,13 @@ export function PrStack({
                   <span>
                     #{e.restack.number} was merged: {pr.headRefName} still has its commits and needs a restack on {defaultBranch}
                   </span>
-                  <OpenCodeButton
+                  <AgentButton
                     disabled={!!restackBlocked}
                     onClick={() => onRestack(e)}
                     title={restackBlocked ?? `Ask OpenCode to rebase ${pr.headRefName} and the branches stacked on it onto ${defaultBranch}, then push them`}
                   >
                     Restack
-                  </OpenCodeButton>
+                  </AgentButton>
                 </div>
               )}
             </li>

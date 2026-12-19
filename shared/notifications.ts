@@ -25,7 +25,7 @@ export const NOTIFY_LABELS: Record<NotifyKind, string> = {
 
 /** Where clicking a notification leads: a worktree's tab (or another directory's terminal; v47: a stacked PR), or a URL */
 export type NotifyTarget =
-  | { kind: 'worktree'; path: string; view: 'opencode' | 'pr'; terminalId: string | null; pr?: number }
+  | { kind: 'worktree'; path: string; view: 'agent' | 'pr'; terminalId: string | null; pr?: number }
   | { kind: 'url'; url: string }
 
 export interface AppNotification {
@@ -123,8 +123,8 @@ export const reminderNotification = (n: ReminderNotice): AppNotification => ({
 /** The terminal a worktree opens on: its running opencode terminal if any, else its first live one, else its first */
 export function worktreeTerminalId(row: WorktreeRow): string | null {
   const live = row.terminals.filter((t) => !t.exited)
-  const withOpenCode = live.find((t) => row.sessions.some((s) => s.terminalId === t.id))
-  return (withOpenCode ?? live[0] ?? row.terminals[0])?.id ?? null
+  const withAgent = live.find((t) => row.sessions.some((s) => s.terminalId === t.id))
+  return (withAgent ?? live[0] ?? row.terminals[0])?.id ?? null
 }
 
 /**
@@ -151,7 +151,7 @@ export function detectNotifications(prev: NotifyState | null, snap: Snapshot): {
     const runs = { ...state.runs }
     const asked = new Set(state.asked)
     for (const { session: s, path, name } of watchedSessions(snap)) {
-      const target: NotifyTarget = { kind: 'worktree', path, view: 'opencode', terminalId: s.terminalId }
+      const target: NotifyTarget = { kind: 'worktree', path, view: 'agent', terminalId: s.terminalId }
       const w = s.waiting
       if (w && !asked.has(w.id)) {
         asked.add(w.id)

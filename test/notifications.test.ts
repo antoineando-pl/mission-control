@@ -6,9 +6,9 @@ import { pr, repoInfo, row, session } from './fixtures.ts'
 
 const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
 const never: SourceStatus = { updatedAt: null, error: null, running: false }
-const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, opencodeReviews: ok, reviewApps: ok, stacks: ok }
+const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, agentReviews: ok, reviewApps: ok, stacks: ok }
 
-const terminal = (id: string): TerminalInfo => ({ id, pid: 1, cwd: '/r/repo.feat', command: 'opencode', createdAt: 0, exited: false }) as TerminalInfo
+const terminal = (id: string): TerminalInfo => ({ id, pid: 1, cwd: '/r/repo.feat', command: 'agent', createdAt: 0, exited: false }) as TerminalInfo
 
 const snap = (rows: WorktreeRow[], over: Partial<Snapshot> = {}): Snapshot => ({
   generatedAt: 1,
@@ -55,7 +55,7 @@ describe('detectNotifications: OpenCode', () => {
         title: 'OpenCode has a question',
         subtitle: 'feat',
         body: 'Which one? (+2 more)',
-        target: { kind: 'worktree', path: '/r/repo.feat', view: 'opencode', terminalId: 't1' },
+        target: { kind: 'worktree', path: '/r/repo.feat', view: 'agent', terminalId: 't1' },
       },
     ])
     expect(run(idle, q, q)).toEqual([])

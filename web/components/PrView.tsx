@@ -7,7 +7,7 @@ import { Banner } from './Banner.tsx'
 import { ImageUploadPr } from './MarkdownTextarea.tsx'
 import { DescriptionSection } from './PrSections.tsx'
 import { TimelineSection } from './PrTimeline.tsx'
-import type { OpenCodeTarget } from '../lib/selection.ts'
+import type { AgentTarget } from '../lib/selection.ts'
 import { PrSkeleton } from './PrSkeleton.tsx'
 import { PrSummary } from './PrSummary.tsx'
 import { ReviewAppStrip } from './ReviewAppPower.tsx'
@@ -24,9 +24,9 @@ const REFRESH_MS = 30_000
  */
 export function PrView({
   prRef,
-  opencode,
-  opencodeElsewhere,
-  onSendToOpenCode,
+  agent,
+  agentElsewhere,
+  onSendToAgent,
   reviewApp,
   now,
   onWakeReviewApp,
@@ -37,9 +37,9 @@ export function PrView({
 }: {
   /** The PR shown (v68: its repo and number) */
   prRef: PrRef
-  opencode: OpenCodeTarget | null
-  opencodeElsewhere: boolean
-  onSendToOpenCode: (prompt: string) => void
+  agent: AgentTarget | null
+  agentElsewhere: boolean
+  onSendToAgent: (prompt: string) => void
   /** v46: the worktree's review app (from the snapshot), null without one */
   reviewApp: ReviewApp | null
   now: number
@@ -174,9 +174,9 @@ export function PrView({
             pr={pr}
             refreshing={loading}
             conflicts={conflicts}
-            opencode={opencode}
-            opencodeElsewhere={opencodeElsewhere}
-            onSendToOpenCode={onSendToOpenCode}
+            agent={agent}
+            agentElsewhere={agentElsewhere}
+            onSendToAgent={onSendToAgent}
             wrapFixPrompt={wrapFixPrompt}
             onChanged={load}
           />

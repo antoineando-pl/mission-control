@@ -26,7 +26,7 @@ import type { StackGit } from './collectors/stacks.ts'
 import { isWorking } from '../shared/attention.ts'
 import { buildStacks, hostedStackPrs } from '../shared/stack.ts'
 import type { HarnessCommands } from '../shared/harness.ts'
-import { opencodeReviewStatus, reviewDirOf, type ReviewSession } from '../shared/review.ts'
+import { agentReviewStatus, reviewDirOf, type ReviewSession } from '../shared/review.ts'
 import { isInside } from './lib/paths.ts'
 import { prKey } from '../shared/prKey.ts'
 
@@ -59,8 +59,8 @@ export interface SnapshotInput {
   /** In the settings' order */
   repos: RepoSnapshotInput[]
   sessions: Session[]
-  /** PR key (`prKey`) -> its latest OpenCode review session (opencodeReviews source) */
-  opencodeReviews: Map<PrKey, ReviewSession>
+  /** PR key (`prKey`) -> its latest OpenCode review session (agentReviews source) */
+  agentReviews: Map<PrKey, ReviewSession>
   /** v48: the PRs whose review app is kept awake */
   reviewAppKept?: Set<PrKey>
   /** An active session quiet for this long is stuck (`config.stuckAfterMs`) */
@@ -68,7 +68,7 @@ export interface SnapshotInput {
   /** Mission Control terminals; null when unavailable (browser mode) */
   terminals: TerminalInfo[] | null
   /** The global sources' statuses */
-  sources: Pick<Record<SourceName, SourceStatus>, 'sessions' | 'opencodeReviews'>
+  sources: Pick<Record<SourceName, SourceStatus>, 'sessions' | 'agentReviews'>
   /** Why settings.json couldn't be used; missing: it could */
   settingsError?: string | null
   /** v69: the repo of the data stored before multi-repo (the settings' `legacyRepo`); missing: none */
@@ -227,7 +227,7 @@ function repoPart(
       // A session whose subagents still work is still reviewing
       const statuses = sessions.filter((s) => dirs.includes(s.cwd)).map((s) => (isWorking(s) ? 'busy' : s.status))
       const running = terminals.some((t) => !t.exited && input.harness.isReviewCommand(t.command, r))
-      return { ...r, opencodeReview: opencodeReviewStatus(input.opencodeReviews.get(prKey(r)) ?? null, statuses, running) }
+      return { ...r, agentReview: agentReviewStatus(input.agentReviews.get(prKey(r)) ?? null, statuses, running) }
     }),
   }
 }

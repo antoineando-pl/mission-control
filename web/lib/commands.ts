@@ -13,7 +13,7 @@ import { rebuildRun } from './appUpdate.ts'
 export type CommandRun =
   | { kind: 'url'; url: string }
   | { kind: 'terminal'; path: string; command: string }
-  | { kind: 'opencode'; path: string; terminalId: string | null; prompt: string }
+  | { kind: 'agent'; path: string; terminalId: string | null; prompt: string }
   | { kind: 'worktree'; repo: RepoId; branch: string; folder: string; prompt: string; setupCommand: string | null }
   | { kind: 'worktree-dialog'; repo: RepoId; branch: string; prompt: string }
   | { kind: 'address-issues'; row: WorktreeRow; pr: PullRequest; terminalId: string | null }
@@ -103,7 +103,7 @@ export interface CommandInput {
   orphanPrs: PullRequest[]
   open: CommandContext
   /** The terminal of the worktree's OpenCode, for what is sent to it; null: a new OpenCode tab */
-  opencodeTerminal: (row: WorktreeRow) => string | null
+  agentTerminal: (row: WorktreeRow) => string | null
   /** The repo's usual branch prefix ("me/") */
   branchPrefix: (repo: RepoId) => string
   /** Why the app can't create worktrees or open the editor (a missing tool), null when it can */
@@ -204,7 +204,7 @@ function wantsTarget(c: PaletteCommand): boolean {
   const a = c.action
   if (a.kind === 'builtin') return a.builtin !== 'settings' && a.builtin !== 'rebuild-app'
   if (a.kind === 'worktree') return false
-  if (a.kind === 'terminal' || a.kind === 'opencode') return true
+  if (a.kind === 'terminal' || a.kind === 'agent') return true
   return (templateOf(a) ?? '').replace(/\{arg\}/g, '').includes('{')
 }
 
@@ -213,7 +213,7 @@ function argHintOf(c: PaletteCommand): string | null {
   const a = c.action
   if (a.kind === 'worktree') return '<prompt>'
   if (a.kind === 'terminal' && usesArg(a)) return '[command]'
-  if (usesArg(a)) return a.kind === 'opencode' ? '<prompt>' : '<text>'
+  if (usesArg(a)) return a.kind === 'agent' ? '<prompt>' : '<text>'
   return wantsTarget(c) ? '[PR]' : null
 }
 
@@ -274,7 +274,7 @@ function resolve(input: CommandInput, c: PaletteCommand, t: Target, arg: string)
         const pr = t.row?.pr ?? null
         if (!t.row) return off(`${on} isn’t checked out in a worktree`)
         if (!pr) return off(`${on} has no open PR`)
-        return ready({ kind: 'address-issues', row: t.row, pr, terminalId: input.opencodeTerminal(t.row) })
+        return ready({ kind: 'address-issues', row: t.row, pr, terminalId: input.agentTerminal(t.row) })
       }
       case 'wake-review-app': {
         if (nothing) return needs(needsPr)
@@ -287,7 +287,7 @@ function resolve(input: CommandInput, c: PaletteCommand, t: Target, arg: string)
         const blocked = input.blocked('open-in-editor')
         return blocked ? off(`${blocked}: can’t open the editor`) : ready({ kind: 'editor', path: t.row.worktree.path })
       }
-      case 'opencode-review': {
+      case 'agent-review': {
         if (nothing) return needs('Type the number of a PR asking for your review')
         const review = reviewOf(input, t)
         return review ? ready({ kind: 'review', pr: review }) : off(`${on} isn’t asking for your review`)
@@ -296,7 +296,7 @@ function resolve(input: CommandInput, c: PaletteCommand, t: Target, arg: string)
   }
 
   const template = templateOf(a)!
-  if ((a.kind === 'terminal' || a.kind === 'opencode') && !t.row) return nothing ? needs('Type a PR number after it, or open a worktree') : off(`${on} isn’t checked out in a worktree`)
+  if ((a.kind === 'terminal' || a.kind === 'agent') && !t.row) return nothing ? needs('Type a PR number after it, or open a worktree') : off(`${on} isn’t checked out in a worktree`)
   const encode = a.kind === 'url' ? (v: string, name: CommandVariable) => (name === 'arg' ? encodeURIComponent(v) : v) : undefined
   const { text, missing } = renderTemplate(template, valuesOf(t, arg), encode)
   const lacking = missing.filter((m) => m !== 'arg')
@@ -308,8 +308,8 @@ function resolve(input: CommandInput, c: PaletteCommand, t: Target, arg: string)
       return /^https?:\/\/\S+$/.test(text.trim()) ? ready({ kind: 'url', url: text.trim() }) : off(`Not a web link: ${text.trim() || 'empty'}`)
     case 'terminal':
       return ready({ kind: 'terminal', path: t.row!.worktree.path, command: text.trim() }, text.trim() ? `New terminal tab running ${text.trim()}` : 'New terminal tab')
-    case 'opencode':
-      return ready({ kind: 'opencode', path: t.row!.worktree.path, terminalId: input.opencodeTerminal(t.row!), prompt: text.trim() })
+    case 'agent':
+      return ready({ kind: 'agent', path: t.row!.worktree.path, terminalId: input.agentTerminal(t.row!), prompt: text.trim() })
     default:
       // A worktree command has its own results (`worktreeResults`)
       return off('')

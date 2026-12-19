@@ -788,7 +788,7 @@ try {
     // The isolated daemon runs no review: the tab offers to start one (not clicked: it would review a real PR)
     await page.locator('.review-tabs button', { hasText: /^OpenCode/ }).click()
     await page.getByRole('button', { name: 'start OpenCode review' }).waitFor({ timeout: 10_000 })
-    await page.screenshot({ path: join(shots, 'mc-3j-review-opencode.png') })
+    await page.screenshot({ path: join(shots, 'mc-3j-review-agent-tab.png') })
     await allReviews.click()
     await page.waitForSelector('.review-card')
   } else step('no review request: the review view is not checked')
@@ -860,7 +860,7 @@ try {
     await item.locator('.av-badge-findings').waitFor({ timeout: 20_000 })
     if (!(await item.innerText()).includes('OpenCode review ready · 2 findings')) throw new Error(`no "OpenCode review ready": ${await item.innerText()}`)
     // New since the reviews were last seen: the change line leads with it
-    if (!(await item.locator('.change-line.tone-opencode').count())) throw new Error('the findings are not a change')
+    if (!(await item.locator('.change-line.tone-agent').count())) throw new Error('the findings are not a change')
     await item.scrollIntoViewIfNeeded()
     await item.hover()
     await page.screenshot({ path: join(shots, 'mc-10-findings-overview.png') })

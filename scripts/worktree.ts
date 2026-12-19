@@ -57,8 +57,8 @@ if (!client) {
   console.error('The terminal daemon is not running (open Mission Control): no OpenCode tab was started.')
   process.exit(1)
 }
-const opencode = await client.create(path, 120, 40, harnessAdapter(config).commands.start(prompt))
-console.log(`OpenCode tab started (terminal ${opencode.id})${prompt ? ' with the prompt' : ''}`)
+const agent = await client.create(path, 120, 40, harnessAdapter(config).commands.start(prompt))
+console.log(`OpenCode tab started (terminal ${agent.id})${prompt ? ' with the prompt' : ''}`)
 if (repo.setupCommand && !noSetup) {
   await client.create(path, 120, 40, repo.setupCommand)
   console.log(`Setup tab started: ${repo.setupCommand}`)

@@ -23,7 +23,7 @@ import { KeepAwake } from './actions/keepAwake.ts'
 import { PODS_STALE_MS } from '../shared/reviewApp.ts'
 import { collectArtifactSummaries } from './collectors/artifacts.ts'
 import { collectAppUpdate } from './collectors/appUpdate.ts'
-import { collectOpenCodeReviews } from './collectors/opencodeReviews.ts'
+import { collectAgentReviews } from './collectors/agentReviews.ts'
 import { collectPrs, type PrData } from './collectors/prs.ts'
 import { collectReviewAppPods } from './collectors/reviewApps.ts'
 import { collectReviewRequests } from './collectors/reviews.ts'
@@ -272,11 +272,11 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
   const sessions = new Source<Session[]>('sessions', [], () => harness.collectSessions(githubAt), config.intervals.sessions)
   // Its own local source rather than part of `reviews`: that one polls GitHub every 2 min, findings must show within
   // seconds of OpenCode writing them. Only the PRs asking for your review are looked at, in every repo
-  const opencodeReviews = new Source<Map<PrKey, ReviewSession>>(
-    'opencodeReviews',
+  const agentReviews = new Source<Map<PrKey, ReviewSession>>(
+    'agentReviews',
     new Map(),
-    () => collectOpenCodeReviews(harness, repos.flatMap((r) => r.reviewedPrs())),
-    config.intervals.opencodeReviews,
+    () => collectAgentReviews(harness, repos.flatMap((r) => r.reviewedPrs())),
+    config.intervals.agentReviews,
   )
   // v48: review apps kept awake (the PR tab's switch); only the Electron app requests them. One file and one timer
   // over every repo's PRs, each requested through its repo's waker
@@ -305,7 +305,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
   // v89: the installed app's version against its checkout's default branch (the app only: its build record)
   const buildFile = options.appBuildFile
   const appUpdate = buildFile ? new Source<AppUpdate | null>('appUpdate', null, () => collectAppUpdate(buildFile), config.intervals.appUpdate) : null
-  const globals = [sessions, opencodeReviews, ...(appUpdate ? [appUpdate] : [])]
+  const globals = [sessions, agentReviews, ...(appUpdate ? [appUpdate] : [])]
   setRepos(config.repos)
   globals.forEach((s) => s.start())
   // v71: the tools the app runs, checked at start and when asked (a settings change, "Check again"); never polled
@@ -323,7 +323,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
       buildSnapshot({
         repos: repos.map((r) => r.input()),
         sessions: sessions.value,
-        opencodeReviews: opencodeReviews.value,
+        agentReviews: agentReviews.value,
         reviewAppKept: keepAwake?.keys(),
         settingsError: config.settingsError,
         legacyRepo: config.legacyRepo,
@@ -334,7 +334,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
         harness: harness.commands,
         stuckAfterMs: config.stuckAfterMs,
         terminals,
-        sources: { sessions: sessions.status, opencodeReviews: opencodeReviews.status },
+        sources: { sessions: sessions.status, agentReviews: agentReviews.status },
         now: Date.now(),
       }),
     setRepos,

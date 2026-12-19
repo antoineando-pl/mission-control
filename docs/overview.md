@@ -95,8 +95,12 @@ opencode's local background service ([data-sources.md](data-sources.md)).
   investigation found the coupling at those three seams (the readers, the strings that drive the TUI, the review
   sandbox) while the session model, stages, notifications and the UI already read normalised fields. Each adapter
   finds its own review sessions from the PRs (key, number, review directory), as Claude Code's will by session ID in
-  one shared folder rather than by directory. Names and stored values that say "opencode" (routes, `mc.sortMode`,
-  command kinds, `opencodeReview`, CSS tokens) stay as they are until they are renamed with migrations.
+  one shared folder rather than by directory. The internal names that meant "the agent" say so (same vNEXT, step 2:
+  `agentReview`, the `agentReviews` source,
+  `AgentButton`, the `--agent*` tokens, the `agent` tab, sort mode and ⌘K command kind), with the stored ones migrated
+  on read (`mc.route`, `mc.sort`, `settings.json`'s commands: docs/reference.md); what is OpenCode itself
+  (`server/harness/opencode/`, `OPENCODE`, `MC_OPENCODE_*`, the `opencode` prerequisite) keeps its name. The words on
+  screen still say "OpenCode" until the next step.
 - **Repos are data, not code** (v66, the start of multi-repo): the repo, its GitHub name and its features (Linear,
   review apps, bots, the setup tab) live in `~/.mission-control/settings.json` (`server/settings.ts`), not in
   `config.ts`. The GitHub owner/name is read from the checkout's `origin` at each start. ~~The first run writes that

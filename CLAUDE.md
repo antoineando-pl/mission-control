@@ -26,7 +26,7 @@ npm run smoke [-- <screenshot dir>]   # end-to-end: drives the real app with Pla
                    # tmp/artifacts/<intent>/ instead). Its window never takes the focus (MC_INACTIVE, v30);
                    # SMOKE_FOREGROUND=1 to watch it, SMOKE_WORKTREE=<name> picks step 1's worktree. Needs a
                    # ~/.mission-control/settings.json with a repo with PRs on and a GitHub origin (only read)
-npm run probe [sessions|worktrees|prs|reviews|artifacts|opencodeReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]
+npm run probe [sessions|worktrees|prs|reviews|artifacts|agentReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]
                    # raw collector output with timings: start here when data looks wrong
 npm run ptyd       # runs the terminal daemon in the foreground (debugging)
 npm run ptyd:login [install|uninstall]  # optional launchd agent starting ptyd at login (v29); no argument: status
@@ -90,7 +90,7 @@ shared/worktrees.ts      v85: a new worktree's folder (`folderFor`) and the repo
 shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to OpenCode.
 shared/review.ts         Reviews tab's "OpenCode review": the local review prompt, its command (`reviewCommand`, the
                          copied `reviewShellCommand`), the denied tools (`reviewDeniedRules`), `parseFindings`
-                         (the findings block OpenCode ends its reply with), and `opencodeReviewStatus` (none /
+                         (the findings block OpenCode ends its reply with), and `agentReviewStatus` (none /
                          reviewing / findings ready / ended, v21).
 shared/harness.ts        vNEXT: the coding agent ("harness") the app starts and drives, pure: `HarnessCommands` (start
                          with or without a prompt, the review command, `isReviewCommand`, the line break, the send and
@@ -164,8 +164,8 @@ server/collectors/       One file per data source; parsing functions are exporte
   prDiff.ts              Reviews tab diff: fetch, then `git diff origin/<base>...<head>` parsed into hunks (`pr:diff`)
   reviewFindings.ts      OpenCode's latest findings block for a PR, from the sessions that reviewed it (the harness's
                          `reviewSessions`, `findingsInReplies`; `pr:findings`)
-  opencodeReviews.ts     each review request's latest review session and its findings (source `opencodeReviews`,
-                         5 s, through the harness); joined with sessions + terminals by `opencodeReviewStatus`
+  agentReviews.ts        each review request's latest review session and its findings (source `agentReviews`,
+                         5 s, through the harness); joined with sessions + terminals by `agentReviewStatus`
   github.ts              GraphQL pieces prs.ts and prDetail.ts read the same way (failed states, bot authors, the
                          PR body's review app links)
   reviewApps.ts          whether each open PR's review app is awake (source `reviewApps`, 60 s, v46): KEDA's
@@ -182,7 +182,7 @@ server/collectors/       One file per data source; parsing functions are exporte
 server/sources.ts        Starts all collectors (Source<T>: periodic refresh, keeps last good value + error). v70: one
                          `repoSources` per repo (worktrees, gitStatus, prs, reviews, stacks, artifacts, reviewApps + its
                          waker; no GitHub: no prs/reviews/stacks/reviewApps), started a few seconds apart, sharing one
-                         `git status` limiter (3); global `sessions`, `opencodeReviews` and `KeepAwake`; `setRepos`
+                         `git status` limiter (3); global `sessions`, `agentReviews` and `KeepAwake`; `setRepos`
                          starts and stops repos with no restart. v71: `worktreeAt(path)` (worktree + its repo), the
                          prerequisites (`prerequisites(recheck?)`, `lastPrerequisites()`, `Snapshot.prerequisites`).
 server/snapshot.ts       Pure join of sources + terminals into rows (v70: `buildSnapshot({ repos, … })`, `Snapshot.repos`
@@ -331,12 +331,13 @@ OpenCode does, else in a tooltip): its words in `web/lib/home.ts` (`cardContext`
 in `test/home.test.ts`), drawn by `HomeWorkCard.tsx` / `HomeReviewCard.tsx` (props passed in `App.tsx`, `.home-card*`
 in overview.css); in the list, `SidebarRow.tsx` and the state line in `web/lib/stages.ts`.
 
-**An OpenCode session state** (v80, like "Asks for approval"): the field on `Session` / `SessionWaiting` /
+**An agent session state** (v80, like "Asks for approval"; "An OpenCode session state" until vNEXT): the field on
+`Session` / `SessionWaiting` /
 `SessionRun` (`shared/types.ts`), read from the service in `server/harness/opencode/api.ts` (`parseWaiting`,
 `parseMessages`, `asksYou`), set in `server/harness/opencode/sessions.ts` (`toSession`, `waitingOf`: subagents count
 for their root), Stuck in `stuckSince` (server/snapshot.ts), the stage in `stageOf` / `isWorking`
 (shared/attention.ts), its words in `web/lib/stages.ts` (`waitingLabel`, `runEndLabel`, `liveState`, `sessionState`,
-`asksYou`), `cardSession` (home.ts), `opencodeTabState` (since.ts), `SessionInfo.tsx` and the review's OpenCode tab
+`asksYou`), `cardSession` (home.ts), `agentTabState` (since.ts), `SessionInfo.tsx` and the review's OpenCode tab
 (`ReviewDetail.tsx`), then `changeLabel` and `detectNotifications` if it changes what you're told. Tests:
 test/opencode.test.ts, test/sessions.test.ts (fake server
 `test/fake-opencode.ts`), test/attention.test.ts, test/stages.test.ts.
@@ -463,7 +464,7 @@ colour kept, amber asterisk, width held) rather than swapping its own label; an 
 asks by itself, click again to confirm (v87: `<Button confirm={{ label, resetKey }}>`, `hooks/useConfirmArm.ts`,
 rules in `web/lib/confirmArm.ts`; the PR buttons' `resetKey` is the head commit), never `window.confirm()` and never a
 dialog unless it lists what's lost (Delete worktree); an action OpenCode performs is an
-`<OpenCodeButton>` and refresh a
+`<AgentButton>` and refresh a
 `<RefreshButton>` (both built on it), a segmented control (a few options, one chosen) is a `<SegmentedControl>`
 (`components/SegmentedControl.tsx`, v60: its fill slides to the option picked), errors go in `<Banner>` (v78: the app-wide alerts, `AppAlerts`, are toasts), what a view tells you on top of its content
 (v57) in a `<Toast>` inside its `<Toasts>` region (`components/Toast.tsx`: bottom right, closed only by its ×, never
@@ -478,7 +479,8 @@ hex in area CSS; add a token there instead). The look is neo-brutalism (v56, `do
 `label` when the icon alone carries the meaning; a status shown by an icon alone is a `<StatusSticker kind>` (v64:
 a disc in the status fill, an ink ring, an ink mark), never a coloured line icon; working is the asterisk, never a
 spinner icon; no text glyphs or emoji as icons. Violet (`--review*`) only
-means reviews, orange (`--opencode*`) only OpenCode. A review leads with its author's `<Avatar>`, a worktree with its
+means reviews, orange (`--agent*`, vNEXT: was `--opencode*`) only the agent. A review leads with its author's
+`<Avatar>`, a worktree with its
 `<StageGlyph>`. A new main pane view is a `Route` kind (`web/lib/route.ts`: `parseRoute`, `shownRoute`, `routeKey`
 (a change of key moves the focus to the heading) and `escapeRoute` (where Esc goes) included; `samePlace` in
 `web/lib/navigation.ts` for ⌘← ⌘→, `listForRoute` in `web/lib/rail.ts` for the list it shows) drawn in App.tsx's main
@@ -555,7 +557,7 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   the PR, refuses unless it is open and still at the head shown, and takes the run ids from that fresh read
   (`rerunPlan`, `shared/rerun.ts`), never from the UI. Never click or call it on a real PR from a test:
   `test/pr-detail.test.ts` mocks `run`, the smoke test only checks where the button sits.
-- **OpenCode sessions are read, never written** (v37): the `sessions` and `opencodeReviews` sources and
+- **OpenCode sessions are read, never written** (v37): the `sessions` and `agentReviews` sources and
   `pr:findings` only GET from opencode's service (`server/harness/opencode/api.ts`); nothing in the app prompts,
   aborts or deletes a session through its API. Tests use a fake server (`test/fake-opencode.ts`); the smoke test
   points the app at one (`MC_OPENCODE_URL`) holding a synthetic review, and gives the `opencode` TUIs it starts their

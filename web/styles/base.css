@@ -73,12 +73,12 @@
   --avatar-6: #c5e86c;
   /* Stickers (v58, the merge queue's burst): the status fills above plus a pink, never violet nor orange */
   --sticker-pink: #ff9ccc;
-  /* OpenCode: its actions and states only (its mark, hover tint) */
-  --opencode: #ff7a05;
-  --opencode-text: #a34400;
-  --opencode-subtle: #ffedd6;
-  --opencode-press: #ffdcae;
-  --opencode-border: var(--ink);
+  /* The agent (vNEXT: renamed from --opencode*): its actions and states only (its mark, hover tint) */
+  --agent: #ff7a05;
+  --agent-text: #a34400;
+  --agent-subtle: #ffedd6;
+  --agent-press: #ffdcae;
+  --agent-border: var(--ink);
   /* Terminal: stays dark (OpenCode's dark theme), in a black frame. TerminalView reads --term-bg and --term-text for
      xterm: keep them hex */
   --term-bg: #111318;
@@ -559,7 +559,7 @@ button[data-armed].ai:is(:hover, :active) {
   background: var(--surface);
 }
 button[data-armed].ai > .arm-fill {
-  background: var(--opencode-subtle);
+  background: var(--agent-subtle);
 }
 /* The primary action: neobrutalism's main fill, black label */
 button.primary {
@@ -591,17 +591,17 @@ button.ai {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--opencode-subtle);
+  background: var(--agent-subtle);
 }
 button.ai:hover {
-  background: var(--opencode-press);
+  background: var(--agent-press);
 }
 button.ai:active {
-  background: var(--opencode-press);
+  background: var(--agent-press);
 }
-.opencode-icon {
+.agent-icon {
   flex-shrink: 0;
-  color: var(--opencode-text);
+  color: var(--agent-text);
 }
 /* Icon-only buttons (refresh, close) */
 button.icon-button {
@@ -746,7 +746,7 @@ button:disabled:not(:where([aria-busy='true'])):hover {
   box-shadow: none;
   cursor: default;
 }
-button:disabled:not(:where([aria-busy='true'])) .opencode-icon {
+button:disabled:not(:where([aria-busy='true'])) .agent-icon {
   opacity: 0.45;
 }
 button:is(.primary, .merge, .approve, .danger-solid):disabled:not(:where([aria-busy='true'])) {

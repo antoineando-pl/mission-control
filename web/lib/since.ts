@@ -8,7 +8,7 @@ import { runEndLabel, waitingLabel } from './stages.ts'
 // marked the worktree seen (App.tsx), kept while it stays open. Pure, tested in test/since.test.ts.
 
 /** The tab a strip part links to; files also say which folder */
-export type SinceTarget = { view: 'opencode' } | { view: 'pr' } | { view: 'files'; group: string | null }
+export type SinceTarget = { view: 'agent' } | { view: 'pr' } | { view: 'files'; group: string | null }
 
 export interface SincePart {
   kind: ChangeKind
@@ -66,7 +66,7 @@ function partText(c: Change, row: WorktreeRow, all: Change[], now: number): stri
 }
 
 const targetOf = (c: Change): SinceTarget | null => {
-  if (c.kind === 'session-finished') return { view: 'opencode' }
+  if (c.kind === 'session-finished') return { view: 'agent' }
   if (c.kind === 'new-files') return { view: 'files', group: c.detail ?? null }
   return PR_KINDS.has(c.kind) ? { view: 'pr' } : null
 }
@@ -103,7 +103,7 @@ export function newFilesSince(row: WorktreeRow, baseline: SeenState): { count: n
  * first ("Asks for approval", "Asks a question"); a finished one says how it ended (`runEndLabel`: "Waiting for you"
  * only when its last reply asks you something, else "Done", "Failed"). `accent`: it needs your answer.
  */
-export function opencodeTabState(row: WorktreeRow, baseline: SeenState | null): { text: string; accent: boolean } | null {
+export function agentTabState(row: WorktreeRow, baseline: SeenState | null): { text: string; accent: boolean } | null {
   const waiting = row.sessions.find((s) => s.waiting)?.waiting
   if (waiting) return { text: waitingLabel(waiting), accent: true }
   if (row.sessions.some(isWorking)) return { text: 'Working', accent: false }

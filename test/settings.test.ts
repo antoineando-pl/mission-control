@@ -150,6 +150,36 @@ describe('parseSettings', () => {
     expect(() => withCommands(oneRepo(), [{ ...docs, action: { kind: 'url', url: 'nope' } }])).toThrow(/web link/)
   })
 
+  it("vNEXT: reads commands saved under OpenCode's names as the agent's, and writes the new names only when saved", () => {
+    const old = {
+      version: 1,
+      repos: [{ id: 'app', path: '/r/app', commands: [{ name: 'qa', description: '', action: { kind: 'opencode', prompt: 'QA {branch}' } }] }],
+      commands: [
+        { name: 'ask', description: 'Ask', action: { kind: 'opencode', prompt: '{arg}' } },
+        { name: 'review', description: 'Review', action: { kind: 'builtin', builtin: 'opencode-review' } },
+        { name: 'wake', description: '', action: { kind: 'builtin', builtin: 'wake-review-app' } },
+      ],
+    }
+    writeFileSync(settingsFile(home), JSON.stringify(old))
+    const loaded = loadSettings(home)
+    expect(loaded.error).toBeNull()
+    const s = loaded.settings
+    expect(s.commands.map((c) => c.action)).toEqual([
+      { kind: 'agent', prompt: '{arg}' },
+      { kind: 'builtin', builtin: 'agent-review' },
+      { kind: 'builtin', builtin: 'wake-review-app' },
+    ])
+    expect(s.repos[0]!.commands[0]!.action).toEqual({ kind: 'agent', prompt: 'QA {branch}' })
+    // Reading rewrote nothing; the next save writes the new names
+    expect(JSON.parse(readFileSync(settingsFile(home), 'utf8'))).toEqual(old)
+    writeSettings(home, s)
+    const saved = readFileSync(settingsFile(home), 'utf8')
+    expect(saved).not.toMatch(/opencode/)
+    expect(parseSettings(JSON.parse(saved), home)).toEqual(s)
+    // The defaults use the new names
+    expect(defaultCommands().find((c) => c.name === 'review')!.action).toEqual({ kind: 'builtin', builtin: 'agent-review' })
+  })
+
   it('round-trips a repo with every feature on', () => {
     const full = { ...emptySettings(), repos: [acme()], legacyRepo: 'acme' }
     expect(parseSettings(JSON.parse(JSON.stringify(full)), home)).toEqual(full)

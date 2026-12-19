@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { commandErrors, commandListError, defaultCommands, defaultRepoCommands, renderTemplate, variablesOf } from '../shared/commands.ts'
+import { parseSettings } from '../server/settings.ts'
 import type { PaletteCommand, ReviewApp, WorktreeRow } from '../shared/types.ts'
 import { branchFromPrompt, commandResults, parseCommandQuery, parseWorktreeArg, type CommandInput, type CommandResult } from '../web/lib/commands.ts'
 import { checkCommandDrafts, commandDraftsOf, commandsChanged, commandsFromDrafts, firstCommandError, newCommandDraft } from '../web/lib/settingsForm.ts'
@@ -28,7 +29,7 @@ describe('commands as data', () => {
     expect(commandErrors(cmd('x', { kind: 'url', url: '{reviewApp}' }), [cmd('x', { kind: 'url', url: '{prUrl}' })]).name).toMatch(/Another command/)
     expect(commandErrors(cmd('x', { kind: 'url', url: 'ftp://x' }), []).template).toMatch(/web link/)
     expect(commandErrors(cmd('x', { kind: 'terminal', command: 'echo {nope}' }), []).template).toMatch(/\{nope\} isn’t a variable/)
-    expect(commandErrors(cmd('x', { kind: 'opencode', prompt: '  ' }), []).template).toMatch(/The prompt/)
+    expect(commandErrors(cmd('x', { kind: 'agent', prompt: '  ' }), []).template).toMatch(/The prompt/)
     expect(commandErrors(cmd('x', { kind: 'builtin', builtin: 'merge' as never }), []).template).toMatch(/app’s actions/)
   })
 
@@ -85,7 +86,7 @@ const input = (over: Partial<CommandInput> = {}): CommandInput => ({
   reviews: [asked],
   orphanPrs: [],
   open: { row: null, review: null },
-  opencodeTerminal: (r) => (r === shopRow ? 'term-1' : null),
+  agentTerminal: (r) => (r === shopRow ? 'term-1' : null),
   branchPrefix: () => 'me/',
   blocked: () => null,
   appUpdate: null,
@@ -164,15 +165,26 @@ describe('commandResults', () => {
     expect(one(input({ blocked: (a) => (a === 'new-worktree' ? 'git missing' : null) }), '/wt x')).toMatchObject({ state: 'off', detail: 'git missing: can’t create worktrees' })
   })
 
-  it('terminal and OpenCode commands need a worktree; what is sent goes to its OpenCode', () => {
+  it('terminal and agent commands need a worktree; what is sent goes to its agent', () => {
     expect(one(inShop, '/terminal npm test').run).toEqual({ kind: 'terminal', path: '/r/shop.vat', command: 'npm test' })
     expect(one(inShop, '/terminal').run).toEqual({ kind: 'terminal', path: '/r/shop.vat', command: '' })
-    const qa = input({ open: { row: shopRow, review: null }, global: [cmd('qa', { kind: 'opencode', prompt: 'QA {branch}. {arg}' })] })
+    const qa = input({ open: { row: shopRow, review: null }, global: [cmd('qa', { kind: 'agent', prompt: 'QA {branch}. {arg}' })] })
     expect(one(qa, '/qa').state).toBe('ready')
-    expect(one(qa, '/qa').run).toEqual({ kind: 'opencode', path: '/r/shop.vat', terminalId: 'term-1', prompt: 'QA me/abc-1-vat.' })
-    const ask = input({ open: { row: shopRow, review: null }, global: [cmd('ask', { kind: 'opencode', prompt: '{arg}' })] })
+    expect(one(qa, '/qa').run).toEqual({ kind: 'agent', path: '/r/shop.vat', terminalId: 'term-1', prompt: 'QA me/abc-1-vat.' })
+    const ask = input({ open: { row: shopRow, review: null }, global: [cmd('ask', { kind: 'agent', prompt: '{arg}' })] })
     expect(one(ask, '/ask').state).toBe('needs-arg')
-    expect(one(input({ global: [cmd('qa', { kind: 'opencode', prompt: 'QA' })] }), '/qa').state).toBe('needs-arg')
+    expect(one(input({ global: [cmd('qa', { kind: 'agent', prompt: 'QA' })] }), '/qa').state).toBe('needs-arg')
+  })
+
+  it("vNEXT: commands saved under OpenCode's names (kind 'opencode', 'opencode-review') run as the agent's", () => {
+    const old = [
+      { name: 'qa', description: 'QA', action: { kind: 'opencode', prompt: 'QA {branch}. {arg}' } },
+      { name: 'review', description: 'Review', action: { kind: 'builtin', builtin: 'opencode-review' } },
+    ]
+    const { commands } = parseSettings({ version: 1, repos: [], commands: old }, '/home/me')
+    const read = input({ open: { row: shopRow, review: null }, global: commands })
+    expect(one(read, '/qa').run).toEqual({ kind: 'agent', path: '/r/shop.vat', terminalId: 'term-1', prompt: 'QA me/abc-1-vat.' })
+    expect(one(read, '/review 9').run).toEqual({ kind: 'review', pr: asked })
   })
 
   it('the app’s actions: address, wake, editor, review, settings', () => {

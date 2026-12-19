@@ -307,24 +307,24 @@ export interface ReviewRequest {
   yourLastReview: YourReview | null
   /**
    * OpenCode's latest local review of it (v21): joined in the snapshot from its review directory's sessions, their
-   * sessions and terminals (`opencodeReviewStatus`, shared/review.ts); 'none' as the collector returns it
+   * sessions and terminals (`agentReviewStatus`, shared/review.ts); 'none' as the collector returns it
    */
-  opencodeReview: OpenCodeReviewStatus
+  agentReview: AgentReviewStatus
 }
 
 /**
  * OpenCode's latest local review of a PR (v21): none, reviewing (its session is busy, or its terminal runs without
  * findings yet), findings ready (its latest session has a findings block), or ended without findings.
  */
-export interface OpenCodeReviewStatus {
+export interface AgentReviewStatus {
   state: 'none' | 'reviewing' | 'findings' | 'ended'
   /** The latest review's findings: always set when 'findings'; while 'reviewing', the ones it may be revising */
-  findings: OpenCodeFindingsSummary | null
+  findings: AgentFindingsSummary | null
   /** Last update of the latest review's session (ms), null without one */
   at: number | null
 }
 
-export interface OpenCodeFindingsSummary {
+export interface AgentFindingsSummary {
   /** Line comments */
   count: number
   /** Commit it reviewed, when it said */
@@ -349,9 +349,9 @@ export interface SourceStatus {
   running: boolean
 }
 
-export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews' | 'artifacts' | 'opencodeReviews' | 'reviewApps' | 'stacks'
-/** v70: the sources each repo runs for itself (server/sources.ts `RepoSources`); `sessions` and `opencodeReviews` are global */
-export type RepoSourceName = Exclude<SourceName, 'sessions' | 'opencodeReviews'>
+export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews' | 'artifacts' | 'agentReviews' | 'reviewApps' | 'stacks'
+/** v70: the sources each repo runs for itself (server/sources.ts `RepoSources`); `sessions` and `agentReviews` are global */
+export type RepoSourceName = Exclude<SourceName, 'sessions' | 'agentReviews'>
 
 /** v70: one repo of the settings as the snapshot shows it, in the settings' order */
 export interface RepoInfo {
@@ -988,13 +988,13 @@ export type CommandAction =
   /** A new terminal tab in the worktree, running the command (a shell when it is empty) */
   | { kind: 'terminal'; command: string }
   /** Sent to the worktree's OpenCode, like "Address all issues" (a new OpenCode tab when none runs) */
-  | { kind: 'opencode'; prompt: string }
+  | { kind: 'agent'; prompt: string }
   /** A new worktree from the default branch, its branch made from the text typed, OpenCode starting on the prompt */
   | { kind: 'worktree'; prompt: string }
   /** One of the app's own actions */
   | { kind: 'builtin'; builtin: BuiltinCommand }
 
-export type BuiltinCommand = 'address-issues' | 'wake-review-app' | 'open-editor' | 'opencode-review' | 'settings' | 'rebuild-app'
+export type BuiltinCommand = 'address-issues' | 'wake-review-app' | 'open-editor' | 'agent-review' | 'settings' | 'rebuild-app'
 
 export interface Settings {
   version: 1

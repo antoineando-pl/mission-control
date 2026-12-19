@@ -119,7 +119,7 @@ Right-click a row → Delete worktree…
 ## Restack (v47)
 
 - The PR tab's stack list, on a PR whose base PR was squash-merged while its branch still holds that PR's commits
-  ([data-sources.md](data-sources.md), "Stacks"): **Restack**, an `<OpenCodeButton>` sending `restackPrompt` the way
+  ([data-sources.md](data-sources.md), "Stacks"): **Restack**, an `<AgentButton>` sending `restackPrompt` the way
   "Address all issues" does (typed into the worktree's OpenCode, no confirmation, only on the click): fetch the default
   branch, `git rebase --onto origin/<default> <merged PR's last head> <top branch> --update-refs` (it moves the branches
   below the top one too), resolve conflicts, check every branch moved, push them with `--force-with-lease`; stop and ask
@@ -424,7 +424,7 @@ prerequisites, repo?)` (`shared/prerequisites.ts`, pure) gives the reason in a f
 | Action | Off when |
 | --- | --- |
 | `new-worktree`, `delete-worktree` | git missing or failing (v85; was wt) |
-| `opencode` | opencode missing (its service not running doesn't stop a TUI: the first `opencode` starts it) |
+| `agent` (vNEXT; was `opencode`) | the agent's program missing: opencode (its service not running doesn't stop a TUI: the first `opencode` starts it) |
 | `pr-actions` | gh missing or not signed in |
 | `open-in-editor` | the editor CLI missing |
 | `review-app-status` | kubectl missing, failing, or the repo's kube context missing (checked per repo) |

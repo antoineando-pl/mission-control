@@ -19,7 +19,7 @@ import { SegmentedControl } from './SegmentedControl.tsx'
 
 /** A repo's part of Your work (v74): its entries grouped both ways, and its fold */
 export interface SidebarSection extends RepoSection {
-  /** By OpenCode status (shown when `sort` is 'opencode'); without its main checkout, pinned above them */
+  /** By OpenCode status (shown when `sort` is 'agent'); without its main checkout, pinned above them */
   groups: StageGroup[]
   /** By dev status (shown when `sort` is 'dev') */
   devGroups: DevGroup[]
@@ -204,7 +204,7 @@ export function Sidebar({
                 options={(
                   [
                     ['dev', 'Dev', 'By dev status', 'Grouped by where the PR stands: WIP, QA, review, approved, to merge, queue, merged; oldest worktree first'],
-                    ['opencode', 'OpenCode', 'By OpenCode status', 'Grouped by stage: stuck, your turn, working, changed…; latest activity first'],
+                    ['agent', 'OpenCode', 'By OpenCode status', 'Grouped by stage: stuck, your turn, working, changed…; latest activity first'],
                   ] as const
                 ).map(([v, text, name, title]) => ({ value: v, label: text, ariaLabel: name, title }))}
               />

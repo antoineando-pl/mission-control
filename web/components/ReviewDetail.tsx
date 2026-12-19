@@ -6,17 +6,17 @@ import { StopCircleIcon } from '@phosphor-icons/react/StopCircle'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { XIcon } from '@phosphor-icons/react/X'
-import { Button, OpenCodeButton, RefreshButton } from './Buttons.tsx'
+import { Button, AgentButton, RefreshButton } from './Buttons.tsx'
 import { useCallback, useEffect, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
-import type { OpenCodeReviewStatus, PrDetail, PrRef, RepoId, ReviewRequest } from '../../shared/types.ts'
+import type { AgentReviewStatus, PrDetail, PrRef, RepoId, ReviewRequest } from '../../shared/types.ts'
 import { useLocalStorage } from '../hooks/useLocalStorage.ts'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { prQueryKey } from '../lib/queryCache.ts'
 import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
-import { opencodeBadge } from '../lib/overview.ts'
+import { agentBadge } from '../lib/overview.ts'
 import { draftKey, emptyDraft, legacyDraftToDrop, storedDraft, type ReviewDraft } from '../lib/reviewDraft.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
 import { Avatar } from './Avatar.tsx'
@@ -39,20 +39,20 @@ import { UnresolvedBadges } from './UnresolvedBadges.tsx'
 
 const REFRESH_MS = 30_000
 
-export type ReviewView = 'overview' | 'files' | 'submit' | 'opencode'
+export type ReviewView = 'overview' | 'files' | 'submit' | 'agent'
 
 /**
  * What the OpenCode tab's label says after "OpenCode" (v21): "Findings ready" once the latest review reported them,
  * else its live session's state (`liveState`: "Working", v80: "Asks for approval", "Done"…), else nothing
  */
-export function reviewOpenCodeTabState(review: OpenCodeReviewStatus | null, live: boolean, state: string | null): string | null {
+export function reviewAgentTabState(review: AgentReviewStatus | null, live: boolean, state: string | null): string | null {
   if (review?.state === 'findings') return 'Findings ready'
   if (!live) return review?.state === 'reviewing' ? 'Working' : null
   return state ?? 'Running'
 }
 
 /** The OpenCode tab: the review's terminal (live, or the screen of the last one), or how to start one. */
-function OpenCodeTab({
+function AgentTab({
   terminal,
   state,
   starting,
@@ -66,7 +66,7 @@ function OpenCodeTab({
   const live = terminal && !terminal.exited ? terminal : null
   if (!terminal)
     return (
-      <div className="review-opencode-empty">
+      <div className="review-agent-empty">
         {starting ? (
           <p className="muted">Starting OpenCode…</p>
         ) : (
@@ -76,7 +76,7 @@ function OpenCodeTab({
               git, never your checkout's files, and can't post to GitHub. When it's done, its findings can go into your
               review from Submit review.
             </p>
-            <OpenCodeButton onClick={onStart}>Start OpenCode review</OpenCodeButton>
+            <AgentButton onClick={onStart}>Start OpenCode review</AgentButton>
           </>
         )}
       </div>
@@ -99,9 +99,9 @@ function OpenCodeTab({
             Kill
           </Button>
         ) : (
-          <OpenCodeButton busy={starting} busyLabel="Starting…" onClick={onStart}>
+          <AgentButton busy={starting} busyLabel="Starting…" onClick={onStart}>
             Start a new review
-          </OpenCodeButton>
+          </AgentButton>
         )}
       </div>
       <TerminalView key={terminal.id} terminalId={terminal.id} />
@@ -130,10 +130,10 @@ export function ReviewDetail({
   request,
   view,
   onView,
-  opencodeReview,
-  opencodeState,
-  opencodeStarting,
-  onStartOpenCodeReview,
+  agentReview,
+  agentState,
+  agentStarting,
+  onStartAgentReview,
   legacyRepo,
   embedded = false,
 }: {
@@ -147,13 +147,13 @@ export function ReviewDetail({
   view: ReviewView
   onView: (view: ReviewView) => void
   /** This PR's OpenCode review terminal: the live one, else the last one that ended; null if none */
-  opencodeReview: TerminalInfo | null
+  agentReview: TerminalInfo | null
   /** Its live session's state in words (`liveState`), null without one */
-  opencodeState: string | null
+  agentState: string | null
   /** A review of this PR is being started (until its terminal shows) */
-  opencodeStarting: boolean
+  agentStarting: boolean
   /** Starts a new OpenCode review of the PR */
-  onStartOpenCodeReview: (pr: PrDetail) => void
+  onStartAgentReview: (pr: PrDetail) => void
   /**
    * Shown as the PR tab of a worktree checked out on the PR (v32): the panel has the heading, the eyebrow and OpenCode,
    * so no h1 (an h2), no eyebrow, no GitHub button, no OpenCode review (button and tab), and the diff tab says "Changes"
@@ -234,19 +234,19 @@ export function ReviewDetail({
   const pending = pr.checks.filter((c) => c.status === 'pending').length
   const last = pr.viewerLatestReview
   const drafted = draft.comments.length + (draft.body.trim() ? 1 : 0)
-  const liveReview = opencodeReview && !opencodeReview.exited ? opencodeReview : null
+  const liveReview = agentReview && !agentReview.exited ? agentReview : null
   /** Shows the running review, or starts one (on the user's click) and shows it */
-  const opencode = () => {
-    setView('opencode')
-    if (!liveReview && !opencodeStarting) onStartOpenCodeReview(pr)
+  const reviewWithAgent = () => {
+    setView('agent')
+    if (!liveReview && !agentStarting) onStartAgentReview(pr)
   }
   const tab = (v: ReviewView, label: string, state: string | null = null) => (
     <button type="button" role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
       {label}
-      {state && <span className="tab-state opencode-state">{state}</span>}
+      {state && <span className="tab-state agent-state">{state}</span>}
     </button>
   )
-  const findings = request?.opencodeReview.state === 'findings' ? request.opencodeReview.findings : null
+  const findings = request?.agentReview.state === 'findings' ? request.agentReview.findings : null
   const title = (
     <>
       <a href={pr.url} target="_blank" rel="noreferrer" title="Open on GitHub">
@@ -263,7 +263,7 @@ export function ReviewDetail({
           <div className="review-detail-title">
             {!embedded && eyebrow}
             <div className="title-line">
-              <Avatar login={author} size="lg" badge={request ? opencodeBadge(request) : liveReview ? 'reviewing' : null} />
+              <Avatar login={author} size="lg" badge={request ? agentBadge(request) : liveReview ? 'reviewing' : null} />
               {embedded ? (
                 <h2 className="review-title">{title}</h2>
               ) : (
@@ -289,8 +289,8 @@ export function ReviewDetail({
           </span>
           <RefreshButton onClick={() => void load()} disabled={loading} loading={loading} />
           {hasTerminals && !embedded && (
-            <OpenCodeButton
-              onClick={opencode}
+            <AgentButton
+              onClick={reviewWithAgent}
               title={
                 liveReview
                   ? 'Show the OpenCode review running for this PR'
@@ -298,7 +298,7 @@ export function ReviewDetail({
               }
             >
               {liveReview ? 'Open OpenCode review' : 'OpenCode review'}
-            </OpenCodeButton>
+            </AgentButton>
           )}
           <ReviewAppLinks links={pr.reviewApp} status={pr.reviewAppStatus} />
           {/* Embedded, the panel's header has the GitHub link */}
@@ -366,7 +366,7 @@ export function ReviewDetail({
           {tab('overview', 'Overview')}
           {tab('files', `${embedded ? 'Changes' : 'Files'} ${pr.changedFiles}`)}
           {tab('submit', drafted ? `Submit review · ${draft.comments.length} comment${draft.comments.length === 1 ? '' : 's'}` : 'Submit review')}
-          {!embedded && tab('opencode', 'OpenCode', reviewOpenCodeTabState(request?.opencodeReview ?? null, !!liveReview, opencodeState))}
+          {!embedded && tab('agent', 'OpenCode', reviewAgentTabState(request?.agentReview ?? null, !!liveReview, agentState))}
         </nav>
 
         {view === 'overview' && (
@@ -383,8 +383,8 @@ export function ReviewDetail({
             />
           </>
         )}
-        {view === 'opencode' && !embedded && (
-          <OpenCodeTab terminal={opencodeReview} state={opencodeState} starting={opencodeStarting} onStart={opencode} />
+        {view === 'agent' && !embedded && (
+          <AgentTab terminal={agentReview} state={agentState} starting={agentStarting} onStart={reviewWithAgent} />
         )}
         {view === 'files' && <DiffView pr={pr} draft={draft} onDraft={onDraft} onChanged={load} file={file} onFile={setFile} />}
         {view === 'submit' && (

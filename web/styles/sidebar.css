@@ -868,9 +868,9 @@ button.sync > .ic {
   color: var(--review-text);
   background: var(--review-subtle);
 }
-.chip-opencode {
-  color: var(--opencode-text);
-  background: var(--opencode-subtle);
+.chip-agent {
+  color: var(--agent-text);
+  background: var(--agent-subtle);
 }
 .chip-stuck {
   color: var(--text-on-solid);

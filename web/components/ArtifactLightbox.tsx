@@ -23,20 +23,20 @@ export function ArtifactLightbox({
   root,
   files,
   index,
-  canSendToOpenCode,
+  canSendToAgent,
   onIndex,
   onClose,
-  onSendToOpenCode,
+  onSendToAgent,
   onQuickLook,
   onOpenInEditor,
 }: {
   root: string
   files: ArtifactFile[]
   index: number
-  canSendToOpenCode: boolean
+  canSendToAgent: boolean
   onIndex: (index: number) => void
   onClose: () => void
-  onSendToOpenCode: (file: ArtifactFile) => void
+  onSendToAgent: (file: ArtifactFile) => void
   onQuickLook: (file: ArtifactFile) => void
   onOpenInEditor: (file: ArtifactFile) => void
 }) {
@@ -75,10 +75,10 @@ export function ArtifactLightbox({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onSendToOpenCode(file)}
-                      disabled={!canSendToOpenCode}
+                      onClick={() => onSendToAgent(file)}
+                      disabled={!canSendToAgent}
                       title={
-                        canSendToOpenCode
+                        canSendToAgent
                           ? "Types this file's path into OpenCode's prompt, for you to finish the message"
                           : 'No OpenCode runs in this worktree’s terminals'
                       }

@@ -5,24 +5,24 @@ import type { BuiltinCommand, CommandAction, PaletteCommand } from './types.ts'
 // commands a settings file without any starts with. Pure, tested in test/commands.test.ts; the palette's side is
 // web/lib/commands.ts.
 
-export const COMMAND_KINDS = ['url', 'terminal', 'opencode', 'worktree', 'builtin'] as const satisfies readonly CommandAction['kind'][]
+export const COMMAND_KINDS = ['url', 'terminal', 'agent', 'worktree', 'builtin'] as const satisfies readonly CommandAction['kind'][]
 export type CommandKind = (typeof COMMAND_KINDS)[number]
 
 export const COMMAND_KIND_LABELS: Record<CommandKind, string> = {
   url: 'Open a link',
   terminal: 'Run in a terminal',
-  opencode: 'Send to OpenCode',
+  agent: 'Send to OpenCode',
   worktree: 'New worktree',
   builtin: 'Mission Control action',
 }
 
-export const BUILTIN_COMMANDS = ['address-issues', 'wake-review-app', 'open-editor', 'opencode-review', 'settings', 'rebuild-app'] as const satisfies readonly BuiltinCommand[]
+export const BUILTIN_COMMANDS = ['address-issues', 'wake-review-app', 'open-editor', 'agent-review', 'settings', 'rebuild-app'] as const satisfies readonly BuiltinCommand[]
 
 export const BUILTIN_LABELS: Record<BuiltinCommand, string> = {
   'address-issues': 'Address all issues (the PR tab’s button)',
   'wake-review-app': 'Wake the PR’s review app',
   'open-editor': 'Open the worktree in the editor',
-  'opencode-review': 'OpenCode review of a PR asking for yours',
+  'agent-review': 'OpenCode review of a PR asking for yours',
   settings: 'Open Settings',
   'rebuild-app': 'Rebuild Mission Control from main, reinstall and relaunch it',
 }
@@ -50,7 +50,7 @@ export function templateOf(action: CommandAction): string | null {
       return action.url
     case 'terminal':
       return action.command
-    case 'opencode':
+    case 'agent':
     case 'worktree':
       return action.prompt
     case 'builtin':
@@ -65,7 +65,7 @@ export function actionOf(kind: CommandKind, template: string, builtin: BuiltinCo
       return { kind, url: template }
     case 'terminal':
       return { kind, command: template }
-    case 'opencode':
+    case 'agent':
     case 'worktree':
       return { kind, prompt: template }
     case 'builtin':
@@ -147,7 +147,7 @@ export const defaultCommands = (): PaletteCommand[] => [
   { name: 'editor', description: 'Open the worktree in the editor', action: builtin('open-editor') },
   { name: 'terminal', description: 'New terminal tab, running what you type after it', action: { kind: 'terminal', command: '{arg}' } },
   { name: 'wt', description: 'New worktree from the default branch, OpenCode starting on the prompt', action: { kind: 'worktree', prompt: '{arg}' } },
-  { name: 'review', description: 'Start an OpenCode review of a PR asking for yours', action: builtin('opencode-review') },
+  { name: 'review', description: 'Start an OpenCode review of a PR asking for yours', action: builtin('agent-review') },
   { name: 'settings', description: 'Open Settings', action: builtin('settings') },
   { name: 'rebuild', description: 'Rebuild Mission Control from main, reinstall and relaunch it', action: builtin('rebuild-app') },
 ]

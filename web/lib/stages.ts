@@ -25,10 +25,11 @@ import { ago, capitalize } from './format.ts'
 /**
  * The sidebar's two groupings (v24): by dev status (`DEV_STATUSES`, the default) or by OpenCode status (the stage,
  * `STAGES` order). v19–v23 stored 'stage' (By stage) or 'name' (A–Z, gone), before them 'attention': all read as
- * the new default, Dev status, once; choosing OpenCode status stores 'opencode' (v24–v36: 'claude', read the same).
+ * the new default, Dev status, once; choosing OpenCode status stores 'agent' (v24–v36: 'claude', v37 until vNEXT:
+ * 'opencode', both read the same).
  */
-export type SortMode = 'dev' | 'opencode'
-export const parseSortMode = (stored: unknown): SortMode => (stored === 'opencode' || stored === 'claude' ? 'opencode' : 'dev')
+export type SortMode = 'dev' | 'agent'
+export const parseSortMode = (stored: unknown): SortMode => (stored === 'agent' || stored === 'opencode' || stored === 'claude' ? 'agent' : 'dev')
 
 /** Stage groups that fold: nothing to do there, and they are the longest */
 export const COLLAPSIBLE: readonly Stage[] = ['waiting', 'cleanup']

@@ -216,17 +216,18 @@ keeps its fields.
   40 most recently touched (last 30 days), OpenCode's text replies only (`assistantTexts`: no reasoning, no tool
   output, not the prompt), and keeps the latest block naming the PR. It does not depend on the review terminal still
   being open. Read-only.
-  - **OpenCode review status** (v21, background source `opencodeReviews`, every 5 s, `config.intervals.opencodeReviews`):
+  - **OpenCode review status** (v21, background source `agentReviews` (vNEXT: was `opencodeReviews`; `npm run probe
+    opencodeReviews` still works), every 5 s, `config.intervals.agentReviews`):
     one root session list (500 newest) per pass; for each PR asking for my review (the `reviews` source's list, a
-    dozen), the most recently touched session of its review directory (`opencodeReviews.ts`, through the harness's
+    dozen), the most recently touched session of its review directory (`agentReviews.ts`, through the harness's
     `reviewSessions`) and the findings block its messages end with, if any (count, commit, time:
-    `OpenCodeFindingsSummary`); a session's messages are refetched only when it changed (vNEXT: its findings are kept
+    `AgentFindingsSummary`); a session's messages are refetched only when it changed (vNEXT: its findings are kept
     by session and update time). Its own source rather than part of `reviews`: that one polls GitHub every 2 min, findings
     must show within seconds of OpenCode writing them. Hidden from the freshness footer, like `artifacts`.
-    `buildSnapshot` joins it into `ReviewRequest.opencodeReview` with the sessions whose cwd is the review directory
+    `buildSnapshot` joins it into `ReviewRequest.agentReview` with the sessions whose cwd is the review directory
     (as given and as opencode names it, canonically: `/private/var/…` for `/var/…`) and the terminal started for it
     (the harness's `isReviewCommand`, vNEXT, was `isReviewOf`: `opencode --prompt 'Review pull request #N …'`):
-    `opencodeReviewStatus` (shared/review.ts) says **reviewing** if a session there is busy, **findings ready** if the latest session has a block (even while its
+    `agentReviewStatus` (shared/review.ts) says **reviewing** if a session there is busy, **findings ready** if the latest session has a block (even while its
     terminal still runs: OpenCode waits there), **reviewing** if its terminal runs without findings yet, **ended** with
     a session and nothing running, else **none**. Only the latest session counts: a new review hides the previous
     one's findings until it reports its own. The smoke test points the app at a fake opencode server
@@ -303,7 +304,7 @@ keeps its fields.
 - **Repo ids and PR keys** (v68, multi-repo step 3): every `Worktree`, `PullRequest`, `ReviewRequest` and `PrDetail`
   carries `repo`, its repo's settings id, set by the collector from the `RepoConfig` (a row's comes with its
   worktree). A PR number is unique only within a repo, so wherever one was a key in memory, the key is now
-  `prKey(p)` = `<repo>#<number>` (shared/prKey.ts): the opencodeReviews, review app pods, wakes and kept-awake maps,
+  `prKey(p)` = `<repo>#<number>` (shared/prKey.ts): the agentReviews, review app pods, wakes and kept-awake maps,
   the stacks' hosted PRs, the notifications' state (`decisions`, wake ids), the PR views' query cache, ⌘K's items and
   the React keys. A review worktree is looked up among its own repo's worktrees only (by PR, then by branch: branch
   names repeat across repos), a review terminal by its command's PR number *and* URL (`namesReviewOf`, was
@@ -338,7 +339,7 @@ while only one is set up.
   read that repo only, so one that breaks (path gone: "`<path>` not found" without running git; not a git repo; gh
   failing on it) fails alone, keeping its last good values: the others render and refresh on time. Its default branch
   and git email are read before its first listing, in its own sources, so a slow or broken repo delays no other.
-- **Global sources**: `sessions` (one opencode service for every directory) and `opencodeReviews` (one session list,
+- **Global sources**: `sessions` (one opencode service for every directory) and `agentReviews` (one session list,
   over every repo's review requests, each in its own reviews directory). A session's PR links (`Session.prNumbers`)
   are read for the GitHub repo of the worktree it runs in (`collectSessions(config, githubAt)`, one repo per
   session): a list of every repo's names would mix their numbers. One `KeepAwake` (one file, one timer) over every

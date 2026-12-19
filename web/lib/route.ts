@@ -31,11 +31,11 @@ export const SETTINGS: Route = { kind: 'settings' }
 /** v73: a repo's Settings page */
 export const repoSettings = (repo: RepoId): Route => ({ kind: 'settings', repo })
 
-const PANEL_VIEWS: readonly PanelView[] = ['opencode', 'files', 'pr']
-const REVIEW_VIEWS: readonly ReviewView[] = ['overview', 'files', 'submit', 'opencode']
+const PANEL_VIEWS: readonly PanelView[] = ['agent', 'files', 'pr']
+const REVIEW_VIEWS: readonly ReviewView[] = ['overview', 'files', 'submit', 'agent']
 
-/** Views stored before v37 under Claude's name: the OpenCode tab now */
-const renamedView = (view: unknown) => (view === 'claude' ? 'opencode' : view)
+/** The agent's tab as older builds stored it: 'claude' before v37, 'opencode' v37 to vNEXT */
+const renamedView = (view: unknown) => (view === 'claude' || view === 'opencode' ? 'agent' : view)
 
 /** A stored route, checked field by field: anything unexpected reads as the overview */
 export function parseRoute(stored: unknown): Route {
@@ -46,7 +46,7 @@ export function parseRoute(stored: unknown): Route {
     return {
       kind: 'worktree',
       path: r.path,
-      view: PANEL_VIEWS.includes(r.view as PanelView) ? (r.view as PanelView) : 'opencode',
+      view: PANEL_VIEWS.includes(r.view as PanelView) ? (r.view as PanelView) : 'agent',
       terminalId: typeof r.terminalId === 'string' ? r.terminalId : null,
       ...(typeof r.pr === 'number' && Number.isInteger(r.pr) && r.pr > 0 ? { pr: r.pr } : {}),
     }

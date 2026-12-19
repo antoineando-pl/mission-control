@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptySeen, markRowsSeen, recordFirstSight } from '../shared/attention.ts'
-import { opencodeTabState, newFilesSince, sinceStrip } from '../web/lib/since.ts'
+import { agentTabState, newFilesSince, sinceStrip } from '../web/lib/since.ts'
 import { artifacts, pr, row, session } from './fixtures.ts'
 
 const NOW = Date.parse('2026-11-26T12:00:00Z')
@@ -26,7 +26,7 @@ describe('the "Since 9:12" strip, against the baseline captured when the worktre
       'new commit a3f91c2, CI running',
       '3 files saved in QA 2nd round',
     ])
-    expect(strip.parts.map((p) => p.target)).toEqual([{ view: 'opencode' }, { view: 'pr' }, { view: 'pr' }, { view: 'files', group: 'QA 2nd round' }])
+    expect(strip.parts.map((p) => p.target)).toEqual([{ view: 'agent' }, { view: 'pr' }, { view: 'pr' }, { view: 'files', group: 'QA 2nd round' }])
   })
 
   it('keeps comparing with the baseline while the worktree stays open, though it is marked seen meanwhile', () => {
@@ -56,25 +56,25 @@ describe('the "Since 9:12" strip, against the baseline captured when the worktre
   })
 
   it('says OpenCode\'s state on its tab: working, or once it finished since the baseline, done or waiting for you', () => {
-    expect(opencodeTabState(before, baseline)).toEqual({ text: 'Working', accent: false })
-    expect(opencodeTabState(after, baseline)).toEqual({ text: 'Done', accent: false })
+    expect(agentTabState(before, baseline)).toEqual({ text: 'Working', accent: false })
+    expect(agentTabState(after, baseline)).toEqual({ text: 'Done', accent: false })
     // Its last reply asks you something: waiting for your answer
     const run = { id: 'i1', outcome: 'succeeded', error: null, at: NOW - 12 * 60_000, asks: true }
     const asked = row({ ...after, sessions: [session({ status: 'idle', statusUpdatedAt: NOW - 12 * 60_000, lastRun: run })] })
-    expect(opencodeTabState(asked, baseline)).toEqual({ text: 'Waiting for you', accent: true })
+    expect(agentTabState(asked, baseline)).toEqual({ text: 'Waiting for you', accent: true })
     const failed = row({ ...after, sessions: [session({ status: 'idle', statusUpdatedAt: NOW - 12 * 60_000, lastRun: { ...run, outcome: 'failed', asks: false } })] })
-    expect(opencodeTabState(failed, baseline)).toEqual({ text: 'Failed', accent: true })
+    expect(agentTabState(failed, baseline)).toEqual({ text: 'Failed', accent: true })
     // Idle since before the last look: nothing to say
-    expect(opencodeTabState(after, markRowsSeen(baseline, [after], NOW))).toBeNull()
-    expect(opencodeTabState(row(), null)).toBeNull()
+    expect(agentTabState(after, markRowsSeen(baseline, [after], NOW))).toBeNull()
+    expect(agentTabState(row(), null)).toBeNull()
   })
 
   it('says what OpenCode waits for you to answer rather than "Working"', () => {
     const waiting = (kind: 'question' | 'permission', count = 1) =>
       row({ sessions: [session({ status: 'busy', waiting: { kind, id: 'w1', text: 'bash git push', count } })] })
-    expect(opencodeTabState(waiting('permission'), baseline)).toEqual({ text: 'Asks for approval', accent: true })
-    expect(opencodeTabState(waiting('question'), baseline)).toEqual({ text: 'Asks a question', accent: true })
-    expect(opencodeTabState(waiting('question', 3), null)).toEqual({ text: 'Asks 3 questions', accent: true })
+    expect(agentTabState(waiting('permission'), baseline)).toEqual({ text: 'Asks for approval', accent: true })
+    expect(agentTabState(waiting('question'), baseline)).toEqual({ text: 'Asks a question', accent: true })
+    expect(agentTabState(waiting('question', 3), null)).toEqual({ text: 'Asks 3 questions', accent: true })
   })
 
   it('says OpenCode asked you when its last reply did', () => {

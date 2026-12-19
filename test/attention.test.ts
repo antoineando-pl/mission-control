@@ -329,9 +329,9 @@ describe('changeLabel', () => {
       'review-new-commits': changeLabel({ kind: 'review-new-commits' }),
       'new-files': changeLabel({ kind: 'new-files', count: 3, detail: 'QA 2nd round' }),
       'new-file': changeLabel({ kind: 'new-files', count: 1 }),
-      'opencode-findings': changeLabel({ kind: 'opencode-findings', count: 4 }),
-      'opencode-finding': changeLabel({ kind: 'opencode-findings', count: 1 }),
-      'opencode-older': changeLabel({ kind: 'opencode-findings', count: 4, older: true }),
+      'agent-findings': changeLabel({ kind: 'agent-findings', count: 4 }),
+      'agent-finding': changeLabel({ kind: 'agent-findings', count: 1 }),
+      'agent-older': changeLabel({ kind: 'agent-findings', count: 4, older: true }),
     }
     expect(labels).toEqual({
       'session-finished': 'OpenCode finished',
@@ -357,11 +357,11 @@ describe('changeLabel', () => {
       'review-new-commits': 'New commits since you looked',
       'new-files': '3 new files in QA 2nd round',
       'new-file': '1 new file',
-      'opencode-findings': 'OpenCode review ready · 4 findings',
-      'opencode-finding': 'OpenCode review ready · 1 finding',
-      'opencode-older': 'OpenCode reviewed an older commit',
+      'agent-findings': 'OpenCode review ready · 4 findings',
+      'agent-finding': 'OpenCode review ready · 1 finding',
+      'agent-older': 'OpenCode reviewed an older commit',
     })
-    expect(CHANGE_TONES['opencode-findings']).toBe('opencode')
+    expect(CHANGE_TONES['agent-findings']).toBe('agent')
     for (const kind of CHANGE_KINDS) expect(changeLabel({ kind })).toMatch(/^[A-Z0-9]/)
   })
 })
@@ -457,19 +457,19 @@ describe('review requests', () => {
 
   it("OpenCode's findings reported since it was seen, first; on an older commit said so", () => {
     const ready = (at: number, commit: string | null = 'r1') =>
-      review({ opencodeReview: { state: 'findings', findings: { count: 4, commit, at }, at } })
+      review({ agentReview: { state: 'findings', findings: { count: 4, commit, at }, at } })
     expect(reviewChangesSince(ready(NOW - 5_000), tracked, NOW)).toEqual([]) // before the last look
-    expect(reviewChangesSince(ready(NOW - 10), tracked, NOW)).toEqual([{ kind: 'opencode-findings', at: NOW - 10, count: 4, older: undefined }])
-    expect(reviewChangesSince(ready(NOW - 10, 'r0'), tracked, NOW)).toEqual([{ kind: 'opencode-findings', at: NOW - 10, count: 4, older: true }])
+    expect(reviewChangesSince(ready(NOW - 10), tracked, NOW)).toEqual([{ kind: 'agent-findings', at: NOW - 10, count: 4, older: undefined }])
+    expect(reviewChangesSince(ready(NOW - 10, 'r0'), tracked, NOW)).toEqual([{ kind: 'agent-findings', at: NOW - 10, count: 4, older: true }])
     // abbreviated SHAs name the same commit
-    expect(reviewChangesSince(review({ headRefOid: 'abcdef12', opencodeReview: { state: 'findings', findings: { count: 1, commit: 'abcdef', at: NOW }, at: NOW } }), tracked, NOW)[0]?.older).toBeUndefined()
+    expect(reviewChangesSince(review({ headRefOid: 'abcdef12', agentReview: { state: 'findings', findings: { count: 1, commit: 'abcdef', at: NOW }, at: NOW } }), tracked, NOW)[0]?.older).toBeUndefined()
     // opened since: seen
     expect(reviewChangesSince(ready(NOW - 10), markReviewSeen(tracked, review(), NOW), NOW)).toEqual([])
     // still reviewing: nothing yet, even with findings from before
-    const busy = review({ opencodeReview: { state: 'reviewing', findings: { count: 4, commit: 'r1', at: NOW }, at: NOW } })
+    const busy = review({ agentReview: { state: 'reviewing', findings: { count: 4, commit: 'r1', at: NOW }, at: NOW } })
     expect(reviewChangesSince(busy, tracked, NOW)).toEqual([])
     // leads, before a new request
-    expect(kinds(reviewChangesSince({ ...ready(NOW - 10), number: 203 }, tracked, NOW))).toEqual(['opencode-findings', 'review-requested'])
+    expect(kinds(reviewChangesSince({ ...ready(NOW - 10), number: 203 }, tracked, NOW))).toEqual(['agent-findings', 'review-requested'])
   })
 
   it('forgets requests gone for 30 days', () => {

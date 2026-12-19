@@ -337,12 +337,12 @@ describe('the PR list and the snapshot', () => {
           sources: { worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, reviewApps: failing, stacks: ok },
         },
       ],
-      opencodeReviews: new Map(),
+      agentReviews: new Map(),
       reviewAppKept: new Set([key]),
       sessions: [],
       stuckAfterMs: 600_000,
       terminals: null,
-      sources: { sessions: ok, opencodeReviews: ok },
+      sources: { sessions: ok, agentReviews: ok },
       harness: OPENCODE,
       now: T,
     })
@@ -363,7 +363,7 @@ describe('the PR list and the snapshot', () => {
 
 describe('review app notifications', () => {
   const ok: SourceStatus = { updatedAt: null, error: null, running: false }
-  const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, opencodeReviews: ok, reviewApps: ok, stacks: ok }
+  const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, agentReviews: ok, reviewApps: ok, stacks: ok }
   const snap = (w: ReviewAppWake | null) => ({
     generatedAt: T,
     repos: [repoInfo({ id: 'r', path: '/r', name: 'r', github: 'o/r', defaultBranch: 'main' })],

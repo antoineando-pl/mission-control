@@ -4,9 +4,9 @@ import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewShellCommand, type ReviewContext } from '../../shared/review.ts'
 import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
-import { askedLine, opencodeBadge, opencodeReviewText, type ReviewItem } from '../lib/overview.ts'
+import { askedLine, agentBadge, agentReviewText, type ReviewItem } from '../lib/overview.ts'
 import { Avatar } from './Avatar.tsx'
-import { OpenCodeButton, OpenCodeIcon } from './Buttons.tsx'
+import { AgentButton, AgentIcon } from './Buttons.tsx'
 import { ChangeLine } from './ChangeLine.tsx'
 import { CopyButton } from './CopyButton.tsx'
 import { Icon } from './Icon.tsx'
@@ -27,7 +27,7 @@ export function HomeReviewCard({
   reviewCtx,
   starting,
   onOpen,
-  onOpenCodeReview,
+  onAgentReview,
   onWatch,
   onReadFindings,
   onContextMenu,
@@ -40,7 +40,7 @@ export function HomeReviewCard({
   /** Its OpenCode review is being started */
   starting: boolean
   onOpen: () => void
-  onOpenCodeReview: () => void
+  onAgentReview: () => void
   /** Opens the review on its OpenCode tab */
   onWatch: () => void
   /** Opens the review on Submit review, where its findings load */
@@ -48,10 +48,10 @@ export function HomeReviewCard({
   onContextMenu: (e: MouseEvent) => void
 }) {
   const { pr, changes, at } = item
-  const state = pr.opencodeReview.state
+  const state = pr.agentReview.state
   // Watch needs the app's own terminal (a review started from a copied command runs elsewhere)
   const watching = !!terminal && !terminal.exited
-  const opencode = starting ? 'OpenCode starting…' : state === 'none' ? null : opencodeReviewText(pr, terminal, now)
+  const agentText = starting ? 'OpenCode starting…' : state === 'none' ? null : agentReviewText(pr, terminal, now)
   return (
     <li
       className={`home-card home-review clickable ${changes ? 'unseen' : ''}`}
@@ -63,7 +63,7 @@ export function HomeReviewCard({
       title={`#${pr.number} ${pr.title}\nby ${pr.author ?? 'ghost'} · ${pr.headRefName} → ${pr.baseRefName}\n${askedLine(pr, now)} · ${pr.changedFiles} file${pr.changedFiles === 1 ? '' : 's'}`}
     >
       <div className="home-card-head">
-        <Avatar login={pr.author} badge={opencodeBadge(pr)} />
+        <Avatar login={pr.author} badge={agentBadge(pr)} />
         <button type="button" className="home-open home-name home-title">
           {pr.title}
         </button>
@@ -92,23 +92,23 @@ export function HomeReviewCard({
               Watch
             </button>
           ) : (
-            <OpenCodeButton
-              onClick={onOpenCodeReview}
+            <AgentButton
+              onClick={onAgentReview}
               disabled={starting}
               title="Start OpenCode reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub."
             >
               OpenCode review
-            </OpenCodeButton>
+            </AgentButton>
           )}
         </span>
       </div>
       {changes ? (
         <ChangeLine line={changes} now={now} />
       ) : (
-        opencode && (
-          <div className={`home-opencode ${state === 'reviewing' || state === 'findings' || starting ? 'live' : 'faint'}`}>
-            {state === 'findings' && !starting && <OpenCodeIcon />}
-            {opencode}
+        agentText && (
+          <div className={`home-agent ${state === 'reviewing' || state === 'findings' || starting ? 'live' : 'faint'}`}>
+            {state === 'findings' && !starting && <AgentIcon />}
+            {agentText}
           </div>
         )
       )}

@@ -31,7 +31,9 @@ const names = (rows: WorktreeRow[]) => rows.map((r) => r.worktree.name)
 describe('stored settings', () => {
   it('defaults to Dev status, every older stored sort included; OpenCode status once chosen', () => {
     for (const old of ['attention', 'stage', 'name', undefined]) expect(parseSortMode(old)).toBe('dev')
-    expect(parseSortMode('opencode')).toBe('opencode')
+    expect(parseSortMode('agent')).toBe('agent')
+    // The same grouping as stored before vNEXT ('opencode') and before v37 ('claude')
+    for (const old of ['opencode', 'claude']) expect(parseSortMode(old)).toBe('agent')
   })
   it('folds Merged / closed by default; any dev status group folds', () => {
     expect(parseDevCollapsed(null)).toEqual({ merged: true })

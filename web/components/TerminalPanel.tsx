@@ -10,14 +10,14 @@ import { ImageSquareIcon } from '@phosphor-icons/react/ImageSquare'
 import { LinkSimpleIcon } from '@phosphor-icons/react/LinkSimple'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Avatar } from './Avatar.tsx'
-import { Button, OpenCodeButton } from './Buttons.tsx'
+import { Button, AgentButton } from './Buttons.tsx'
 import { hasFailedCi, STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import { DEFAULT_HARNESS, harnessCommands } from '../../shared/harness.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { prKey } from '../../shared/prKey.ts'
 import type { PrRef, PullRequest, RepoId, ReviewRequest, Session, WorktreeRow } from '../../shared/types.ts'
 import { shortenHome } from '../lib/format.ts'
-import type { OpenCodeTarget } from '../lib/selection.ts'
+import type { AgentTarget } from '../lib/selection.ts'
 import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { FilesView } from './FilesView.tsx'
@@ -32,7 +32,7 @@ import { StatusSticker } from './StatusSticker.tsx'
 import { TerminalView } from './TerminalView.tsx'
 import { Toasts } from './Toast.tsx'
 
-export type PanelView = 'opencode' | 'files' | 'pr'
+export type PanelView = 'agent' | 'files' | 'pr'
 
 /** The coding agent its New and Start buttons start */
 const harness = harnessCommands(DEFAULT_HARNESS)
@@ -53,14 +53,14 @@ export function TerminalPanel({
   terminals,
   pr,
   externalSessions,
-  opencode,
+  agent,
   view,
   selectedId,
   onView,
   onSelect,
   onStart,
-  onSendToOpenCode,
-  onPrefillOpenCode,
+  onSendToAgent,
+  onPrefillAgent,
   onKill,
   row,
   stage,
@@ -87,16 +87,16 @@ export function TerminalPanel({
   /** OpenCode sessions in this worktree that run outside its terminals (herdr, iTerm, a terminal opened elsewhere…) */
   externalSessions: Session[]
   /** The terminal running OpenCode here, where the PR tab sends "address all issues" and Files an artifact's path */
-  opencode: OpenCodeTarget | null
+  agent: AgentTarget | null
   view: PanelView
   selectedId: string | null
   onView: (view: PanelView) => void
   onSelect: (terminalId: string) => void
   onStart: (command?: string) => void
   /** Types the prompt into `opencode`, or starts a new opencode tab with it */
-  onSendToOpenCode: (prompt: string) => void
+  onSendToAgent: (prompt: string) => void
   /** Types `text` into OpenCode's prompt in `terminalId` without sending it, then shows that terminal */
-  onPrefillOpenCode: (terminalId: string, text: string) => void
+  onPrefillAgent: (terminalId: string, text: string) => void
   onKill: (terminalId: string) => void
   /** The worktree, for the header's eyebrow, branch and links; null for another directory */
   row: WorktreeRow | null
@@ -106,7 +106,7 @@ export function TerminalPanel({
    * Against what it looked like when opened (v21, web/lib/since.ts): the "Since" toast's content (null: nothing
    * changed, or dismissed), the files newer than then, the OpenCode tab's state
    */
-  since: { strip: Strip | null; newFiles: { count: number; after: number } | null; opencodeState: { text: string; accent: boolean } | null }
+  since: { strip: Strip | null; newFiles: { count: number; after: number } | null; agentState: { text: string; accent: boolean } | null }
   now: number
   onDismissSince: () => void
   /** A review worktree's request in the snapshot (when you were asked); null once it no longer asks you */
@@ -143,7 +143,7 @@ export function TerminalPanel({
   }
   const newFiles = since.newFiles?.count ?? 0
   // The PR tab falls back to OpenCode when the branch has no PR (anymore)
-  const current: PanelView = view === 'pr' && !pr ? 'opencode' : view
+  const current: PanelView = view === 'pr' && !pr ? 'agent' : view
   const tab = (v: PanelView) => ({ role: 'tab', 'aria-selected': current === v, className: current === v ? 'on' : '', onClick: () => onView(v) }) as const
   // v64: the open tab's icon in Phosphor's fill weight, "chosen" said by shape too
   const weight = (v: PanelView) => (current === v ? 'fill' : 'bold')
@@ -156,7 +156,7 @@ export function TerminalPanel({
   // v47: the worktree's stack, and the shown PR's place in it
   const stack = !reviewing ? (row?.stack ?? null) : null
   const stackEntry = stack && pr ? (stack.entries.find((e) => e.pr.number === pr.number) ?? null) : null
-  const opencodeOutside = !opencode && externalSessions.length > 0
+  const agentOutside = !agent && externalSessions.length > 0
   const stackList = stack ? (
     <PrStack
       stack={stack}
@@ -166,8 +166,8 @@ export function TerminalPanel({
       unseen={stackUnseen}
       onPick={onPickStackPr}
       onOpenWorktree={onOpenWorktree}
-      onRestack={(e) => onSendToOpenCode(restackPrompt(stack, e, defaultBranch, path))}
-      restackBlocked={opencodeOutside ? 'OpenCode runs in this worktree outside Mission Control (herdr, iTerm): ask it there' : null}
+      onRestack={(e) => onSendToAgent(restackPrompt(stack, e, defaultBranch, path))}
+      restackBlocked={agentOutside ? 'OpenCode runs in this worktree outside Mission Control (herdr, iTerm): ask it there' : null}
     />
   ) : undefined
   return (
@@ -251,11 +251,11 @@ export function TerminalPanel({
               </button>
             )
           )}
-          <button type="button" {...tab('opencode')}>
-            <Icon of={TerminalWindowIcon} weight={weight('opencode')} />
+          <button type="button" {...tab('agent')}>
+            <Icon of={TerminalWindowIcon} weight={weight('agent')} />
             OpenCode{live > 1 ? <span className="faint"> {live}</span> : null}
-            {since.opencodeState && (
-              <span className={`tab-state ${since.opencodeState.accent ? 'accent-state' : ''}`}>{since.opencodeState.text}</span>
+            {since.agentState && (
+              <span className={`tab-state ${since.agentState.accent ? 'accent-state' : ''}`}>{since.agentState.text}</span>
             )}
           </button>
           <button type="button" {...tab('files')}>
@@ -283,9 +283,9 @@ export function TerminalPanel({
           <PrView
             key={prKey(pr)}
             prRef={pr}
-            opencode={opencode}
-            opencodeElsewhere={externalSessions.length > 0}
-            onSendToOpenCode={onSendToOpenCode}
+            agent={agent}
+            agentElsewhere={externalSessions.length > 0}
+            onSendToAgent={onSendToAgent}
             reviewApp={row?.pr?.number === pr.number ? row.reviewApp : (stackEntry?.reviewApp ?? null)}
             now={now}
             onWakeReviewApp={() => onWakeReviewApps([pr])}
@@ -298,13 +298,13 @@ export function TerminalPanel({
           <FilesView
             key={path}
             root={path}
-            opencode={opencode}
-            onPrefillOpenCode={onPrefillOpenCode}
+            agent={agent}
+            onPrefillAgent={onPrefillAgent}
             newAfter={since.newFiles?.after ?? null}
             focus={filesFocus}
           />
         ) : (
-          <OpenCodeTab
+          <AgentTab
             name={name}
             terminals={terminals}
             selected={selected}
@@ -340,10 +340,10 @@ function EmbeddedReview({
         request={request}
         view={view}
         onView={setView}
-        opencodeReview={null}
-        opencodeState={null}
-        opencodeStarting={false}
-        onStartOpenCodeReview={() => {}}
+        agentReview={null}
+        agentState={null}
+        agentStarting={false}
+        onStartAgentReview={() => {}}
         legacyRepo={legacyRepo}
         embedded
       />
@@ -352,7 +352,7 @@ function EmbeddedReview({
 }
 
 /** OpenCode tab: one tab per terminal, + opencode / + shell / kill, then the selected terminal or the empty state. */
-function OpenCodeTab({
+function AgentTab({
   name,
   terminals,
   selected,
@@ -370,7 +370,7 @@ function OpenCodeTab({
   onKill: (terminalId: string) => void
 }) {
   return (
-    <div className="opencode-body">
+    <div className="agent-body">
       <section className="term-frame" aria-label="Terminals">
         <div className="term-bar">
           {terminals.map((t) => (
@@ -386,9 +386,9 @@ function OpenCodeTab({
             </button>
           ))}
           {terminals.length > 0 && <span className="sep" />}
-          <OpenCodeButton onClick={() => onStart(harness.start())} title="New terminal running opencode">
+          <AgentButton onClick={() => onStart(harness.start())} title="New terminal running opencode">
             New OpenCode
-          </OpenCodeButton>
+          </AgentButton>
           <button type="button" onClick={() => onStart()} title="New shell">
             <Icon of={PlusIcon} />
             New shell
@@ -420,7 +420,7 @@ function OpenCodeTab({
                 </p>
               )}
               <div className="terminal-empty-actions">
-                <OpenCodeButton onClick={() => onStart(harness.start())}>Start OpenCode</OpenCodeButton>
+                <AgentButton onClick={() => onStart(harness.start())}>Start OpenCode</AgentButton>
                 <button type="button" onClick={() => onStart()}>
                   Shell
                 </button>
