@@ -1,5 +1,5 @@
 import { SidebarSimpleIcon } from '@phosphor-icons/react/SidebarSimple'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   changesSince,
   emptySeen,
@@ -20,7 +20,7 @@ import { isReviewDir, isReviewOf, type ReviewContext, type ReviewTarget } from '
 import { rowKey, stackRows } from '../shared/stack.ts'
 import { prKey, samePr } from '../shared/prKey.ts'
 import type { PrKey, PrRef, RepoId, ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
-import { AppBanners } from './components/AppBanners.tsx'
+import { AppAlerts } from './components/AppAlerts.tsx'
 import { DiscardChangesDialog } from './components/DiscardChangesDialog.tsx'
 import { OrphanPrs, OtherSessions, OtherTerminals } from './components/ElsewhereSections.tsx'
 import { Icon } from './components/Icon.tsx'
@@ -38,6 +38,7 @@ import { Sidebar, SIDEBAR_REVIEWS, type SidebarSection } from './components/Side
 import { SidebarReviewRow } from './components/SidebarReviewRow.tsx'
 import { SidebarReviewWorktreeRow } from './components/SidebarReviewWorktreeRow.tsx'
 import { SidebarRow } from './components/SidebarRow.tsx'
+import { Toasts } from './components/Toast.tsx'
 import { TerminalPanel } from './components/TerminalPanel.tsx'
 import { WorktreeDialogs } from './components/WorktreeDialogs.tsx'
 import { useAppActions } from './hooks/useAppActions.ts'
@@ -121,6 +122,9 @@ export function App() {
   // ⌘K's search (v52) is open; the focus it took, given back when it closes without opening anything
   const [searching, setSearching] = useState(false)
   const focusBeforeSearch = useRef<HTMLElement | null>(null)
+  // v78: the app's alerts (components/AppAlerts.tsx) closed with their ×, and the height of the pane's toasts
+  const [dismissedAlerts, setDismissedAlerts] = useState<ReadonlySet<string>>(() => new Set())
+  const [paneToastRoom, setPaneToastRoom] = useState(0)
   const actions = useAppActions(reload)
   const notes = useAllNotes()
   const { setRoute } = actions
@@ -546,6 +550,19 @@ export function App() {
     }
   }
 
+  // v78: at the bottom right of the main pane, over its content: in the worktree panel's toasts, else the pane's
+  const alerts = (
+    <AppAlerts
+      snapshot={snapshot}
+      error={error}
+      actions={actions}
+      inSettings={route.kind === 'settings'}
+      dismissed={dismissedAlerts}
+      setDismissed={setDismissedAlerts}
+    />
+  )
+  const inPanel = route.kind === 'worktree' && !!target
+
   let main: ReactNode
   if (route.kind === 'worktree' && target) {
     const base = baseline.path === route.path ? baseline.seen : null
@@ -598,6 +615,7 @@ export function App() {
         stackUnseen={(n) => workRows.some((r) => r.worktree.repo === target.row?.worktree.repo && r.pr?.number === n && !!infoOf(r).changes)}
         onPickStackPr={(n) => setRoute({ ...route, view: 'pr', pr: n === ownPr ? null : n })}
         onOpenWorktree={openStackPr}
+        alerts={alerts}
       />
     )
   } else if (route.kind === 'review' && routeReview) {
@@ -774,16 +792,17 @@ export function App() {
             noRepos={snapshot.repos.length === 0}
           />
         )}
-        <main className={`pane pane-${route.kind}`}>
+        <main
+          className={`pane pane-${route.kind}${!inPanel && paneToastRoom ? ' has-toasts' : ''}`}
+          style={!inPanel ? ({ '--toast-room': `${paneToastRoom}px` } as CSSProperties) : undefined}
+        >
           {!sidebarOpen && (
             <button type="button" className="icon-button ghost side-show" onClick={() => setSidebarOpen(true)} title="Show the sidebar (⌘\)" aria-label="Show sidebar">
               <Icon of={SidebarSimpleIcon} size="md" />
             </button>
           )}
-          <div className="pane-banners">
-            <AppBanners snapshot={snapshot} error={error} actions={actions} inSettings={route.kind === 'settings'} />
-          </div>
           {main}
+          {!inPanel && <Toasts onHeight={setPaneToastRoom}>{alerts}</Toasts>}
         </main>
         <WorktreeDialogs snapshot={snapshot} actions={actions} />
         {actions.leaving && <DiscardChangesDialog name={actions.leaving.name} onDiscard={actions.discardAndLeave} onKeep={actions.keepEditing} />}

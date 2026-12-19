@@ -27,7 +27,7 @@ export function Toasts({ children, onHeight }: { children: ReactNode; onHeight: 
 
 /**
  * A toast (v57): an icon, what it says, and × to close it. It never goes away by itself: `onDismiss` is the only way
- * out. Errors stay in a <Banner>.
+ * out. Errors in a view stay in a <Banner>; the app-wide alerts are toasts (v78, AppAlerts.tsx).
  */
 export function Toast({
   of,

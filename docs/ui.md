@@ -105,10 +105,35 @@ Follow-ups, asked by Antoine after a first look (still v57):
   worktree panel). **No timer**: a toast stays until its × is clicked. They live in a polite live region that is always
   there (announced, never focused), placed right after the tabs in the DOM so Tab reaches them there; they slide and
   fade in over `--dur-slow`, not with reduced motion. The panel measures them (`--toast-room`) and each tab's scroller
-  leaves that much room under its content, so a toast never hides what can't be scrolled past; on the OpenCode tab they
+  leaves that much room under its content, so a toast never hides what can't be scrolled past; ~~on the OpenCode tab they
   sit under the terminal frame (which gets shorter while one shows), at its right edge, since OpenCode's prompt is at
-  the terminal's bottom. Errors stay `<Banner>`s; the app-wide banners above the panel (the "Deleted …" notice, the
-  failing sources, the last action's error, the daemon) are unchanged: they aren't the PR tab's.
+  the terminal's bottom~~ (superseded, v78: over the terminal, below). Errors stay `<Banner>`s; ~~the app-wide banners
+  above the panel (the "Deleted …" notice, the failing sources, the last action's error, the daemon) are unchanged:
+  they aren't the PR tab's~~ (superseded, v78: they're toasts too, below).
+
+### The app's alerts as toasts (v78)
+
+Antoine: the alerts showed at the top of the OpenCode tab and shrank it; they belong at the bottom, over the content,
+as toasts. So the app-wide alerts (`components/AppAlerts.tsx`, were `AppBanners` in `.pane-banners` above every view)
+are toasts at the bottom right of the main pane, over its content, on every view:
+
+- **Where**: in the worktree panel, in its `<Toasts>` region, above its own "Since" toast (the steady one stays at the
+  bottom; an alert coming or going doesn't move it); on every other view (overview, reviews, a review, Settings) in a
+  `<Toasts>` region of the pane, whose scrollers (`.pane-scroll`) leave their height under the content.
+- **What**: the "Deleted …" notice (`toast-good`, a green tint like the notice was), and the failures
+  (`toast-bad`, the banner's red tint): the backend unreachable, settings.json unreadable (not in Settings, which says
+  it there), the last action's error, the terminal daemon, the failing sources. Sources failing with the same error
+  share one toast ("GitHub, Reviews failing · showing data from 43m ago", `failingSources` in `Freshness.tsx`, the data's
+  oldest age): gh's errors run long and the same outage fails both, so the error shows its first 3 lines, all of it in
+  the tooltip. The review apps' source still has no alert (v46).
+- **Closing**: like every toast, only with its ×, no timer. The notice and the last action's error are cleared for good.
+  A lasting failure is hidden until it changes: App remembers its key (the backend, settings, the daemon, the set of
+  sources failing) from view to view, and forgets it once the failure is gone, so it shows again if it comes back or
+  another source fails. A long outage then doesn't sit over the terminal.
+- **The OpenCode tab**: every toast sits over the terminal, at the panel's bottom right like on the other tabs; the
+  frame keeps its height. Turned down: keeping them under the frame (v57), which resizes the terminal (and the TUI in
+  it redraws) each time an alert comes or goes, which is what Antoine asked to stop.
+- In-view errors (a PR tab's failed load, a dialog's, a card's) stay `<Banner>`s: they say what failed where it did.
 
 ### Stickers: the merge queue's spinner and burst (v58)
 

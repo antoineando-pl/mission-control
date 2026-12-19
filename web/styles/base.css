@@ -886,11 +886,34 @@ button.icon-button.ghost[aria-busy='true'] {
 .toast-accent > .ic {
   color: var(--accent-text);
 }
+/* v78: the app's alerts (components/AppAlerts.tsx), tinted like the banners they were: done, failing */
+.toast-good {
+  background: var(--green-subtle);
+}
 .toast-good > .ic {
   color: var(--green);
 }
+.toast-bad {
+  background: var(--red-subtle);
+}
 .toast-bad > .ic {
   color: var(--red);
+}
+.toast-body strong {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+/* A failing source's error: its first lines, all of it in the tooltip (gh's errors run long) */
+.alert-error {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+}
+.alert-source + .alert-source {
+  margin-top: var(--sp-2);
 }
 .toast-body {
   flex: 1;

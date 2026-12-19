@@ -29,12 +29,10 @@
   overflow: auto;
   scrollbar-gutter: stable;
 }
-.pane-banners:not(:empty) {
-  padding: var(--sp-3) var(--sp-6) 0;
-}
-.pane-banners .banner,
-.pane-banners .notice {
-  margin-bottom: var(--sp-2);
+/* v78: the app's alerts are toasts over the pane (outside the worktree panel, which has its own); its scroller leaves
+   their height under its content (the review view's is in terminal-panel.css) */
+.pane.has-toasts .pane-scroll:not(.review-pane) {
+  padding-bottom: var(--toast-room);
 }
 /* Sidebar hidden: a button at the pane's top left brings it back; headers make room for it */
 .side-show {
