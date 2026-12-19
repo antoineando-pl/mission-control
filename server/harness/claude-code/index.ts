@@ -8,8 +8,8 @@ import { claudeSessions } from './sessions.ts'
 
 // vNEXT: Claude Code as the app's harness, read-only so far: its sessions from `claude agents --json` and their
 // transcripts (agents.ts, transcript.ts, sessions.ts), its reviews' sessions (reviews.ts), its prerequisite line. Not
-// offered in Settings until its commands are written (shared/harness.ts `CLAUDE_CODE`); `npm run probe sessions --
-// --harness claude-code` reads it.
+// offered in Settings until its review is written (shared/harness.ts `CLAUDE_CODE`: its commands are); `npm run probe
+// sessions -- --harness claude-code` reads it.
 
 /** `claude --version` ("2.1.352 (Claude Code)"): installed, its version. No service to check */
 export async function claudePrerequisite(x: Exec, bin: string): Promise<ToolCheck> {

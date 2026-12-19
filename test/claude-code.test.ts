@@ -33,14 +33,13 @@ const agent = (over: Partial<ClaudeAgent> = {}): ClaudeAgent => ({
 })
 
 describe('Claude Code harness', () => {
-  it('is known and read, not offered yet: its commands come next', () => {
+  it('is known and read, not offered yet: its review comes next (its commands: test/harness.test.ts)', () => {
     expect(KNOWN_HARNESS_IDS).toEqual(['opencode', 'claude-code'])
     expect(HARNESS_IDS).toEqual(['opencode'])
     expect(isHarnessId('claude-code')).toBe(false)
     expect(harnessCommands('claude-code')).toBe(CLAUDE_CODE)
     expect(CLAUDE_CODE).toMatchObject({ id: 'claude-code', name: 'Claude Code', binary: 'claude', instructionsFile: 'CLAUDE.md' })
-    expect(() => CLAUDE_CODE.start('x')).toThrow(/isn't written yet/)
-    expect(CLAUDE_CODE.isAgentCommand('claude')).toBe(false)
+    expect(() => CLAUDE_CODE.reviewCommand('x')).toThrow(/isn't written yet/)
     expect(harnessAdapter({ ...machineConfig, harness: 'claude-code' }).commands).toBe(CLAUDE_CODE)
   })
 })
@@ -155,6 +154,15 @@ describe('parseTranscript', () => {
     expect(parseTranscript(jsonl([{ type: 'ai-title', aiTitle: 'Auto' }]), null).title).toBe('Auto')
     // No last-prompt entry (cut off): the typed prompt, never a command tag
     expect(parseTranscript(jsonl([userPrompt('Typed', 1), userPrompt('<command-name>/clear</command-name>', 2)]), null).lastPrompt).toBe('Typed')
+  })
+
+  it('vNEXT: the newest prompt, typed, from a last-prompt entry or queued while it worked (seen with 2.1.352)', () => {
+    // last-prompt entries are written now and then: an older one doesn't hide the prompts typed since
+    const older = [userPrompt('First', 1), { type: 'last-prompt', lastPrompt: 'First' }, userPrompt('Second', 2)]
+    expect(parseTranscript(jsonl(older), null).lastPrompt).toBe('Second')
+    const queued = { type: 'attachment', attachment: { type: 'queued_command', prompt: 'Then this', commandMode: 'prompt' } }
+    expect(parseTranscript(jsonl([...older, { type: 'queue-operation', operation: 'enqueue', content: 'Then this' }, queued]), null).lastPrompt).toBe('Then this')
+    expect(parseTranscript(jsonl([...older, { ...queued, attachment: { ...queued.attachment, commandMode: 'bash' } }]), null).lastPrompt).toBe('Second')
   })
 
   it('skips a cut first line, garbage, unknown entries and subagents’ lines', () => {

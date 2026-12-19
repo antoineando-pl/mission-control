@@ -83,7 +83,7 @@ keeps its fields.
     away summary, pr-link entries, `tool_use` without `tool_result`, subagent transcripts' mtimes): the app moved to
     opencode.
 - **Sessions (Claude Code)** (vNEXT, `server/harness/claude-code/`; read-only, not offered in Settings until its
-  commands are written: `npm run probe sessions -- --harness claude-code` reads it). v1–v36 read Claude Code's files
+  review is written: `npm run probe sessions -- --harness claude-code` reads it). v1–v36 read Claude Code's files
   (above, superseded v37): the precedent this one revives, with today's fields. Each pass:
   - **`claude agents --json`** (`agents.ts`, `config.claudeBin`, `MC_CLAUDE_BIN`; with `userEnv`, a 5 s timeout):
     every live session, interactive TUIs and `claude --bg` ones: `pid`, `cwd`, `kind` (`interactive` / `background`),
@@ -104,8 +104,10 @@ keeps its fields.
     `config.transcriptTailBytes` (2 MB) are read, again only when its mtime or size changed (`TranscriptCache`); a
     tail that cut off the title or the last prompt keeps the ones seen before. Names over 200 characters are cut and
     hashed by Claude Code: not found, the session shows without what the transcript gives. Read from it, subagents'
-    lines (`isSidechain`) left out: the title (`custom-title`, else `ai-title`), the last prompt (`last-prompt`, else
-    the last typed user text, not a `<command-…>` tag), the newest entry's time, the PRs of the session's repo
+    lines (`isSidechain`) left out: the title (`custom-title`, else `ai-title`), the last prompt (vNEXT: the newest of
+    a `last-prompt` entry, a typed user text, not a `<command-…>` tag, and a `queued_command` attachment, a message sent
+    while it worked; checked on 2.1.352: `last-prompt` is written now and then, not at each prompt, so preferring it
+    showed a prompt three turns old), the newest entry's time, the PRs of the session's repo
     (`pr-link` entries whose `prRepository` is it, and `github.com/<repo>/pull/N` URLs in its texts and tool
     results), the model's latest round of `tool_use` without a `tool_result` (v1–v36's rule: a call left without a
     result is dropped once the model goes on), and how the latest turn ended: a `system` `turn_duration` entry
@@ -116,7 +118,9 @@ keeps its fields.
     says which), idle for `idle` and any status a later release adds (never shown working by mistake); a background
     session with no `status` by its `state`. `kind` `tui` / `background` ("In the background": only `--bg` sessions,
     a closed TUI ends a normal one). `cwd` canonical (`server/lib/paths.ts`). `ppid` from `ps`: the TUI's parent,
-    which the snapshot matches to a terminal's shell as for OpenCode (Homebrew's `claude` is one native process; a
+    which the snapshot matches to a terminal's shell as for OpenCode (Homebrew's `claude` is one native process,
+    vNEXT: checked in a Mission Control terminal, its parent is the terminal's shell and `terminalId` links, busy
+    while it ran `sleep 6` with that `Bash` call as `pendingTool`, then idle; a
     `claude` launcher running the real one as its child is skipped, `shellOf`); none for a background session. The
     pid makes the TUI ↔ session link exact: no guess by directory and time (`linkSessions`). `name`: its `name`, else
     the title; `title`: the transcript's, else `name`. `pendingTool` only while busy. `subagentActivityAt`: the newest

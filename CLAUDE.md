@@ -157,7 +157,7 @@ server/harness/          vNEXT: what the server knows of the coding agent. types
   opencode/reviews.ts    each PR's review sessions: the root sessions of its review directory, named canonically
   opencode/index.ts      `opencodeAdapter(config)`, its prerequisite (`opencodePrerequisite`: installed, service running)
   claude-code/           vNEXT: Claude Code's reader, read-only, not offered in Settings yet (`CLAUDE_CODE`'s commands
-                         are stubs; `npm run probe sessions -- --harness claude-code`). agents.ts: `claude agents
+                         are written, its review not yet; `npm run probe sessions -- --harness claude-code`). agents.ts: `claude agents
                          --json` (`parseAgents`), the session files (`statusUpdatedAt`, `version`), `claudeEnv`;
                          transcript.ts: the transcripts' tail (`parseTranscript`: title, last prompt, PR links, pending
                          tool calls, `lastRun`; `TranscriptCache`, `assistantTexts`, `subagentActivity`);
@@ -371,8 +371,9 @@ in `shared/harness.ts` (every command and keystroke typed for it, its review dir
 in `server/harness/<id>/` (sessions normalised to `Session`, its review sessions by PR, its prerequisite check, the
 review sandbox), registered in `server/harness/index.ts`; nothing outside these two names a harness's program, flags
 or keys. Its entry in `HARNESSES` (shared/harness.ts) is what makes it a choice in Settings › General › Coding agent
-(`HARNESS_IDS`), so it goes there only once its commands and its reader both work (vNEXT: Claude Code's reader is
-in `ADAPTERS` and `KNOWN_HARNESS_IDS`, probe-able, its commands not yet: not in `HARNESSES`); its prerequisite line's name and
+(`HARNESS_IDS`), so it goes there only once its commands, its review and its reader all work (vNEXT: Claude Code's
+reader and commands are in `ADAPTERS` and `KNOWN_HARNESS_IDS`, probe-able, its review not yet: not in `HARNESSES`;
+its stubs throw, and nothing reaches them while it isn't the harness); its prerequisite line's name and
 install page in `web/lib/prerequisites.ts` (`NAMES`, `INSTALL_URLS`, keyed by harness id). One harness runs at a time
 (`config.harness`): never keep an adapter made at start, ask `harnessAdapter(config)` or the sources' `harness()`.
 Tests: test/harness.test.ts pins each harness's strings.
@@ -560,7 +561,9 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   --ff-only`, `npm install`, `npm run app`), only with that checkout on its default branch, and (v90) after the
   terminal daemon restarted, the tabs it had, reopened with no click: an agent tab with its harness's `resume` (`opencode -s <id>`) on its
   session, any other as a bare shell, never a recorded command or prompt again (`restorePlan`). Never on its own. A
-  prompt goes as `opencode --prompt <text>`: a bare argument is a directory. The app never rebases or pushes itself.
+  prompt goes as the harness's `start(prompt)` (OpenCode: `opencode --prompt <text>`, a bare argument is a directory;
+  vNEXT, Claude Code: `claude -- <text>`, a one-word prompt with a space after it, else `claude -- doctor` runs `claude
+  doctor`). The app never rebases or pushes itself.
 - **An OpenCode review never posts to GitHub, changes the main checkout, nor reads its files**: it runs outside any
   checkout and reads the PR at its commit through `git -C <repo>` (the main checkout is on the user's own branch). The
   prompt says so, and the review directory's `opencode.json` (`reviewConfig(repo)` in shared/harness.ts, the harness's

@@ -102,6 +102,22 @@ describe('restorePlan', () => {
     const [step] = restorePlan({ daemon, terminals: [{ id: 'a', cwd: '/r', command: null, createdAt: 1, agent: 'opencode', sessionId: 'a b' }] })
     expect(step!.command).toBe("opencode -s 'a b'")
   })
+  it('vNEXT: reopens a Claude Code tab with Claude Code, on its session, whatever the app drives', () => {
+    const id = '00c81706-d67a-4135-8f6d-f173d1804399'
+    const plan = restorePlan({
+      daemon,
+      terminals: [
+        { id: 'a', cwd: '/r/a', command: "claude -- 'Fix it'", createdAt: 1, agent: 'claude-code', sessionId: id },
+        { id: 'b', cwd: '/r/b', command: 'claude', createdAt: 2, agent: 'claude-code', sessionId: null },
+        { id: 'c', cwd: '/r/c', command: 'opencode', createdAt: 3, agent: 'opencode', sessionId: 'ses_1' },
+      ],
+    })
+    expect(plan).toEqual([
+      { cwd: '/r/a', command: `claude --resume ${id}`, kind: 'resumed' },
+      { cwd: '/r/b', command: 'claude', kind: 'started' },
+      { cwd: '/r/c', command: 'opencode -s ses_1', kind: 'resumed' },
+    ])
+  })
 })
 
 describe('parseLedger', () => {
@@ -128,6 +144,11 @@ describe('parseLedger', () => {
   it("reopens a harness this build doesn't know as a shell, never with another harness's command", () => {
     const text = JSON.stringify({ daemon, terminals: [{ id: 'a', cwd: '/r', command: 'other', createdAt: 1, agent: 'other-agent', sessionId: 'x' }] })
     expect(parseLedger(text)?.terminals).toEqual([{ id: 'a', cwd: '/r', command: 'other', createdAt: 1, agent: null, sessionId: null }])
+  })
+  it('vNEXT: reads a terminal recorded under Claude Code, known though not offered yet, and reopens it with claude --resume', () => {
+    const text = JSON.stringify({ daemon, terminals: [{ id: 'a', cwd: '/r', command: 'claude', createdAt: 1, agent: 'claude-code', sessionId: 'sess-1' }] })
+    expect(parseLedger(text)?.terminals).toEqual([{ id: 'a', cwd: '/r', command: 'claude', createdAt: 1, agent: 'claude-code', sessionId: 'sess-1' }])
+    expect(restorePlan(parseLedger(text)!)).toEqual([{ cwd: '/r', command: 'claude --resume sess-1', kind: 'resumed' }])
   })
   it('writes what it reads back', () => {
     const ledger: TerminalLedger = { daemon, terminals: [{ id: 'a', cwd: '/r', command: 'opencode', createdAt: 1, agent: 'opencode', sessionId: 'ses_1' }] }

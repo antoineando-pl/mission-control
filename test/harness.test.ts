@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { machineConfig } from '../server/config.ts'
 import { harnessAdapter } from '../server/harness/index.ts'
-import { DEFAULT_HARNESS, HARNESS_IDS, harnessCommands, harnessInfo, isHarnessId, OPENCODE, REVIEW_CONFIG_FILE, reviewConfig } from '../shared/harness.ts'
+import { CLAUDE_CODE, DEFAULT_HARNESS, HARNESS_IDS, harnessCommands, harnessInfo, isHarnessId, isKnownHarnessId, OPENCODE, REVIEW_CONFIG_FILE, reviewConfig } from '../shared/harness.ts'
 import { blockedBy } from '../shared/prerequisites.ts'
 import type { Prerequisite } from '../shared/types.ts'
 import { reviewCommand, reviewPrompt, reviewShellCommand } from '../shared/review.ts'
@@ -98,6 +98,77 @@ describe('OpenCode commands', () => {
     expect(isHarnessId('opencode')).toBe(true)
     expect(isHarnessId('claude-code')).toBe(false)
     expect(isHarnessId('toString')).toBe(false)
+  })
+})
+
+// vNEXT: Claude Code's commands and keys, as checked by hand with Claude Code 2.1.352 (docs/terminals.md)
+describe('Claude Code commands', () => {
+  it('starts the TUI, with a prompt as its one argument after --', () => {
+    expect(CLAUDE_CODE).toMatchObject({ id: 'claude-code', name: 'Claude Code', shortName: 'Claude', binary: 'claude', instructionsFile: 'CLAUDE.md' })
+    expect(harnessCommands('claude-code')).toBe(CLAUDE_CODE)
+    expect(CLAUDE_CODE.start()).toBe('claude')
+    expect(CLAUDE_CODE.start('')).toBe('claude')
+    expect(CLAUDE_CODE.start('Fix it')).toBe("claude -- 'Fix it'")
+    expect(CLAUDE_CODE.start("Don't `run` $HOME")).toBe(`claude -- 'Don'\\''t \`run\` $HOME'`)
+    // A leading - is no flag after --
+    expect(CLAUDE_CODE.start('-x reply ok')).toBe("claude -- '-x reply ok'")
+    expect(CLAUDE_CODE.start('--help me')).toBe("claude -- '--help me'")
+    // One word gets a space: `claude -- doctor` would run `claude doctor`
+    expect(CLAUDE_CODE.start('doctor')).toBe("claude -- 'doctor '")
+    expect(CLAUDE_CODE.start('update')).toBe("claude -- 'update '")
+    expect(CLAUDE_CODE.start('tmp/brief.md')).toBe("claude -- 'tmp/brief.md '")
+    expect(CLAUDE_CODE.start('Line one\nline two')).toBe("claude -- 'Line one\nline two'")
+  })
+
+  it('types ESC CR for a line break, as OpenCode', () => {
+    expect(CLAUDE_CODE.lineBreak).toBe('\x1b\r')
+  })
+
+  it('sends a prompt as a bracketed paste, then Enter on its own 300 ms later; prefills without Enter', () => {
+    expect(CLAUDE_CODE.sendSequence('Fix ?it\n/now')).toEqual([{ data: '\x1b[200~Fix ?it\n/now\x1b[201~', delayMs: 300 }, { data: '\r' }])
+    expect(CLAUDE_CODE.prefillSequence('/a/b.png')).toEqual([{ data: '\x1b[200~/a/b.png\x1b[201~' }])
+  })
+
+  it('resumes a session by its id', () => {
+    expect(CLAUDE_CODE.resume('00c81706-d67a-4135-8f6d-f173d1804399')).toBe('claude --resume 00c81706-d67a-4135-8f6d-f173d1804399')
+    expect(CLAUDE_CODE.resume("it's")).toBe(`claude --resume 'it'\\''s'`)
+    expect(CLAUDE_CODE.sessionOfCommand(CLAUDE_CODE.resume('sess-9'))).toBe('sess-9')
+  })
+
+  it('tells the commands that start its TUI from the ones that print, run a subcommand or are another program', () => {
+    const tui = ['claude', 'claude -- \'Fix it\'', CLAUDE_CODE.start('doctor'), CLAUDE_CODE.start('-x'), 'claude --resume sess-1', 'claude -r sess-1', 'claude -c', 'claude --continue', "claude 'Fix it'", 'claude --model opus', 'claude -- -p', "claude -- 'use --print'", 'claude --session-id 1-2 -n review']
+    const notTui = ['claude agents --json', 'claude agents', 'claude --version', 'claude -v', 'claude -p hi', "claude --print 'hi'", 'claude --model opus -p hi', 'claude --bg fix', 'claude -h', 'claude doctor', 'claude -- doctor', "claude 'doctor'", 'claude update', 'claude mcp list', 'claude attach x', 'claudex', ' claude', 'opencode', 'zsh', '', null, undefined]
+    for (const c of tui) expect(CLAUDE_CODE.isAgentCommand(c), c).toBe(true)
+    for (const c of notTui) expect(CLAUDE_CODE.isAgentCommand(c), String(c)).toBe(false)
+  })
+
+  it('reads the session a command names, never one inside the prompt', () => {
+    const cases: [string | null | undefined, string | null][] = [
+      ['claude --resume 00c81706-d67a-4135-8f6d-f173d1804399', '00c81706-d67a-4135-8f6d-f173d1804399'],
+      ["claude --resume 'sess-1'", 'sess-1'],
+      ['claude -r sess-2', 'sess-2'],
+      ['claude --resume=sess-3', 'sess-3'],
+      ['claude --session-id 1b2c-3d -n review-pr-1', '1b2c-3d'],
+      ["claude --model opus --resume sess-4 -- 'go on'", 'sess-4'],
+      ['claude --resume', null],
+      ["claude -- '--resume sess-5'", null],
+      ["claude 'Fix it' -- --resume x", null],
+      ['claude', null],
+      ['opencode -s ses_1', null],
+      ['', null],
+      [null, null],
+      [undefined, null],
+    ]
+    for (const [c, id] of cases) expect(CLAUDE_CODE.sessionOfCommand(c), String(c)).toBe(id)
+  })
+
+  it('is no choice yet: its review is step 7, and nothing offers it', () => {
+    expect(isHarnessId('claude-code')).toBe(false)
+    expect(isKnownHarnessId('claude-code')).toBe(true)
+    expect(isKnownHarnessId('other')).toBe(false)
+    expect(() => CLAUDE_CODE.reviewCommand('x')).toThrow(/isn't written yet/)
+    expect(() => CLAUDE_CODE.reviewFiles('/r')).toThrow(/isn't written yet/)
+    expect(CLAUDE_CODE.isReviewCommand(CLAUDE_CODE.start('Review pull request #200 (https://github.com/o/r/pull/200)'), pr)).toBe(false)
   })
 })
 

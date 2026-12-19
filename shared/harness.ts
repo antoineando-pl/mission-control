@@ -4,8 +4,8 @@ import type { ReviewRequest } from './types.ts'
 
 // The coding agent ("harness") the app starts and drives in its terminals: what it types to start one, to send it a
 // prompt, a line break, and what a review needs. Pure, read by the UI and the server; what reads the agent's sessions
-// is server-side (server/harness/). OpenCode is the only one the settings offer yet; Claude Code's reader is done
-// (vNEXT), its commands come next.
+// is server-side (server/harness/). OpenCode is the only one the settings offer yet; Claude Code's reader and commands
+// are done (vNEXT), its review comes next.
 
 export type HarnessId = 'opencode' | 'claude-code'
 
@@ -103,35 +103,76 @@ export const OPENCODE: HarnessCommands = {
   sessionOfCommand: (command) => command?.match(/^opencode\s+(?:-s|--session)(?:\s+|=)'?([\w-]+)'?/)?.[1] ?? null,
 }
 
-/** Not written yet: the commands that type into Claude Code's TUI come with its step 6, and never run before */
+/** Not written yet: Claude Code's review (its command and its review directory's files) comes with its own step */
 const notYet = (what: string) => (): never => {
   throw new Error(`Claude Code's ${what} isn't written yet: it can't be the coding agent`)
 }
 
 /**
- * vNEXT: Claude Code, read-only so far (server/harness/claude-code/ reads its sessions): its names, program and
- * instructions file. What it types is not written yet, so it isn't in `HARNESSES`, and nothing can start or drive it
+ * `claude`'s subcommands (2.1.352's `claude --help`): a whole first argument naming one runs it, even after `--`
+ * (`claude -- doctor` runs `claude doctor`)
+ */
+const CLAUDE_SUBCOMMANDS = new Set(
+  'accept-program agents attach auth auto-mode doctor gateway import install kill logs mcp plugin plugins purge respawn rm setup-token stop ultrareview update upgrade'.split(' '),
+)
+
+/** The flags that print and exit, or run with no TUI */
+const CLAUDE_NO_TUI_FLAGS = /(?:^|\s)(?:-p|--print|-v|--version|-h|--help|--bg|--background)(?:\s|=|$)/
+
+/** Whether a `claude …` command starts its TUI: no subcommand first, none of the flags above before the prompt's `--` */
+function claudeTui(command: string): boolean {
+  const m = command.match(/^claude(?:\s+(.*))?$/s)
+  if (!m) return false
+  const args = m[1] ?? ''
+  const word = args.match(/^(?:--\s+)?(?:'([^']*)'|([^\s']+))(?:\s|$)/)
+  const first = word?.[1] ?? word?.[2]
+  if (first && CLAUDE_SUBCOMMANDS.has(first)) return false
+  const options = args.startsWith('-- ') ? '' : args.split(/\s--\s/)[0]!
+  return !CLAUDE_NO_TUI_FLAGS.test(options)
+}
+
+/**
+ * `claude` with the prompt as its one argument after `--`, so a prompt starting with `-` is no flag. `--` doesn't
+ * stop a whole first argument naming a subcommand (`claude -- doctor` runs `claude doctor`), so a one-word prompt
+ * gets a space after it: no subcommand has one. A prompt starting with `/` is a slash command, as if typed
+ */
+const claudePrompt = (prompt: string) => `claude -- ${shellQuote(/\s/.test(prompt) ? prompt : `${prompt} `)}`
+
+/**
+ * vNEXT: Claude Code. Its commands and keys are written and checked by hand (docs/actions.md, "What is typed for each
+ * agent"), its reader too (server/harness/claude-code/); its review isn't yet, so it isn't in `HARNESSES`: nothing
+ * offers it, nothing calls its review command
  */
 export const CLAUDE_CODE: HarnessCommands = {
   id: 'claude-code',
   name: 'Claude Code',
   shortName: 'Claude',
   binary: 'claude',
-  start: notYet('start command'),
+  start: (prompt) => (prompt ? claudePrompt(prompt) : 'claude'),
   reviewCommand: notYet('review command'),
   isReviewCommand: () => false,
-  // Ctrl+J: the line break Claude Code reads in every terminal (checked with its commands)
-  lineBreak: '\n',
-  sendSequence: notYet('send sequence'),
-  prefillSequence: notYet('prefill sequence'),
+  // Alt+Enter, as OpenCode's: Claude Code reads it as a new line (Ctrl+J too, but a shell runs the line on that)
+  lineBreak: '\x1b\r',
+  // As OpenCode's: a paste (one message, its new lines kept; over 800 characters it shows as "[Pasted text #1]" and
+  // is sent whole), then Enter on its own. While it works, Claude Code queues the message ("Queued"), and may hand it
+  // over between two tool calls of the same turn
+  sendSequence: (prompt) => [{ data: paste(prompt), delayMs: 300 }, { data: '\r' }],
+  // An image's path pasted becomes an attachment, "[Image #1]"
+  prefillSequence: (text) => [{ data: paste(text) }],
   instructionsFile: 'CLAUDE.md',
   reviewFiles: notYet('review files'),
-  resume: notYet('resume command'),
-  isAgentCommand: () => false,
-  sessionOfCommand: () => null,
+  // The same session (its id kept), in the folder it ran in
+  resume: (sessionId) => `claude --resume ${shellQuote(sessionId)}`,
+  isAgentCommand: (command) => !!command && claudeTui(command),
+  // `claude --resume <id>` / `-r <id>` / `--session-id <id>` (or `=<id>`), the id quoted or not, before any prompt
+  sessionOfCommand: (command) => {
+    const options = command?.match(/^claude\s+(.*)$/s)?.[1]
+    if (!options || options.startsWith('-- ')) return null
+    return options.split(/\s--\s/)[0]!.match(/(?:^|\s)(?:-r|--resume|--session-id)(?:\s+|=)'?([\w-]+)'?(?:\s|$)/)?.[1] ?? null
+  },
 }
 
-/** The harnesses the app can start and drive: only those whose commands and reader are both done (a choice in Settings) */
+/** The harnesses the app can start and drive: only those whose commands, review and reader are all done (a choice in Settings) */
 const HARNESSES: Partial<Record<HarnessId, HarnessCommands>> = { opencode: OPENCODE }
 
 /** vNEXT: the harnesses Settings › General › Coding agent offers, in its order */
@@ -153,6 +194,9 @@ export const harnessCommands = (id: HarnessId): HarnessCommands => ALL[id]
 
 /** Whether a stored value names a harness the app offers (a record written by another build) */
 export const isHarnessId = (v: unknown): v is HarnessId => typeof v === 'string' && Object.hasOwn(HARNESSES, v)
+
+/** Whether a stored value names a harness whose commands this build has, offered or not (a terminal to reopen with them) */
+export const isKnownHarnessId = (v: unknown): v is HarnessId => typeof v === 'string' && Object.hasOwn(ALL, v)
 
 /** What the snapshot tells the UI of the harness (`Snapshot.harness`): its id, names and program */
 export const harnessInfo = ({ id, name, shortName, binary }: HarnessInfo): HarnessInfo => ({ id, name, shortName, binary })

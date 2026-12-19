@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { mcHome } from '../ptyd/paths.ts'
-import { harnessCommands, isHarnessId, type HarnessCommands, type HarnessId } from '../shared/harness.ts'
+import { harnessCommands, isKnownHarnessId, type HarnessCommands, type HarnessId } from '../shared/harness.ts'
 import type { HelloResult, TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { Session, Snapshot, TerminalsRestored } from '../shared/types.ts'
 
@@ -134,10 +134,11 @@ export async function restoreTerminals(
 
 /**
  * A stored terminal's agent: `agent` (vNEXT), else v90's `opencode` boolean; undefined: neither (a broken entry). A
- * harness this build doesn't know (written by a newer one) reads as none: never resumed with another's command
+ * harness this build doesn't know (written by a newer one) reads as none: never resumed with another's command. One it
+ * knows but doesn't offer (vNEXT: Claude Code) is reopened with its own commands
  */
 function agentOf(t: Record<string, unknown>): HarnessId | null | undefined {
-  if ('agent' in t) return t.agent === null || isHarnessId(t.agent) ? t.agent : typeof t.agent === 'string' ? null : undefined
+  if ('agent' in t) return t.agent === null || isKnownHarnessId(t.agent) ? t.agent : typeof t.agent === 'string' ? null : undefined
   if (typeof t.opencode === 'boolean') return t.opencode ? 'opencode' : null
   return undefined
 }

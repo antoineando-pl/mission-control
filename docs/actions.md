@@ -10,6 +10,43 @@ The app types into a terminal only on an explicit click: the command the user pi
 (v11: reviews, replies, resolving, comments) is an action too, on a click, and the OpenCode review session never does it.
 v37: the agent is opencode (`opencode`, `opencode --prompt <text>`, `opencode --continue`), where it was Claude Code.
 
+### What is typed for each agent (vNEXT)
+
+Every command and keystroke the app types for the agent comes from its harness's `HarnessCommands`
+(`shared/harness.ts`, pinned in `test/harness.test.ts`); the clicks that type them are the ones above and below.
+
+| | OpenCode | Claude Code (not offered yet: its review comes next) |
+| --- | --- | --- |
+| Start | `opencode` | `claude` |
+| Start with a prompt | `opencode --prompt <text>` (a bare argument is a directory) | `claude -- <text>`, a one-word prompt with a space after it |
+| Send to the running TUI | bracketed paste, 300 ms, Enter | the same |
+| Put text in its prompt (Send to agent) | bracketed paste | the same |
+| Line break (Shift+Enter) | ESC CR | ESC CR |
+| Reopen a session (terminal ledger) | `opencode -s <id>` | `claude --resume <id>` |
+
+Claude Code's, checked by hand with 2.1.352 in a Mission Control terminal (an isolated daemon, a folder it trusted):
+
+- **A prompt goes after `--`**: `claude '-x …'` fails ("unknown option"), `claude -- '-x …'` starts on it. `--`
+  doesn't stop a subcommand though: `claude -- doctor` ran `claude doctor` and `claude -- agents --json` the
+  `agents` subcommand. No subcommand has a space, so a one-word prompt is sent as `'<word> '`; Claude Code took
+  `claude -- 'doctor '` as a prompt. A prompt starting with `/` and a word is a slash command, as if typed:
+  `/nonexistent-xyz Reply …` showed "Unknown command" and sent nothing; one starting with a path (`/tmp/x.md says …`)
+  went as a prompt. The app's own prompts (Address all issues, Restack) never start with `/`.
+- **Sending** works as OpenCode's: a multi-line paste then Enter is one message (1,371 characters on 15 lines showed
+  as "[Pasted text #1 +14 lines]" and the reply counted 15 lines and quoted the last word). It also went with no pause
+  before Enter; the 300 ms stay as a margin. Sent while it ran `sleep 8`, a message showed "Queued" and was handed over
+  between two tool calls of that turn, not after it (one reply answered both).
+- **Prefill**: the paste stays in the prompt box, unsent; a long one shows as "[Pasted text #1]", an image's path
+  becomes "[Image #1]", an attachment.
+- **The trust dialog in a new worktree**: Claude Code asks "Is this a project you created or one you trust?" in every
+  folder not trusted yet, so in each new worktree, before anything else (with `claude -- '<prompt>'` the prompt waits
+  behind it; whether it is sent once the folder is trusted is not checked: answering writes the trust).
+  `claude agents --json` lists nothing until it is answered, so the worktree's row shows no session, and Address all
+  issues opens a new tab rather than typing into the dialog. Its default is "No, exit": an Enter there quits Claude
+  Code without trusting anything.
+  Accepted by Antoine (report.md, decision 3): one answer per worktree. The app never writes the trust to
+  `~/.claude.json`. Unanswered (Esc, nothing trusted), nothing was written there.
+
 ## New worktree (v3)
 
 - **With git itself** (v85, `server/actions/worktree.ts`): `git worktree add --no-track -b <branch> <path> <base>`, the

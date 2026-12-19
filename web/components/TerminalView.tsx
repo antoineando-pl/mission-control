@@ -98,7 +98,7 @@ export function TerminalView({ terminalId }: { terminalId: string }) {
     void mc.pty.attach(terminalId)
     const input = term.onData((data) => mc.pty.input(terminalId, data))
     // Shift/Ctrl/Cmd+Enter: a line break, not a submit. xterm.js sends a bare \r for all of them, so the agent's TUI
-    // can't tell them from Enter; send the harness's line break instead (OpenCode: ESC CR, Alt+Enter). A shell's line
+    // can't tell them from Enter; send the harness's line break instead (OpenCode and Claude Code: ESC CR, Alt+Enter). A shell's line
     // editor reads ESC CR as Meta+Return.
     term.attachCustomKeyEventHandler((ev) => {
       if (ev.key !== 'Enter' || ev.altKey || !(ev.shiftKey || ev.ctrlKey || ev.metaKey)) return true

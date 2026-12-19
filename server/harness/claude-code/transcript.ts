@@ -86,7 +86,9 @@ export function parseTranscript(text: string, githubRepo: string | null): Transc
   const prUrl = githubRepo ? prUrlPattern(githubRepo) : null
   let customTitle: string | null = null
   let aiTitle: string | null = null
-  let typedPrompt: string | null = null
+  // The newest prompt: a `last-prompt` entry (written now and then, not at each prompt), a typed one, a queued one handed
+  // over mid-turn, whichever comes last
+  let prompt: string | null = null
   // The model's latest round of tool calls (several when parallel), each removed once its result is written. The model
   // only goes on once every result is in, so a new message after a result starts a new round: a call left without a
   // result (a crash) is dropped there, not shown as running forever
@@ -123,8 +125,14 @@ export function parseTranscript(text: string, githubRepo: string | null): Transc
         if (typeof e.aiTitle === 'string' && e.aiTitle.trim()) aiTitle = e.aiTitle.trim()
         break
       case 'last-prompt':
-        if (typeof e.lastPrompt === 'string' && e.lastPrompt.trim()) info.lastPrompt = e.lastPrompt.trim()
+        if (typeof e.lastPrompt === 'string' && e.lastPrompt.trim()) prompt = e.lastPrompt.trim()
         break
+      case 'attachment': {
+        // A message sent while it worked ("Queued"), handed over between two tool calls of the turn
+        const a = e.attachment as { type?: unknown; prompt?: unknown; commandMode?: unknown } | null
+        if (a?.type === 'queued_command' && (a.commandMode ?? 'prompt') === 'prompt' && typeof a.prompt === 'string' && a.prompt.trim()) prompt = a.prompt.trim()
+        break
+      }
       case 'pr-link': {
         const n = e.prNumber
         const repo = typeof e.prRepository === 'string' ? e.prRepository : null
@@ -157,7 +165,7 @@ export function parseTranscript(text: string, githubRepo: string | null): Transc
             // A new prompt: a new turn. Slash commands and shell escapes are recorded as tags (`<command-name>`)
             reply = null
             ended = false
-            if (!typed.trimStart().startsWith('<') && typed.trim()) typedPrompt = typed.trim()
+            if (!typed.trimStart().startsWith('<') && typed.trim()) prompt = typed.trim()
           }
           break
         }
@@ -176,7 +184,7 @@ export function parseTranscript(text: string, githubRepo: string | null): Transc
   }
 
   info.title = customTitle ?? aiTitle
-  info.lastPrompt ??= typedPrompt
+  info.lastPrompt = prompt
   info.prNumbers = [...prs]
   info.pending = [...pending.values()]
   return info
