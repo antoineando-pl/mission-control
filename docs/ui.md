@@ -423,6 +423,9 @@ worktrees' PR tab (not the Reviews tab's PRs, nor a review worktree's).
   sidebar, the tabs, the header) its frame turns dashed while it is over it, and it glides back to where it was
   (`RETURN_MS`, none under reduced motion). Held near the tab's top or bottom edge, the page scrolls under it, once the
   pointer has left both edges in that drag (a note sitting by an edge, grabbed, must not scroll the page at once).
+  vNEXT: it is held from where it sits on the page (its `left` / `top`), not from where it is drawn: a note raised
+  (being written, focused from the keyboard) or still being put down shows 2 px up-left of that, and measured from its
+  drawn box it landed 2 px up-left of where it was let go. Its place is stored on whole px, as it is drawn.
   **Superseded (v91)**: the arrow keys moved a focused note by 8 px (⇧: 40 px); Antoine dropped it (no one moves a
   note that way, and a note's Enter is enough from the keyboard).
 - **Where it stays**: px from the top left of the PR page (`.pr-page`, centred and capped), so a note **scrolls with

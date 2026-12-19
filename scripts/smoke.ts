@@ -493,11 +493,22 @@ try {
       await page.waitForTimeout(100)
     }
   }
+  // Where it is drawn, once its motion (put down, raised) has settled
+  const drawnAt = async () => {
+    const note = page.locator('.sticky-note')
+    await note.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {}))))
+    return (await note.boundingBox())!
+  }
   const before = (await storedNotes())[0]!
+  const drawnBefore = await drawnAt()
   await (await dragBy((p) => ({ x: p.x - 160, y: p.y + 180 })))()
   const moved = (await storedNotes())[0]!
   if (Math.abs(moved.x - before.x + 160) > 1 || Math.abs(moved.y - before.y - 180) > 1)
     throw new Error(`the note moved by ${moved.x - before.x}, ${moved.y - before.y} instead of -160, 180`)
+  // And it shows there, where it was let go (a note grabbed while raised was put 2 px up-left of it before vNEXT)
+  const drawnMoved = await drawnAt()
+  if (Math.abs(drawnMoved.x - drawnBefore.x + 160) > 1 || Math.abs(drawnMoved.y - drawnBefore.y - 180) > 1)
+    throw new Error(`the note shows ${drawnMoved.x - drawnBefore.x}, ${drawnMoved.y - drawnBefore.y} away instead of -160, 180`)
   // Over the sidebar the drop is refused: the note shows it, then goes back where it was
   const sideBox = (await page.locator('.sidebar').boundingBox())!
   const drop = await dragBy(() => ({ x: sideBox.x + sideBox.width / 2, y: sideBox.y + sideBox.height / 2 }))
@@ -507,13 +518,16 @@ try {
   const back = (await storedNotes())[0]!
   if (back.x !== moved.x || back.y !== moved.y) throw new Error('a note dropped on the sidebar did not go back')
   if (await page.locator('.sticky-note.floating').count()) throw new Error('the note still floats after the drop')
-  // Kept after a reload, where it was put
-  const shownAt = (await page.locator('.sticky-note').boundingBox())!
+  // Kept after a reload, where it was put (measured once it is back and put down, not raised by the focus, which a
+  // reload drops)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  const shownAt = await drawnAt()
   await page.reload()
   await page.waitForSelector('.pr-summary', { timeout: 30_000 })
   await page.waitForSelector('.sticky-note .note-text', { timeout: 5_000 })
-  const reloadedAt = (await page.locator('.sticky-note').boundingBox())!
-  if (Math.abs(reloadedAt.x - shownAt.x) > 1 || Math.abs(reloadedAt.y - shownAt.y) > 1) throw new Error('the note moved after a reload')
+  const reloadedAt = await drawnAt()
+  if (Math.abs(reloadedAt.x - shownAt.x) > 1 || Math.abs(reloadedAt.y - shownAt.y) > 1)
+    throw new Error(`the note moved after a reload: from ${shownAt.x}, ${shownAt.y} to ${reloadedAt.x}, ${reloadedAt.y}`)
   await page.screenshot({ path: join(shots, 'mc-3b-pr-note.png') })
   // × deletes it, and the worktree's entry goes
   await page.getByRole('button', { name: 'Delete the note' }).click()

@@ -416,5 +416,6 @@ One line per version; details live in the topic files.
   command and keystroke typed for it the same as before; the snapshot tells the UI which one it drives, and reopened
   terminals record theirs. Stored tabs, groupings, ⌘K commands and `terminals.json` carry over. **Settings ›
   General › Coding agent** names the agent the app starts and reads (OpenCode, the only choice yet): only its
-  sessions show, a change takes effect without a restart.
+  sessions show, a change takes effect without a restart. A sticky note grabbed while raised lands where it is
+  dropped, no longer 2 px up-left of it.
   → [UI](ui.md#the-agent-in-words-vnext), [Settings](ui.md#the-general-card-v73), [Overview](overview.md)
