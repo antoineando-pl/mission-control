@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { githubOf, repoConfigOf, theRepo } from '../server/config.ts'
+import { defaultCommands, defaultRepoCommands } from '../shared/commands.ts'
 import {
   defaultRepo,
   emptySettings,
@@ -13,6 +14,7 @@ import {
   settingsFile,
   suggestRepoId,
   ticketPattern,
+  withCommands,
   withEnvOverrides,
   withRepo,
   writeSettings,
@@ -46,6 +48,7 @@ const acme = (): RepoSettings => ({
   },
   newWorktrees: { setupTab: true, setupCommand: 'make setup' },
   reviewsDir: join(home, 'reviews'),
+  commands: [{ name: 'storybook', description: 'Its Storybook', action: { kind: 'url', url: '{reviewApp}/storybook' } }],
 })
 
 describe('loadSettings', () => {
@@ -122,6 +125,28 @@ describe('parseSettings', () => {
     expect(() => parse([{ id: 'a', path: '/r/a', prs: { enabled: 'yes' } }])).toThrow(/prs\.enabled/)
     expect(() => parse([{ id: 'a', path: '/r/a', reviewApps: { kube: { context: 'x' } } }])).toThrow(/kube/)
     expect(() => parseSettings({ version: 2, repos: [] }, home)).toThrow(/version/)
+  })
+
+  it('v82: gives a file without commands the default ones, a repo with review apps their two', () => {
+    const s = parse([{ id: 'app', path: '/r/app' }, { id: 'web', path: '/r/web', reviewApps: { enabled: true, bodyBlock: 'ra' } }])
+    expect(s.commands).toEqual(defaultCommands())
+    expect(s.repos.map((r) => r.commands)).toEqual([[], defaultRepoCommands(true)])
+    // Saved, a list stays as it is, even empty
+    expect(parse([{ id: 'web', path: '/r/web', reviewApps: { enabled: true }, commands: [] }], { commands: [] })).toMatchObject({ commands: [], repos: [{ commands: [] }] })
+  })
+
+  it('v82: refuses a bad command list, saying which', () => {
+    const command = (over = {}) => ({ name: 'docs', description: '', action: { kind: 'url', url: 'https://docs.test' }, ...over })
+    expect(() => parse([], { commands: {} })).toThrow(/commands must be a list/)
+    expect(() => parse([], { commands: [command({ action: { kind: 'merge' } })] })).toThrow(/action\.kind/)
+    expect(() => parse([], { commands: [command(), command()] })).toThrow(/settings\.commands: \/docs: Another command/)
+    expect(() => parse([{ id: 'a', path: '/r/a', commands: [command({ name: 'Docs!' })] }])).toThrow(/repos\[0\]\.commands/)
+  })
+
+  it('v82: replaces the global commands, validated', () => {
+    const docs = { name: 'docs', description: 'Docs', action: { kind: 'url', url: '{prUrl}' } }
+    expect(withCommands(oneRepo(), [docs]).commands).toEqual([docs])
+    expect(() => withCommands(oneRepo(), [{ ...docs, action: { kind: 'url', url: 'nope' } }])).toThrow(/web link/)
   })
 
   it('round-trips a repo with every feature on', () => {

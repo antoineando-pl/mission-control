@@ -388,3 +388,134 @@ button.repo-open:focus-visible::after {
 .remove-repo-dialog p {
   margin: 0;
 }
+
+/* v82: the Commands cards (Settings' global ones, a repo's own): one line per command, its name and what ⌘K says on
+   top, what it does and its link / command / prompt under them; Add command and the variables at the end */
+.commands-editor {
+  display: flex;
+  flex-direction: column;
+}
+.command-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.command-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+}
+.command-line + .command-line {
+  border-top: 1px solid var(--divider);
+}
+.command-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.command-name-field {
+  position: relative;
+  display: flex;
+  flex: 0 0 180px;
+}
+/* The "/" typed before the name in ⌘K, drawn inside its field */
+.command-slash {
+  position: absolute;
+  left: var(--sp-2);
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  color: var(--text-3);
+  pointer-events: none;
+}
+.command-name-field .field-input {
+  width: 100%;
+  padding-left: calc(var(--sp-2) + 1ch + 2px);
+  font-weight: var(--fw-semibold);
+}
+.command-description {
+  flex: 1;
+}
+/* What it does: as wide as the name, so the second row's text field lines up with the description */
+.command-row > .field-select:first-child {
+  flex: 0 0 180px;
+}
+.command-row > .field-select:not(:first-child),
+.command-row > .field-input {
+  flex: 1;
+}
+/* Remove sits at the first row's end; the second row's field ends where the description does */
+.command-line {
+  --command-remove: 30px;
+}
+.command-row button.icon-button {
+  flex: 0 0 var(--command-remove);
+}
+.command-row:last-of-type {
+  padding-right: calc(var(--command-remove) + var(--sp-2));
+}
+.field-select {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+.field-select select {
+  flex: 1;
+  min-width: 0;
+  appearance: none;
+  padding: 6px calc(var(--sp-2) + var(--icon-xs) + var(--sp-1)) 6px var(--sp-2);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.field-select select:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.field-select select:disabled {
+  color: var(--text-disabled);
+  background: var(--surface-subtle);
+  border-color: var(--divider);
+  cursor: default;
+}
+.field-select-caret {
+  position: absolute;
+  right: var(--sp-2);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.command-line .field-error {
+  margin-top: 0;
+}
+.commands-foot {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--divider);
+}
+.commands-foot .button,
+.commands-foot button {
+  flex-shrink: 0;
+}
+.commands-variables {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+.commands-variables code {
+  font-size: var(--fs-xs);
+}
+.settings-card-sub kbd {
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  font-size: var(--fs-xs);
+  color: var(--text);
+}

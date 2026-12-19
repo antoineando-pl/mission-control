@@ -319,6 +319,8 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
         settingsError: config.settingsError,
         legacyRepo: config.legacyRepo,
         prerequisites: prerequisites.value,
+        // v82: from the settings as saved, not from the repos' configs: a command edited restarts no source
+        commands: { global: config.settings.commands, repos: Object.fromEntries(config.settings.repos.map((r) => [r.id, r.commands])) },
         stuckAfterMs: config.stuckAfterMs,
         terminals,
         sources: { sessions: sessions.status, opencodeReviews: opencodeReviews.status },

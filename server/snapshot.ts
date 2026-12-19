@@ -73,6 +73,8 @@ export interface SnapshotInput {
   legacyRepo?: RepoId | null
   /** v71: the last prerequisites check; missing: none yet */
   prerequisites?: Prerequisite[]
+  /** v82: the ⌘K commands of the settings; missing: none */
+  commands?: Snapshot['commands']
   now: number
 }
 
@@ -264,5 +266,6 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     settingsError: input.settingsError ?? null,
     legacyRepo: input.legacyRepo ?? null,
     prerequisites: input.prerequisites ?? [],
+    commands: input.commands ?? { global: [], repos: {} },
   }
 }

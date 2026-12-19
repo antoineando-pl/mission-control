@@ -45,6 +45,7 @@ export function WorktreeDialogs({ snapshot, actions }: { snapshot: Snapshot; act
           repos={repos}
           initialRepo={creatingWorktree.repo}
           pr={creatingWorktree.pr}
+          initial={creatingWorktree.initial}
           onCreate={actions.createWorktree}
           onCancel={actions.cancelNewWorktree}
         />

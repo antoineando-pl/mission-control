@@ -4,7 +4,7 @@ import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewCommand, type ReviewContext, type ReviewTarget } from '../../shared/review.ts'
 import { prRef } from '../../shared/prKey.ts'
 import type { PrRef, PullRequest, RepoId, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
-import type { NewWorktreeForm, PrForWorktree } from '../components/NewWorktreeDialog.tsx'
+import type { NewWorktreeForm, NewWorktreeInitial, PrForWorktree } from '../components/NewWorktreeDialog.tsx'
 import { errorMessage, shellQuote } from '../lib/format.ts'
 import { emptyHistory, samePlace, travel, visit, type NavHistory } from '../lib/navigation.ts'
 import { LEGACY_ROUTE_KEYS, legacyRoute, OVERVIEW, parseRoute, type Route } from '../lib/route.ts'
@@ -27,7 +27,7 @@ export function useAppActions(reload: () => Promise<void>) {
   }, [])
   const [actionError, setActionError] = useState<string | null>(null)
   // The "new worktree" dialog: closed (null), blank, or for an open PR without a worktree; in that repo
-  const [creatingWorktree, setCreatingWorktree] = useState<{ repo: RepoId; pr?: PrForWorktree } | null>(null)
+  const [creatingWorktree, setCreatingWorktree] = useState<{ repo: RepoId; pr?: PrForWorktree; initial?: NewWorktreeInitial } | null>(null)
   const [deleting, setDeleting] = useState<Row | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -244,7 +244,8 @@ export function useAppActions(reload: () => Promise<void>) {
     keepReviewAppAwake,
     creatingWorktree,
     /** Opens the blank "new worktree" dialog, for a worktree of `repo` */
-    newWorktree: (repo: RepoId) => setCreatingWorktree({ repo }),
+    /** v82: `initial`, the branch and prompt ⌘K's /wt made, to change before creating */
+    newWorktree: (repo: RepoId, initial?: NewWorktreeInitial) => setCreatingWorktree({ repo, initial }),
     cancelNewWorktree: () => setCreatingWorktree(null),
     deleting,
     cancelDelete: () => setDeleting(null),

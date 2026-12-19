@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
-import type { RepoId, RepoSettings, Settings } from '../shared/types.ts'
+import { BUILTIN_COMMANDS, COMMAND_KINDS, commandListError, defaultCommands, defaultRepoCommands } from '../shared/commands.ts'
+import type { CommandAction, PaletteCommand, RepoId, RepoSettings, Settings } from '../shared/types.ts'
 
 /**
  * The user's repositories and the app-wide preferences, as data (multi-repo step 1): `<mcHome>/settings.json`.
@@ -19,6 +20,7 @@ const ID = /^(?!pr-)[a-z0-9][a-z0-9._-]*$/
 export const emptySettings = (): Settings => ({
   version: 1,
   repos: [],
+  commands: defaultCommands(),
   editor: 'code',
   artifactsDir: 'tmp/artifacts',
   legacyRepo: null,
@@ -40,6 +42,7 @@ export function defaultRepo(id: RepoId, path: string, home: string): RepoSetting
     },
     newWorktrees: { setupTab: false, setupCommand: '' },
     reviewsDir: join(home, 'reviews', id),
+    commands: [],
   }
 }
 
@@ -60,6 +63,35 @@ function section(o: Raw, key: string, where: string): Raw {
   if (o[key] === undefined) return {}
   if (!isObject(o[key])) throw new Error(`${where}.${key} must be an object`)
   return o[key]
+}
+
+/**
+ * v82: a list of ⌘K commands, validated (shared/commands.ts `commandErrors`: names unique, known variables, links);
+ * `fallback` when it is missing
+ */
+function parseCommands(o: Raw, where: string, fallback: () => PaletteCommand[]): PaletteCommand[] {
+  if (o.commands === undefined) return fallback()
+  if (!Array.isArray(o.commands)) throw new Error(`${where}.commands must be a list`)
+  const commands = o.commands.map((raw, i): PaletteCommand => {
+    const at = `${where}.commands[${i}]`
+    if (!isObject(raw) || !isObject(raw.action)) throw new Error(`${at} must be { name, description, action }`)
+    const a = raw.action
+    const kind = a.kind as CommandAction['kind']
+    if (!(COMMAND_KINDS as readonly unknown[]).includes(kind)) throw new Error(`${at}.action.kind must be one of ${COMMAND_KINDS.join(', ')}`)
+    const text = (key: string) => field(a, key, `${at}.action`, str, '', 'a string')
+    const action: CommandAction =
+      kind === 'url'
+        ? { kind, url: text('url') }
+        : kind === 'terminal'
+          ? { kind, command: text('command') }
+          : kind === 'builtin'
+            ? { kind, builtin: text('builtin') as (typeof BUILTIN_COMMANDS)[number] }
+            : { kind, prompt: text('prompt') }
+    return { name: field(raw, 'name', at, str, '', 'a string'), description: field(raw, 'description', at, str, '', 'a string'), action }
+  })
+  const error = commandListError(commands)
+  if (error) throw new Error(`${where}.commands: ${error}`)
+  return commands
 }
 
 function parseRepo(raw: unknown, where: string, home: string): RepoSettings {
@@ -126,6 +158,8 @@ function parseRepo(raw: unknown, where: string, home: string): RepoSettings {
       d.reviewsDir,
       'an absolute path',
     ),
+    // v82: a repo without commands yet gets the review app's, if it has review apps
+    commands: parseCommands(raw, where, () => defaultRepoCommands(ra.enabled === true)),
   }
 }
 
@@ -141,6 +175,7 @@ export function parseSettings(raw: unknown, home: string): Settings {
   return {
     version: 1,
     repos,
+    commands: parseCommands(raw, 'settings', defaultCommands),
     editor: field(raw, 'editor', 'settings', str, d.editor, 'a string'),
     artifactsDir: field(raw, 'artifactsDir', 'settings', str, d.artifactsDir, 'a string'),
     legacyRepo,
@@ -199,6 +234,12 @@ export function withGeneral(settings: Settings, general: unknown): Settings {
     throw new Error('The artifacts directory must be a path inside the worktree, e.g. tmp/artifacts')
   return { ...settings, editor: g.editor.trim(), artifactsDir: g.artifactsDir.trim().replace(/\/+$/, '') }
 }
+
+/** v82: the global ⌘K commands replaced by `commands` (validated like the file's) */
+export const withCommands = (settings: Settings, commands: unknown): Settings => ({
+  ...settings,
+  commands: parseCommands({ commands }, 'settings', () => []),
+})
 
 /**
  * v71: an id for a repo in the folder `name`: lower case, other characters as `-`, never `pr-…` (the flat reviews

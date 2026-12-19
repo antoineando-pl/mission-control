@@ -1,6 +1,7 @@
 import { clipboard, ipcMain } from 'electron'
 import type { NewWorktree, WorktreeMenuAction } from '../../shared/bridge.ts'
 import type { RemovalPlan } from '../../shared/types.ts'
+import { openInEditor } from '../../server/actions/editor.ts'
 import { removalPlan, removeWorktree } from '../../server/actions/removeWorktree.ts'
 import { createWorktree } from '../../server/actions/worktree.ts'
 import { isInside } from '../../server/lib/paths.ts'
@@ -47,6 +48,7 @@ export function registerWorktreeHandlers({ sources, ptyd, config }: IpcContext):
     void sources.refreshSessions()
     return result
   })
+  ipcMain.handle('wt:openInEditor', (_, path: string) => openInEditor(config, worktreeAt(path).worktree.path, ''))
   ipcMain.handle('wt:contextMenu', (event, path: string) => {
     const w = sources.worktreeAt(path)?.worktree
     // v71: off while wt is missing, the reason in its label (a native menu item has no tooltip)

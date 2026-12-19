@@ -15,7 +15,9 @@ import {
 import { devStatusOf, type DevStatus } from '../shared/devStatus.ts'
 import { worktreeTerminalId } from '../shared/notifications.ts'
 import { isReviewDir, isReviewOf, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
-import { rowKey, stackRows } from '../shared/stack.ts'
+import { fixPrompt, hasIssues, prIssues } from '../shared/fixPrompt.ts'
+import { blockedBy } from '../shared/prerequisites.ts'
+import { rowKey, stackFixPrompt, stackRows } from '../shared/stack.ts'
 import { prKey, samePr } from '../shared/prKey.ts'
 import type { PrKey, PrRef, RepoId, ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
 import { AppAlerts } from './components/AppAlerts.tsx'
@@ -39,6 +41,7 @@ import { SidebarReviewWorktreeRow } from './components/SidebarReviewWorktreeRow.
 import { SidebarRow } from './components/SidebarRow.tsx'
 import { Toasts } from './components/Toast.tsx'
 import { TerminalPanel } from './components/TerminalPanel.tsx'
+import { commonPrefix } from './components/NewWorktreeDialog.tsx'
 import { WorktreeDialogs } from './components/WorktreeDialogs.tsx'
 import { useAppActions } from './hooks/useAppActions.ts'
 import { useLocalStorage } from './hooks/useLocalStorage.ts'
@@ -68,8 +71,9 @@ import {
 } from './lib/repos.ts'
 import { escapeRoute, OVERVIEW, routeKey, SETTINGS, shownRoute, type Route } from './lib/route.ts'
 import { cycle, panelTabs, REVIEW_TABS, type NavKey } from './lib/navigation.ts'
+import { commandResults, type CommandRun } from './lib/commands.ts'
 import { searchItems, type SearchTarget } from './lib/search.ts'
-import { selectedTarget } from './lib/selection.ts'
+import { opencodeTarget, selectedTarget } from './lib/selection.ts'
 import { opencodeTabState, newFilesSince, sinceStrip } from './lib/since.ts'
 import {
   changeLine,
@@ -400,6 +404,54 @@ export function App() {
     else {
       window.open(picked.kind === 'pr' ? picked.pr.url : picked.url, '_blank', 'noreferrer')
       focusBeforeSearch.current?.focus({ preventScroll: true })
+    }
+  }
+  /**
+   * v82: a ⌘K command picked (Enter or a click on it), through the action the app already has for it. A new worktree
+   * resolves once created (the palette shows it running, and a failure); the others close the palette first
+   */
+  const runCommand = async (run: CommandRun) => {
+    const mc = window.mc!
+    if (run.kind === 'worktree') {
+      await actions.createWorktree(run.repo, { branch: run.branch, folder: run.folder, base: '', prompt: run.prompt, setup: run.setupCommand !== null, setupCommand: run.setupCommand })
+      setSearching(false)
+      return
+    }
+    if (run.kind === 'address-issues') {
+      // What the PR tab's "Address all issues" sends, from the PR as GitHub has it now
+      const issues = prIssues(await mc.pr.detail({ repo: run.pr.repo, number: run.pr.number }))
+      if (!hasIssues(issues)) throw new Error(`Nothing to address on #${run.pr.number}: no unresolved thread, conflict nor failing check`)
+      const entry = run.row.stack?.entries.find((e) => samePr(e.pr, run.pr)) ?? null
+      const prompt = run.row.stack && entry ? stackFixPrompt(fixPrompt(issues), run.row.stack, entry, run.row.worktree.path) : fixPrompt(issues)
+      setSearching(false)
+      await actions.sendToOpenCode(run.row.worktree.path, run.terminalId, prompt)
+      return
+    }
+    const stay = () => focusBeforeSearch.current?.focus({ preventScroll: true })
+    if (run.kind === 'editor') {
+      // Its failure (the editor's CLI not found) shows in the palette
+      await mc.worktree.openInEditor(run.path)
+      setSearching(false)
+      return stay()
+    }
+    setSearching(false)
+    switch (run.kind) {
+      case 'url':
+        window.open(run.url, '_blank', 'noreferrer')
+        return stay()
+      case 'terminal':
+        return actions.start(run.path, run.command || undefined)
+      case 'opencode':
+        return actions.sendToOpenCode(run.path, run.terminalId, run.prompt)
+      case 'worktree-dialog':
+        return actions.newWorktree(run.repo, { branch: run.branch, prompt: run.prompt })
+      case 'wake':
+        stay()
+        return actions.wakeReviewApps([run.pr])
+      case 'review':
+        return opencodeReview(run.pr)
+      case 'settings':
+        return setRoute(SETTINGS)
     }
   }
   // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections (every repo's)
@@ -852,6 +904,24 @@ export function App() {
             repoName={(id) => repoTagOf(snapshot.repos, id)}
             stageOf={(row) => infoOf(row).stage}
             onPick={pickSearch}
+            commands={(query) =>
+              commandResults(
+                {
+                  global: snapshot.commands.global,
+                  repoCommands: snapshot.commands.repos,
+                  repos: snapshot.repos,
+                  rows: [...workRows, ...snapshot.rows.filter((r) => r.reviewing)],
+                  reviews: snapshot.reviewRequests,
+                  orphanPrs: snapshot.orphanPrs,
+                  open: { row: shownOffBranch ?? openRow, review: openRow ? null : viewedReview },
+                  opencodeTerminal: (row) => opencodeTarget(row.sessions, row.terminals)?.terminalId ?? null,
+                  branchPrefix: (repo) => commonPrefix(snapshot.rows.filter((r) => r.worktree.repo === repo).map((r) => r.worktree.branch)),
+                  blocked: (action) => blockedBy(action, snapshot.prerequisites),
+                },
+                query,
+              )
+            }
+            onRun={runCommand}
             onCancel={() => {
               setSearching(false)
               focusBeforeSearch.current?.focus({ preventScroll: true })

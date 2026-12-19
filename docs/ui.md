@@ -663,6 +663,58 @@ labels, the overview's area titles, the panes' eyebrows).
     says where it opens on the right (Your work, Main checkout, Reviewing, Review, Open on GitHub).
   - Considered: fuzzy matching (subsequences): with ticket numbers and PR numbers in every name, "1880" would match
     half the list; whole words and prefixes rank the one meant first.
+  - **Commands (v82, `/` first in the field)**: see "⌘K commands" below.
+- **⌘K commands (v82, `web/lib/commands.ts`, `shared/commands.ts`)**: a "/" as the first character switches the
+  palette from searching to commands; without it, searching is exactly as before. The placeholder says so ("… or / for
+  commands"), and the search's footer.
+  - **As data, all editable**: no command is built into the palette. The global ones are `Settings.commands`, a repo's
+    own `RepoSettings.commands`, both edited in Settings (Commands cards, below). A command is a name (typed after
+    "/"), what ⌘K says it does, and an action: **open a link**, **run in a terminal** (a new tab of the worktree),
+    **send to OpenCode** (the worktree's running OpenCode, else a new OpenCode tab, like "Address all issues"), **new
+    worktree** (OpenCode starting on the prompt), or one of the app's own actions (address all issues, wake the review
+    app, open the worktree in the editor, OpenCode review of a PR asking for yours, open Settings). Links, commands and
+    prompts take variables (`COMMAND_VARIABLES`): `{arg}` (what is typed after the name), `{pr}`, `{prUrl}`,
+    `{branch}`, `{ticket}`, `{ticketUrl}`, `{worktree}`, `{reviewApp}`, `{repo}`.
+  - **Scoped by repo, through data**: the open worktree's (or review's) repo's own commands come first, then the
+    global ones; a repo command named like a global one replaces it in that repo. Another repo's own commands are never
+    offered; with nothing open (Home), every repo's own are, tagged with their repo. A command whose variable
+    has no value where it would run is off: `{reviewApp}` is empty without a review app, so `/review-app` can't run on
+    a PR with none, and says so. Never a constant naming a repo: a repo gets `/review-app` because its settings list it.
+  - **Defaults**: a settings file without commands (every file before v82) gets `defaultCommands()` (`/address`,
+    `/github`, `/linear`, `/editor`, `/terminal`, `/wt`, `/review`, `/settings`), and each repo without commands, if its
+    review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`). Once saved, the lists
+    are the user's: an emptied list stays empty.
+  - **What is listed**: "/" lists what can run here (ready, or waiting for something to type); "/rev" the commands
+    starting with it, those that can't run included, greyed with the reason ("#4830 has no review app yet: its deploy
+    job hasn't linked one"); "/name " (a space) only that one. Matching is by the start of the name, like the search's
+    words (no fuzzy). Each line: an icon of what it does (OpenCode's mark for what OpenCode does), `/name` in mono and
+    what it takes (`<prompt>`, `[command]`, `[PR]` while no PR is known), what it does here and on what ("· #4821"),
+    its repo's tag where it says something (a repo's own, a new worktree's repo, a PR of another repo), what it does in
+    a word (orange "OpenCode" for OpenCode).
+  - **A PR after it**: a command that needs a PR and takes no text takes a PR number (`/review-app 4821`, `#` allowed),
+    looked for in the worktrees, the reviews, then your PRs checked out nowhere: in its repo for a repo's own command,
+    the open repo first then the others for a global one.
+  - **Keys**: ↑ ↓ move; Tab completes the name (`/name `), then moves; Enter runs a ready command, or completes one
+    that waits for text; ⌘↵ runs its alternative (a new worktree: the New worktree dialog filled in). The focus stays in
+    the field.
+  - **Running**: on Enter (or a click) only, through the action the app already has (App.tsx `runCommand`). A link
+    opens in the browser; a review app's is its URL as the PR body links it, so opening it is the click that may wake
+    it (Antoine's call: opening doesn't also start the app's Wake; `/wake` does that). The palette closes first, except
+    for a new worktree, which takes seconds: the row pressed in amber with the asterisk ("Creating <branch>…"), the
+    others dimmed, the field read-only and Esc off until `wt` answers; done, it lands on the new worktree's OpenCode
+    tab; failed, Worktrunk's message in a banner in the palette, the row there to retry or ⌘↵ to edit. `/address` reads
+    the PR as GitHub has it now (`pr:detail`) and sends what the PR tab's button sends (the stack's version for a
+    stacked PR), or says there is nothing to address; `/editor` opens the whole worktree (`worktree.openInEditor`, a
+    worktree of a repo set up only). Off while its tool is missing (`blockedBy`: wt for a new worktree, the editor).
+  - **`/wt <prompt>`**: one result per repo (the open one first, like "#N on GitHub"), the branch made from the prompt
+    before Enter (`branchFromPrompt`: the repo's usual prefix, the Linear ticket the prompt names, its first five words
+    that say something), from the default branch (Antoine's call: never asks for a base), with the repo's setup tab.
+    `me/branch "the prompt"` names the branch; a prompt with no word left, or none, opens the dialog.
+  - Left out on purpose (no action kind for them): merge, add to queue, mark as ready, delete, submit a review,
+    re-request. Each has a confirmation or a pinned head in its view, which a quick Enter in a palette would skip.
+  - Considered: commands mixed into the search results (no "/"): "review" would find both your reviews and a command;
+    actions on a result (→ on a search result, Raycast-like): three steps for what one line does, and nowhere for a
+    command like `/wt` that acts on nothing found. Proposals in `tmp/artifacts/Palette commands proposals/`.
 - **Your work's groupings (v24)**: **Dev status** (the default) or **OpenCode status**, a compact toggle that reads
   "Dev | OpenCode" (the full names are its accessible names and tooltips; longer words pushed out the worktree count) (`mc.sort`:
   `'dev'` | `'opencode'`; v24–v36 stored `'claude'`, read as OpenCode status; every value stored before v24, `'stage'`, `'name'`, `'attention'`, reads as Dev status once).
@@ -1106,6 +1158,19 @@ the left and the field on the right (one column on a narrow pane):
   ⌘K, ⌥Tab, ⌘← / ⌘→, ⌘W, a notification's click. The page says it has unsaved changes (`setUnsaved`, by its name), and
   `useAppActions`' route setter holds a route change that leaves it until the answer; ⌘← / ⌘→'s history only moves
   once it goes. Removing the repo asks nothing. Before v74 its changes were dropped without a word.
+
+### The Commands cards (v82)
+
+Settings' **Commands** card (after General) holds the global ⌘K commands, a repo page's **Commands** card (before
+Remove) that repo's own. One line per command: its name (a "/" drawn in its field), what ⌘K says it does, then what it
+does (a select: Open a link, Run in a terminal, Send to OpenCode, New worktree, Mission Control action) and its link,
+command or prompt in mono (or, for an app action, which one); a trash button removes it. **Add command** adds an empty
+line and puts the focus in its name; the variables are listed next to it. Nothing is written until Save: the global
+card has its own Save / Cancel (`saveCommands`, the whole list), a repo's commands save with the rest of its page
+(`saveRepo`) and count as its unsaved changes. Checked like the backend (`commandErrors`: a name of lower case letters,
+digits and -, unique in its list; a known variable; a web link or a variable giving one), errors under their line once
+Save was tried, the focus on the first. Editing commands restarts no source: the snapshot reads them from the settings
+as saved (`Snapshot.commands`), so ⌘K offers them at once.
 
 ### The General card (v73)
 

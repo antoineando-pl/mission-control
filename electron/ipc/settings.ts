@@ -20,5 +20,6 @@ export function registerSettingsHandlers({ config, sources }: IpcContext): void 
   ipcMain.handle('settings:removeRepo', (_, id: unknown) => actions.removeRepo(id))
   ipcMain.handle('settings:moveRepo', (_, id: unknown, index: unknown) => actions.moveRepo(id, index))
   ipcMain.handle('settings:saveGeneral', (_, general: unknown) => actions.saveGeneral(general))
+  ipcMain.handle('settings:saveCommands', (_, commands: unknown) => actions.saveCommands(commands))
   ipcMain.handle('settings:prerequisites', (_, recheck: unknown) => actions.prerequisites(recheck))
 }

@@ -87,6 +87,9 @@ shared/notifications.ts  macOS notifications (v39, `detectNotifications`): what 
                          against the previous one's state. Pure, unit-tested; electron/notifications.ts shows them and
                          holds the menu toggles. v63: a sticky note's reminder (`reminderNotification`) is sent by the
                          window (`app:remind`, web/hooks/useReminderAlerts.ts), which holds the notes.
+shared/commands.ts       ⌘K commands as data (v82): their action kinds, the app's built-in actions, the template
+                         variables (`renderTemplate`), the checks (`commandErrors`, used when reading and saving
+                         settings.json and by Settings' forms), `defaultCommands` / `defaultRepoCommands`. Pure.
 shared/ptyd-protocol.ts  Daemon wire protocol + PROTOCOL_VERSION.
 shared/bridge.ts         window.mc API (Electron only; undefined in browser mode).
 server/config.ts         What is machine-wide (intervals, opencode's service, timings), `RepoConfig` (one repo's settings as
@@ -216,7 +219,10 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          `defaultRepo` (the New worktree dialog's), `noPrsReason`; test/repos.test.ts); rail (v79:
                          the list shown, `mc.sideList`, and `listForRoute`, the list a route opening something shows;
                          the rail's accessible names; test/rail.test.ts); reveal (v81: when the list scrolls back to
-                         its open entry, `hooks/useRevealSelected.ts` listens; test/reveal.test.ts).
+                         its open entry, `hooks/useRevealSelected.ts` listens; test/reveal.test.ts); commands
+                         (v82: ⌘K's "/" commands, what each would do here or why not, `commandResults`, the branch
+                         `/wt` makes, `branchFromPrompt`; run by App.tsx `runCommand`; edited by
+                         components/CommandsEditor.tsx, its form in settingsForm; test/commands.test.ts).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported
                          in this order by main.tsx, which matters (equal-specificity rules of different areas override
                          each other).
@@ -299,6 +305,14 @@ Never let one repo's failure throw out of another's source.
 restart must not replay old news), its section in `docs/ui.md` ("Notifications"), a test in
 `test/notifications.test.ts`. The data comes from a snapshot field, like change kinds.
 
+**A ⌘K command** (v82): the user's own are data (Settings' Commands cards), never code. What the code adds is a
+kind of action: a template kind (`CommandAction` in `shared/types.ts`, `COMMAND_KINDS` and its words in
+`shared/commands.ts`, parsed in `server/settings.ts` `parseCommands`) or an app action (`BuiltinCommand`,
+`BUILTIN_COMMANDS`, `BUILTIN_LABELS`); what it does where it runs in `resolve` (`web/lib/commands.ts`: ready, off with
+the reason, or waiting for text), a `CommandRun` that App.tsx `runCommand` hands to an action the app already has, a
+test in `test/commands.test.ts`. A default command goes in `defaultCommands` / `defaultRepoCommands` (only files without
+commands get it). Nothing irreversible or confirmed elsewhere (merge, delete, submit a review) becomes a command.
+
 **A new terminal action (or any IPC call)**: add it to `shared/bridge.ts`, forward it in `electron/preload.ts`, handle
 it in `electron/ipc/<area>.ts` (a native menu: `popupMenu` from `electron/menu.ts`). Only touch the daemon protocol if
 ptyd lacks the primitive (see ptyd rules).
@@ -359,7 +373,9 @@ the `.pane-head` class; Esc in it goes back to Home (the `overview` route).
   terminal with a local review prompt (`shared/review.ts`) in the PR's own empty directory (v12,
   `~/.mission-control/reviews/pr-N`), shown in the review view's OpenCode tab, and (v16) the Files tab's "Send to
   OpenCode", which types an artifact's path into the worktree's running OpenCode **without Enter**, for the user to
-  finish the message, and (v47) the PR tab's stack "Restack", sent like "address all issues". Never on its own. A
+  finish the message, and (v47) the PR tab's stack "Restack", sent like "address all issues", and (v82) a ⌘K
+  command on Enter or a click on it (`/terminal` and the user's terminal commands in a new tab, OpenCode commands and
+  `/address` sent like "address all issues", `/wt`'s new worktree with its `opencode --prompt` tab). Never on its own. A
   prompt goes as `opencode --prompt <text>`: a bare argument is a directory. The app never rebases or pushes itself.
 - **An OpenCode review never posts to GitHub, changes the main checkout, nor reads its files**: it runs outside any
   checkout and reads the PR at its commit through `git -C <repo>` (the main checkout is on the user's own branch). The

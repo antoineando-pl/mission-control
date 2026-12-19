@@ -491,6 +491,8 @@ export interface Snapshot {
   legacyRepo: RepoId | null
   /** v71: the tools the app runs, as last checked (at start, after a settings change, on demand); empty until then */
   prerequisites: Prerequisite[]
+  /** v82: the ⌘K commands of the settings: the global ones, and each repo's own (by repo id) */
+  commands: { global: PaletteCommand[]; repos: Record<RepoId, PaletteCommand[]> }
 }
 
 // ---- Prerequisites (v71): the tools the app runs, checked read-only (server/prerequisites.ts) ----
@@ -918,12 +920,45 @@ export interface RepoSettings {
   newWorktrees: { setupTab: boolean; setupCommand: string }
   /** Where its OpenCode reviews run, one empty directory per PR */
   reviewsDir: string
+  /** v82: its own ⌘K commands, offered while one of its worktrees or PRs is open; one named like a global one replaces it */
+  commands: PaletteCommand[]
 }
+
+/**
+ * v82: a ⌘K command, typed as "/name" (shared/commands.ts): the global ones (`Settings.commands`) and a repo's own
+ * (`RepoSettings.commands`), all edited in Settings
+ */
+export interface PaletteCommand {
+  /** Typed after "/": lower case letters, digits and - */
+  name: string
+  description: string
+  action: CommandAction
+}
+
+/**
+ * What a command does. The templates take `{variables}` (`COMMAND_VARIABLES`): what is typed after the name, the open
+ * PR's, its worktree's… A command whose template needs one that isn't there is off, with the reason
+ */
+export type CommandAction =
+  /** Opens the link in the browser */
+  | { kind: 'url'; url: string }
+  /** A new terminal tab in the worktree, running the command (a shell when it is empty) */
+  | { kind: 'terminal'; command: string }
+  /** Sent to the worktree's OpenCode, like "Address all issues" (a new OpenCode tab when none runs) */
+  | { kind: 'opencode'; prompt: string }
+  /** A new worktree from the default branch, its branch made from the text typed, OpenCode starting on the prompt */
+  | { kind: 'worktree'; prompt: string }
+  /** One of the app's own actions */
+  | { kind: 'builtin'; builtin: BuiltinCommand }
+
+export type BuiltinCommand = 'address-issues' | 'wake-review-app' | 'open-editor' | 'opencode-review' | 'settings'
 
 export interface Settings {
   version: 1
   /** In display order */
   repos: RepoSettings[]
+  /** v82: the ⌘K commands offered everywhere, in the order ⌘K lists them */
+  commands: PaletteCommand[]
   /** Editor CLI for "Open in editor" (a VS Code-family CLI) */
   editor: string
   /** Where OpenCode saves files for the user, relative to a worktree */

@@ -33,6 +33,7 @@ const bridge: MissionControlBridge = {
     removeRepo: (id) => ipcRenderer.invoke('settings:removeRepo', id),
     moveRepo: (id, index) => ipcRenderer.invoke('settings:moveRepo', id, index),
     saveGeneral: (general) => ipcRenderer.invoke('settings:saveGeneral', general),
+    saveCommands: (commands) => ipcRenderer.invoke('settings:saveCommands', commands),
     prerequisites: (recheck) => ipcRenderer.invoke('settings:prerequisites', recheck === true),
   },
   pr: {
@@ -62,6 +63,7 @@ const bridge: MissionControlBridge = {
     removalPlan: (path) => ipcRenderer.invoke('wt:removalPlan', path),
     remove: (path, seen) => ipcRenderer.invoke('wt:remove', path, seen),
     contextMenu: (path) => ipcRenderer.invoke('wt:contextMenu', path),
+    openInEditor: (path) => ipcRenderer.invoke('wt:openInEditor', path),
   },
   files: {
     artifacts: (root) => ipcRenderer.invoke('files:artifacts', root),
