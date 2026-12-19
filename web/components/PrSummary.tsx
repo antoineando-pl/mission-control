@@ -137,7 +137,7 @@ export function PrSummary({
   const conflictsRefreshing = refreshing || conflicts.loading
 
   return (
-    <section className="pr-section pr-summary" aria-busy={refreshing}>
+    <section className="pr-section pr-summary" aria-busy={refreshing} data-note-anchor="summary">
       <div className="summary-status">
         {/* Approval first and set apart: it is the bottleneck, the badges after it are easy to fix (v77: none without reviews) */}
         {open && pr.usesReviews && <ApprovalPill approval={approval} requested={pr.requestedReviewers} refreshing={refreshing} />}

@@ -54,7 +54,7 @@ import { hasTerminals } from './lib/mode.ts'
 import { notesToPrune } from './lib/notes.ts'
 import { homeColumns, homeRepoTag, homeSub } from './lib/home.ts'
 import { listForRoute, parseSideList, type SideList } from './lib/rail.ts'
-import { dueTexts, reminderItems } from './lib/reminderList.ts'
+import { dueTexts, justDueAt, reminderItems } from './lib/reminderList.ts'
 import { opencodeBadge, listedReviews, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
 import {
   defaultRepo,
@@ -525,6 +525,7 @@ export function App() {
         changes={info.changes}
         now={now}
         dueReminders={row.offBranch ? [] : dueTexts(reminders, row.worktree.path)}
+        dueJustNow={!row.offBranch && justDueAt(reminders, row.worktree.path, now)}
         prs={prsState(repoInfo(row.worktree.repo), !!loaded[row.worktree.repo]?.prs)}
         selected={key === selectedKey}
         moved={moved.has(key)}

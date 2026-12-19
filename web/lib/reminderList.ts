@@ -28,6 +28,15 @@ export function reminderItems(store: NotesStore, rows: WorktreeRow[], now: numbe
 export const dueTexts = (items: ReminderItem[], path: string): string[] =>
   items.filter((i) => i.due && i.path === path).map((i) => i.note.text)
 
+/** v91: how recently a reminder counts as having just come due: its bell pops in, its tile fills */
+export const JUST_DUE_MS = 10_000
+
+/** v91: it came due a moment ago (not merely shows due): what tells it moves once */
+export const justDue = (item: Pick<ReminderItem, 'due' | 'reminder'>, now: number): boolean => item.due && now - item.reminder.at < JUST_DUE_MS
+
+/** v91: one of a worktree's reminders just came due (the sidebar's bell pops in) */
+export const justDueAt = (items: ReminderItem[], path: string, now: number): boolean => items.some((i) => i.path === path && justDue(i, now))
+
 /** "Due today 14:00", "Due yesterday 17:00", "Due Tue Dec 15, 9:00" */
 export function dueLabel(at: number, now: number): string {
   const when = whenLabel(at, now)

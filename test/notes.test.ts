@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampNote, dropsInside, NOTE_CASCADE, newNotePosition, notesToPrune, parseNotes, prunedNotes, withNotes, type NotesStore, type StickyNote } from '../web/lib/notes.ts'
+import { anchorFor, clampNote, dropsInside, NOTE_CASCADE, NOTE_WIDTH, newNotePosition, notePlace, notesToPrune, parseNotes, placed, prunedNotes, withNotes, type Cards, type NotesStore, type StickyNote } from '../web/lib/notes.ts'
 import { repoInfo, row, worktree } from './fixtures.ts'
 
 const note = (id: string, x = 0, y = 0, text = `note ${id}`): StickyNote => ({ id, x, y, text })
@@ -85,5 +85,50 @@ describe('sticky notes: placement', () => {
     expect(clampNote({ x: 10.4, y: 20.6 }, bounds)).toEqual({ x: 10, y: 21 })
     // Narrower than a note: its left edge stays in view
     expect(clampNote({ x: 50, y: 0 }, { minX: 0, maxX: -40, minY: 0 })).toEqual({ x: 0, y: 0 })
+  })
+})
+
+describe('sticky notes: held by a card (v91)', () => {
+  // The summary card, the description under it; a note is NOTE_WIDTH (224) wide
+  const cards: Cards = {
+    summary: { left: 0, top: 100, right: 1000, bottom: 300 },
+    description: { left: 0, top: 324, right: 1000, bottom: 724 },
+  }
+  const box = (x: number, y: number, h = 100) => ({ left: x, top: y, right: x + NOTE_WIDTH, bottom: y + h })
+
+  it('is held by the card it covers most, from the edges nearest to it', () => {
+    // At the summary card's top right
+    expect(anchorFor(box(760, 140), cards)).toEqual({ card: 'summary', side: 'right', dx: 16, edge: 'top', dy: 40 })
+    // Over both, mostly the description, near its bottom left
+    expect(anchorFor(box(20, 250, 300), cards)).toEqual({ card: 'description', side: 'left', dx: 20, edge: 'top', dy: -74 })
+    expect(anchorFor(box(20, 600), cards)).toEqual({ card: 'description', side: 'left', dx: 20, edge: 'bottom', dy: 124 })
+  })
+
+  it('outside every card, by the nearest one; by none when the page shows none', () => {
+    expect(anchorFor(box(1100, 330), cards)).toMatchObject({ card: 'description', side: 'right', dx: -324 })
+    expect(anchorFor(box(100, 0, 60), cards)).toMatchObject({ card: 'summary', edge: 'top', dy: -100 })
+    expect(anchorFor(box(100, 0), {})).toBeUndefined()
+  })
+
+  it('follows its card: the window resized, the page above changed', () => {
+    const note = placed({ x: 760, y: 140 }, 100, cards)
+    expect(notePlace(note, cards)).toEqual({ x: 760, y: 140 })
+    // Narrower and pushed down 60 px: still 16 px from its right edge, 40 px under its top
+    expect(notePlace(note, { summary: { left: 0, top: 160, right: 700, bottom: 420 } })).toEqual({ x: 460, y: 200 })
+    // A note near a card's bottom keeps its distance to it when the card grows
+    const low = placed({ x: 20, y: 600 }, 100, cards)
+    expect(notePlace(low, { description: { left: 0, top: 324, right: 1000, bottom: 900 } })).toEqual({ x: 20, y: 776 })
+  })
+
+  it('shows where it was put while its card isn’t there, and so does a note put before (no anchor)', () => {
+    const note = { x: 760, y: 140, anchor: { card: 'stack', side: 'left' as const, dx: 0, edge: 'top' as const, dy: 0 } }
+    expect(notePlace(note, cards)).toEqual({ x: 760, y: 140 })
+    expect(notePlace({ x: 5, y: 6 }, cards)).toEqual({ x: 5, y: 6 })
+  })
+
+  it('keeps its anchor in storage, and drops one that isn’t one', () => {
+    const anchor = { card: 'summary', side: 'right', dx: 16, edge: 'top', dy: 40 }
+    const stored = { '/r/a': { repo: '/r', notes: [{ ...note('1'), anchor }, { ...note('2'), anchor: { card: 'x', side: 'up', dx: 0, edge: 'top', dy: 0 } }] } }
+    expect(parseNotes(stored)['/r/a']!.notes).toEqual([{ ...note('1'), anchor }, note('2')])
   })
 })

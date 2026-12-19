@@ -183,10 +183,16 @@ Motion explains something. It is never decoration.
   - Never on refreshes, nor on what the app sees happen by itself. Rare by design.
   - Sticker colours are status fills plus `--sticker-pink`, never violet nor orange.
   - A "Queued!"-style stamp is kept in reserve for a bigger moment (a PR merging).
+- **Paper you handle** (v91, the sticky notes, `web/lib/noteMotion.ts`): raised = 2 px up-left (`--note-lift`) with
+  `--shadow-3` (a button press backwards), put down = a dip into its shadow then settled, lines and fills draw left to
+  right, a changed value rolls in its place, what leaves stays shown while it leaves (`useExit`), the note grows to
+  what it holds instead of jumping. A note carried in the hand leans with its speed (up to 4°): the one exception to
+  "no tilt", because it is in motion, never at rest.
 - **Durations and easing** are tokens: `--dur-instant/fast/base/slow`, `--dur-arm`, `--ease-out`, `--ease-pop`,
-  `--spin-busy`, `--spin-live`.
+  `--ease-in` (what leaves), `--spin-busy`, `--spin-live`.
 - **Reduced motion:** the global CSS rule stops CSS animations and transitions. Anything played with the Web
-  Animations API must check `matchMedia('(prefers-reduced-motion: reduce)')` itself.
+  Animations API must check `matchMedia('(prefers-reduced-motion: reduce)')` itself (`useReducedMotion`,
+  `hooks/useNoteMotion.ts`), and nothing waits for an exit.
 - **No animation library.** Use CSS, or the Web Animations API for paths CSS can't draw.
 
 ## Proposals (only when asked)

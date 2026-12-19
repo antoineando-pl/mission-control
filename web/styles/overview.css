@@ -986,6 +986,24 @@ button.home-main > .ic {
   background: var(--amber-solid);
   color: var(--text-on-solid);
 }
+/* v91: a row sliding to its new place covers the one it passes */
+.ov-reminder {
+  position: relative;
+  background: var(--surface);
+}
+/* v91: just come due: the amber fills its tile, then Done and Snooze slide in */
+.ov-reminder.just-due .remind-tile {
+  animation: amber-fill var(--dur-base) var(--ease-out);
+}
+.ov-reminder.just-due .remind-actions {
+  animation: actions-in var(--dur-fast) var(--ease-out) var(--dur-instant) both;
+}
+@keyframes actions-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--sp-1));
+  }
+}
 .ov-reminder .ov-body {
   gap: 1px;
   padding-top: 1px;

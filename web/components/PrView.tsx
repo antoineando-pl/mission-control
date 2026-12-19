@@ -81,32 +81,35 @@ export function PrView({
   const [fromSkeleton, setFromSkeleton] = useState(false)
   if (!pr && !fromSkeleton) setFromSkeleton(true)
 
-  // v62: over the page, the skeleton's too, so the notes don't pop in once the PR arrives
-  const stickyNotes = notes && <StickyNotes worktree={notes.worktree} repo={notes.repo} now={now} />
+  // v62: over the page, the skeleton's too, so the notes don't pop in once the PR arrives. v91: the same element in
+  // both (its key, and the provider around both), so a note being written isn't lost when the PR arrives
+  const stickyNotes = notes && <StickyNotes key="notes" worktree={notes.worktree} repo={notes.repo} now={now} />
 
   if (!pr)
     return (
-      <div className="pr-view" aria-busy={!error}>
-        <div className="pr-page">
-          {before}
-          {error ? (
-            <div className="pr-card pr-load-error">
-              <Banner>{error}</Banner>
-              <Button busy={loading} busyLabel="Retrying…" onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          ) : (
-            <>
-              <span className="sr-only" role="status">
-                Loading PR #{number}
-              </span>
-              <PrSkeleton number={number} reviewApp={!!reviewApp} />
-            </>
-          )}
-          {stickyNotes}
+      <ImageUploadPr.Provider value={null}>
+        <div className="pr-view" aria-busy={!error}>
+          <div className="pr-page">
+            {before}
+            {error ? (
+              <div className="pr-card pr-load-error">
+                <Banner>{error}</Banner>
+                <Button busy={loading} busyLabel="Retrying…" onClick={() => void load()}>
+                  Retry
+                </Button>
+              </div>
+            ) : (
+              <>
+                <span className="sr-only" role="status">
+                  Loading PR #{number}
+                </span>
+                <PrSkeleton number={number} reviewApp={!!reviewApp} />
+              </>
+            )}
+            {stickyNotes}
+          </div>
         </div>
-      </div>
+      </ImageUploadPr.Provider>
     )
 
   return (
@@ -115,7 +118,7 @@ export function PrView({
         <div className="pr-page">
           {before}
           {/* v61: the header is a card (title, meta, labels, age and refresh), the review app its bottom band */}
-          <header className="pr-card pr-head-card">
+          <header className="pr-card pr-head-card" data-note-anchor="head">
             <div className="pr-header">
               <div>
                 <h2>
