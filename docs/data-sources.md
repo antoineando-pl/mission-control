@@ -40,7 +40,8 @@ keeps its fields.
     shown), and, for busy sessions only, the newest update among its child sessions (subagents,
     `/api/session?parentID=<id>`, `subagentActivityAt`). An active session is stuck once its messages, its
     subagents and its status have all been quiet for `config.stuckAfterMs` (10 min, `MC_STUCK_AFTER_MS`), computed in
-    `buildSnapshot` (`stuckSince`). A permission prompt left unanswered keeps it busy, so it reads as stuck too.
+    `buildSnapshot` (`stuckSince`). ~~A permission prompt left unanswered keeps it busy, so it reads as stuck too.~~
+    Superseded (v80): it keeps it busy, but a session with `waiting` set is never stuck: it waits for you (Your turn).
   - v39, for the notifications ([ui.md](ui.md)): what an active session **waits for** (`waiting`): its pending
     permission requests (`/api/session/<id>/permission`: `action` + `resources`, or its `message`) and questions
     (`/api/session/<id>/form`: the `question` tool's form, `metadata.kind` "question", one field per question, the
@@ -48,7 +49,15 @@ keeps its fields.
     A permission request comes first: the run is blocked on it. Checked: a session waiting on a question stays in
     `/api/session/active`. Only active sessions are asked (2 GETs each, plus 2 per active subagent). And how its
     **latest run ended** (`lastRun`): opencode ends each run with an `idle` message, `outcome` succeeded / failed /
-    interrupted, a failed one with its `error.message` ("AWS default credential chain failed…"). Why not the event
+    interrupted, a failed one with its `error.message` ("AWS default credential chain failed…"). (v80) And whether
+    the run's last reply **asks you something** (`SessionRun.asks`, `asksYou`): its newest assistant text after the
+    newest user message has a `?` ending a sentence in its last 3 non-empty lines, fenced code, inline code and URLs
+    left out ("Want me to open the PR?", "**Should I go with the 7 PRs?** Once you've decided…", a closing list of
+    questions). opencode has no "waiting for an answer" state once a run ended: its `question` tool, the explicit
+    one, keeps the session busy (checked on 2.4.4: no `idle` message between the tool call and its answer) and is
+    `waiting`. So this is a guess: an offer without a question mark ("I can draft the ticket if you want.") reads as
+    done, a rhetorical question in the last lines as asking. Checked on 59 real runs: 7 asked, all rightly. Why not
+    the event
     stream (`/api/event`, SSE): it is "volatile by contract", events during a disconnection are lost, where a poll
     sees the pending request or the newest `idle` message whenever it looks.
   - v45, **subagents running** (`subagentsRunning`): opencode runs a subagent in the background, so its parent's turn

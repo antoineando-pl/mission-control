@@ -10,7 +10,7 @@ import { OpenCodeButton, RefreshButton } from './Buttons.tsx'
 import { useCallback, useEffect, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
-import type { OpenCodeReviewStatus, PrDetail, PrRef, RepoId, ReviewRequest, SessionStatus } from '../../shared/types.ts'
+import type { OpenCodeReviewStatus, PrDetail, PrRef, RepoId, ReviewRequest } from '../../shared/types.ts'
 import { useLocalStorage } from '../hooks/useLocalStorage.ts'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { prQueryKey } from '../lib/queryCache.ts'
@@ -41,28 +41,25 @@ const REFRESH_MS = 30_000
 
 export type ReviewView = 'overview' | 'files' | 'submit' | 'opencode'
 
-const STATUS_TEXT: Partial<Record<SessionStatus, string>> = { busy: 'working', idle: 'waiting for you' }
-
 /**
  * What the OpenCode tab's label says after "OpenCode" (v21): "Findings ready" once the latest review reported them,
- * else its live session's state ("Working", "Waiting for you"), else nothing
+ * else its live session's state (`liveState`: "Working", v80: "Asks for approval", "Done"…), else nothing
  */
-export function reviewOpenCodeTabState(review: OpenCodeReviewStatus | null, live: boolean, status: SessionStatus | null): string | null {
+export function reviewOpenCodeTabState(review: OpenCodeReviewStatus | null, live: boolean, state: string | null): string | null {
   if (review?.state === 'findings') return 'Findings ready'
   if (!live) return review?.state === 'reviewing' ? 'Working' : null
-  const text = (status && STATUS_TEXT[status]) ?? 'running'
-  return text.charAt(0).toUpperCase() + text.slice(1)
+  return state ?? 'Running'
 }
 
 /** The OpenCode tab: the review's terminal (live, or the screen of the last one), or how to start one. */
 function OpenCodeTab({
   terminal,
-  status,
+  state,
   starting,
   onStart,
 }: {
   terminal: TerminalInfo | null
-  status: SessionStatus | null
+  state: string | null
   starting: boolean
   onStart: () => void
 }) {
@@ -88,7 +85,7 @@ function OpenCodeTab({
     <section className="term-frame review-terminal" aria-label="OpenCode review terminal">
       <div className="term-bar">
         <span className={`term-status ${live ? '' : 'ended'}`}>
-          {live ? `OpenCode ${(status && STATUS_TEXT[status]) ?? 'running'}` : 'This review ended; its last screen:'}
+          {live ? `OpenCode · ${state ?? 'Running'}` : 'This review ended; its last screen:'}
         </span>
         <div className="spacer" />
         {live ? (
@@ -134,7 +131,7 @@ export function ReviewDetail({
   view,
   onView,
   opencodeReview,
-  opencodeStatus,
+  opencodeState,
   opencodeStarting,
   onStartOpenCodeReview,
   legacyRepo,
@@ -151,7 +148,8 @@ export function ReviewDetail({
   onView: (view: ReviewView) => void
   /** This PR's OpenCode review terminal: the live one, else the last one that ended; null if none */
   opencodeReview: TerminalInfo | null
-  opencodeStatus: SessionStatus | null
+  /** Its live session's state in words (`liveState`), null without one */
+  opencodeState: string | null
   /** A review of this PR is being started (until its terminal shows) */
   opencodeStarting: boolean
   /** Starts a new OpenCode review of the PR */
@@ -368,7 +366,7 @@ export function ReviewDetail({
           {tab('overview', 'Overview')}
           {tab('files', `${embedded ? 'Changes' : 'Files'} ${pr.changedFiles}`)}
           {tab('submit', drafted ? `Submit review · ${draft.comments.length} comment${draft.comments.length === 1 ? '' : 's'}` : 'Submit review')}
-          {!embedded && tab('opencode', 'OpenCode', reviewOpenCodeTabState(request?.opencodeReview ?? null, !!liveReview, opencodeStatus))}
+          {!embedded && tab('opencode', 'OpenCode', reviewOpenCodeTabState(request?.opencodeReview ?? null, !!liveReview, opencodeState))}
         </nav>
 
         {view === 'overview' && (
@@ -386,7 +384,7 @@ export function ReviewDetail({
           </>
         )}
         {view === 'opencode' && !embedded && (
-          <OpenCodeTab terminal={opencodeReview} status={opencodeStatus} starting={opencodeStarting} onStart={opencode} />
+          <OpenCodeTab terminal={opencodeReview} state={opencodeState} starting={opencodeStarting} onStart={opencode} />
         )}
         {view === 'files' && <DiffView pr={pr} draft={draft} onDraft={onDraft} onChanged={load} file={file} onFile={setFile} />}
         {view === 'submit' && (

@@ -3,7 +3,7 @@ import { devStatusOf } from '../../shared/devStatus.ts'
 import { stackPosition } from '../../shared/stack.ts'
 import type { PullRequest, RepoId, RepoInfo, WorktreeRow } from '../../shared/types.ts'
 import { sinceLabel } from './overview.ts'
-import { groupByDevStatus, noPrLabel, sessionsByRecency, sessionState, type DevGroup, type PrsState } from './stages.ts'
+import { asksYou, groupByDevStatus, noPrLabel, sessionsByRecency, sessionState, type DevGroup, type PrsState } from './stages.ts'
 
 // Home (v79, components/HomeBoard.tsx): a board of every piece of work by dev status, Your reviews first, the main
 // checkouts as chips above it. What its header says, its columns, and what a card shows. Pure, tested in
@@ -93,21 +93,24 @@ export function cardBlockers(pr: PullRequest | null, newThreads: boolean): Block
 export interface SessionLine {
   state: string | null
   /** The state word's class: `state-<tone>` */
-  tone: 'busy' | 'idle' | 'stuck'
+  tone: 'busy' | 'idle' | 'stuck' | 'asks'
   text: string
 }
 
 /**
  * The latest session on one line: "Busy · Fixing the seed", "Stuck · Fixing the seed" (a stuck one leads, v35, as in
- * the sidebar), "No session"; a stack's PR checked out nowhere (v47) has none of its own: "Opens in <worktree>"
+ * the sidebar), "Asks for approval · bash git push" (v80: one waiting for your answer leads next, with what it
+ * asks), "No session"; a stack's PR checked out nowhere (v47) has none of its own: "Opens in <worktree>"
  */
 export function cardSession(row: WorktreeRow): SessionLine {
   const stuck = row.sessions.find((s) => s.stuckSince != null)
-  const session = stuck ?? sessionsByRecency(row.sessions)[0]
+  const waiting = row.sessions.find((s) => s.waiting)
+  const session = stuck ?? waiting ?? sessionsByRecency(row.sessions)[0]
   if (!session) return { state: null, tone: 'idle', text: row.offBranch ? `Opens in ${row.worktree.name}` : 'No session' }
   const text = session.title ?? session.name
   if (stuck) return { state: 'Stuck', tone: 'stuck', text }
-  return { state: sessionState(session), tone: isWorking(session) ? 'busy' : 'idle', text }
+  if (session.waiting) return { state: sessionState(session), tone: 'asks', text: session.waiting.text }
+  return { state: sessionState(session), tone: asksYou(session) ? 'asks' : isWorking(session) ? 'busy' : 'idle', text }
 }
 
 /** The local git state in words, for a card's tooltip: "Uncommitted", "3 not pushed", "119 behind" */

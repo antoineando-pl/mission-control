@@ -169,7 +169,9 @@ export function detectNotifications(prev: NotifyState | null, snap: Snapshot): {
       runs[s.sessionId] = run?.id ?? null
       // A session seen for the first time (just linked, `--continue`) shows an older run's end: not news
       if (first || seen === undefined || !run || run.id === seen) continue
-      if (run.outcome === 'succeeded') out.push({ kind: 'done', title: 'OpenCode finished', subtitle: name, body: sessionLabel(s), target })
+      // v80: a last reply asking you something says so
+      if (run.outcome === 'succeeded')
+        out.push({ kind: 'done', title: run.asks ? 'OpenCode asks you' : 'OpenCode finished', subtitle: name, body: sessionLabel(s), target })
       else if (run.outcome === 'failed')
         out.push({ kind: 'error', title: 'OpenCode stopped on an error', subtitle: name, body: run.error ?? sessionLabel(s), target })
     }

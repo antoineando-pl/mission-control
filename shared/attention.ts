@@ -462,6 +462,10 @@ export interface Change {
   pr?: number
   /** OpenCode's findings are about an older commit than the PR's head */
   older?: boolean
+  /** v80: the finished session's last reply asks you something (`SessionRun.asks`) */
+  asks?: boolean
+  /** v80: the finished session's run failed on an error */
+  failed?: boolean
 }
 
 /** Colour family of a change, for the UI (tokens: accent, red, amber, green, neutral, review violet, OpenCode orange) */
@@ -495,7 +499,7 @@ export function changeLabel(c: Change): string {
   const n = c.count ?? 1
   switch (c.kind) {
     case 'session-finished':
-      return n > 1 ? `${n} sessions finished` : 'OpenCode finished'
+      return n > 1 ? `${n} sessions finished` : c.failed ? 'OpenCode failed' : c.asks ? 'OpenCode asks you' : 'OpenCode finished'
     case 'opencode-findings':
       return c.older ? 'OpenCode reviewed an older commit' : `OpenCode review ready · ${plural(n, 'finding')}`
     case 'new-worktree':
@@ -603,7 +607,14 @@ export function changesSince(row: WorktreeRow, seen: SeenState, now: number): Ch
   const finished = finishedSessions(row, seen)
   if (finished.length) {
     const latest = finished.reduce((a, b) => (b.statusUpdatedAt > a.statusUpdatedAt ? b : a))
-    out.push({ kind: 'session-finished', at: latest.statusUpdatedAt, count: finished.length, detail: latest.title ?? undefined })
+    out.push({
+      kind: 'session-finished',
+      at: latest.statusUpdatedAt,
+      count: finished.length,
+      detail: latest.title ?? undefined,
+      asks: latest.lastRun?.asks || undefined,
+      failed: latest.lastRun?.outcome === 'failed' || undefined,
+    })
   }
   const entry = seen.worktrees[row.worktree.path]
   if (!entry) return clamp(out, now)
@@ -672,9 +683,10 @@ export const STAGE_LABELS: Record<Stage, string> = {
 
 /**
  * Where a worktree is, first match wins:
- * - stuck (v35): a session has been quiet for 10 min while active (`Session.stuckSince`): one command or permission that
- *   doesn't end, for you to step in;
- * - your turn: a session finished since the user looked, or it is a new worktree never opened;
+ * - stuck (v35): a session has been quiet for 10 min while active (`Session.stuckSince`): one command that doesn't end,
+ *   for you to step in;
+ * - your turn: a session waits for your answer (v80: a question or a permission request, `Session.waiting`), or one
+ *   finished since the user looked, or it is a new worktree never opened;
  * - working: a session works (`isWorking`: active, or v45 one of its subagents is);
  * - changed: the open PR needs action (failing CI, conflicts, changes requested, unresolved threads), seen or not,
  *   so a red PR never hides in Waiting after one glance; newness is `isUnseen`;
@@ -684,7 +696,7 @@ export const STAGE_LABELS: Record<Stage, string> = {
  */
 export function stageOf(row: WorktreeRow, seen: SeenState): Stage {
   if (row.sessions.some((s) => s.stuckSince != null)) return 'stuck'
-  if (finishedSessions(row, seen).length || isNewWorktree(row, seen)) return 'your-turn'
+  if (row.sessions.some((s) => s.waiting) || finishedSessions(row, seen).length || isNewWorktree(row, seen)) return 'your-turn'
   if (row.sessions.some(isWorking)) return 'working'
   if (row.pr && needsAction(row.pr)) return 'changed'
   if (row.pr && isReady(row.pr)) return 'ready'

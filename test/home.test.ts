@@ -85,6 +85,12 @@ describe('a work card', () => {
     const stuck = session({ sessionId: 'c', title: 'Running tests', status: 'busy', statusUpdatedAt: 0, stuckSince: 1 })
     expect(cardSession(entry('a', { sessions: [latest, stuck] }))).toEqual({ state: 'Stuck', tone: 'stuck', text: 'Running tests' })
     expect(cardSession(entry('a'))).toEqual({ state: null, tone: 'idle', text: 'No session' })
+    // v80: one waiting for your answer leads (after a stuck one), with what it asks; a finished one says how it ended
+    const waits = session({ sessionId: 'w', title: 'Ship it', status: 'busy', statusUpdatedAt: 0, waiting: { kind: 'permission', id: 'p', text: 'bash git push', count: 1 } })
+    expect(cardSession(entry('a', { sessions: [latest, waits] }))).toEqual({ state: 'Asks for approval', tone: 'asks', text: 'bash git push' })
+    const run = { id: 'i', outcome: 'succeeded', error: null, at: 1, asks: true }
+    expect(cardSession(entry('a', { sessions: [session({ title: 'Plan', lastRun: run })] }))).toEqual({ state: 'Waiting for you', tone: 'asks', text: 'Plan' })
+    expect(cardSession(entry('a', { sessions: [session({ title: 'Plan', lastRun: { ...run, asks: false } })] }))).toEqual({ state: 'Done', tone: 'idle', text: 'Plan' })
     expect(cardSession(entry('host', { offBranch: true, pr: pr() })).text).toBe('Opens in host')
   })
 

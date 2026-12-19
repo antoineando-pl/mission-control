@@ -273,8 +273,8 @@
   margin-top: var(--sp-4);
 }
 
-/* After a tab's name (v21): OpenCode's state ("Waiting for you" in the accent, "Working"), the files saved since the
-   worktree was opened ("3 new") */
+/* After a tab's name (v21): OpenCode's state ("Working"; in the accent what needs your answer, v80: "Asks for
+   approval", "Waiting for you", "Failed"; "Done" faint), the files saved since the worktree was opened ("3 new") */
 .view-tabs .tab-state {
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);

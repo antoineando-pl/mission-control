@@ -69,8 +69,10 @@ export function SidebarRow({
   onContextMenu?: (e: MouseEvent) => void
 }) {
   const { worktree, terminals } = row
-  // Stuck (v35) leads over what changed: it is the one thing to step in for
-  const line = changes && stage !== 'stuck' ? shortChange(changes, row) : steadyLine(row, stage, prs)
+  // Stuck (v35) leads over what changed: it is the one thing to step in for; so does (v80) a question or an approval
+  // OpenCode waits for
+  const waits = stage === 'your-turn' && row.sessions.some((s) => s.waiting)
+  const line = changes && stage !== 'stuck' && !waits ? shortChange(changes, row) : steadyLine(row, stage, prs)
   // v57: with nothing new, a row with nothing to say but "No PR" (or "Merged") is one line too
   const oneLine = !changes && !worktree.isMain && (stage === 'cleanup' || line.quiet !== null)
   // v46: its review app, shown while awake or waking up (asleep is how they usually are); v49: always while kept awake,

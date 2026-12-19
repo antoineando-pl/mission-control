@@ -2,12 +2,13 @@ import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
 import { isWorking } from '../../shared/attention.ts'
 import type { Session } from '../../shared/types.ts'
 import { ago } from '../lib/format.ts'
-import { sessionState, toolLabel } from '../lib/stages.ts'
+import { asksYou, sessionState, toolLabel } from '../lib/stages.ts'
 import { Icon } from './Icon.tsx'
 
 /**
  * One live OpenCode session: state, title, and the last prompt. A stuck one (v35) says so in amber, aged from its
- * last sign of life, and the tool call it is on (none: a reply that doesn't come). One that only opencode's service
+ * last sign of life, and the tool call it is on (none: a reply that doesn't come). v80: one waiting for you says what
+ * ("Asks for approval") in the accent, and the command or the question. One that only opencode's service
  * runs (its TUI quit mid-task) says "In the background".
  */
 export function SessionInfo({ session, now }: { session: Session; now: number }) {
@@ -28,7 +29,7 @@ export function SessionInfo({ session, now }: { session: Session; now: number })
           </>
         ) : (
           <>
-            <span className={`state state-${isWorking(session) ? 'busy' : session.status}`}>{sessionState(session)}</span>
+            <span className={`state state-${asksYou(session) ? 'asks' : isWorking(session) ? 'busy' : session.status}`}>{sessionState(session)}</span>
             <span className="muted" title={new Date(session.statusUpdatedAt).toLocaleString()}>
               {ago(session.statusUpdatedAt, now)}
             </span>
@@ -52,6 +53,11 @@ export function SessionInfo({ session, now }: { session: Session; now: number })
       {stuck !== null && session.pendingTool && (
         <div className="session-stuck" title={toolLabel(session.pendingTool)}>
           On {toolLabel(session.pendingTool)}
+        </div>
+      )}
+      {session.waiting && (
+        <div className="session-waiting" title={session.waiting.text}>
+          {session.waiting.text}
         </div>
       )}
       {context && (

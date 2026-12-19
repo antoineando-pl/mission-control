@@ -338,3 +338,9 @@ One line per version; details live in the topic files.
   repo's work, each column scrolling on its own, sideways when they don't fit), cards showing only what blocks the PR,
   a repo tag only for a repo other than the first, no more "OpenCode: not started" nor "Not listed". →
   [UI](ui.md#the-rail-v79), [UI](ui.md#home-the-board-v79)
+- **v80** (2026-12-19): **OpenCode's states say what it waits for.** A session asking for approval of a command, or
+  asking a question, is Your turn instead of Working (and never Stuck): the sidebar's line says "Asks for approval" or
+  "Asks a question" (the command or question in the tooltip), as do Home's cards and the OpenCode tab. A
+  finished run says "Done" unless its last reply asks you something (a question in its closing lines: "Waiting for
+  you" on the tab, "OpenCode asks you" in the sidebar and the notification); a failed one "Failed" / "OpenCode
+  failed". → [UI](ui.md), [Data sources](data-sources.md)

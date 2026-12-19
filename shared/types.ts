@@ -93,6 +93,11 @@ export interface SessionRun {
   /** The error a failed run stopped on */
   error: string | null
   at: number | null
+  /**
+   * v80: its last reply asks you something (a question in its closing lines, `asksYou`), so OpenCode waits for your
+   * answer; else it is done. OpenCode says neither: a guess from the reply's text
+   */
+  asks: boolean
 }
 
 /** A tool call OpenCode started: its name ("shell"), what it is about ("npm test"), when */

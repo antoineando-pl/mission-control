@@ -917,6 +917,7 @@ sidebar while Home is open).
     first** in the settings' order, with more than one set up (`homeRepoTag`: 18 identical jeancaisse tags were noise
     in the mockup; on the context line, after the name it cut long names short); the change line (`ChangeLine`) when
     something is new; the latest session on one line (`cardSession`: its state word and title; a stuck one leads;
+    v80: then one waiting for your answer, "Asks for approval · bash git push", accent;
     "No session"; a PR checked out nowhere, "Opens in <worktree>"); then **only what blocks the PR** (`cardBlockers`):
     CI failed (with the count), CI running, Conflicts, unresolved threads (outlined when new, as `PrBadges`), the
     green "Ready". No approval pill, no Bot, no draft, no git state: branch, path, the PR's full state (`steadyLine`)
@@ -1201,7 +1202,8 @@ persistent sidebar and the overview.
 - **Changes** (`changesSince(row, seen, now)`, `reviewChangesSince`): compared with what was seen (not with times,
   so a review submitted just before a look at 90 s-old data still shows), each `{ kind, at?, by?, count?, detail?,
   pr? }` with when it happened when GitHub or the disk says. Kinds, in priority order (`CHANGE_KINDS`, the first is
-  what a row leads with): OpenCode finished (the session's status time), new worktree (first sight), review requested
+  what a row leads with): OpenCode finished (the session's status time; v80: "OpenCode asks you" when its last reply
+  asks you something, "OpenCode failed" when its run failed, from `Session.lastRun`), new worktree (first sight), review requested
   (when you were asked), CI failed (newest failing check; again on a new head), conflicts, changes requested by X,
   N new threads, new commits since your review, approved by X (people only: bot approvals aren't counted, as in the
   badges), CI fixed, conflicts resolved (not while GitHub says UNKNOWN), PR merged / closed (since seen open, or
@@ -1213,14 +1215,22 @@ persistent sidebar and the overview.
   0. **Stuck** (v35): a session is active but has written nothing for 10 min (`Session.stuckSince`, set by
      `stuckSince` in `server/snapshot.ts`, `config.stuckAfterMs`; [data-sources.md](data-sources.md)). Working, OpenCode
      writes a message every few seconds (each tool call, its result, each reply), however long the task: an
-     hour-long migration never trips it, one command that doesn't end does (or a permission question left
-     unanswered: the session stays busy). A subagent's updates and a status change count as signs of life. First, since it is the one
+     hour-long migration never trips it, one command that doesn't end does. ~~(or a permission question left
+     unanswered: the session stays busy)~~ Superseded (v80): a question or a permission request pending
+     (`Session.waiting`) is Your turn, never Stuck, however long it waits. A subagent's updates and a status change count as signs of life. First, since it is the one
      state that asks you to step in. Its glyph is the amber "!", which until v35 was Changed's: Changed's badges
      already say CI failed or N threads, so the loud glyph there said nothing new. The state line and the overview's
      session (v79: Home's card) say what it is on ("Stuck on shell: npm test", aged from the last sign of life; "Stuck" alone when no
      tool call is open: a reply that doesn't come), and lead over what changed in the sidebar. The
      overview always listed it (v79: Home lists every piece of work).
   1. **Your turn**: a session finished since seen (idle, and v45 no subagent running), or a new worktree never opened.
+     (v80) Also a session waiting for your answer: a question (the `question` tool) or a permission request (a
+     command to approve), its own or a subagent's (`Session.waiting`, [data-sources.md](data-sources.md)). The session
+     is still busy, but nothing moves until you answer: until v80 it read as Working, then Stuck after 10 min, and
+     only the notification told. Seen or not: it stays Your turn until answered. The state line leads with it over
+     what changed ("#186012 · Asks for approval", "Asks a question", "Asks 3 questions"; the command or the question
+     in the tooltip), and Home's card says it in the accent with the command or question (`cardSession`; a session
+     listed elsewhere too, `SessionInfo`).
   2. **Working**: a session is active (any status but idle), or (v45) one of its subagents is (`isWorking`,
      `Session.subagentsRunning`): opencode runs subagents in the background, so the session's own turn often ends
      while they work, and it wakes up when they report. Until v45 that read as Your turn, with no working arc, while
@@ -1407,7 +1417,13 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   baseline: switching tabs keeps it, opening another worktree drops it with the baseline); nothing changed, no toast.
   It never closes by itself. Reopening after a restart compares with the last look before quitting.
 - **Tab labels** (v21): **OpenCode** says "Working" while a session there is active (v45: or its subagents are), "Waiting for you" (accent) when
-  one is idle and finished since the baseline; **Files** says "3 new" (accent pill) for the files saved since the
+  one is idle and finished since the baseline. (v80) Antoine asked for it: a session waiting on him said "Working",
+  and every finished one "Waiting for you", whether it asked something or not. Now, first, what a session waits for
+  you to answer ("Asks for approval", "Asks a question", accent); a finished one says how its run ended
+  (`runEndLabel`): "Waiting for you" (accent) only when its last reply asks you something (`SessionRun.asks`, a guess
+  from its closing lines, [data-sources.md](data-sources.md)), else "Done" (faint), "Failed" (accent) on an error,
+  "Interrupted". The review view's OpenCode tab says the same of its live session (`liveState`, "OpenCode · Done"
+  in its terminal bar), and Home's cards' session line ("Done", "Idle" before any run ended); **Files** says "3 new" (accent pill) for the files saved since the
   baseline (`newFilesSince`, from the 50 newest of the artifacts summary), else its file count, faint. On the Files
   tab, those files' tiles carry a "New" tag and an accent border.
 - **OpenCode**: the worktree's terminals, with "New OpenCode / New shell" and kill; when empty, start buttons and
@@ -1581,7 +1597,8 @@ repo set up the subtitle names the repo first ("mission-control · dev-server", 
 
 - **What notifies**: OpenCode **asks a question** ("OpenCode has a question", the first question, "(+2 more)") or
   **asks for approval** ("OpenCode needs your approval", the command), once per question or request (by opencode's
-  ID); a run **finished** ("OpenCode finished", the session's title) or **failed** ("OpenCode stopped on an error",
+  ID); a run **finished** ("OpenCode finished", the session's title; v80: "OpenCode asks you" when its last reply
+  asks you something) or **failed** ("OpenCode stopped on an error",
   its error), once per run end (`Session.lastRun`, [data-sources.md](data-sources.md)), told once the session stopped
   working (v45: while its subagents still run, the run's end waits, else "OpenCode finished" came while they worked);
   your open **PR approved**:
@@ -1610,5 +1627,5 @@ repo set up the subtitle names the repo first ("mission-control · dev-server", 
 - **State in memory**, nothing stored: notifications are about what happens while the app runs; a restart starts
   from what it sees then. It is not the seen state (`mc.seen`, what changed since you looked), which lives in the page.
 - The smoke test's app (`MC_INACTIVE`) runs the detection but shows nothing.
-- Not shown in the sidebar or overview yet: a session waiting on a question or an approval still reads as Working,
-  then Stuck after 10 min.
+- ~~Not shown in the sidebar or overview yet: a session waiting on a question or an approval still reads as Working,
+  then Stuck after 10 min.~~ Superseded (v80): it is Your turn, and says what it asks (see "Stages").

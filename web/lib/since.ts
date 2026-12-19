@@ -1,6 +1,7 @@
 import { changeLabel, changesSince, isWorking, type Change, type ChangeKind, type SeenState } from '../../shared/attention.ts'
-import type { WorktreeRow } from '../../shared/types.ts'
+import type { Session, WorktreeRow } from '../../shared/types.ts'
 import { ago } from './format.ts'
+import { runEndLabel, waitingLabel } from './stages.ts'
 
 // The open worktree against what it looked like when it was opened (v21): the "Since 9:12" strip under its header,
 // the Files tab's "N new" and the OpenCode tab's state. The baseline is the seen state captured just before opening
@@ -45,7 +46,7 @@ function partText(c: Change, row: WorktreeRow, all: Change[], now: number): stri
   const n = c.count ?? 1
   switch (c.kind) {
     case 'session-finished':
-      return `${n > 1 ? `${n} sessions finished` : 'OpenCode finished'}${c.at !== undefined ? ` ${ago(c.at, now)} ago` : ''}`
+      return `${n > 1 ? `${n} sessions finished` : c.failed ? 'OpenCode failed' : c.asks ? 'OpenCode asked you' : 'OpenCode finished'}${c.at !== undefined ? ` ${ago(c.at, now)} ago` : ''}`
     case 'new-files':
       return `${plural(n, 'file')} saved${c.detail ? ` in ${c.detail}` : ''}`
     // The strip's parts are separated by "·": none inside one
@@ -98,10 +99,17 @@ export function newFilesSince(row: WorktreeRow, baseline: SeenState): { count: n
 
 /**
  * The OpenCode tab's state (v21): "Working" while a session there works (v45: or its subagents do), "Waiting for
- * you" when one is done and finished since the baseline, else nothing.
+ * you" when one is done and finished since the baseline, else nothing. v80: what a session waits for you to answer
+ * first ("Asks for approval", "Asks a question"); a finished one says how it ended (`runEndLabel`: "Waiting for you"
+ * only when its last reply asks you something, else "Done", "Failed"). `accent`: it needs your answer.
  */
-export function opencodeTabState(row: WorktreeRow, baseline: SeenState | null): string | null {
-  if (row.sessions.some(isWorking)) return 'Working'
-  const finished = row.sessions.some((s) => !isWorking(s) && s.statusUpdatedAt > (baseline?.sessions[s.sessionId] ?? Infinity))
-  return finished ? 'Waiting for you' : null
+export function opencodeTabState(row: WorktreeRow, baseline: SeenState | null): { text: string; accent: boolean } | null {
+  const waiting = row.sessions.find((s) => s.waiting)?.waiting
+  if (waiting) return { text: waitingLabel(waiting), accent: true }
+  if (row.sessions.some(isWorking)) return { text: 'Working', accent: false }
+  const finished = row.sessions.filter((s) => !isWorking(s) && s.statusUpdatedAt > (baseline?.sessions[s.sessionId] ?? Infinity))
+  const latest = finished.reduce<Session | null>((a, s) => (!a || s.statusUpdatedAt > a.statusUpdatedAt ? s : a), null)
+  if (!latest) return null
+  const text = runEndLabel(latest)
+  return { text, accent: text !== 'Done' }
 }

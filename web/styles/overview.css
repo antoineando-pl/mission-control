@@ -202,13 +202,21 @@
   align-items: baseline;
   min-width: 0;
 }
-/* Busy (or any state but idle) reads as working, in the accent; idle is quiet */
+/* Busy (or any state but idle) reads as working, in the accent; idle is quiet; v80: waiting for you (`state-asks`)
+   is the accent too, idle or not */
 .state {
   font-size: var(--fs-xs);
   color: var(--accent-text);
 }
 .state-idle {
   color: var(--text-3);
+}
+/* v80: the command to approve, the question asked */
+.session-waiting {
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* v35: a session quiet for 10 min while active, and what it is stuck on */
 .state-stuck,
