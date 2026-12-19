@@ -1,7 +1,7 @@
 import { renderTemplate, templateOf, usesArg, type CommandVariable } from '../../shared/commands.ts'
 import { prKey } from '../../shared/prKey.ts'
 import type { PaletteCommand, PrRef, PullRequest, RepoId, RepoInfo, ReviewRequest, WorktreeRow } from '../../shared/types.ts'
-import { folderFor } from '../components/NewWorktreeDialog.tsx'
+import { folderFor } from '../../shared/worktrees.ts'
 
 // v82: ⌘K's commands ("/" first in the field): which apply to what is open, what each would do there, said before
 // Enter. Pure, tested in test/commands.test.ts; the settings' side is shared/commands.ts, the palette

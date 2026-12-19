@@ -7,8 +7,9 @@ export type PrerequisiteAction = 'new-worktree' | 'delete-worktree' | 'opencode'
 
 /** The tool each action runs, and the states of it that turn the action off */
 const NEEDS: Record<PrerequisiteAction, { tool: PrerequisiteTool; blocking: PrerequisiteState[] }> = {
-  'new-worktree': { tool: 'wt', blocking: ['missing', 'error'] },
-  'delete-worktree': { tool: 'wt', blocking: ['missing', 'error'] },
+  // v85: git itself makes and removes worktrees (was Worktrunk's wt)
+  'new-worktree': { tool: 'git', blocking: ['missing', 'error'] },
+  'delete-worktree': { tool: 'git', blocking: ['missing', 'error'] },
   // Its service not running doesn't stop a TUI: the first `opencode` starts it
   opencode: { tool: 'opencode', blocking: ['missing'] },
   'pr-actions': { tool: 'gh', blocking: ['missing', 'signed-out'] },
@@ -16,7 +17,7 @@ const NEEDS: Record<PrerequisiteAction, { tool: PrerequisiteTool; blocking: Prer
   'review-app-status': { tool: 'kubectl', blocking: ['missing', 'error'] },
 }
 
-/** A failing line in a few words ("wt missing", "gh not signed in", "kube context missing"): the reason on what it turns off */
+/** A failing line in a few words ("git missing", "gh not signed in", "kube context missing"): the reason on what it turns off */
 export function prerequisiteProblem(p: Prerequisite): string {
   if (p.state === 'signed-out') return `${p.command} not signed in`
   if (p.state === 'missing' || p.state === 'skipped') return `${p.command} missing`
@@ -29,7 +30,7 @@ export const blocksActions = (p: Prerequisite): boolean =>
   (Object.values(NEEDS) as { tool: PrerequisiteTool; blocking: PrerequisiteState[] }[]).some((n) => n.tool === p.tool && n.blocking.includes(p.state))
 
 /**
- * Why `action` is off, in a few words ("wt missing", "gh not signed in"), or null when it can run. Before the first
+ * Why `action` is off, in a few words ("git missing", "gh not signed in"), or null when it can run. Before the first
  * check (no line for its tool) nothing is off. `repo`: the repo it acts on, for the checks made per repo (kubectl);
  * without it, any repo's failing check counts
  */

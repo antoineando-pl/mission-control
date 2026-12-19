@@ -381,7 +381,7 @@ worktrees' PR tab (not the Reviews tab's PRs, nor a review worktree's).
 - **Per worktree, not per PR**: a worktree's notes show on its PR tab whatever PR it shows (a stacked one, a new PR on
   the branch). Kept in localStorage (`mc.notes`, `hooks/useNotes.ts`: one store for every reader, so none writes a stale
   copy back), so they survive restarts. **Deleted with the worktree**: at once when deleted from the app, and when git no
-  longer lists it (`wt remove`, `wt merge` in a terminal), once the worktrees source read it without error
+  longer lists it (`git worktree remove`, `wt remove` or `wt merge` typed in a terminal), once the worktrees source read it without error
   (`prunedNotes`). Each worktree's notes record the repo, so pointing the app at another repo (`MC_REPO_PATH`) prunes
   none of them.
 - **Look**: canary paper (`--note-paper`) in the ink frame with a card's shadow, its top strip holding the grip and ×
@@ -614,7 +614,7 @@ labels, the overview's area titles, the panes' eyebrows).
   runs), none otherwise. ~~The spark ("findings ready") is the badge's other variant, left for PR C2 to set.~~ (v21)
   OpenCode's mark once its findings are ready, from the snapshot's OpenCode review status (`opencodeBadge`), in the
   sidebar, the overview, the review cards and the review view's header; the arc while it reviews.
-- **Review worktrees (v32)**: a worktree checked out on someone else's PR (`wt switch pr:N` from a review's menu, or
+- **Review worktrees (v32)**: a worktree checked out on someone else's PR ("Create worktree…" from a review's menu, or
   any other way; the rule is in [data-sources.md](data-sources.md), "Joins") was a "Your work" row whose PR tab was
   your own PR's (merge queue, address all issues), with no way to approve. It is a review now (v34: unless you
   committed to its branch, then it is your work again, PR tab and all):
@@ -720,11 +720,11 @@ labels, the overview's area titles, the panes' eyebrows).
     opens in the browser; a review app's is its URL as the PR body links it, so opening it is the click that may wake
     it (Antoine's call: opening doesn't also start the app's Wake; `/wake` does that). The palette closes first, except
     for a new worktree, which takes seconds: the row pressed in amber with the asterisk ("Creating <branch>…"), the
-    others dimmed, the field read-only and Esc off until `wt` answers; done, it lands on the new worktree's OpenCode
-    tab; failed, Worktrunk's message in a banner in the palette, the row there to retry or ⌘↵ to edit. `/address` reads
+    others dimmed, the field read-only and Esc off until the worktree is made; done, it lands on the new worktree's OpenCode
+    tab; failed, git's message in a banner in the palette, the row there to retry or ⌘↵ to edit. `/address` reads
     the PR as GitHub has it now (`pr:detail`) and sends what the PR tab's button sends (the stack's version for a
     stacked PR), or says there is nothing to address; `/editor` opens the whole worktree (`worktree.openInEditor`, a
-    worktree of a repo set up only). Off while its tool is missing (`blockedBy`: wt for a new worktree, the editor).
+    worktree of a repo set up only). Off while its tool is missing (`blockedBy`: git for a new worktree, the editor).
   - **`/wt <prompt>`**: one result per repo (the open one first, like "#N on GitHub"), the branch made from the prompt
     before Enter (`branchFromPrompt`: the repo's usual prefix, the Linear ticket the prompt names, its first five words
     that say something), from the default branch (Antoine's call: never asks for a base), with the repo's setup tab.
@@ -797,7 +797,7 @@ on screen together, only their counts on the rail.
   Home, see "Home: the board (v79)"; its count the items with an unseen dot, as "Since you last looked" had); **Reviews** (its
   count the reviews to do, in violet, the violet unseen dot when one is new) and **Work** (the worktree count of Your
   work's header, the unseen dot when any of your work is new), which pick the list; an ink separator, **Search** (⌘K)
-  and **New** (New worktree, off with its tooltip while `wt` is missing); then **Settings** (the gear), the **list's
+  and **New** (New worktree, off with its tooltip while git is missing); then **Settings** (the gear), the **list's
   toggle** (`SidebarSimple`, ⌘\, "Hide the list" / "Show the list") and the **sync status**.
 - **A place** is a 40×36 framed tile on `--shadow-1` with its icon, its word under it, its count as a small pill on the
   tile's top right (`.nav-count`), the unseen dot on its top left. Hover presses the tile into its shadow like the other
@@ -809,7 +809,7 @@ on screen together, only their counts on the rail.
 - **The sync status** (`SyncStatus`, compacted from v20's footer): the green dot and the latest refresh's age ("2s"), or
   a red fail sticker and "Failing" in red; its tooltip says it in words with every source's age; a click opens a
   popover to the right of the rail ("Synced 3s ago" or "GitHub failing", Refresh, a line per source, failing ones in
-  red), closed by a click outside or Esc. The prerequisites warning ("wt missing", amber) sits above it and still opens
+  red), closed by a click outside or Esc. The prerequisites warning ("git missing", amber) sits above it and still opens
   Settings. The footer's spinning refresh icon is gone: sources refresh every few seconds, and it blinked.
 - **The list column** (`Sidebar`, 300 px as before) shows one card at full height, its rows scrolling inside it: **Your
   work** exactly as before (repo sections, groups, the pinned main checkout, Dev | OpenCode, Wake N apps), or **Your
@@ -910,7 +910,11 @@ badge (a badge says a status; the tag only says where). With one repo set up not
   (`defaultRepo`); the "+" opens on that default. Picking another repo changes the folder (its main checkout's folder
   name), the base placeholder (its default branch), the branch prefix (`formForRepo`: only while the branch is still
   the last repo's bare prefix; what was typed stays), the setup checkbox and its command (shown only when that repo
-  has a setup tab), and the placeholder's ticket key. The focus still starts in Branch. A repo whose worktrees can't be
+  has a setup tab), and the placeholder's ticket key. The focus still starts in Branch. v85: its foot says what runs,
+  `git worktree add` (a PR's: "Fetches the PR's branch, then runs `git worktree add`"), then the repo's after-create
+  hook when it has one; the folder's placeholder is `<repo>.short-description`. A failed hook doesn't keep the dialog:
+  the worktree opens and an alert toast gives the hook's output. The Delete dialog's foot names the before-delete hook,
+  then `git worktree remove --force`. A repo whose worktrees can't be
   listed isn't offered (it can't take one). "Create worktree…" from a PR's or a review's menu uses that PR's repo: no
   choice, its repo's tag next to the title (with several repos).
 - **Wording**: the overview's other sessions are "Sessions outside your repos". A worktree's disabled PR tab, in a repo
@@ -1081,7 +1085,7 @@ has no Settings: a stored Settings route shows the overview there (`shownRoute`)
   failed, skipped), the command in mono, what was found in semibold ("GitHub CLI 2.107.0, signed in as …"), and under
   it "Needed for: …" (with the repos it is needed by). The words come from `web/lib/prerequisites.ts`
   (`prerequisiteLine`, pure, `test/prerequisites-ui.test.ts`).
-  - **Missing or signed out**: the line is tinted red, its title in the red text tone ("Worktrunk not found on your
+  - **Missing or signed out**: the line is tinted red, its title in the red text tone ("Git not found on your
     PATH"), and says what is off ("Off until it's installed: New worktree, Delete worktree"). A missing tool has
     "How to install", which opens its install page in the browser (git-scm.com, cli.github.com, worktrunk.dev,
     opencode.ai, kubernetes.io; through the window's open handler, so no new IPC); a signed-out gh shows "Run
@@ -1094,13 +1098,13 @@ has no Settings: a stored Settings route shows the overview there (`shownRoute`)
     (`settings.prerequisites(true)`, read-only commands only). The card shows the newer of its own check and the
     snapshot's, so the last result stays on screen while a check runs (`aria-busy`).
 - **A missing tool elsewhere:** the sidebar footer shows a small amber warning next to the sync status, before the
-  refresh button ("⚠ wt missing", "2 tools missing", "2 tools to fix" when not all are missing;
+  refresh button ("⚠ git missing", "2 tools missing", "2 tools to fix" when not all are missing;
   `prerequisitesWarning`), which opens Settings (words only in browser mode). Only what turns an action off counts:
   not the optional editor, nor opencode's service not running (the sessions source already says it).
 - **Disabled actions:** what `blockedBy` (`shared/prerequisites.ts`) turns off is disabled, its tooltip saying why
-  ("New worktree is off: wt missing. See Settings › Prerequisites", `blockedTitle`). The window reads the last check
+  ("New worktree is off: git missing. See Settings › Prerequisites", `blockedTitle`). The window reads the last check
   through a context (`web/hooks/usePrerequisites.ts`, `useBlocked(action, repo?)`), so no view threads it:
-  - wt: the sidebar's "+" and the New worktree dialog's Create (its hint says why), the worktree menu's Delete (v71);
+  - git (v85; wt before): the sidebar's "+" and the New worktree dialog's Create (its hint says why), the worktree menu's Delete (v71);
   - opencode: every `<OpenCodeButton>` (Start OpenCode, Continue, OpenCode review, Address all issues, Restack);
   - gh (missing or signed out): Add to / Remove from merge queue, Ready for review, Re-request, Re-run failed jobs,
     the three submit buttons, Write a reply / Reply, Resolve / Unresolve, and the conversation's Comment (a draft can
@@ -1109,7 +1113,7 @@ has no Settings: a stored Settings route shows the overview there (`shownRoute`)
   - kubectl (or the repo's kube context): the PR tab's review app state says first, in its tooltip, that its awake /
     asleep state can't be read. Wake stays on: it needs no kubectl.
 - "Open in editor" with the editor not found says "…not found on your PATH: see Settings", not to edit settings.json.
-- Visual QA without uninstalling anything: `MC_FAKE_MISSING=wt` (comma-separated commands) makes the checks report
+- Visual QA without uninstalling anything: `MC_FAKE_MISSING=gh` (comma-separated commands) makes the checks report
   those as not installed (`server/prerequisites.ts`, its default command runner only). For the smoke test and
   screenshots; never set otherwise.
 - **Saving is off** (v73) while `settings.get().readOnly` says so (settings.json unreadable at start, an env override
@@ -1125,7 +1129,7 @@ Under Prerequisites: the repos in the sidebar's order ("2 · in the sidebar in t
   origin, "No GitHub remote", or in red why it can't be read (`RepoStatus.error`), its features as chips, then the
   caret. The chips (`featureChips`, `web/lib/settingsForm.ts`) are the features as they apply, like `repoConfigOf`:
   "PRs and reviews" (on, and a GitHub origin), "Linear FRO" (on, with its keys), "Review apps" (on, with a PR body
-  block), "Setup tab" (on, with a command); a quiet dashed "No PRs" when pull requests are off or there is no GitHub.
+  block), "Setup tab" (on, with a command), "Worktree hooks" (v85: either set); a quiet dashed "No PRs" when pull requests are off or there is no GitHub.
 - **Reorder**: up / down icon buttons on each line ("Move jeancaisse up", the first's up and the last's down disabled;
   none with a single repo). Picked over drag: reachable with the keyboard and a screen reader as they are, and a list
   of two or three repos needs no drag. The new order shows at once, `moveRepo` saves it, the settings are read again,
@@ -1158,6 +1162,11 @@ the left and the field on the right (one column on a narrow pane):
   (PR body block, deploy check, Kubernetes context · namespace, sign-in hint; its hint says the KEDA `pr<N>-rollout`
   naming is the supported one, and that it needs kubectl: no fields for the naming), New worktrees (the setup tab's
   switch and its command).
+- **Worktree hooks** (v85): a card with no switch (an empty command is none), after New worktrees: "After create"
+  ("Before its tabs open", the variables `{mainCheckout}` `{worktree}` `{branch}` named in its hint) and "Before
+  delete" ("First, while its processes still run. If it fails, nothing is deleted"). An unknown `{word}` is the
+  field's error on Save. Its placeholders are generic examples. Considered: the hooks inside the New worktrees card,
+  but that card's switch is the setup tab's, and a before-delete hook isn't about new worktrees.
 - **A feature switched off keeps its fields, greyed** (its fieldset disabled, their placeholders hidden so an example
   never reads as a value), rather than hiding them: the page doesn't jump on a flip, and what comes back when it is
   switched on again stays in sight.
@@ -1347,7 +1356,7 @@ persistent sidebar and the overview.
   responsive grid, the top reason colouring the left border.~~ Superseded (v19): stage groups and the state line do
   what cards were for (reading many worktrees at a glance), and PR C's overview replaces the dashboard layouts; stage
   cards would have been built to be deleted. The toggle and its CSS are gone; a stored `mc.layout` is ignored.
-- Clicking a row opens the worktree; there is no "open" or "wt switch" button (v7). A live-terminal count (a terminal icon
+- Clicking a row opens the worktree; there is no "open" or "switch" button (v7). A live-terminal count (a terminal icon
   and N, v17) stays as a marker; the branch is copied from the right-click menu.
 - ~~The header (counts, sort, "New worktree", refresh) stays at the top while the dashboard scrolls (v7).~~
   Superseded (v20): the sidebar keeps "New worktree", the sort and refresh; the overview's bar stays while it scrolls.

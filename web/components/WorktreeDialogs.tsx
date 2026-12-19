@@ -13,6 +13,7 @@ function newWorktreeRepo(snapshot: Snapshot, repo: RepoInfo): NewWorktreeRepo {
     defaultBranch: repo.defaultBranch,
     branchPrefix: commonPrefix(snapshot.rows.filter((r) => r.worktree.repo === repo.id).map((r) => r.worktree.branch)),
     setupCommand: repo.setupCommand,
+    afterCreate: repo.hooks.afterCreate,
     ticketKey: repo.ticketKey,
   }
 }
@@ -36,7 +37,7 @@ export function WorktreeDialogs({ snapshot, actions }: { snapshot: Snapshot; act
           path={deleting.worktree.path}
           keptBranches={(deleting.stack?.entries ?? []).map((e) => e.pr.headRefName).filter((b) => b !== deleting.worktree.branch)}
           onCancel={actions.cancelDelete}
-          onDeleted={(killed) => actions.deleted(deleting, killed)}
+          onDeleted={(result) => actions.deleted(deleting, result)}
         />
       )}
       {creatingWorktree && repos.length > 0 && (

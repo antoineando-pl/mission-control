@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, isAbsolute, join } from 'node:path'
 import { BUILTIN_COMMANDS, COMMAND_KINDS, commandListError, defaultCommands, defaultRepoCommands } from '../shared/commands.ts'
 import type { CommandAction, PaletteCommand, RepoId, RepoSettings, Settings } from '../shared/types.ts'
+import { hookError } from '../shared/worktrees.ts'
 
 /**
  * The user's repositories and the app-wide preferences, as data (multi-repo step 1): `<mcHome>/settings.json`.
@@ -41,6 +42,7 @@ export function defaultRepo(id: RepoId, path: string, home: string): RepoSetting
       signInHint: null,
     },
     newWorktrees: { setupTab: false, setupCommand: '' },
+    hooks: { afterCreate: '', beforeRemove: '' },
     reviewsDir: join(home, 'reviews', id),
     commands: [],
   }
@@ -104,6 +106,13 @@ function parseRepo(raw: unknown, where: string, home: string): RepoSettings {
   const linear = section(raw, 'linear', where)
   const ra = section(raw, 'reviewApps', where)
   const nw = section(raw, 'newWorktrees', where)
+  const hooks = section(raw, 'hooks', where)
+  const hook = (key: 'afterCreate' | 'beforeRemove') => {
+    const command = field(hooks, key, `${where}.hooks`, str, d.hooks[key], 'a string')
+    const error = hookError(command)
+    if (error) throw new Error(`${where}.hooks.${key}: ${error}`)
+    return command
+  }
   const kube = ra.kube === undefined || ra.kube === null ? null : ra.kube
   if (kube !== null && (!isObject(kube) || !str(kube.context) || !str(kube.namespace)))
     throw new Error(`${where}.reviewApps.kube must be null or { context, namespace }`)
@@ -150,6 +159,7 @@ function parseRepo(raw: unknown, where: string, home: string): RepoSettings {
       setupTab: field(nw, 'setupTab', `${where}.newWorktrees`, bool, d.newWorktrees.setupTab, 'true or false'),
       setupCommand: field(nw, 'setupCommand', `${where}.newWorktrees`, str, d.newWorktrees.setupCommand, 'a string'),
     },
+    hooks: { afterCreate: hook('afterCreate'), beforeRemove: hook('beforeRemove') },
     reviewsDir: field(
       raw,
       'reviewsDir',

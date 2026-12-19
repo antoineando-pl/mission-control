@@ -366,6 +366,8 @@ export interface RepoInfo {
   reviewsDir: string
   /** The command a new worktree's setup tab runs; null: no setup tab */
   setupCommand: string | null
+  /** v85: its worktree hooks (`RepoSettings.hooks`) as they apply; null: none */
+  hooks: { afterCreate: string | null; beforeRemove: string | null }
   /** Its Linear ticket key in lower case; null: Linear off */
   ticketKey: string | null
   /** Its features as they apply: prs is false without a GitHub name */
@@ -497,7 +499,7 @@ export interface Snapshot {
 
 // ---- Prerequisites (v71): the tools the app runs, checked read-only (server/prerequisites.ts) ----
 
-export type PrerequisiteTool = 'git' | 'gh' | 'wt' | 'opencode' | 'kubectl' | 'editor'
+export type PrerequisiteTool = 'git' | 'gh' | 'opencode' | 'kubectl' | 'editor'
 
 /**
  * ok; missing (not on PATH); signed-out (gh); skipped (not needed, or optional, and missing: the editor CLI); error
@@ -833,12 +835,16 @@ export interface RemovalPlan {
   processes: ProcessRef[]
   /** Mission Control terminals in the worktree */
   terminals: number
+  /** v85: its repo's before-delete hook, run first; null: none */
+  beforeRemove: string | null
 }
 
 export interface RemovalResult {
   killed: number
   /** Processes that survived SIGKILL (should be empty) */
   survivors: ProcessRef[]
+  /** v85: why its branch couldn't be deleted once the worktree was gone (git's words); null: deleted, or none */
+  branchKept: string | null
 }
 
 /** One entry of a directory listing, for the Files tab. */
@@ -918,6 +924,12 @@ export interface RepoSettings {
   }
   /** The tabs a new worktree opens with: the setup tab runs `setupCommand` */
   newWorktrees: { setupTab: boolean; setupCommand: string }
+  /**
+   * v85: shell commands the app runs in a worktree of this repo (shared/worktrees.ts, `{mainCheckout}` `{worktree}`
+   * `{branch}`): `afterCreate` once it is made, before its tabs open; `beforeRemove` before a delete stops anything.
+   * Empty: none. In place of Worktrunk's project hooks
+   */
+  hooks: { afterCreate: string; beforeRemove: string }
   /** Where its OpenCode reviews run, one empty directory per PR */
   reviewsDir: string
   /** v82: its own ⌘K commands, offered while one of its worktrees or PRs is open; one named like a global one replaces it */

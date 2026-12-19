@@ -36,7 +36,7 @@ const sourceLine = (name: SourceName, s: SourceStatus, now: number) =>
  * The sync status (v20's sidebar footer; v79: at the rail's foot, compacted): a dot and the latest refresh's age
  * ("2s"), or a red sticker and "Failing"; every source's age in the tooltip and, on click, in a popover to the right
  * of the rail ("Synced 3s ago" or which sources fail, in words, Refresh, each source's line). Errors still get their
- * alert (v78: a toast, `failingSources`). v72: a tool missing ("wt missing", "2 tools missing") shows above it in amber, opening
+ * alert (v78: a toast, `failingSources`). v72: a tool missing ("git missing", "2 tools missing") shows above it in amber, opening
  * Settings (just the words in browser mode, which has none).
  */
 export function SyncStatus({

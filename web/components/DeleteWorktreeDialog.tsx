@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { RemovalPlan, UncommittedFile } from '../../shared/types.ts'
+import type { RemovalPlan, RemovalResult, UncommittedFile } from '../../shared/types.ts'
 import { errorMessage } from '../lib/format.ts'
 import { Button } from './Buttons.tsx'
 import { Modal } from './Modal.tsx'
@@ -40,7 +40,7 @@ export function DeleteWorktreeDialog({
   path: string
   /** v47: the other branches of its stack, which stay (only the branch checked out is deleted) */
   keptBranches?: string[]
-  onDeleted: (killed: number) => void
+  onDeleted: (result: RemovalResult) => void
   onCancel: () => void
 }) {
   const [plan, setPlan] = useState<RemovalPlan | null>(null)
@@ -56,7 +56,7 @@ export function DeleteWorktreeDialog({
     setError(null)
     try {
       const result = await window.mc!.worktree.remove(path, plan!)
-      onDeleted(result.killed)
+      onDeleted(result)
     } catch (e) {
       setError(errorMessage(e))
       setBusy(false)
@@ -152,7 +152,15 @@ export function DeleteWorktreeDialog({
         {error && <div className="banner">{error}</div>}
         <div className="modal-actions">
           <span className="hint">
-            Runs <code>wt remove -D -f</code> after stopping the processes.
+            {plan?.beforeRemove ? (
+              <>
+                Runs <code>{plan.beforeRemove}</code>, stops the processes, then <code>git worktree remove --force</code>.
+              </>
+            ) : (
+              <>
+                Stops the processes, then runs <code>git worktree remove --force</code>.
+              </>
+            )}
           </span>
           <div className="spacer" />
           <button type="button" onClick={onCancel} disabled={busy} autoFocus>

@@ -12,21 +12,37 @@ v37: the agent is opencode (`opencode`, `opencode --prompt <text>`, `opencode --
 
 ## New worktree (v3)
 
-- The dialog runs `wt switch --create --no-cd`, so user and project hooks run (`bin/wt-link`).
-- Runs without `HERDR_*` variables, so the herdr layout hook stays inactive, and without `--yes`, so an unapproved hook
-  fails visibly instead of being approved silently.
+- **With git itself** (v85, `server/actions/worktree.ts`): `git worktree add --no-track -b <branch> <path> <base>`, the
+  path next to the main checkout (the folder given, else `<repo>.<last branch segment>`, the dialog's suggestion), the
+  base the default branch when empty (the local branch if there is one, else `origin/<base>`, as Worktrunk did).
+  `--no-track`: a feature branch has no upstream until it is pushed. Superseded (v85): v3–v84 ran Worktrunk's `wt switch
+  --create --no-cd`, without `HERDR_*` variables and without `--yes`. Why: the app types no `wt` command for the user,
+  and Worktrunk was there only for its hooks, which the repo settings now hold; one tool less to install, and the app
+  works for someone who has never heard of it.
+- **Worktree hooks** (v85, a repo's settings, Settings › the repo › Worktree hooks): an **after-create** command, run
+  in the new worktree once it is made and before its tabs open (for jeancaisse `bin/wt-link {mainCheckout}`, the
+  team's script symlinking local files from the main checkout: it is plain bash and needs no `wt`), and a
+  **before-delete** one (below). Run through `/bin/sh -c` in the worktree, five minutes at most, with `{mainCheckout}`,
+  `{worktree}` and `{branch}` replaced by their values, shell-quoted; an unknown `{word}` is refused when saving. They
+  run without the launch's variables (`hookEnv`, i.e. `userEnv`), so herdr's hooks and npm's variables never apply.
+  - The app never reads a repo's own hook file (Worktrunk's `.config/wt.toml`): a command written in the repo would
+    run without anyone approving it (Worktrunk asked first). The user writes the command in Settings, which is the
+    approval. The catch: when the team changes its `wt.toml`, the settings don't follow.
+  - **A failed after-create hook** leaves the worktree made: its tabs open as usual and an alert says the hook failed
+    with its last lines of output. Refusing would leave a worktree on disk that a second Create can't make again.
 - The worktree then opens with an `opencode` tab (optional prompt: `opencode --prompt <text>`, v37) and a setup tab, like the herdr layout it
   replaces. It is looked up by branch in git's worktree list afterwards (path symlinks differ). v67: the setup tab
-  runs the repo's setup command (`newWorktrees.setupCommand` in its settings, `wt setup` for jeancaisse); a repo with
+  runs the repo's setup command (`newWorktrees.setupCommand` in its settings; v85: for jeancaisse `yarn install &&
+  bin/autogenerate`, what the `wt setup` alias ran); a repo with
   the setup tab off gets no checkbox and no second tab. The branch placeholder uses the repo's Linear key, if any.
 - **Which repo** (v75): with more than one repo set up, the dialog opens with a repo choice (a segmented control)
   on the open worktree's (or review's) repo, else the first; the "+" uses the same default. Name, default branch,
   branch prefix, folder, setup command and ticket key follow the repo chosen, and `worktree.create` gets its id, which
-  the main process resolves to that repo's main checkout (`wt -C <its path> switch --create`). A repo whose worktrees
+  the main process resolves to that repo's main checkout (`git -C <its path> worktree add`). A repo whose worktrees
   can't be listed isn't offered. "Create worktree…" from a PR's or a review's menu always uses that PR's repo, with no
   choice shown.
 - **An agent's worktree** (v84, `npm run worktree`, `scripts/worktree.ts`): an agent Antoine asks to work in a new
-  worktree creates it the dialog's way (`createWorktree`: the same `wt switch --create`, hooks, env) and opens the same
+  worktree creates it the dialog's way (`createWorktree`: the same `git worktree add`, hook, env) and opens the same
   tabs in the user's terminal daemon: OpenCode started with the task (`--prompt` or `--prompt-file`) and the repo's
   setup tab. Why: a subagent of the agent's own session counts for the main checkout, and a session started there by
   hand needed "Continue last conversation" to show in the worktree; now the worktree's OpenCode works on it from the
@@ -35,12 +51,15 @@ v37: the agent is opencode (`opencode`, `opencode --prompt <text>`, `opencode --
 ## Worktree for an existing PR (v7)
 
 - Right-click an open PR without a worktree → "Create worktree…" opens the same dialog with the PR's branch fixed and
-  no base. It runs `wt switch pr:N --no-cd` (no `--create`: the branch exists). Worktrunk resolves the PR through `gh`
-  and fetches the branch, or `refs/pull/N/head` for a fork.
-  This fetch is part of the action the user clicked, not of a collector.
-- Same hooks, environment, opencode / setup tabs and lookup as a new worktree. The lookup uses the branch `wt` reports:
-  for a fork PR whose branch name is taken locally, Worktrunk prefixes it (`owner/branch`), and that worktree then
-  doesn't match the PR by `headRefName`, so the PR keeps showing as "without a worktree".
+  no base. v85: the PR's head is read with `gh api graphql` (its branch, head commit, whether it comes from a fork).
+  - **Same repo**: `git fetch origin +refs/heads/<branch>:refs/remotes/origin/<branch>` (only moves origin's ref),
+    then the local branch of that name checked out, or made with `--track` from `origin/<branch>` when there is none.
+  - **A fork**: `git fetch origin refs/pull/N/head`, then a new local branch at the PR's head commit (no upstream:
+    unlike Worktrunk, no `pushRemote` is set to the fork, so pushing there is up to you). Its name is the PR's branch,
+    or `<owner>/<branch>` when a local branch has it (Worktrunk's way); that worktree then doesn't match the PR by
+    `headRefName`, so the PR keeps showing as "without a worktree".
+  - These fetches are part of the action the user clicked, not of a collector. Superseded (v85): `wt switch pr:N`.
+- Same hook, environment, opencode / setup tabs and lookup as a new worktree, by the branch the action reports.
 - **A stacked PR checked out nowhere** (v47): its own entry in your work gets the same menu (its right-click is the
   PR's, not the worktree's it opens in, whose "Delete" would delete the other branch's worktree): "Create worktree…"
   checks its branch out apart, so OpenCode can work on it next to the others.
@@ -55,18 +74,22 @@ Right-click a row → Delete worktree…
 - **A failed check is an error, never "nothing to lose"** (v6): if `git status` or `rev-list` fails or times out, the
   dialog shows the error and delete stays disabled. Before v6 the failure was swallowed and the dialog said "No
   uncommitted changes".
-- **On confirm**: the app rescans, closes the worktree's terminals, then SIGTERMs and SIGKILLs those processes (never
-  the app or ptyd), including OpenCode TUIs running in herdr/iTerm, so no stray instances are left. Only then does
-  it run `wt remove <path> -D -f --foreground`. If a process survives, nothing is removed.
-- **Recheck after the kill** (v6): once nothing runs in the worktree anymore, and before `wt remove`, its git state is
+- **On confirm**: the app runs the repo's **before-delete hook** first (v85; for jeancaisse `bin/rubocop
+  --stop-server || true`), in the worktree, while its processes still run, so a server can be stopped cleanly; if it
+  fails, nothing is touched and the dialog says why. Then it rescans, closes the worktree's terminals, then SIGTERMs
+  and SIGKILLs those processes (never the app or ptyd), including OpenCode TUIs running in herdr/iTerm, so no stray
+  instances are left. Only then does it run `git worktree remove --force <path>` and `git branch -D <branch>`. If a
+  process survives, nothing is removed. The dialog names the hook and the git command under its buttons.
+- **Recheck after the kill** (v6): once nothing runs in the worktree anymore, and before the removal, its git state is
   read again and compared with the plan the user confirmed. If HEAD moved or an uncommitted file is new or changed (a busy OpenCode wrote it
   after the dialog opened), nothing is removed and the user is asked to reopen the dialog. Files that disappeared and
   ignored files are not compared.
-- **Flags**: `-D` deletes the branch even if unmerged; `-f` is also needed to remove the files when there are
-  uncommitted changes (in Worktrunk `-D` alone doesn't). Only the branch checked out goes: on a stack (v47) the
-  dialog names its other branches, which stay.
-- **No `--reap`**: Worktrunk's flag spares processes attached to a terminal, which is exactly the OpenCode TUIs. (Their
-  sessions live in opencode's service and survive: killing a TUI only closes a client.)
+- **Flags** (v85): `--force` removes the files with uncommitted changes and untracked files (ignored ones always go
+  with the folder); `branch -D` deletes the branch even if unmerged, never the repo's default branch. Only the branch
+  checked out goes: on a stack (v47) the dialog names its other branches, which stay. Once the worktree is gone, a
+  branch git refuses to delete stays, and the "Deleted" notice says why. Superseded (v85): `wt remove <path> -D -f
+  --foreground`, and its `--reap` was never used (it spared processes attached to a terminal: the OpenCode TUIs).
+  (Their sessions live in opencode's service and survive: killing a TUI only closes a client.)
 - **Limits**: the main checkout can't be deleted. Tested only in a scratch repo.
 
 ## Address all issues (v8)
@@ -375,11 +398,11 @@ prerequisites, repo?)` (`shared/prerequisites.ts`, pure) gives the reason in a f
 
 | Action | Off when |
 | --- | --- |
-| `new-worktree`, `delete-worktree` | wt missing or failing |
+| `new-worktree`, `delete-worktree` | git missing or failing (v85; was wt) |
 | `opencode` | opencode missing (its service not running doesn't stop a TUI: the first `opencode` starts it) |
 | `pr-actions` | gh missing or not signed in |
 | `open-in-editor` | the editor CLI missing |
 | `review-app-status` | kubectl missing, failing, or the repo's kube context missing (checked per repo) |
 
-The worktree menu's "Delete worktree…" (main process) reads it: with wt missing it is disabled and says why in its
-label, "Delete worktree… (wt missing)" (a native menu item has no tooltip). The window's buttons are step 7's.
+The worktree menu's "Delete worktree…" (main process) reads it: with git missing it is disabled and says why in its
+label, "Delete worktree… (git missing)" (a native menu item has no tooltip). The window's buttons are step 7's.

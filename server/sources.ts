@@ -183,6 +183,7 @@ export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter)
         defaultBranch: base,
         reviewsDir: repo.reviewsDir,
         setupCommand: repo.setupCommand,
+        hooks: repo.hooks,
         ticketKey: repo.linear?.key ?? null,
         features: { prs: !!github, linear: !!repo.linear, reviewApps: !!github && !!repo.reviewApps, setupCommand: repo.setupCommand },
       },

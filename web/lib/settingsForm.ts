@@ -1,5 +1,6 @@
 import { actionOf, commandErrors, templateOf, type CommandField, type CommandKind } from '../../shared/commands.ts'
 import type { BuiltinCommand, PaletteCommand, RepoId, RepoInspection, RepoSettings } from '../../shared/types.ts'
+import { hookError } from '../../shared/worktrees.ts'
 import { shortenHome } from './format.ts'
 
 // v73: Settings' Repositories card and a repo's page, as pure functions: the chips, the form (its fields as text, its
@@ -18,7 +19,7 @@ const upper = (keys: string[]) => keys.map((k) => k.trim().toUpperCase()).filter
 
 /**
  * The Repositories card's chips: the features as they apply (server/config.ts' `repoConfigOf`): pull requests need a
- * GitHub origin, Linear a ticket key, review apps their PR body block, the setup tab its command
+ * GitHub origin, Linear a ticket key, review apps their PR body block, the setup tab its command; v85: worktree hooks
  */
 export function featureChips(repo: RepoSettings, github: string | null): FeatureChip[] {
   const prs = repo.prs.reviews ? 'PRs and reviews' : 'PRs, no reviews'
@@ -27,6 +28,7 @@ export function featureChips(repo: RepoSettings, github: string | null): Feature
   if (repo.linear.enabled && keys.length) chips.push({ label: `Linear ${keys.join(' ')}` })
   if (repo.reviewApps.enabled && repo.reviewApps.bodyBlock.trim()) chips.push({ label: 'Review apps' })
   if (repo.newWorktrees.setupTab && repo.newWorktrees.setupCommand.trim()) chips.push({ label: 'Setup tab' })
+  if (repo.hooks.afterCreate.trim() || repo.hooks.beforeRemove.trim()) chips.push({ label: 'Worktree hooks' })
   return chips
 }
 
@@ -48,6 +50,9 @@ export interface RepoForm {
   signInHint: string
   setupTab: boolean
   setupCommand: string
+  /** v85: the worktree hooks, empty for none */
+  afterCreate: string
+  beforeRemove: string
   /** v82: its own ⌘K commands */
   commands: CommandDraft[]
 }
@@ -72,6 +77,8 @@ export function repoFormOf(repo: RepoSettings): RepoForm {
     signInHint: ra.signInHint ?? '',
     setupTab: repo.newWorktrees.setupTab,
     setupCommand: repo.newWorktrees.setupCommand,
+    afterCreate: repo.hooks.afterCreate,
+    beforeRemove: repo.hooks.beforeRemove,
     commands: commandDraftsOf(repo.commands),
   }
 }
@@ -111,6 +118,10 @@ export function checkRepoForm(form: RepoForm, { github }: { github: boolean }): 
     if (namespace && !context) errors.kubeContext = 'Its context too, or neither'
   }
   if (form.setupTab && !form.setupCommand.trim()) errors.setupCommand = 'The command the tab runs, e.g. npm install'
+  for (const hook of ['afterCreate', 'beforeRemove'] as const) {
+    const error = hookError(form[hook])
+    if (error) errors[hook] = error
+  }
   return errors
 }
 
@@ -135,6 +146,7 @@ export function repoFromForm(repo: RepoSettings | RepoDraft, form: RepoForm): Re
       signInHint: orNull(form.signInHint),
     },
     newWorktrees: { setupTab: form.setupTab, setupCommand: form.setupCommand.trim() },
+    hooks: { afterCreate: form.afterCreate.trim(), beforeRemove: form.beforeRemove.trim() },
     commands: commandsFromDrafts(form.commands),
   }
 }
@@ -153,6 +165,7 @@ export function newRepo(found: RepoInspection & { mainCheckout: string; suggeste
     linear: { enabled: false, workspace: '', ticketKeys: [] },
     reviewApps: { enabled: false, bodyBlock: '', deployCheck: null, kube: null, signInHint: null },
     newWorktrees: { setupTab: false, setupCommand: '' },
+    hooks: { afterCreate: '', beforeRemove: '' },
     commands: [],
   }
 }
@@ -219,6 +232,8 @@ export const REPO_FIELDS: readonly RepoFormField[] = [
   'kubeNamespace',
   'signInHint',
   'setupCommand',
+  'afterCreate',
+  'beforeRemove',
 ]
 
 // v82: the ⌘K commands' editor (Settings' Commands card, a repo page's Commands card)

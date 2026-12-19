@@ -26,14 +26,15 @@ export function registerWorktreeHandlers({ sources, ptyd, config }: IpcContext):
     const repo = repoOf(req?.repo, config.repos)
     const result = await createWorktree(repo, req)
     await sources.refreshWorktrees(repo.id)
-    // Use git's path for the new worktree: wt may report it through another symlink (/private/var vs /var),
-    // and rows, terminals and sessions are all matched by path. Within its repo: branch names repeat across repos
+    // Use git's path for the new worktree, as listed (a symlinked parent can make the two differ: /private/var vs
+    // /var), and rows, terminals and sessions are all matched by path. Within its repo: branch names repeat across repos
     const path = sources.worktrees().find((w) => w.repo === repo.id && w.branch === result.branch)?.path ?? result.path
     return { ...result, path }
   })
-  ipcMain.handle('wt:removalPlan', (_, path: string) =>
-    removalPlan(worktreeAt(path).worktree, protectedPids(), terminalsIn(path).filter((t) => !t.exited).length),
-  )
+  ipcMain.handle('wt:removalPlan', (_, path: string) => {
+    const { worktree, repo } = worktreeAt(path)
+    return removalPlan(repo, worktree, protectedPids(), terminalsIn(path).filter((t) => !t.exited).length)
+  })
   ipcMain.handle('wt:remove', async (_, path: string, seen: RemovalPlan) => {
     const { worktree, repo } = worktreeAt(path)
     const result = await removeWorktree(repo, worktree, {
@@ -51,7 +52,7 @@ export function registerWorktreeHandlers({ sources, ptyd, config }: IpcContext):
   ipcMain.handle('wt:openInEditor', (_, path: string) => openInEditor(config, worktreeAt(path).worktree.path, ''))
   ipcMain.handle('wt:contextMenu', (event, path: string) => {
     const w = sources.worktreeAt(path)?.worktree
-    // v71: off while wt is missing, the reason in its label (a native menu item has no tooltip)
+    // v71: off while git is missing, the reason in its label (a native menu item has no tooltip)
     const blocked = blockedBy('delete-worktree', sources.lastPrerequisites(), w?.repo)
     return popupMenu<WorktreeMenuAction>(event, (pick) => [
       { label: 'Open', click: pick('open') },

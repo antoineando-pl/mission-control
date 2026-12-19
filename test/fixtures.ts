@@ -12,6 +12,7 @@ export const repoInfo = (over: Partial<RepoInfo> = {}): RepoInfo => ({
   defaultBranch: 'master',
   reviewsDir: '/mc/reviews',
   setupCommand: null,
+  hooks: { afterCreate: null, beforeRemove: null },
   ticketKey: null,
   features: { prs: true, linear: false, reviewApps: false, setupCommand: null },
   sources: { worktrees: loadedSource, gitStatus: loadedSource, prs: loadedSource, reviews: loadedSource, artifacts: loadedSource, reviewApps: loadedSource, stacks: loadedSource },
@@ -36,6 +37,7 @@ export const repoConfig = (over: Partial<RepoConfig> = {}): RepoConfig => ({
   reviews: true,
   reviewApps: null,
   setupCommand: null,
+  hooks: { afterCreate: null, beforeRemove: null },
   reviewsDir: '/mc/reviews/repo',
   ...over,
 })

@@ -70,7 +70,7 @@ export function Rail({
   onRefresh: () => void
   prerequisites: Prerequisite[]
 }) {
-  // v72: the "+" is off while wt is missing
+  // v72: the "+" is off while its tool (v85: git) is missing
   const newWorktreeBlocked = useBlocked('new-worktree')
   return (
     <nav className="rail" aria-label="Places">
@@ -120,7 +120,7 @@ export function Rail({
           name="New worktree"
           onClick={onNewWorktree}
           disabled={!!newWorktreeBlocked}
-          title={newWorktreeBlocked ? blockedTitle(newWorktreeBlocked, 'New worktree') : 'New worktree… (create it with Worktrunk)'}
+          title={newWorktreeBlocked ? blockedTitle(newWorktreeBlocked, 'New worktree') : 'New worktree…'}
         />
       )}
       <span className="spacer" />

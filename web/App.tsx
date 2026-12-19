@@ -340,7 +340,7 @@ export function App() {
   // v63: sticky note reminders coming due, for their macOS notification
   useReminderAlerts(snapshot?.rows ?? null, snapshot?.repos ?? null, snapshot?.generatedAt ?? null)
 
-  // v62: a worktree deleted outside the app (wt remove, wt merge) takes its sticky notes with it, once git's list of
+  // v62: a worktree deleted outside the app (git worktree remove in a terminal) takes its sticky notes with it, once git's list of
   // worktrees has been read without error (v70: in each repo, by its own worktrees source)
   useEffect(() => {
     if (snapshot) for (const { repo, livePaths } of notesToPrune(snapshot)) pruneNotes(repo, livePaths)
