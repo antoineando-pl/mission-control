@@ -951,6 +951,8 @@ export interface RepoInspection {
   error: string | null
   /** The main checkout it belongs to, as git gives it (a linked worktree's, a subfolder's); what gets added */
   mainCheckout: string | null
+  /** v73: what the folder is in that repo (the Settings view says so when it isn't the main checkout); null with an error */
+  picked: 'main-checkout' | 'linked-worktree' | 'subfolder' | null
   /** `origin`'s URL; null: no origin */
   origin: string | null
   /** owner/name when `origin` is on GitHub */

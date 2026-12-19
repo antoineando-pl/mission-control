@@ -28,11 +28,15 @@
 //   4c. seed an older look at it: reopened, the "Since …" toast says the files saved since, Files says "3 new", its
 //       link opens Files on their folder, × hides the toast
 //   5. delete it from the context menu: the dialog lists uncommitted files and processes, then everything is gone
+//   1d. v73: Settings' Repositories card lists the seeded repo, its page has its four switches (none flipped)
+//   6. v73: relaunched without MC_REPO_PATH on a temp settings.json listing the scratch repo: its page's setup tab is
+//      switched on from the keyboard and saved (settings.json checked), a second scratch repo is added by picking its
+//      linked worktree (the folder picker answered by the main process), moved up, then removed (its folders stay)
 // Screenshots go to the directory given as argument (default /tmp). Run `npm start` once first (builds).
 //
 // Usage: npm run smoke [-- <screenshot dir>]
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -192,11 +196,26 @@ try {
   if (tools.length < 5) throw new Error(`no editor line in Prerequisites: ${tools.join(', ')}`)
   const editorLine = page.locator('.prereq-line').last()
   if (await editorLine.locator('.ss-fail').count()) throw new Error('the editor CLI line shows as failed')
-  step(`prerequisites: ${tools.join(', ')} · ${await page.locator('.settings-card-sub').innerText()}`)
+  step(`prerequisites: ${tools.join(', ')} · ${await page.locator('.settings-card-sub').first().innerText()}`)
   await page.screenshot({ path: join(shots, 'mc-1c-settings.png') })
   await page.keyboard.press('Escape')
   await page.waitForSelector('.overview .pane-heading')
   await gear.click()
+  await page.waitForSelector('.pane-settings .pane-heading:text("Settings")')
+  // v73: the Repositories card lists the seeded repo; its page shows its four switches (none is flipped here: this
+  // run's settings.json lists the user's real checkout), and Esc goes back to Settings
+  const seededLine = page.locator('.repo-line').first()
+  await seededLine.waitFor({ timeout: 15_000 })
+  const seededName = await seededLine.locator('.repo-open').innerText()
+  const chips = await seededLine.locator('.feature-chip').allInnerTexts()
+  await seededLine.locator('.repo-open').click()
+  await page.waitForSelector(`.pane-settings .pane-heading:text("${seededName}")`)
+  const switches = await page.locator('.feature-card [role="switch"]').count()
+  if (switches !== 4) throw new Error(`${seededName}'s page has ${switches} switches, not 4`)
+  step(`Repositories: ${seededName} (${chips.join(', ')}); its page has ${switches} switches, not flipped`)
+  await page.screenshot({ path: join(shots, 'mc-1d-settings-repo.png') })
+  await page.locator('.pane-heading').focus()
+  await page.keyboard.press('Escape')
   await page.waitForSelector('.pane-settings .pane-heading:text("Settings")')
   await toOverview(page)
   step(`open ${WORKTREE} from the keyboard (its sidebar entry is a button) and start a shell`)
@@ -1018,6 +1037,73 @@ try {
   const strays = await processesIn(wtPath, [])
   if (strays.length) throw new Error(`stray processes: ${JSON.stringify(strays)}`)
   step('worktree, branch and its processes are gone')
+  await app.close()
+
+  // v73: Settings writes settings.json, so this part runs without MC_REPO_PATH (an override refuses every save), on a
+  // settings.json of the temp home listing the scratch repo alone. Nothing here reads or writes the user's settings
+  step('Settings in the temp home: a repo page saved, a repository added (a worktree picked: its main checkout), moved, removed')
+  const settingsJson = join(home, 'settings.json')
+  const readSettings = () => JSON.parse(readFileSync(settingsJson, 'utf8')) as { repos: { id: string; path: string; newWorktrees: unknown }[] }
+  const scratchRepo = realpathSync(repo)
+  writeFileSync(
+    settingsJson,
+    JSON.stringify({ version: 1, repos: [{ id: 'scratch', path: scratchRepo }], editor: 'code', artifactsDir: 'tmp/artifacts', legacyRepo: null }, null, 2),
+  )
+  const second = join(home, 'second')
+  mkdirSync(second)
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: second })
+  execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'init'], { cwd: second })
+  execFileSync('git', ['worktree', 'add', '-q', '-b', 'feat', join(home, 'second.feat')], { cwd: second })
+  const noOverrides = Object.fromEntries(Object.entries(env).filter(([k]) => !['MC_REPO_PATH', 'MC_GITHUB_REPO', 'MC_REVIEW_APP_KUBE_CONTEXT', 'MC_EDITOR', 'MC_ARTIFACTS_DIR'].includes(k)))
+  ;({ app, page } = await launch(noOverrides))
+  await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('settings')?.click())
+  await page.locator('.repo-line[data-repo="scratch"]').waitFor({ timeout: 15_000 })
+  if ((await page.locator('.settings > .banner').count()) > 0) throw new Error(`Settings is read-only: ${await page.locator('.settings > .banner').first().innerText()}`)
+  const scratchChips = await page.locator('.repo-line[data-repo="scratch"] .feature-chip').allInnerTexts()
+  if (scratchChips.join() !== 'No PRs') throw new Error(`scratch repo's chips: ${scratchChips.join(', ')}`)
+  await page.locator('.repo-line[data-repo="scratch"] .repo-open').click()
+  await page.waitForSelector('.pane-settings .pane-heading:text("scratch")')
+  if (!(await page.locator('#repo-prs-switch').isDisabled())) throw new Error('the PR switch is on offer without a GitHub remote')
+  // The setup tab, from the keyboard: Space flips the focused switch
+  await page.locator('#repo-setup-switch').focus()
+  await page.keyboard.press('Space')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.waitForSelector('#repo-setupCommand-error')
+  await page.locator('#repo-setupCommand').fill('echo setup')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.waitForSelector('.settings-savebar .good-text', { timeout: 15_000 })
+  const savedSetup = readSettings().repos[0]!.newWorktrees
+  if (JSON.stringify(savedSetup) !== JSON.stringify({ setupTab: true, setupCommand: 'echo setup' })) throw new Error(`settings.json's setup: ${JSON.stringify(savedSetup)}`)
+  await page.screenshot({ path: join(shots, 'mc-11-settings-repo-saved.png') })
+  await page.locator('.settings-back').click()
+  await page.waitForSelector('.pane-settings .pane-heading:text("Settings")')
+  // The native folder picker can't be driven: the main process answers with the scratch repo's linked worktree
+  await app.evaluate(({ ipcMain }, picked) => {
+    ipcMain.removeHandler('settings:pickDirectory')
+    ipcMain.handle('settings:pickDirectory', () => picked)
+  }, realpathSync(join(home, 'second.feat')))
+  await page.getByRole('button', { name: 'Add repository…' }).click()
+  await page.waitForSelector('.pane-settings .pane-heading:text("second")', { timeout: 15_000 })
+  const addedNote = await page.locator('.pane-settings .notice').innerText()
+  if (!addedNote.includes('is a worktree of')) throw new Error(`no word on the worktree picked: "${addedNote}"`)
+  const afterAdd = readSettings().repos.map((r) => `${r.id}:${r.path}`)
+  if (afterAdd.join() !== `scratch:${scratchRepo},second:${realpathSync(second)}`) throw new Error(`settings.json after adding: ${afterAdd.join(', ')}`)
+  await page.screenshot({ path: join(shots, 'mc-11b-settings-repo-added.png') })
+  await page.keyboard.press('Escape')
+  await page.locator('.repo-line[data-repo="second"]').waitFor()
+  await page.getByRole('button', { name: 'Move second up' }).click()
+  await page.waitForFunction(() => document.querySelector('.repo-line')?.getAttribute('data-repo') === 'second')
+  for (let i = 0; i < 20 && readSettings().repos[0]!.id !== 'second'; i++) await page.waitForTimeout(250)
+  if (readSettings().repos[0]!.id !== 'second') throw new Error('the move never reached settings.json')
+  await page.screenshot({ path: join(shots, 'mc-11c-settings-repos.png') })
+  await page.locator('.repo-line[data-repo="second"] .repo-open').click()
+  await page.getByRole('button', { name: 'Remove…' }).click()
+  await page.locator('.remove-repo-dialog').getByRole('button', { name: 'Remove', exact: true }).click()
+  await page.waitForSelector('.pane-settings .pane-heading:text("Settings")', { timeout: 15_000 })
+  await page.waitForFunction(() => document.querySelectorAll('.repo-line').length === 1)
+  if (readSettings().repos.map((r) => r.id).join() !== 'scratch') throw new Error(`settings.json after removing: ${JSON.stringify(readSettings().repos)}`)
+  if (!existsSync(second) || !existsSync(join(home, 'second.feat'))) throw new Error('removing the repo touched its folders')
+  step('saved, added (its main checkout), moved up, removed: settings.json followed, the folders stayed')
   await app.close()
   ok = true
   step(`passed; screenshots in ${shots}/mc-*.png`)

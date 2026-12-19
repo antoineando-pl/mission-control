@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { legacyRoute, OVERVIEW, parseRoute, routeKey, SETTINGS, shownRoute, type Route } from '../web/lib/route.ts'
+import { samePlace } from '../web/lib/navigation.ts'
+import { escapeRoute, legacyRoute, OVERVIEW, parseRoute, repoSettings, routeKey, SETTINGS, shownRoute, type Route } from '../web/lib/route.ts'
 
 const stored = (values: Record<string, unknown>) => (key: string) => (key in values ? JSON.stringify(values[key]) : null)
 
@@ -17,6 +18,8 @@ describe('stored route', () => {
       { kind: 'reviews' },
       // v72
       SETTINGS,
+      // v73: a repo's page
+      repoSettings('app'),
     ]
     for (const r of routes) expect(parseRoute(JSON.parse(JSON.stringify(r)))).toEqual(r)
   })
@@ -35,6 +38,8 @@ describe('stored route', () => {
     })
     expect(parseRoute({ kind: 'review', number: 7, view: 'diff' })).toEqual({ kind: 'review', number: 7, view: 'overview' })
     expect(parseRoute({ kind: 'review', repo: 3, number: 7, view: 'files' })).toEqual({ kind: 'review', number: 7, view: 'files' })
+    expect(parseRoute({ kind: 'settings', repo: '' })).toEqual(SETTINGS)
+    expect(parseRoute({ kind: 'settings', repo: 4 })).toEqual(SETTINGS)
   })
 })
 
@@ -81,5 +86,21 @@ describe('what the pane shows', () => {
     const review = (repo: string, number: number, view: 'files' | 'opencode' = 'files'): Route => ({ kind: 'review', repo, number, view })
     expect(routeKey(review('a', 1))).toBe(routeKey(review('a', 1, 'opencode')))
     expect(new Set([routeKey(OVERVIEW), routeKey({ kind: 'reviews' }), routeKey(wt), routeKey(review('a', 1)), routeKey(review('b', 1)), routeKey(SETTINGS)]).size).toBe(6)
+    // v73: each repo's Settings page is a view of its own
+    expect(new Set([routeKey(SETTINGS), routeKey(repoSettings('a')), routeKey(repoSettings('b'))]).size).toBe(3)
+  })
+  it("shows a repo's page in the app only, like Settings (v73)", () => {
+    expect(shownRoute(repoSettings('a'), app)).toEqual(repoSettings('a'))
+    expect(shownRoute(repoSettings('a'), { ...app, hasTerminals: false })).toEqual(OVERVIEW)
+  })
+  it("Esc goes from a repo's page back to Settings, from anywhere else to the overview (v73)", () => {
+    expect(escapeRoute(repoSettings('a'))).toEqual(SETTINGS)
+    expect(escapeRoute(SETTINGS)).toEqual(OVERVIEW)
+    expect(escapeRoute(wt)).toEqual(OVERVIEW)
+  })
+  it("a repo's page is a place of its own in the history (v73)", () => {
+    expect(samePlace(repoSettings('a'), repoSettings('a'))).toBe(true)
+    expect(samePlace(repoSettings('a'), repoSettings('b'))).toBe(false)
+    expect(samePlace(repoSettings('a'), SETTINGS)).toBe(false)
   })
 })

@@ -43,6 +43,8 @@ export function samePlace(a: Route, b: Route): boolean {
   if (a.kind === 'worktree' && b.kind === 'worktree')
     return a.path === b.path && a.view === b.view && a.terminalId === b.terminalId && (a.pr ?? null) === (b.pr ?? null)
   if (a.kind === 'review' && b.kind === 'review') return (a.repo ?? null) === (b.repo ?? null) && a.number === b.number && a.view === b.view
+  // v73: a repo's Settings page is a place of its own
+  if (a.kind === 'settings' && b.kind === 'settings') return (a.repo ?? null) === (b.repo ?? null)
   return a.kind === b.kind
 }
 

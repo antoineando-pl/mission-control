@@ -321,6 +321,27 @@ backend of multi-repo steps 7–8. Each save runs on the user's click only, one 
 - Tests: `test/settings-actions.test.ts` on scratch repos (a main checkout and a linked worktree, a non-GitHub origin,
   none) and a temp home; never the user's file.
 
+### Adding and removing a repo from Settings (v73)
+
+- **Adding** ("Add repository…" in the Repositories card, on a click): the native folder picker, `inspect` on the
+  folder picked, then `saveRepo` with the defaults (`newRepo`, `web/lib/settingsForm.ts`): its main checkout as the
+  path (a linked worktree or a subfolder picked adds the checkout it belongs to: `inspect` says which,
+  `RepoInspection.picked`, and the new repo's page tells the user), the suggested id, pull requests on when origin is
+  on GitHub and off without, every other feature off. Refused before saving when the folder isn't in a git repo or is
+  already set up. The new repo's sources start (`setRepos`): its worktrees join the sidebar within a few seconds.
+- **What saving restarts**: a repo page's Save sends the whole repo (`saveRepo`): when its settings as they apply
+  changed (`sameRepo`), its sources stop and start again with them (worktrees, git status, PRs, reviews, stacks,
+  artifacts, review apps), the other repos' go on untouched; the prerequisites are checked again (a kube context added
+  needs kubectl, PRs need gh). Moving a repo restarts nothing but changes the order. The General card's Save (`saveGeneral`) changes the editor and the artifacts
+  directory for every repo, checked again at once.
+- **Removing** ("Remove from Mission Control" on its page, confirmed in a dialog): `removeRepo` drops it from
+  settings.json and stops its sources. Nothing on disk changes: its checkout, worktrees, their terminals (in ptyd; they
+  show as terminals outside the repos), its reviews directory and what the window stored about it (`mc.seen`, notes)
+  stay, so adding it again finds them.
+- Smoke test: on a temp settings.json (no `MC_REPO_PATH`, which refuses saving), a scratch repo's page is saved, a
+  second scratch repo is added by picking its linked worktree (the picker's IPC answered by the main process), moved
+  up, then removed; settings.json is checked after each, and the folders after the removal.
+
 ## Prerequisites (v71)
 
 The tools the app runs, checked by `server/prerequisites.ts` (read-only, see

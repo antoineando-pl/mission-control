@@ -191,6 +191,13 @@
   --dur-ring: 650ms;
   /* v72, Settings' Prerequisites card: the command column, as wide as the longest one ("opencode") with room */
   --prereq-command-width: 88px;
+  /* v73, the on/off switch (Settings' feature cards): its framed track and knob */
+  --switch-width: 34px;
+  --switch-height: 20px;
+  --switch-knob: 12px;
+  /* v73, a Settings field's label column (its name over its hint), and its control's widest */
+  --field-label-width: 340px;
+  --field-control-max: 560px;
   color-scheme: light;
 }
 
@@ -900,6 +907,76 @@ button.icon-button.ghost[aria-busy='true'] {
     opacity: 0;
     transform: translateY(var(--sp-2));
   }
+}
+
+/* An on/off switch (v73, components/Switch.tsx; v48's "Keep awake" look, framed): a white track with an ink knob when
+   off, green with the knob at the right when on, its state said in words after it */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+}
+.switch > input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  margin: 0;
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.switch > input::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: var(--switch-knob);
+  height: var(--switch-knob);
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.switch > input:checked {
+  background: var(--green-solid);
+}
+.switch > input:checked::before {
+  transform: translateX(calc(var(--switch-width) - var(--switch-knob) - 2 * var(--bw) - 4px));
+}
+.switch > input:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.switch.is-on {
+  color: var(--text);
+}
+.switch.is-disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+.switch > input:disabled {
+  border-color: var(--text-disabled);
+  background: var(--hover);
+  cursor: not-allowed;
+}
+.switch > input:disabled::before {
+  background: var(--text-disabled);
+}
+/* "On" and "Off" in one cell: the switch never moves when its word changes */
+.switch-state {
+  display: inline-grid;
+}
+.switch-state > span {
+  grid-area: 1 / 1;
+}
+.switch-state > .off {
+  visibility: hidden;
 }
 
 .muted {

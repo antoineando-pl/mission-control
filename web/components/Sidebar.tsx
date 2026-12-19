@@ -68,6 +68,7 @@ export function Sidebar({
   prerequisites,
   settingsSelected,
   onSettings,
+  noRepos = false,
 }: {
   unseen: number
   overviewSelected: boolean
@@ -112,6 +113,8 @@ export function Sidebar({
   settingsSelected: boolean
   /** v72: opens Settings (the gear, the footer's warning); undefined in browser mode, which has no Settings */
   onSettings?: () => void
+  /** v73: no repository is set up: Your work says where to add one */
+  noRepos?: boolean
 }) {
   // v72: the "+" is off while wt is missing (the New worktree repo is the first one's until step 10)
   const newWorktreeBlocked = useBlocked('new-worktree')
@@ -235,6 +238,18 @@ export function Sidebar({
               ).map(([v, text, name, title]) => ({ value: v, label: text, ariaLabel: name, title }))}
             />
           </div>
+          {noRepos && (
+            <p className="side-empty side-no-repos">
+              No repository yet:{' '}
+              {onSettings ? (
+                <button type="button" className="link" onClick={onSettings}>
+                  Settings › Add repository…
+                </button>
+              ) : (
+                'add one in the app, Settings › Add repository…'
+              )}
+            </p>
+          )}
           {mainRow && (
             <ul className="side-list side-pinned" aria-label="Main checkout">
               {renderRow(mainRow, null)}

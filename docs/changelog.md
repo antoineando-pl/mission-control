@@ -287,3 +287,11 @@ One line per version; details live in the topic files.
   missing tool, what is off and "How to install"; "Check again" re-runs the checks. A missing tool shows in the sidebar
   footer ("⚠ wt missing", opening Settings), and the actions it powers are disabled, their tooltip saying why (the
   "+", Create, the OpenCode buttons, the PR actions, Open in editor; the review app state's tooltip). → [UI](ui.md#settings-v72)
+- **v73** (2026-12-19): Settings gets its Repositories card (each repo's folder, path, GitHub name and features as
+  chips, up / down to reorder, "Add repository…": the folder picker, a linked worktree or subfolder adding its main
+  checkout, the new repo saved with pull requests on when origin is on GitHub, then its page) and its General card (the
+  editor CLI with its check, the artifacts directory). A repo's page (`{ kind: 'settings', repo }`, Esc back to
+  Settings): its main checkout and GitHub as read, its name, one card per feature with a switch (a feature off keeps
+  its fields, greyed), an explicit Save / Cancel bar with inline validation, and "Remove from Mission Control",
+  confirmed, which leaves every file in place. Saving is off, with the reason once on top, while settings.json is
+  unreadable or an env override is set. Your work with no repo points to Settings › Add repository…. → [UI](ui.md#the-repositories-card-v73), [Actions](actions.md#adding-and-removing-a-repo-from-settings-v73)

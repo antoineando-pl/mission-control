@@ -332,6 +332,10 @@ button.terr-link.selected {
   font-size: var(--fs-sm);
   color: var(--text-3);
 }
+/* v73: Your work with no repository set up: where to add one */
+.side-empty.side-no-repos {
+  padding-left: 10px;
+}
 
 /* Your work: its header stays, the groups under it are the only thing that scrolls */
 .terr-work {

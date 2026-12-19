@@ -39,6 +39,7 @@ describe('inspectRepo', () => {
       path: app,
       error: null,
       mainCheckout: app,
+      picked: 'main-checkout',
       origin: 'git@github.com:octo/app.git',
       github: 'octo/app',
       defaultBranch: 'main',
@@ -48,9 +49,9 @@ describe('inspectRepo', () => {
   })
 
   it('a linked worktree, or a folder inside a checkout, resolves to its main checkout', async () => {
-    expect((await inspectRepo(worktree, emptySettings())).mainCheckout).toBe(app)
+    expect(await inspectRepo(worktree, emptySettings())).toMatchObject({ mainCheckout: app, picked: 'linked-worktree' })
     mkdirSync(join(app, 'sub'), { recursive: true })
-    expect((await inspectRepo(join(app, 'sub'), emptySettings())).mainCheckout).toBe(app)
+    expect(await inspectRepo(join(app, 'sub'), emptySettings())).toMatchObject({ mainCheckout: app, picked: 'subfolder' })
   })
 
   it('an origin elsewhere has no GitHub name; no origin, none either; an id never starts with pr-', async () => {

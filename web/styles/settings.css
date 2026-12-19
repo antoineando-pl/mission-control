@@ -12,6 +12,10 @@
   background: var(--surface);
   box-shadow: var(--shadow-2);
 }
+/* A card's head is a <header>: not base.css' header margin under it */
+.settings-card > .card-band {
+  margin-bottom: 0;
+}
 .settings-card > .card-band h2 {
   margin: 0;
   font-size: var(--fs-base);
@@ -93,4 +97,294 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
+}
+
+/* ---- v73: the Repositories card, the General card and a repo's page ---- */
+.settings {
+  container-type: inline-size;
+}
+.settings > .banner,
+.settings > .notice {
+  margin-bottom: 0;
+}
+/* Under a card's lines: its main action and a hint, or a form's status and buttons */
+.settings-card-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-top: var(--bw) solid var(--border);
+  background: var(--surface-subtle);
+  border-radius: 0 0 calc(var(--r-lg) - var(--bw)) calc(var(--r-lg) - var(--bw));
+}
+.settings-hint {
+  color: var(--text-2);
+}
+.settings-card-banner {
+  padding: var(--sp-3) var(--sp-4) 0;
+}
+.settings-card-banner .banner {
+  margin: 0;
+}
+
+/* A repo's line: folder, name over path · GitHub, its features as chips, up / down, the caret. The name's button covers
+   the line (its ::after), the move buttons sit above it */
+.repo-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.repo-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 64px;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4);
+}
+.repo-line + .repo-line {
+  border-top: 1px solid var(--divider);
+}
+.repo-line:hover {
+  background: var(--hover);
+}
+.repo-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+button.repo-open {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-weight: var(--fw-bold);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.repo-open:hover,
+button.repo-open:active {
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+button.repo-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+button.repo-open:focus-visible {
+  outline: none;
+}
+button.repo-open:focus-visible::after {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-width) - 2px);
+}
+.repo-sub {
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feature-chip {
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  line-height: 20px;
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+/* "No PRs": said, not shouted */
+.feature-chip.quiet {
+  border-style: dashed;
+  color: var(--text-3);
+  font-weight: var(--fw-medium);
+}
+.repo-move {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  gap: var(--sp-0-5);
+}
+.repo-caret {
+  color: var(--text-2);
+}
+@container (max-width: 760px) {
+  .repo-line {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+  .repo-chips {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+  }
+}
+
+/* A form's lines (a repo's page, General): the name over its hint, then the field and its error */
+.settings-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.field-row {
+  display: grid;
+  grid-template-columns: var(--field-label-width) minmax(0, var(--field-control-max));
+  align-items: center;
+  gap: var(--sp-2) var(--sp-6);
+  padding: var(--sp-3) var(--sp-4);
+}
+.field-row + .field-row {
+  border-top: 1px solid var(--divider);
+}
+@container (max-width: 760px) {
+  .field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.field-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.field-name {
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+.field-hint {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.field-hint code {
+  font-size: inherit;
+}
+.field-control {
+  min-width: 0;
+}
+.field-inputs {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.field-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px var(--sp-2);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+}
+.field-input.mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-base);
+}
+/* Typing needs the ring as much as tabbing */
+.field-input:focus {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+/* As read (main checkout, GitHub): tinted, not editable */
+.field-input:read-only {
+  color: var(--text-2);
+  background: var(--surface-subtle);
+}
+.field-input:disabled {
+  color: var(--text-disabled);
+  background: var(--surface-subtle);
+  border-color: var(--divider);
+}
+/* A greyed example would read as a value: a field switched off shows only what it holds */
+.field-input:disabled::placeholder {
+  color: transparent;
+}
+.field-input::placeholder {
+  color: var(--text-3);
+  font-family: var(--font-ui);
+}
+.field-input[aria-invalid='true'] {
+  background: var(--red-subtle);
+}
+.field-sep {
+  color: var(--text-3);
+}
+.field-error {
+  display: block;
+  margin-top: var(--sp-1);
+  color: var(--red);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+/* Under a field: what its check found (the editor CLI) */
+.field-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--lh-sm);
+  margin-top: var(--sp-1);
+  font-size: var(--fs-sm);
+}
+/* A feature switched off: its fields kept, greyed (the fieldset disables them) */
+.feature-card.is-off .field-name,
+.feature-card.is-off .field-hint {
+  color: var(--text-3);
+}
+.settings-card > .card-band .settings-card-sub code {
+  font-size: inherit;
+}
+
+/* Remove from Mission Control: alone at the end, before the save bar */
+.danger-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+}
+
+/* A repo page's Save / Cancel: always there (nothing jumps when the form changes), floating at the bottom of the pane
+   while the page scrolls, after its last card at the end */
+.settings-savebar {
+  position: sticky;
+  bottom: var(--sp-4);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4);
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+}
+.save-status {
+  min-width: 0;
+}
+.save-dirty {
+  color: var(--amber);
+  font-weight: var(--fw-medium);
+}
+.settings-back {
+  margin-left: calc(-1 * var(--sp-2));
+}
+.remove-repo-dialog p {
+  margin: 0;
 }

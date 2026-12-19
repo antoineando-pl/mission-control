@@ -1,20 +1,96 @@
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/ArrowClockwise'
+import { ArrowDownIcon } from '@phosphor-icons/react/ArrowDown'
+import { ArrowLeftIcon } from '@phosphor-icons/react/ArrowLeft'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
-import { useEffect, useState } from 'react'
-import type { Prerequisite } from '../../shared/types.ts'
-import { errorMessage } from '../lib/format.ts'
+import { ArrowUpIcon } from '@phosphor-icons/react/ArrowUp'
+import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
+import { FolderSimpleIcon } from '@phosphor-icons/react/FolderSimple'
+import { PlusIcon } from '@phosphor-icons/react/Plus'
+import { useEffect, useRef, useState } from 'react'
+import type { Prerequisite, RepoId, SettingsView as SettingsData } from '../../shared/types.ts'
+import { errorMessage, shortenHome } from '../lib/format.ts'
 import { checkedAgo, prerequisiteLine, prerequisitesSummary, type PrerequisiteLine } from '../lib/prerequisites.ts'
+import { repoSettings, SETTINGS, type Route } from '../lib/route.ts'
+import { addPlan, checkGeneral, featureChips, movedIds, type GeneralForm } from '../lib/settingsForm.ts'
 import { Banner } from './Banner.tsx'
 import { Button } from './Buttons.tsx'
 import { CopyButton } from './CopyButton.tsx'
 import { Icon } from './Icon.tsx'
+import { RepoSettingsPage } from './RepoSettingsPage.tsx'
+import { Field, FieldInput, SaveStatus, type SaveState } from './SettingsFields.tsx'
 import { StatusSticker } from './StatusSticker.tsx'
 
 /**
- * Settings (v72), a main-pane view (⌘, or the sidebar's gear; Esc goes back): the Prerequisites card. Step 8 adds the
- * Repositories and General cards under it, in the same column.
+ * Settings (v72), a main-pane view (⌘, or the sidebar's gear; Esc goes back): the Prerequisites card, then (v73) the
+ * Repositories and General cards; with a repo in the route, that repo's page. The settings are read when the view
+ * opens and again after each save; saving is off, with the reason once at the top, while `readOnly` says so.
  */
-export function SettingsView({ prerequisites, now }: { prerequisites: Prerequisite[]; now: number }) {
+export function SettingsView({
+  route,
+  prerequisites,
+  now,
+  onRoute,
+}: {
+  route: Extract<Route, { kind: 'settings' }>
+  prerequisites: Prerequisite[]
+  now: number
+  onRoute: (route: Route) => void
+}) {
+  const [data, setData] = useState<SettingsData | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  // What "Add repository…" has to say on the new repo's page (a worktree picked adds its main checkout)
+  const [added, setAdded] = useState<{ repo: RepoId; text: string } | null>(null)
+  // Said once: gone when its page is left
+  if (added && route.repo !== added.repo) setAdded(null)
+  const check = usePrerequisiteCheck(prerequisites)
+  const load = async () => {
+    if (!window.mc) return
+    try {
+      setData(await window.mc.settings.get())
+      setLoadError(null)
+    } catch (e) {
+      setLoadError(errorMessage(e))
+    }
+  }
+  useEffect(() => void load(), [])
+
+  const locked = data?.readOnly ?? null
+  const repoId = route.repo ?? null
+  const repo = repoId && data ? (data.settings.repos.find((r) => r.id === repoId) ?? null) : null
+  // A repo removed, or a route stored for a repo gone since: Settings
+  const gone = !!repoId && !!data && !repo
+  useEffect(() => {
+    if (gone) onRoute(SETTINGS)
+  }, [gone, onRoute])
+
+  if (repoId) {
+    if (!repo || !data)
+      return (
+        <>
+          <RepoHeader name={repoId} path={null} onBack={() => onRoute(SETTINGS)} />
+          <div className="pane-scroll">
+            <div className="settings">{loadError ? <Banner>Couldn't read the settings: {loadError}</Banner> : <p className="settings-empty">Loading…</p>}</div>
+          </div>
+        </>
+      )
+    return (
+      <RepoSettingsPage
+        key={repo.id}
+        repo={repo}
+        status={data.repos.find((s) => s.id === repo.id) ?? null}
+        locked={locked}
+        added={added?.repo === repo.id ? added.text : null}
+        onDismissAdded={() => setAdded(null)}
+        onSaved={load}
+        onRemoved={async () => {
+          await load()
+          onRoute(SETTINGS)
+        }}
+        header={<RepoHeader name={repo.name || repo.id} path={repo.path} onBack={() => onRoute(SETTINGS)} />}
+      />
+    )
+  }
+
   return (
     <>
       <header className="pane-bar pane-head">
@@ -25,10 +101,46 @@ export function SettingsView({ prerequisites, now }: { prerequisites: Prerequisi
       </header>
       <div className="pane-scroll">
         <div className="settings">
-          <PrerequisitesCard snapshotList={prerequisites} now={now} />
+          {locked && <Banner>{locked}</Banner>}
+          {loadError && (
+            <Banner>
+              Couldn't read the settings: {loadError}{' '}
+              <button type="button" className="link" onClick={() => void load()}>
+                Try again
+              </button>
+            </Banner>
+          )}
+          <PrerequisitesCard check={check} now={now} />
+          <RepositoriesCard
+            data={data}
+            locked={locked}
+            onChanged={load}
+            onOpen={(id) => onRoute(repoSettings(id))}
+            onAdded={async (id, text) => {
+              await load()
+              setAdded({ repo: id, text })
+              onRoute(repoSettings(id))
+            }}
+          />
+          <GeneralCard data={data} locked={locked} prerequisites={check.list} onSaved={load} />
         </div>
       </div>
     </>
+  )
+}
+
+/** A repo page's header: back to Settings, its name as the heading, its main checkout */
+function RepoHeader({ name, path, onBack }: { name: string; path: string | null; onBack: () => void }) {
+  return (
+    <header className="pane-bar pane-head">
+      <Button variant="ghost" size="small" className="settings-back" icon={<Icon of={ArrowLeftIcon} />} onClick={onBack} title="Back to Settings (Esc)">
+        Settings
+      </Button>
+      <h1 className="pane-heading" tabIndex={-1}>
+        {name}
+      </h1>
+      {path && <span className="bar-sub mono">{shortenHome(path)}</span>}
+    </header>
   )
 }
 
@@ -38,12 +150,19 @@ const newer = (a: readonly Prerequisite[] | null, b: readonly Prerequisite[]) =>
   return a && at(a) > at(b) ? a : b
 }
 
+interface PrerequisiteCheck {
+  list: readonly Prerequisite[]
+  checking: boolean
+  error: string | null
+  check: () => void
+}
+
 /**
- * One line per tool (kubectl one per repo with a kube context): its sticker, its command, what was found, what needs
- * it or what is off, and how to get it back. The checks run again when the view opens and on "Check again"
- * (read-only commands only); meanwhile the last check shows.
+ * The checks, run again when Settings opens (a tool installed since the app started shows at once) and on "Check
+ * again" (read-only commands only); meanwhile the last check shows. Shared by the Prerequisites card and the General
+ * card's editor line
  */
-function PrerequisitesCard({ snapshotList, now }: { snapshotList: Prerequisite[]; now: number }) {
+function usePrerequisiteCheck(snapshotList: Prerequisite[]): PrerequisiteCheck {
   const [checked, setChecked] = useState<Prerequisite[] | null>(null)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -56,9 +175,13 @@ function PrerequisitesCard({ snapshotList, now }: { snapshotList: Prerequisite[]
       .then(setChecked, (e: unknown) => setError(errorMessage(e)))
       .finally(() => setChecking(false))
   }
-  // Opening Settings checks again: a tool installed since the app started shows at once
   useEffect(check, [])
-  const list = newer(checked, snapshotList)
+  return { list: newer(checked, snapshotList), checking, error, check }
+}
+
+/** One line per tool (kubectl one per repo with a kube context): its sticker, its command, what was found, what needs it or what is off, and how to get it back */
+function PrerequisitesCard({ check, now }: { check: PrerequisiteCheck; now: number }) {
+  const { list, checking, error } = check
   const ago = checkedAgo(list, now)
   return (
     <section className="settings-card" aria-labelledby="settings-prerequisites" aria-busy={checking || undefined}>
@@ -69,7 +192,7 @@ function PrerequisitesCard({ snapshotList, now }: { snapshotList: Prerequisite[]
           {ago && ` · ${ago}`}
         </span>
         <span className="spacer" />
-        <Button size="small" icon={<Icon of={ArrowClockwiseIcon} />} busy={checking} busyLabel="Checking…" onClick={check} title="Run the checks again (read-only commands)">
+        <Button size="small" icon={<Icon of={ArrowClockwiseIcon} />} busy={checking} busyLabel="Checking…" onClick={check.check} title="Run the checks again (read-only commands)">
           Check again
         </Button>
       </header>
@@ -117,5 +240,273 @@ function PrerequisiteRow({ line }: { line: PrerequisiteLine }) {
         </span>
       )}
     </li>
+  )
+}
+
+/**
+ * The repos, in the sidebar's order: each one's folder, name, main checkout and GitHub name (or why it can't be read),
+ * its features as chips, up / down to reorder it, and its page. "Add repository…" picks a folder, inspects it, saves it
+ * with the defaults and opens its page
+ */
+function RepositoriesCard({
+  data,
+  locked,
+  onChanged,
+  onOpen,
+  onAdded,
+}: {
+  data: SettingsData | null
+  locked: string | null
+  onChanged: () => Promise<void>
+  onOpen: (id: RepoId) => void
+  onAdded: (id: RepoId, text: string) => Promise<void>
+}) {
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState<{ text: string; existing: RepoId | null } | null>(null)
+  // The order shown while a move is saved (it shows at once; the file's order comes back with the reload)
+  const [pending, setPending] = useState<RepoId[] | null>(null)
+  const moving = useRef(false)
+  const list = useRef<HTMLUListElement>(null)
+  const repos = data?.settings.repos ?? []
+  const order = pending ?? repos.map((r) => r.id)
+  const shown = order.map((id) => repos.find((r) => r.id === id)).filter((r) => !!r)
+
+  const move = async (id: RepoId, step: -1 | 1) => {
+    if (!window.mc || moving.current) return
+    const next = movedIds(order, id, step)
+    if (next.join() === order.join()) return
+    moving.current = true
+    setError(null)
+    setPending(next)
+    // Its button keeps the focus as the line moves; at an end, the other one (this one is then disabled)
+    requestAnimationFrame(() => {
+      const line = list.current?.querySelector(`[data-repo="${CSS.escape(id)}"]`)
+      const at = next.indexOf(id)
+      const keep = (step < 0 && at === 0) || (step > 0 && at === next.length - 1) ? -step : step
+      line?.querySelector<HTMLButtonElement>(`[data-move="${keep}"]`)?.focus()
+    })
+    try {
+      await window.mc.settings.moveRepo(id, next.indexOf(id))
+    } catch (e) {
+      setError({ text: `Couldn't move it: ${errorMessage(e)}`, existing: null })
+    } finally {
+      await onChanged()
+      setPending(null)
+      moving.current = false
+    }
+  }
+
+  const add = async () => {
+    if (!window.mc || adding) return
+    setError(null)
+    const path = await window.mc.settings.pickDirectory().catch((e: unknown) => {
+      setError({ text: errorMessage(e), existing: null })
+      return null
+    })
+    if (!path) return
+    setAdding(true)
+    try {
+      const plan = addPlan(await window.mc.settings.inspect(path))
+      if (!plan.ok) {
+        setError({ text: plan.error, existing: plan.existing })
+        return
+      }
+      const saved = await window.mc.settings.saveRepo(plan.repo)
+      const prs = saved.prs.enabled ? ' Its pull requests are on: switch on what else it uses, then Save.' : ' Switch on what it uses, then Save.'
+      await onAdded(saved.id, `${saved.name || saved.id} is added: its worktrees show in the sidebar in a few seconds.${plan.note ? ` ${plan.note}` : ''}${prs}`)
+    } catch (e) {
+      setError({ text: errorMessage(e), existing: null })
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  return (
+    <section className="settings-card" aria-labelledby="settings-repos">
+      <header className="card-band">
+        <h2 id="settings-repos">Repositories</h2>
+        <span className="settings-card-sub">{data ? `${repos.length} · in the sidebar in this order` : 'Loading…'}</span>
+      </header>
+      {shown.length > 0 ? (
+        <ul className="repo-list" ref={list}>
+          {shown.map((repo, i) => {
+            const status = data?.repos.find((s) => s.id === repo.id) ?? null
+            const name = repo.name || repo.id
+            return (
+              <li key={repo.id} className="repo-line" data-repo={repo.id}>
+                <Icon of={FolderSimpleIcon} size="md" />
+                <div className="repo-text">
+                  <button type="button" className="repo-open" onClick={() => onOpen(repo.id)} title={`Open ${name}'s settings`}>
+                    {name}
+                  </button>
+                  <span className="repo-sub">
+                    <span className="mono">{shortenHome(repo.path)}</span>
+                    {' · '}
+                    {status?.error ? <span className="bad">{status.error}</span> : <span>{status?.github ?? (status ? 'No GitHub remote' : '…')}</span>}
+                  </span>
+                </div>
+                <ul className="repo-chips" aria-label="Features">
+                  {featureChips(repo, status?.github ?? null).map((c) => (
+                    <li key={c.label} className={`feature-chip${c.quiet ? ' quiet' : ''}`}>
+                      {c.label}
+                    </li>
+                  ))}
+                </ul>
+                {shown.length > 1 && (
+                  <span className="repo-move">
+                    {([-1, 1] as const).map((step) => (
+                      <Button
+                        key={step}
+                        variant="ghost"
+                        className="icon-button"
+                        data-move={step}
+                        aria-label={`Move ${name} ${step < 0 ? 'up' : 'down'}`}
+                        title={step < 0 ? 'Move up: earlier in the sidebar' : 'Move down: later in the sidebar'}
+                        icon={<Icon of={step < 0 ? ArrowUpIcon : ArrowDownIcon} />}
+                        disabled={!!locked || (step < 0 ? i === 0 : i === shown.length - 1)}
+                        onClick={() => void move(repo.id, step)}
+                      />
+                    ))}
+                  </span>
+                )}
+                <Icon of={CaretRightIcon} className="repo-caret" />
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        data && (
+          <p className="settings-empty">
+            No repository yet. Add one: its worktrees, OpenCode sessions and pull requests then show in the sidebar.
+          </p>
+        )
+      )}
+      {error && (
+        <div className="settings-card-banner">
+          <Banner>
+            {error.text}
+            {error.existing && (
+              <>
+                {' '}
+                <button type="button" className="link" onClick={() => onOpen(error.existing!)}>
+                  Open its settings
+                </button>
+              </>
+            )}
+          </Banner>
+        </div>
+      )}
+      <footer className="settings-card-foot">
+        <Button variant="primary" icon={<Icon of={PlusIcon} />} busy={adding} busyLabel="Adding…" disabled={!!locked || !data} onClick={() => void add()} title={locked ?? undefined}>
+          Add repository…
+        </Button>
+        <span className="settings-hint">Pick its main checkout; the GitHub repo is read from origin.</span>
+      </footer>
+    </section>
+  )
+}
+
+/** For every repo: the editor CLI ("Open in editor", with its check next to it) and where OpenCode saves files */
+function GeneralCard({
+  data,
+  locked,
+  prerequisites,
+  onSaved,
+}: {
+  data: SettingsData | null
+  locked: string | null
+  prerequisites: readonly Prerequisite[]
+  onSaved: () => Promise<void>
+}) {
+  const saved: GeneralForm | null = data ? { editor: data.settings.editor, artifactsDir: data.settings.artifactsDir } : null
+  const [form, setForm] = useState<GeneralForm | null>(null)
+  const [state, setState] = useState<SaveState>({ kind: 'idle' })
+  const [tried, setTried] = useState(false)
+  const shown = form ?? saved
+  const dirty = !!shown && !!saved && (shown.editor.trim() !== saved.editor || shown.artifactsDir.trim().replace(/\/+$/, '') !== saved.artifactsDir)
+  const errors = shown && tried ? checkGeneral(shown) : {}
+  const editorCheck = prerequisites.find((p) => p.tool === 'editor') ?? null
+  const editorLine = editorCheck && shown && editorCheck.command === shown.editor.trim() ? prerequisiteLine(editorCheck) : null
+
+  const save = async () => {
+    if (!window.mc || !shown || state.kind === 'saving') return
+    setTried(true)
+    if (Object.keys(checkGeneral(shown)).length) {
+      setState({ kind: 'idle' })
+      return
+    }
+    setState({ kind: 'saving' })
+    try {
+      await window.mc.settings.saveGeneral({ editor: shown.editor.trim(), artifactsDir: shown.artifactsDir.trim() })
+      await onSaved()
+      setForm(null)
+      setTried(false)
+      setState({ kind: 'saved', text: 'Saved: the editor is checked again.' })
+    } catch (e) {
+      setState({ kind: 'failed', text: errorMessage(e) })
+    }
+  }
+  const edit = (patch: Partial<GeneralForm>) => {
+    if (!shown) return
+    setForm({ ...shown, ...patch })
+    if (state.kind !== 'saving') setState({ kind: 'idle' })
+  }
+
+  return (
+    <section className="settings-card" aria-labelledby="settings-general">
+      <header className="card-band">
+        <h2 id="settings-general">General</h2>
+        <span className="settings-card-sub">For every repository</span>
+      </header>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void save()
+        }}
+      >
+        <fieldset className="settings-fields" disabled={!!locked || !shown}>
+          <Field
+            id="general-editor"
+            label="Editor CLI"
+            hint="“Open in editor” runs it: a VS Code-family command"
+            error={errors.editor}
+            after={
+              <span className="field-status" role="status">
+                {editorLine ? (
+                  <>
+                    <StatusSticker kind={editorLine.sticker} label={editorLine.status} />
+                    <span className={editorLine.tone === 'ok' ? undefined : 'muted'}>{editorLine.title}</span>
+                  </>
+                ) : (
+                  shown && <span className="muted">Checked once saved</span>
+                )}
+              </span>
+            }
+          >
+            <FieldInput id="general-editor" value={shown?.editor ?? ''} error={errors.editor} onChange={(v) => edit({ editor: v })} placeholder="cursor" />
+          </Field>
+          <Field id="general-artifacts" label="Artifacts directory" hint="Where OpenCode saves files for you, in each worktree (the Files tab)" error={errors.artifactsDir}>
+            <FieldInput id="general-artifacts" value={shown?.artifactsDir ?? ''} error={errors.artifactsDir} onChange={(v) => edit({ artifactsDir: v })} placeholder="tmp/artifacts" />
+          </Field>
+        </fieldset>
+        <footer className="settings-card-foot">
+          <SaveStatus state={state} dirty={dirty} errors={Object.keys(errors).length} />
+          <span className="spacer" />
+          <Button
+            onClick={() => {
+              setForm(null)
+              setTried(false)
+              setState({ kind: 'idle' })
+            }}
+            disabled={!dirty || state.kind === 'saving'}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" busy={state.kind === 'saving'} busyLabel="Saving…" disabled={!dirty || !!locked}>
+            Save
+          </Button>
+        </footer>
+      </form>
+    </section>
   )
 }

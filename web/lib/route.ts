@@ -20,11 +20,16 @@ export type Route =
   | { kind: 'review'; repo?: RepoId; number: number; view: ReviewView }
   /** Every PR asking for your review, with the filters */
   | { kind: 'reviews' }
-  /** v72: Settings (the prerequisites; step 8: the repositories); the app only, browser mode is read-only */
-  | { kind: 'settings' }
+  /**
+   * v72: Settings (the prerequisites, repositories, general); v73: with `repo`, that repo's page. The app only, browser
+   * mode is read-only
+   */
+  | { kind: 'settings'; repo?: RepoId }
 
 export const OVERVIEW: Route = { kind: 'overview' }
 export const SETTINGS: Route = { kind: 'settings' }
+/** v73: a repo's Settings page */
+export const repoSettings = (repo: RepoId): Route => ({ kind: 'settings', repo })
 
 const PANEL_VIEWS: readonly PanelView[] = ['opencode', 'files', 'pr']
 const REVIEW_VIEWS: readonly ReviewView[] = ['overview', 'files', 'submit', 'opencode']
@@ -53,7 +58,7 @@ export function parseRoute(stored: unknown): Route {
       view: REVIEW_VIEWS.includes(r.view as ReviewView) ? (r.view as ReviewView) : 'overview',
     }
   if (r.kind === 'reviews') return { kind: 'reviews' }
-  if (r.kind === 'settings') return { kind: 'settings' }
+  if (r.kind === 'settings') return typeof r.repo === 'string' && r.repo ? repoSettings(r.repo) : SETTINGS
   return OVERVIEW
 }
 
@@ -79,7 +84,17 @@ export function legacyRoute(get: (key: string) => string | null): Route {
  * A key that changes when the main pane shows something else (not on a tab or terminal switch): the focus moves
  * to the pane's heading when it changes.
  */
-export const routeKey = (r: Route) => (r.kind === 'worktree' ? `w:${r.path}` : r.kind === 'review' ? `r:${r.repo ?? ''}#${r.number}` : r.kind)
+export const routeKey = (r: Route) =>
+  r.kind === 'worktree'
+    ? `w:${r.path}`
+    : r.kind === 'review'
+      ? `r:${r.repo ?? ''}#${r.number}`
+      : r.kind === 'settings' && r.repo
+        ? `settings:${r.repo}`
+        : r.kind
+
+/** Where Esc in the main pane goes (v73): from a repo's Settings page back to Settings, from anywhere else the overview */
+export const escapeRoute = (r: Route): Route => (r.kind === 'settings' && r.repo ? SETTINGS : OVERVIEW)
 
 /**
  * What the main pane can show: in browser mode (no terminals) a worktree has no panel and a review no view (both

@@ -49,7 +49,7 @@ import { hasTerminals } from './lib/mode.ts'
 import { notesToPrune } from './lib/notes.ts'
 import { dueTexts, reminderItems } from './lib/reminderList.ts'
 import { opencodeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
-import { OVERVIEW, routeKey, SETTINGS, shownRoute, type Route } from './lib/route.ts'
+import { escapeRoute, OVERVIEW, routeKey, SETTINGS, shownRoute, type Route } from './lib/route.ts'
 import { cycle, panelTabs, REVIEW_TABS, type NavKey } from './lib/navigation.ts'
 import { searchItems, type SearchTarget } from './lib/search.ts'
 import { selectedTarget } from './lib/selection.ts'
@@ -264,7 +264,8 @@ export function App() {
       const t = e.target instanceof HTMLElement ? e.target : null
       if (!t || t.closest(ESC_OWNERS) || document.querySelector('.modal-backdrop, .yarl__root')) return
       if (t !== document.body && !t.closest('.pane')) return
-      setRoute(OVERVIEW)
+      // v73: from a repo's Settings page, back to Settings
+      setRoute(escapeRoute)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -576,7 +577,7 @@ export function App() {
       </div>
     )
   } else if (route.kind === 'settings') {
-    main = <SettingsView prerequisites={snapshot.prerequisites} now={now} />
+    main = <SettingsView route={route} prerequisites={snapshot.prerequisites} now={now} onRoute={setRoute} />
   } else if (route.kind === 'reviews') {
     main = (
       <>
@@ -721,6 +722,7 @@ export function App() {
             prerequisites={snapshot.prerequisites}
             settingsSelected={route.kind === 'settings'}
             onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
+            noRepos={snapshot.repos.length === 0}
           />
         )}
         <main className={`pane pane-${route.kind}`}>
@@ -730,7 +732,7 @@ export function App() {
             </button>
           )}
           <div className="pane-banners">
-            <AppBanners snapshot={snapshot} error={error} actions={actions} />
+            <AppBanners snapshot={snapshot} error={error} actions={actions} inSettings={route.kind === 'settings'} />
           </div>
           {main}
         </main>

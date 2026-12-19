@@ -6,8 +6,11 @@ import { Banner } from './Banner.tsx'
 import { SourceErrors } from './Freshness.tsx'
 import { Icon } from './Icon.tsx'
 
-/** Under the header: what was just done, and everything that is failing (backend, last action, daemon, sources). */
-export function AppBanners({ snapshot, error, actions }: { snapshot: Snapshot; error: string | null; actions: AppActions }) {
+/**
+ * Under the header: what was just done, and everything that is failing (backend, last action, daemon, sources).
+ * v73: not settings.json's error in Settings, whose own banner says it with what it turns off (saving)
+ */
+export function AppBanners({ snapshot, error, actions, inSettings = false }: { snapshot: Snapshot; error: string | null; actions: AppActions; inSettings?: boolean }) {
   return (
     <>
       {actions.notice && (
@@ -17,7 +20,7 @@ export function AppBanners({ snapshot, error, actions }: { snapshot: Snapshot; e
         </div>
       )}
       {error && <Banner>{error}</Banner>}
-      {snapshot.settingsError && <Banner>{snapshot.settingsError}</Banner>}
+      {snapshot.settingsError && !inSettings && <Banner>{snapshot.settingsError}</Banner>}
       {actions.actionError && <Banner onDismiss={actions.dismissActionError}>{actions.actionError}</Banner>}
       {hasTerminals && snapshot.otherTerminals === null && (
         <Banner>Terminal daemon not connected: terminals are unavailable (see ~/.mission-control/ptyd.log)</Banner>

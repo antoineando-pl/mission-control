@@ -101,8 +101,9 @@ server/settings.ts       The repos and preferences as data (v66): `~/.mission-co
 server/prerequisites.ts  The tools the app runs (v71: git, gh + its sign-in, wt, opencode + its service, kubectl per repo
                          with a kube context, the editor CLI), checked read-only; parsers pure, commands injectable.
                          Run by the `prerequisites` source (no interval: at start, after a save, on demand).
-server/actions/settings.ts  The settings IPC's work (v71): inspect a folder (main checkout, origin, an id), save / remove
-                         / move a repo, the general preferences; writes settings.json, `reloadConfig`, `setRepos`.
+server/actions/settings.ts  The settings IPC's work (v71): inspect a folder (main checkout, origin, an id; v73: what the
+                         folder picked is, `picked`), save / remove / move a repo, the general preferences; writes
+                         settings.json, `reloadConfig`, `setRepos`.
 server/collectors/       One file per data source; parsing functions are exported and tested.
   opencode.ts            opencode's background service (v37): finds it (~/.local/state/opencode/service.json), its
                          read-only HTTP API (sessions, busy ones, messages) and the message parsing (last prompt, PR
@@ -158,7 +159,7 @@ electron/githubWeb.ts    github.com signed in (v22, own `persist:github` session
                          comments, uploaded by server/actions/imageUpload.ts (`pr:uploadImage`).
 web/                     React UI (Vite). App.tsx: one layout (v20), the persistent Sidebar and the main pane, which
                          shows the route (lib/route.ts: overview | worktree | review | all reviews | v72: settings,
-                         `mc.route`);
+                         v73: a repo's settings page, `mc.route`);
                          hooks/useSnapshot.ts polls the snapshot every 3 s; hooks/useAppActions.ts holds the route
                          and what the user does (open, terminals, menus, dialogs).
   components/            One component per file; Banner (⚠ errors), Toast (+ Toasts: a view's toasts, v57), Modal
@@ -166,7 +167,9 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          (PrTimeline: the conversation, v41),
                          Sidebar (+ SidebarRow, SidebarReviewRow), Overview (+ OverviewWorkItem, OverviewReviewItem),
                          Avatar (a PR author: initials, tint, OpenCode badge), StageGlyph, ChangeLine, v72:
-                         SettingsView (Settings: the Prerequisites card; step 8 adds Repositories and General).
+                         SettingsView (Settings: the Prerequisites, v73: Repositories and General cards), v73:
+                         RepoSettingsPage (a repo's page: its cards, Save / Cancel, Remove), SettingsFields (a
+                         form's line, input and save status), Switch (the shared on/off switch, `.switch`).
   hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Files, PR tabs).
   hooks/useCachedQuery.ts  A fetch whose result outlives the view (lib/queryCache.ts, in memory): PR detail,
                          conflicts, diff show at once when coming back, then refetch.
@@ -192,7 +195,9 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          its text with chrono-node and a working day's defaults, kept while its words stay the same,
                          due, snoozed; test/reminders.test.ts; components/NoteReminder.tsx shows one on its note);
                          prerequisites (v72: Settings' prerequisite lines, the card's head, the footer's "wt missing",
-                         a disabled action's tooltip; test/prerequisites-ui.test.ts).
+                         a disabled action's tooltip; test/prerequisites-ui.test.ts); settingsForm (v73: the
+                         Repositories card's chips, a repo page's form and its validation, adding a folder, the
+                         reorder, the General card's checks; test/settings-form.test.ts).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported
                          in this order by main.tsx, which matters (equal-specificity rules of different areas override
                          each other).
@@ -307,6 +312,8 @@ the `.pane-head` class (room for the sidebar's show button); Esc in it goes back
   atomically, never when it was unreadable at start (`settingsError`), never while an env override (`MC_REPO_PATH`…)
   is set (refused with the reason: a test run must not write its repo list). Removing a repo deletes nothing on disk
   (checkout, worktrees, terminals, reviews, stored data all stay). Test on a temp `MC_HOME` and scratch repos only.
+  v73: the smoke test's Settings part relaunches on a temp `settings.json` with no override set, and answers the
+  folder picker from the main process (`ipcMain` handler replaced), never with a native dialog.
 - **Prerequisite checks are read-only** (v71, `server/prerequisites.ts`): version commands, `gh auth status
   --no-refresh` (never a refresh rewriting gh's token), `kubectl config get-contexts`, opencode's `service.json`. Never
   polled: at start, after a settings save, on demand (v72: also when Settings opens, and its "Check again"). Tests mock

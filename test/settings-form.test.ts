@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest'
+import type { RepoInspection, RepoSettings } from '../shared/types.ts'
+import {
+  addPlan,
+  checkGeneral,
+  checkRepoForm,
+  featureChips,
+  firstError,
+  formChanged,
+  listOf,
+  movedIds,
+  REPO_FIELDS,
+  repoFormOf,
+  repoFromForm,
+} from '../web/lib/settingsForm.ts'
+
+// v73: Settings' Repositories card and a repo's page as pure functions (web/lib/settingsForm.ts). Synthetic repos only
+
+const repo = (over: Partial<RepoSettings> = {}): RepoSettings => ({
+  id: 'app',
+  path: '/Users/me/dev/app',
+  prs: { enabled: true, botReviewers: [] },
+  linear: { enabled: false, workspace: '', ticketKeys: [] },
+  reviewApps: { enabled: false, bodyBlock: '', deployCheck: null, kube: null, signInHint: null },
+  newWorktrees: { setupTab: false, setupCommand: '' },
+  reviewsDir: '/home/.mc/reviews/app',
+  ...over,
+})
+
+const everything = repo({
+  name: 'App',
+  prs: { enabled: true, botReviewers: ['review-bot', 'ci[bot]'] },
+  linear: { enabled: true, workspace: 'acme', ticketKeys: ['abc', 'xy2'] },
+  reviewApps: { enabled: true, bodyBlock: 'review_app', deployCheck: 'deploy', kube: { context: 'ra', namespace: 'apps' }, signInHint: 'run login' },
+  newWorktrees: { setupTab: true, setupCommand: 'npm install' },
+})
+
+describe('featureChips', () => {
+  it('names the features as they apply, in the cards’ order', () => {
+    expect(featureChips(everything, 'octo/app').map((c) => c.label)).toEqual(['PRs and reviews', 'Linear ABC XY2', 'Review apps', 'Setup tab'])
+  })
+  it('says "No PRs", quietly, when they are off or there is no GitHub origin', () => {
+    expect(featureChips(repo(), null)).toEqual([{ label: 'No PRs', quiet: true }])
+    expect(featureChips(repo({ prs: { enabled: false, botReviewers: [] } }), 'octo/app')).toEqual([{ label: 'No PRs', quiet: true }])
+  })
+  it('leaves out a feature switched on without what it needs (a key, a body block, a command)', () => {
+    const half = repo({
+      linear: { enabled: true, workspace: 'acme', ticketKeys: [] },
+      reviewApps: { ...everything.reviewApps, bodyBlock: ' ' },
+      newWorktrees: { setupTab: true, setupCommand: '' },
+    })
+    expect(featureChips(half, 'octo/app').map((c) => c.label)).toEqual(['PRs and reviews'])
+  })
+})
+
+describe('the repo form', () => {
+  it('round-trips: lists as one line, keys upper-cased on screen and stored lower-case, no change', () => {
+    const form = repoFormOf(everything)
+    expect(form).toMatchObject({ botReviewers: 'review-bot, ci[bot]', ticketKeys: 'ABC, XY2', kubeContext: 'ra', kubeNamespace: 'apps', deployCheck: 'deploy' })
+    const { reviewsDir: _, ...draft } = everything
+    expect(repoFromForm(everything, form)).toEqual(draft)
+    expect(formChanged(everything, form)).toBe(false)
+  })
+  it('reads commas or spaces; empty optional fields are null; a half-filled kube is none', () => {
+    const form = { ...repoFormOf(repo()), botReviewers: ' a,b  c ,', deployCheck: '  ', signInHint: '', kubeContext: 'ra', kubeNamespace: '' }
+    const out = repoFromForm(repo(), form)
+    expect(out.prs.botReviewers).toEqual(['a', 'b', 'c'])
+    expect(out.reviewApps).toMatchObject({ deployCheck: null, signInHint: null, kube: null })
+    expect(listOf('')).toEqual([])
+  })
+  it('a name equal to the id, or blank, is no name', () => {
+    expect('name' in repoFromForm(repo(), { ...repoFormOf(repo()), name: 'app' })).toBe(false)
+    expect('name' in repoFromForm(repo(), { ...repoFormOf(repo()), name: '  ' })).toBe(false)
+    expect(repoFromForm(repo(), { ...repoFormOf(repo()), name: ' My app ' }).name).toBe('My app')
+  })
+  it('changed: an edit is, whitespace around a value or the case of a key is not', () => {
+    expect(formChanged(everything, { ...repoFormOf(everything), setupCommand: 'npm ci' })).toBe(true)
+    expect(formChanged(everything, { ...repoFormOf(everything), setupCommand: ' npm install ', ticketKeys: 'abc xy2' })).toBe(false)
+    expect(formChanged(everything, { ...repoFormOf(everything), linear: false })).toBe(true)
+  })
+  it('keeps a switched-off feature’s fields', () => {
+    const off = repoFromForm(everything, { ...repoFormOf(everything), linear: false, reviewApps: false })
+    expect(off.linear).toEqual({ enabled: false, workspace: 'acme', ticketKeys: ['abc', 'xy2'] })
+    expect(off.reviewApps).toMatchObject({ enabled: false, bodyBlock: 'review_app', kube: { context: 'ra', namespace: 'apps' } })
+  })
+})
+
+describe('checkRepoForm', () => {
+  const base = repoFormOf(repo())
+  it('a new repo’s defaults are valid', () => {
+    expect(checkRepoForm(base, { github: true })).toEqual({})
+    expect(checkRepoForm(repoFormOf(everything), { github: true })).toEqual({})
+  })
+  it('checks what a switched-on feature needs', () => {
+    const on = { ...base, linear: true, reviewApps: true, setupTab: true }
+    expect(Object.keys(checkRepoForm(on, { github: true })).sort()).toEqual(['bodyBlock', 'setupCommand', 'ticketKeys', 'workspace'])
+  })
+  it('never a switched-off one, nor pull requests without GitHub', () => {
+    const off = { ...base, botReviewers: 'not a login!', workspace: 'a b', ticketKeys: '1x' }
+    expect(checkRepoForm(off, { github: false })).toEqual({})
+    expect(checkRepoForm(off, { github: true }).botReviewers).toMatch(/“login!” isn't a GitHub login/)
+  })
+  it('the formats: workspace, ticket keys, both or neither of the kube context and namespace', () => {
+    const errors = checkRepoForm({ ...base, linear: true, workspace: 'linear.app/acme', ticketKeys: 'FRO, 2x', reviewApps: true, bodyBlock: 'b', kubeNamespace: 'apps' }, { github: true })
+    expect(errors.workspace).toMatch(/Letters, digits/)
+    expect(errors.ticketKeys).toMatch(/“2x”/)
+    expect(errors.kubeContext).toMatch(/context too/)
+    expect(errors.kubeNamespace).toBeUndefined()
+  })
+  it('the first field to fix, in the page’s order', () => {
+    expect(firstError(REPO_FIELDS, { setupCommand: 'x', workspace: 'y' })).toBe('workspace')
+    expect(firstError(REPO_FIELDS, {})).toBeNull()
+  })
+})
+
+const inspection = (over: Partial<RepoInspection> = {}): RepoInspection => ({
+  path: '/Users/me/dev/app',
+  error: null,
+  mainCheckout: '/Users/me/dev/app',
+  picked: 'main-checkout',
+  origin: 'git@github.com:octo/app.git',
+  github: 'octo/app',
+  defaultBranch: 'main',
+  suggestedId: 'app',
+  existing: null,
+  ...over,
+})
+
+describe('addPlan', () => {
+  it('a main checkout on GitHub: saved with pull requests on, everything else off, nothing to tell', () => {
+    const plan = addPlan(inspection())
+    expect(plan).toMatchObject({ ok: true, note: null, repo: { id: 'app', path: '/Users/me/dev/app', prs: { enabled: true } } })
+    if (plan.ok) expect([plan.repo.linear.enabled, plan.repo.reviewApps.enabled, plan.repo.newWorktrees.setupTab]).toEqual([false, false, false])
+  })
+  it('no GitHub origin: pull requests off', () => {
+    expect(addPlan(inspection({ origin: null, github: null }))).toMatchObject({ ok: true, repo: { prs: { enabled: false } } })
+  })
+  it('a worktree or a subfolder adds its main checkout, and says so', () => {
+    const wt = addPlan(inspection({ path: '/Users/me/dev/app.feat', picked: 'linked-worktree' }))
+    expect(wt).toMatchObject({ ok: true, repo: { path: '/Users/me/dev/app' } })
+    expect(wt.ok && wt.note).toBe('~/dev/app.feat is a worktree of ~/dev/app: its main checkout was added, with all its worktrees.')
+    const sub = addPlan(inspection({ path: '/Users/me/dev/app/web', picked: 'subfolder' }))
+    expect(sub.ok && sub.note).toMatch(/^~\/dev\/app\/web is inside ~\/dev\/app/)
+  })
+  it('refuses a folder outside git, and one already set up (naming it)', () => {
+    expect(addPlan(inspection({ error: "/tmp/x isn't in a git repository", mainCheckout: null }))).toEqual({ ok: false, error: "/tmp/x isn't in a git repository", existing: null })
+    expect(addPlan(inspection({ existing: 'mine', suggestedId: 'mine' }))).toEqual({ ok: false, error: '~/dev/app is already set up, as mine', existing: 'mine' })
+  })
+})
+
+describe('movedIds', () => {
+  it('moves one place up or down, never past an end', () => {
+    expect(movedIds(['a', 'b', 'c'], 'c', -1)).toEqual(['a', 'c', 'b'])
+    expect(movedIds(['a', 'b', 'c'], 'a', 1)).toEqual(['b', 'a', 'c'])
+    expect(movedIds(['a', 'b'], 'a', -1)).toEqual(['a', 'b'])
+    expect(movedIds(['a', 'b'], 'b', 1)).toEqual(['a', 'b'])
+    expect(movedIds(['a'], 'x', 1)).toEqual(['a'])
+  })
+})
+
+describe('checkGeneral', () => {
+  it('an editor command and a path inside the worktree, as the backend checks them', () => {
+    expect(checkGeneral({ editor: 'cursor', artifactsDir: 'tmp/artifacts' })).toEqual({})
+    expect(Object.keys(checkGeneral({ editor: ' ', artifactsDir: '/abs' }))).toEqual(['editor', 'artifactsDir'])
+    expect(checkGeneral({ editor: 'code', artifactsDir: 'tmp/../x' }).artifactsDir).toMatch(/inside the worktree/)
+  })
+})

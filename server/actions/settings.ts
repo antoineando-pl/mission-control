@@ -58,6 +58,7 @@ export async function inspectRepo(path: unknown, settings: Pick<Settings, 'repos
     path: typeof path === 'string' ? path : '',
     error: null,
     mainCheckout: null,
+    picked: null,
     origin: null,
     github: null,
     defaultBranch: null,
@@ -69,21 +70,23 @@ export async function inspectRepo(path: unknown, settings: Pick<Settings, 'repos
   if (!st) return { ...out, error: `${path} not found` }
   if (!st.isDirectory()) return { ...out, error: `${path} isn't a folder` }
   let main: string
+  let toplevel: string
   try {
     // Fails outside a work tree (not a repo, a bare one); the worktree list's first entry is the main checkout
-    await run('git', ['-C', path, 'rev-parse', '--show-toplevel'])
+    toplevel = (await run('git', ['-C', path, 'rev-parse', '--show-toplevel'])).trim()
     const first = parseWorktreeList(await run('git', ['-C', path, 'worktree', 'list', '--porcelain']))[0]
     if (!first || first.bare) return { ...out, error: `${path} belongs to a bare repository, which has no main checkout` }
     main = first.path
   } catch (e) {
     return { ...out, error: /ENOENT/.test(messageOf(e)) ? "git isn't installed" : `${path} isn't in a git repository` }
   }
-  const [origin, branch, real] = await Promise.all([originOf(main), defaultBranch(main), canonical(main)])
+  const [origin, branch, real, realPicked, realTop] = await Promise.all([originOf(main), defaultBranch(main), canonical(main), canonical(path), canonical(toplevel)])
   const paths = await Promise.all(settings.repos.map(async (r) => ({ id: r.id, real: await canonical(r.path) })))
   const existing = paths.find((p) => p.real === real)?.id ?? null
   return {
     ...out,
     mainCheckout: main,
+    picked: realPicked === real ? 'main-checkout' : realTop !== real ? 'linked-worktree' : 'subfolder',
     origin,
     github: origin ? githubRepoOf(origin) : null,
     defaultBranch: branch,

@@ -759,8 +759,10 @@ with the violet underline, and no back button. Its tab is part of the route.
 ## Settings (v72)
 
 Settings is a main-pane view, not a window of its own (`{ kind: 'settings' }` in `web/lib/route.ts`,
-`components/SettingsView.tsx`): the sidebar stays live next to it, Esc goes back to the overview, ⌘← / ⌘→ treat it as a
-place like any other, and the route is remembered. A separate window was turned down: a second renderer to keep in
+`components/SettingsView.tsx`; v73: `{ kind: 'settings', repo }` is a repo's page): the sidebar stays live next to it,
+Esc goes back to the overview (v73: from a repo's page, back to Settings, `escapeRoute`), ⌘← / ⌘→ treat it as a
+place like any other (each repo's page one of its own), and the route is remembered (a page whose repo is gone shows
+Settings). A separate window was turned down: a second renderer to keep in
 step, window management, and the sidebar's alerts out of sight while you're there. Browser mode is read-only, so it
 has no Settings: a stored Settings route shows the overview there (`shownRoute`), and the gear is hidden.
 
@@ -769,8 +771,8 @@ has no Settings: a stored Settings route shows the overview there (`shownRoute`)
   item; it sends `app:openSettings`, like ⌘W sends `app:close`, ignored while a dialog or the lightbox is open), and a
   gear in the sidebar's top bar (labelled, "Settings (⌘,)" in its tooltip, `aria-current` and filled while Settings is
   open, after the "+").
-- **The Prerequisites card** (one card per topic, one column, capped like the PR tab; step 8 adds Repositories and
-  General under it): a head band ("Prerequisites", "1 missing · checked 10s ago" with the app's ages, "Check again" as
+- **The Prerequisites card** (one card per topic, one column, capped like the PR tab; v73: Repositories and General
+  under it): a head band ("Prerequisites", "1 missing · checked 10s ago" with the app's ages, "Check again" as
   the shared `<Button busy busyLabel="Checking…">`), then one line per tool, kubectl one per repo with a kube context.
   Each line: a `<StatusSticker>` (pass, fail for missing or signed out, the "!" conflict mark for a check that ran but
   failed, skipped), the command in mono, what was found in semibold ("GitHub CLI 2.107.0, signed in as …"), and under
@@ -807,6 +809,72 @@ has no Settings: a stored Settings route shows the overview there (`shownRoute`)
 - Visual QA without uninstalling anything: `MC_FAKE_MISSING=wt` (comma-separated commands) makes the checks report
   those as not installed (`server/prerequisites.ts`, its default command runner only). For the smoke test and
   screenshots; never set otherwise.
+- **Saving is off** (v73) while `settings.get().readOnly` says so (settings.json unreadable at start, an env override
+  such as `MC_REPO_PATH` set): every editing control of Settings and of the repo pages is disabled, and the reason
+  shows once, in a `<Banner>` at the top. The app-wide banner for an unreadable settings.json isn't repeated there.
+
+### The Repositories card (v73)
+
+Under Prerequisites: the repos in the sidebar's order ("2 · in the sidebar in this order").
+
+- **A repo's line**: its folder icon, its name (bold; the whole line opens its page, the name's button covering it,
+  with the focus ring drawn around the line), its main checkout (`shortenHome`, mono) · its GitHub name read from
+  origin, "No GitHub remote", or in red why it can't be read (`RepoStatus.error`), its features as chips, then the
+  caret. The chips (`featureChips`, `web/lib/settingsForm.ts`) are the features as they apply, like `repoConfigOf`:
+  "PRs and reviews" (on, and a GitHub origin), "Linear FRO" (on, with its keys), "Review apps" (on, with a PR body
+  block), "Setup tab" (on, with a command); a quiet dashed "No PRs" when pull requests are off or there is no GitHub.
+- **Reorder**: up / down icon buttons on each line ("Move jeancaisse up", the first's up and the last's down disabled;
+  none with a single repo). Picked over drag: reachable with the keyboard and a screen reader as they are, and a list
+  of two or three repos needs no drag. The new order shows at once, `moveRepo` saves it, the settings are read again,
+  and the focus stays on the button pressed (on the other one when the repo reached an end). Order here = order of the
+  sidebar's sections (step 9).
+- **"Add repository…"** (primary, in the card's foot, with "Pick its main checkout; the GitHub repo is read from
+  origin."): the native folder picker, then `inspect`, then (`addPlan`):
+  - not in a git repo (or not found, a bare repo): the reason in a banner in the card;
+  - already set up: "~/x is already set up, as jeancaisse" with "Open its settings";
+  - else saved at once with the defaults and the suggested id: pull requests on when origin is on GitHub (Antoine's
+    call), off without; Linear, review apps and the setup tab off with empty fields. Its page opens, saying once
+    (a green notice) that it is added, and, when the folder picked was a linked worktree or a subfolder, that its main
+    checkout was added (`RepoInspection.picked`). Saving at once rather than after a confirmation page: the defaults
+    turn nothing on that costs anything, and the page that follows is where the rest is chosen.
+- **No repos**: "No repository yet. Add one: …" in the card, and Your work in the sidebar says "No repository yet:
+  Settings › Add repository…" (a link to Settings).
+
+### A repo's page (v73)
+
+`{ kind: 'settings', repo }`, `components/RepoSettingsPage.tsx`. Its header: "← Settings" (ghost, back), the repo's
+name as the h1, its main checkout. Then cards, as in the mockup, each a head band and lines of a name over its hint on
+the left and the field on the right (one column on a narrow pane):
+
+- **Repository**: main checkout and GitHub (read-only, tinted: another folder means removing it and adding that one),
+  the name (editable; its id, shown in the head, when empty).
+- **One card per feature**, its switch in the head (`<Switch>`, `components/Switch.tsx`: v48's "Keep awake" switch
+  moved to a shared `.switch` in base.css and framed, so it reads on the head's tint; "On" / "Off" next to it, both in
+  one cell): Pull requests and reviews (bot reviewers, a comma or space list; the switch disabled with "No GitHub
+  remote" when origin isn't GitHub), Linear (workspace, ticket keys, shown upper-case, stored lower-case), Review apps
+  (PR body block, deploy check, Kubernetes context · namespace, sign-in hint; its hint says the KEDA `pr<N>-rollout`
+  naming is the supported one, and that it needs kubectl: no fields for the naming), New worktrees (the setup tab's
+  switch and its command).
+- **A feature switched off keeps its fields, greyed** (its fieldset disabled, their placeholders hidden so an example
+  never reads as a value), rather than hiding them: the page doesn't jump on a flip, and what comes back when it is
+  switched on again stays in sight.
+- **Saving is explicit**: a Save / Cancel bar floating at the bottom of the pane (sticky, always there so nothing
+  jumps), saying "No changes", "Unsaved changes", "2 fields to fix", "Saving…", then "Saved: jeancaisse's sources
+  restart, the sidebar follows in a few seconds." (a live region). Enter in a field saves too. Chosen over saving
+  each field on blur: a save restarts that repo's sources, so one per edit, and a half-typed value never runs. The
+  form's validation (`checkRepoForm`, pure: a switched-on feature's required fields, the formats of logins, the
+  workspace and ticket keys, the kube context and namespace both or neither; a switched-off one is never checked)
+  shows under each field after a Save, and the focus goes to the first one; the backend's refusal shows in the bar.
+- **"Remove from Mission Control"** (danger, in its own card at the end): a `<Modal>` saying it leaves the sidebar and
+  that nothing on disk changes (its folder, worktrees, terminals, OpenCode reviews and stored data stay; adding it
+  again finds them), then `removeRepo` and back to Settings.
+
+### The General card (v73)
+
+For every repo: the editor CLI ("Open in editor"), with its prerequisite's line under the field (sticker and what
+was found, "Checked once saved" while the field holds another command), and the artifacts directory (a path inside
+each worktree). Validated like the backend (`checkGeneral`), saved with `saveGeneral` (Save / Cancel in its foot, the
+same status words); the save checks the editor again. The editor-not-found message elsewhere says "see Settings".
 
 ## Dashboard (v7–v19)
 
