@@ -91,6 +91,10 @@ Right-click a row → Delete worktree…
   --foreground`, and its `--reap` was never used (it spared processes attached to a terminal: the OpenCode TUIs).
   (Their sessions live in opencode's service and survive: killing a TUI only closes a client.)
 - **Limits**: the main checkout can't be deleted. Tested only in a scratch repo.
+- **Delete all** (v92, the Merged / closed group's header): a dialog lists the group's worktrees with what each
+  loses (their plans, as above), and deletes the ticked ones one after another, each through this same action
+  (`wt:remove` with its own confirmed plan: hook, kill, recheck, refusal). No new backend: one failing stops none of
+  the others, and nothing is deleted that its line didn't show. [UI](ui.md) ("Delete all").
 
 ## Address all issues (v8)
 
@@ -254,8 +258,9 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
 ## Ready for review (v26)
 
 - A draft PR's summary card offers "Ready for review" in place of the queue button (a draft can't be queued, and
-  its next step is review; before, only the browser could do it). User-confirmed: GitHub then asks the code owners
-  for a review, which notifies people.
+  its next step is review; before, only the browser could do it). One click sends it (v93: no confirmation, like
+  github.com; v26–v92 asked first). GitHub then asks the code owners for a review, which notifies people, but nothing
+  is lost and nothing ships.
 - The backend re-reads the PR and sends `markPullRequestReadyForReview` only if it is still an open draft
   (`markPrReady`, `server/actions/pr.ts`). No way back to draft from here: that stays rare enough for github.com.
 - Tests mock GitHub (`test/pr-detail.test.ts`); the smoke test never clicks it.

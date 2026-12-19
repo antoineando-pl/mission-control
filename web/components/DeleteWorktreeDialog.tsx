@@ -12,7 +12,8 @@ export function statusLabel(code: string): string {
   return { M: 'modified', A: 'added', D: 'deleted', R: 'renamed', C: 'copied', T: 'type changed' }[c ?? ''] ?? code
 }
 
-function FileList({ files }: { files: UncommittedFile[] }) {
+/** Uncommitted files, each with its status in words (v92: the Delete all dialog's too) */
+export function FileList({ files }: { files: UncommittedFile[] }) {
   return (
     <ul className="file-list">
       {files.map((f) => (

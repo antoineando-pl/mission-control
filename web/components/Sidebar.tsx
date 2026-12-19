@@ -65,6 +65,7 @@ export function Sidebar({
   selectedKey,
   renderRow,
   wakeQa,
+  deleteMerged,
   onSettings,
   noRepos = false,
 }: {
@@ -96,6 +97,8 @@ export function Sidebar({
   renderRow: (row: WorktreeRow, stage: Stage | null) => ReactNode
   /** v46: the "Waiting for QA" group's "Wake N" (its rows' review apps); undefined in browser mode */
   wakeQa?: (rows: WorktreeRow[]) => ReactNode
+  /** v92: the "Merged / closed" group's "Delete all…"; undefined in browser mode */
+  deleteMerged?: (rows: WorktreeRow[]) => ReactNode
   /** v73: opens Settings, from "No repository yet"; undefined in browser mode, which has no Settings */
   onSettings?: () => void
   /** v73: no repository is set up: Your work says where to add one */
@@ -120,7 +123,7 @@ export function Sidebar({
               listId={id(`dev-list-${status}`)}
               collapsed={isDevCollapsed(status)}
               onToggle={onDevToggle(status)}
-              action={status === 'qa' ? wakeQa?.(rows) : undefined}
+              action={status === 'qa' ? wakeQa?.(rows) : status === 'merged' ? deleteMerged?.(rows) : undefined}
             />
             <ul id={id(`dev-list-${status}`)} className="side-list">
               {shownIn(rows, isDevCollapsed(status)).map((row) => renderRow(row, null))}

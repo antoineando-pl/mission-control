@@ -109,6 +109,7 @@ export function PrSummary({
       },
     )
   const dequeue = () => void run(() => window.mc!.pr.dequeue(prRef(pr)))
+  // v93: no confirmation, like github.com: it only asks for reviews, nothing is lost
   const markReady = () => void run(() => window.mc!.pr.markReady(prRef(pr)))
   // v77: no merge queue on the default branch: squashed at once, like github.com's "Squash and merge"
   const merge = () =>
@@ -137,7 +138,7 @@ export function PrSummary({
   const conflictsRefreshing = refreshing || conflicts.loading
 
   return (
-    <section className="pr-section pr-summary" aria-busy={refreshing}>
+    <section className="pr-section pr-summary" aria-busy={refreshing} data-note-anchor="summary">
       <div className="summary-status">
         {/* Approval first and set apart: it is the bottleneck, the badges after it are easy to fix (v77: none without reviews) */}
         {open && pr.usesReviews && <ApprovalPill approval={approval} requested={pr.requestedReviewers} refreshing={refreshing} />}
@@ -199,10 +200,6 @@ export function PrSummary({
             busy={busy}
             busyLabel="Marking…"
             disabled={!!ghBlocked}
-            confirm={{
-              label: pr.usesReviews ? `Confirm: mark #${pr.number} ready for review` : `Confirm: take #${pr.number} out of draft`,
-              resetKey: pr.headRefOid,
-            }}
             onClick={markReady}
             title={
               ghBlocked

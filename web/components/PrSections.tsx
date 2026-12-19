@@ -45,7 +45,7 @@ export function DescriptionSection({ pr }: { pr: PrDetail }) {
   }
 
   return (
-    <section className="pr-section pr-card desc-card">
+    <section className="pr-section pr-card desc-card" data-note-anchor="description">
       <div className="card-band">
         <h3>Description</h3>
       </div>

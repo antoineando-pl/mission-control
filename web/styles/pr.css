@@ -1411,6 +1411,21 @@ button.stack-entry:hover {
   border-radius: var(--r-md);
   box-shadow: var(--shadow-2);
   touch-action: none;
+  /* v91: raised and put down smoothly; its foot and the "When" field grow to their content */
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+  interpolate-size: allow-keywords;
+}
+/* v91: raised while it is in your hands (being written, focused from the keyboard): up-left, its shadow one level up */
+.sticky-note.editing,
+.sticky-note:has(> .note-text:focus-visible) {
+  transform: translate(calc(-1 * var(--note-lift)), calc(-1 * var(--note-lift)));
+  box-shadow: var(--shadow-3);
+}
+/* Deleted: it drops away (StickyNotes.tsx), out of reach meanwhile */
+.sticky-note.gone {
+  pointer-events: none;
 }
 .note-band {
   display: flex;
@@ -1471,12 +1486,18 @@ button.stack-entry:hover {
   outline: none;
 }
 /* Dragged: it floats over the whole window (the sidebar too), raised one level; where a drop is refused (outside the
-   PR tab) its frame turns dashed and the cursor says no */
+   PR tab) its frame turns dashed and the cursor says no. v91: it leans with the hand's sideways speed (`--tilt`, set
+   each frame), turning about where it is held (`--grab`) */
 .sticky-note.floating {
   position: fixed;
   z-index: 1000;
+  transform: translate(calc(-1 * var(--note-lift)), calc(-1 * var(--note-lift))) rotate(var(--tilt, 0deg));
+  transform-origin: var(--grab, 50% 50%);
   box-shadow: var(--shadow-3);
   cursor: grabbing;
+  transition:
+    transform var(--dur-instant) var(--ease-out),
+    box-shadow var(--dur-instant) var(--ease-out);
 }
 .sticky-note.floating .note-band,
 .sticky-note.floating .note-text {
@@ -1516,16 +1537,61 @@ button.stack-entry:hover {
 .note-when-words.draw {
   animation: underline-draw var(--dur-slow) var(--ease-out) both;
 }
+/* v91: no longer read (set by hand, done, removed) while the words stay: it goes back to the left */
+.note-when-words.undraw {
+  animation: underline-undraw var(--dur-base) var(--ease-out) both;
+}
 @keyframes underline-draw {
   from {
     background-size: 0 var(--bw);
+  }
+}
+@keyframes underline-undraw {
+  to {
+    background-size: 0 var(--bw);
+  }
+}
+/* v91: the foot (and the due row) open to their height, and close; overflow clipped only meanwhile */
+.note-foot-wrap.opening,
+.note-foot-wrap.closing,
+.note-due-wrap.opening,
+.note-due-wrap.closing {
+  overflow: clip;
+  overflow-clip-margin: var(--sp-1);
+}
+.note-foot-wrap.opening {
+  animation: note-open var(--dur-fast) var(--ease-out) both;
+}
+/* Its chip shrinks out first (struck through first, by Done) */
+.note-foot-wrap.closing {
+  animation: note-close var(--dur-fast) var(--ease-out) var(--dur-fast) both;
+}
+.note-foot-wrap.closing.struck {
+  animation-delay: var(--dur-slow);
+}
+.note-foot-wrap.struck .note-due-actions {
+  animation: note-fade-out var(--dur-instant) linear both;
+}
+@keyframes note-open {
+  from {
+    height: 0;
+  }
+}
+@keyframes note-close {
+  to {
+    height: 0;
+  }
+}
+@keyframes note-fade-out {
+  to {
+    opacity: 0;
   }
 }
 .note-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  column-gap: 6px;
   padding: 0 var(--sp-3) calc(var(--sp-2) + var(--sp-0-5));
 }
 /* The chip: white, a thin ink frame, flat (a badge you can click, not an action button) */
@@ -1578,6 +1644,73 @@ button.stack-entry:hover {
 .note-chip.due .note-bell {
   animation: bell-ring var(--dur-ring) linear var(--dur-base) both;
 }
+/* v91: its label in one cell: a new time rolls in, the old one up and out */
+.note-chip-label {
+  display: inline-grid;
+  overflow: hidden;
+}
+.note-chip-label > span {
+  grid-area: 1 / 1;
+}
+.note-chip-label .roll-out {
+  animation: roll-out var(--dur-base) var(--ease-out) both;
+}
+.note-chip-label .roll-in {
+  animation: roll-in var(--dur-base) var(--ease-out) both;
+}
+@keyframes roll-out {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes roll-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+/* A new time (or back from its field): the bell swings */
+.note-chip.swing .note-bell {
+  animation: bell-swing var(--dur-ring) linear var(--dur-fast) both;
+}
+/* Coming due while shown: the amber fills it left to right, its bell rings as the fill ends */
+.note-chip.due.became-due {
+  animation: amber-fill var(--dur-slow) var(--ease-out);
+}
+.note-chip.became-due .note-bell {
+  animation-delay: var(--dur-slow);
+}
+/* Snoozed: the amber drains back to the left */
+.note-chip.drained {
+  animation: amber-drain var(--dur-base) var(--ease-out);
+}
+/* Going: it shrinks out; by Done, an ink line strikes it first */
+.note-chip.leaving {
+  pointer-events: none;
+  animation: shrink-out var(--dur-fast) var(--ease-in) both;
+}
+.note-chip.struck {
+  position: relative;
+}
+.note-chip.struck.leaving {
+  animation-delay: var(--dur-fast);
+}
+.note-chip.struck::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 50%;
+  height: var(--bw);
+  margin-top: calc(var(--bw) / -2);
+  background: var(--ink);
+  transform-origin: 0 50%;
+  animation: strike var(--dur-fast) var(--ease-out) both;
+}
+@keyframes strike {
+  from {
+    transform: scaleX(0);
+  }
+}
 @keyframes bell-swing {
   8% {
     transform: rotate(13deg);
@@ -1612,19 +1745,64 @@ button.stack-entry:hover {
     transform: rotate(1.5deg);
   }
 }
-/* Done and Snooze, on their own row under the due chip */
-.note-due-actions {
+/* Done and Snooze, on their own row under the due chip. v91: they rise in once it came due here (after the fill), and
+   fold away once snoozed */
+.note-due-wrap {
   flex-basis: 100%;
+}
+.note-foot.became-due .note-due-wrap.opening {
+  animation-delay: var(--dur-base);
+}
+.note-due-wrap.opening {
+  animation: note-open var(--dur-fast) var(--ease-out) both;
+}
+.note-due-wrap.opening .note-due-actions {
+  animation: fade-in var(--dur-fast) var(--ease-out) var(--dur-base) both;
+}
+.note-due-wrap.closing {
+  animation:
+    note-close var(--dur-fast) var(--ease-out) both,
+    note-fade-out var(--dur-instant) linear both;
+}
+.note-due-actions {
   display: flex;
   gap: var(--sp-1);
+  padding-top: 6px;
 }
-/* Its "When" field, in the note where the chip was: a white card in the paper */
+/* Its "When" field, in the note where the chip was: a white card in the paper. v91: it unfolds out of the chip and
+   folds back into it (NoteReminder.tsx), the chip's label fading out and in meanwhile (`.note-when-ghost`) */
 .note-when {
+  position: relative;
+  overflow: hidden;
   margin: 0 var(--sp-2) calc(var(--sp-2) + var(--sp-0-5));
   padding: var(--sp-2);
   background: var(--surface);
   border: var(--bw) solid var(--border);
   border-radius: var(--r-md);
+}
+.note-when.closing {
+  pointer-events: none;
+}
+.note-when-ghost {
+  position: absolute;
+  left: 6px;
+  top: 0;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.note-when-ghost strong {
+  font-weight: var(--fw-bold);
+}
+/* v91: the band's bell, back once a reminder went: it pops in */
+.note-band .note-add-reminder.back {
+  animation: pop-in var(--dur-slow) var(--ease-pop) both;
 }
 .note-when:focus {
   outline: none;

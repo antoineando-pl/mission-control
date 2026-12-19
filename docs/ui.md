@@ -422,12 +422,21 @@ worktrees' PR tab (not the Reviews tab's PRs, nor a review worktree's).
   while dragged (`position: fixed`, `--shadow-3`). Dropped inside the PR tab, it stays there; dropped anywhere else (the
   sidebar, the tabs, the header) its frame turns dashed while it is over it, and it glides back to where it was
   (`RETURN_MS`, none under reduced motion). Held near the tab's top or bottom edge, the page scrolls under it, once the
-  pointer has left both edges in that drag (a note sitting by an edge, grabbed, must not scroll the page at once). The
-  arrow keys move a focused note by 8 px (⇧: 40 px, a grid square).
+  pointer has left both edges in that drag (a note sitting by an edge, grabbed, must not scroll the page at once).
+  **Superseded (v91)**: the arrow keys moved a focused note by 8 px (⇧: 40 px); Antoine dropped it (no one moves a
+  note that way, and a note's Enter is enough from the keyboard).
 - **Where it stays**: px from the top left of the PR page (`.pr-page`, centred and capped), so a note **scrolls with
-  the content** and keeps its place next to the card it was put by when the window is resized. When the tab is too
-  narrow for that place, it shows at the tab's edge (`clampNote`) and goes back once there is room: the place stored
-  doesn't change.
+  the content**. When the tab is too narrow for that place, it shows at the tab's edge (`clampNote`) and goes back once
+  there is room: the place stored doesn't change. **v91: held by a card.** Page coordinates alone drifted: the
+  cards change width with the window and height with their content (a title wrapping, checks loading, a comment
+  posted), so a note put by the summary's status line ended up over another card. Now a note dropped (or added) is
+  held by the card it covers most, else the nearest (`anchorFor`, `lib/notes.ts`): the head card, the summary, the
+  description, the conversation, the stack (`data-note-anchor` on each, the skeleton's too), measured from that
+  card's edges nearest to it (its right edge 16 px left of the card's right edge, its top 40 px under the card's top).
+  The page measures its cards again whenever one changes size or the page changes (`ResizeObserver`,
+  `MutationObserver`), and the note follows its card (`notePlace`). Its page place is kept too, for while its card
+  isn't shown, and notes put before v91 keep using it until they are moved. Cards, not finer elements: a card is
+  always there with the same name, on every PR and across reloads; a comment or a line comes and goes.
 - **Per worktree, not per PR**: a worktree's notes show on its PR tab whatever PR it shows (a stacked one, a new PR on
   the branch). Kept in localStorage (`mc.notes`, `hooks/useNotes.ts`: one store for every reader, so none writes a stale
   copy back), so they survive restarts. **Deleted with the worktree**: at once when deleted from the app, and when git no
@@ -438,10 +447,10 @@ worktrees' PR tab (not the Reviews tab's PRs, nor a review worktree's).
   on the same paper, no line under it; no tilt. Its own yellow, not amber's tint, which means a warning; violet and
   orange keep their meanings. No placeholder, and no focus ring on a note, focused or being written (Antoine's call
   after the first round: the rings and the strip's own colour and line made it busy); the caret shows where you type.
-- **Accessibility**: a saved note is a button named "Note: <text>", described as "Enter to edit, arrow keys to move
-  it"; being written, its field is described as "Enter saves, Shift+Enter for a new line, Esc cancels"; × is "Delete
-  the note". Saving or cancelling gives the focus back to the note. Without a ring, a note focused from the keyboard
-  doesn't show it.
+- **Accessibility**: a saved note is a button named "Note: <text>", described as "Enter to edit" (v91: no more
+  "arrow keys to move it"); being written, its field is described as "Enter saves, Shift+Enter for a new line, Esc
+  cancels"; × is "Delete the note". Saving or cancelling gives the focus back to the note. Without a ring, a note
+  focused from the keyboard showed nothing; v91: it is raised (below).
 
 ### Reminders on sticky notes (v63)
 
@@ -486,10 +495,51 @@ only; not discoverable).
 - **Sidebar**: an amber pill with a ringing bell on a worktree's row while one of its reminders is due ("Reminder
   due", the notes' texts in the row's tooltip); nothing for upcoming ones.
 - Reduced motion: nothing moves, the underline and the chip just appear (all CSS).
+- **v91**: how all of it moves is in "Sticky note motion" below.
 - **When it's due**: a macOS notification (see Notifications), and on the note, the overview and the sidebar as above.
   Done dismisses it, Snooze 1 h sets it an hour from now (by hand).
 - Not yet: reminders counted from an event ("2h after the review app is awake", "after it's merged"), in the Notion
   issue list.
+
+### Sticky note motion (v91)
+
+Every moment of a note's life moves, after the proposals Antoine picked from (`tmp/artifacts/Sticky note animations
+proposals/`: every recommended option, except the drag, where he picked B, the lean, making an exception to "no tilt"
+for a note carried in the hand). Before, only the underline, the chip's pop, the bell and a refused drop's glide moved;
+the rest happened in one frame and the note jumped a line taller or shorter. One vocabulary
+(`lib/noteMotion.ts`, its durations; the look in pr.css): **raised** is the paper 2 px up-left (`--note-lift`) with
+`--shadow-3`, a button pressed into its shadow played backwards; **put down** is a dip into its shadow, then settled;
+lines and fills **draw** left to right; a value that changes **rolls** in its place; the note **grows** to what it
+holds (`interpolate-size`).
+
+- **Added** (⌘P): it arrives raised 6 px, faded in, and is stuck onto the page (220 ms, Web Animations).
+- **Written, or focused from the keyboard**: raised, put back down once saved or left (140 ms, a CSS transition).
+- **A time read while typing**: the foot opens (140 ms), the chip pops in as before. A new time **rolls** in the chip
+  ("Tomorrow 9:00" up and out, "Tomorrow 15:00" in, 200 ms) instead of popping again, the bell swinging. The words gone,
+  the chip shrinks out, then the foot closes; the band's bell pops back in.
+- **The "When" field** unfolds out of the chip it was opened from (its size, the chip's label fading as the field's
+  contents come, 200 ms) and folds back into it with the new time (140 ms), the bell swinging; opened from the band's
+  bell, it drops in (fade, 4 px). Set by hand, the underline goes back to the left (the time no longer comes from the
+  words). "Remove the reminder" folds it away and the bell pops back.
+- **Carried**: raised as it is picked up (80 ms); it **leans with the hand's sideways speed**, up to 4°, turning about
+  where it is held: held by its top half it turns clockwise moving right, the other way moving left, and the other way
+  round held by its bottom (`tiltFor`); it straightens once the hand stops. Dropped, it is put down (200 ms) and
+  straightens. Refused, it glides back still raised, then is put down there.
+- **Coming due while shown**: the amber fills the chip left to right (280 ms) as "Today 14:00" rolls to "Due 14:00",
+  the bell rings as the fill ends, then Done and Snooze rise in. **Shown due** (the tab opened on it): the bell rings
+  as before and the note knocks twice (raised 2.5 px, then 1.5 px); the one due the longest is scrolled into view.
+- **Snoozed**: the amber drains back to the left as "Due 14:00" rolls up to "Today 15:05", the bell swings, Done and
+  Snooze fold away. **Done**: an ink line strikes the chip, it shrinks out, the foot closes, the underline goes back,
+  the bell pops back.
+- **Deleted** (×, Esc on a note never saved, saved empty): lifted, then it drops away and fades (240 ms).
+- **The list's bell** pops in when a reminder just came due (`justDue`, within 10 s of its time, so not on every
+  start), and shrinks out once none is due. **Home's reminders**: one just come due has its tile filled amber and its
+  buttons slid in; a row whose place changes (snoozed below the next one) slides there (FLIP).
+- **How**: what leaves stays shown, leaving, for its exit first (`useExit`, `hooks/useNoteMotion.ts`), CSS animations
+  where they can, the Web Animations API for the rest (sizes measured, moves); a note being written is no longer
+  remounted when the PR arrives (one element under the skeleton and the page).
+- **Reduced motion**: nothing moves and nothing waits: the CSS rule stops the animations, and everything played from
+  code checks `useReducedMotion` (no lean, no exits held).
 
 ### Icons in the new look (v64)
 
@@ -532,7 +582,8 @@ native alert said "OK" rather than the verb, Return confirmed it, and it froze t
 the terminals stopped drawing, polling and toasts waited. Three rounds of proposals (`tmp/artifacts/Confirmation UI
 proposals/`): Antoine turned down the app's own dialog, a popover on the button, act-then-Undo toasts and round 1's
 striped countdown tape, for a label swap with the button's own fill as its timer. Every one of the seven now asks by
-itself, one pattern everywhere.
+itself, one pattern everywhere. v93: Ready for review (Mark as ready) no longer asks: one click, like github.com (it
+only asks for reviews, nothing is lost); the other six still do.
 
 - **How it reads.**
   - The first click arms it: its label rolls to **"Confirm?"** (the old one goes up and out, the new one comes in from
@@ -896,6 +947,22 @@ labels, the overview's area titles, the panes' eyebrows).
     step (they slept overnight). (v49) A review app **kept awake** shows its state's icon (sun, spinner, moon…) in a
     solid green pill instead, whatever its state, like the PR tab's switch when on: the apps I'm testing stand out
     from the ones merely awake, and a kept app that fell asleep still shows (it is being woken).
+  - **Delete all** (v92): **Merged / closed**'s header ends with **Delete all…** (a trash can, as quiet as Wake N
+    apps; also on Home's Merged / closed column, which holds every repo's), the app only, off while git is missing.
+    It opens a dialog listing the group's worktrees (a repo's section's own, under several repos), each with its
+    branch, its PR (#N merged / closed) and what deleting it loses, read as the single Delete worktree dialog reads it
+    (`removalPlan`, three at a time): **Nothing to lose**, or, in red, *N uncommitted files lost* (the files behind
+    "Show the uncommitted files") and *N unpushed commits lost*, in amber *N processes stopped* (their commands in the
+    tooltip). Commits on no remote don't count as lost when HEAD is the closed PR's head ("Its commits stay on GitHub,
+    in #N"): a branch deleted on merge, then pruned, leaves them on no remote, yet GitHub keeps them as the PR's. Those
+    with nothing to lose start ticked; one holding work only it has starts unticked, for you to tick; one whose plan
+    can't be read can't be ticked (its error shows). Delete (off while a plan is still being read) runs the ticked ones **one after
+    another** through the single delete (`worktree.remove`, its hook and its recheck after the kill included), each
+    line saying Deleting…, Deleted or why not. All deleted, the dialog closes with a notice ("Deleted 4 worktrees,
+    stopped 2 processes"); anything failed, it stays open on the reasons, with Close. Why a dialog rather than click
+    again to confirm: it lists what's lost (v87's rule). Why ticks: one worktree with uncommitted work shouldn't block
+    deleting the rest, nor go with them unseen. Not a ⌘K command: deleting is confirmed here (v82's rule).
+    `web/lib/bulkDelete.ts`, `components/DeleteMergedDialog.tsx`, `DeleteMergedButton.tsx`.
   - **OpenCode status** is v19's stage grouping, unchanged (most recent activity first, pins). ~~The overview's links
     to a stage ("N to clean up"…) switch the sidebar to OpenCode status to show that group.~~ (v79: gone with the
     overview's "Not listed"; Home lists every piece of work.)

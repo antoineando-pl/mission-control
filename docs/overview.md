@@ -54,7 +54,7 @@ opencode's local background service ([data-sources.md](data-sources.md)).
     process: the build takes a minute and can fail (a pull that doesn't fast-forward, a type error), and the terminal
     shows it where the user can fix it and run it again. Why the main checkout: it is where work lands on main (v81);
     a feature worktree's build is still `npm run app` there by hand. Why the changelog's number: it is the app's
-    version (package.json's never moves), and a feature branch's `vNEXT` doesn't count until it lands.
+    version (package.json's never moves), and a feature branch's `v92` doesn't count until it lands.
   - **A copy, not the checkout**: what runs is what `npm run app` installed, so work in progress, `npm run dev` and the
     smoke test never change it. rsync renames new files over old ones, so a running ptyd started from the copy keeps
     the node-pty it loaded; while the app runs, the web build's old chunks stay until the next update.

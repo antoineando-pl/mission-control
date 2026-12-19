@@ -269,6 +269,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          (lib/reviewDraft.ts); docs/reference.md lists them.
   hooks/useCachedQuery.ts  A fetch whose result outlives the view (lib/queryCache.ts, in memory): PR detail,
                          conflicts, diff show at once when coming back, then refetch.
+  hooks/useNoteMotion.ts  v91: `useReducedMotion` (what Web Animations check) and `useExit` (what goes stays shown
+                         while it leaves), for the sticky notes' motion (lib/noteMotion.ts) and the list's bell.
   lib/                   format (ago, shortenHome, errorMessage…), selection (open panel), highlight (Shiki),
                          stages (stage groups, the state line, the latest session: pure, test/stages.test.ts),
                          route (the route, its migration), overview (reviews to do, OpenCode's review in words, "since",
@@ -288,8 +290,10 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          checks and description (v61: the PR tab's checks line and what "Show all" opens, when a long
                          description is cut; test/pr-cards.test.ts; components/PrChecks.tsx and PrSections.tsx);
                          notes (v62: the PR tab's sticky notes, stored per worktree in `mc.notes`, where they open, what
-                         a drop accepts, pruned with deleted worktrees; test/notes.test.ts; hooks/useNotes.ts is their
-                         store, components/StickyNotes.tsx draws them); reminders (v63: a note's day and time read from
+                         a drop accepts, pruned with deleted worktrees; v91: the card a note is held by, `anchorFor` /
+                         `notePlace`, the cards marked `data-note-anchor`; test/notes.test.ts; hooks/useNotes.ts is their
+                         store, components/StickyNotes.tsx draws them); noteMotion (v91: how a note moves, its
+                         durations, `footExit`, `chipChange`, `tiltFor`; test/note-motion.test.ts); reminders (v63: a note's day and time read from
                          its text with chrono-node and a working day's defaults, kept while its words stay the same,
                          due, snoozed; test/reminders.test.ts; components/NoteReminder.tsx shows one on its note);
                          prerequisites (v72: Settings' prerequisite lines, the card's head, the rail's "git missing",
@@ -600,13 +604,17 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   runs the repo's before-delete hook (v85), rescans, closes the worktree's ptyd terminals, SIGTERMs then SIGKILLs those
   processes (never this app or ptyd), and only then runs `git worktree remove --force <path>` (removes the files even if
   dirty) and `git branch -D <branch>` (even if unmerged; never the default branch). If a process survives, nothing is
-  removed. The main checkout can't be deleted. Test it only in a scratch repo (`npm run smoke` does).
+  removed. The main checkout can't be deleted. Test it only in a scratch repo (`npm run smoke` does). (v92) "Delete
+  all…" on Merged / closed (`DeleteMergedDialog`, `web/lib/bulkDelete.ts`) is only this same action run per worktree,
+  each with its own plan shown in the dialog; one holding uncommitted files or unpushed commits starts unticked. Never
+  a bulk path that skips a worktree's plan or recheck.
 - **Merge queue** (`server/actions/pr.ts`): adding a PR always passes `expectedHeadOid` = the commit shown in the
   PR tab, and the backend re-reads the PR and checks `queueBlockers` (`shared/merge.ts`) before sending the
   mutation, so neither a moved branch nor stale UI state can queue something the user didn't see. Never use `jump`.
   Never click or call enqueue/dequeue on a real PR from a test: `test/pr-detail.test.ts` mocks `ghGraphql`, and the
-  smoke test only checks the button exists. A draft's "Ready for review" (v26, `markPrReady`) works the same way:
-  confirmed, re-read, sent only for an open draft, mocked in tests, never clicked by the smoke test. So does (v77)
+  smoke test only checks the button exists. A draft's "Ready for review" (v26, `markPrReady`) works the same way
+  but with no confirmation (v93, one click like github.com): re-read, sent only for an open draft, mocked in tests,
+  never clicked by the smoke test. So does (v77)
   "Squash and merge" (`mergePr`, `mergeBlockers`): only into a default branch with no merge queue, `expectedHeadOid`
   always passed, `mergeMethod: SQUASH`.
 - **Match worktrees by git's paths.** The same directory can be named through a symlink (`/private/var/…` vs

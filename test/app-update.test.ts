@@ -35,7 +35,7 @@ const terminal = (over: Partial<TerminalInfo> = {}): TerminalInfo => ({
 })
 
 describe('changelogVersion', () => {
-  it('is the highest vN, a feature branch’s vNEXT left out', () => {
+  it('is the highest vN, a feature branch’s v92 left out', () => {
     expect(changelogVersion(changelog(1, 2, 12, 'NEXT'))).toBe(12)
     expect(changelogVersion('# Changelog\n')).toBeNull()
   })

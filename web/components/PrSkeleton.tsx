@@ -20,7 +20,7 @@ const LINES = [0, 1, 2]
 export function PrSkeleton({ number, reviewApp = false }: { number: number; reviewApp?: boolean }) {
   return (
     <div className="pr-skeleton" aria-hidden="true" inert>
-      <header className="pr-card pr-head-card sk-card">
+      <header className="pr-card pr-head-card sk-card" data-note-anchor="head">
         <div className="pr-header">
           <div>
             <h2>
@@ -46,7 +46,7 @@ export function PrSkeleton({ number, reviewApp = false }: { number: number; revi
           </div>
         )}
       </header>
-      <div className="pr-section pr-card sk-card sk-summary">
+      <div className="pr-section pr-card sk-card sk-summary" data-note-anchor="summary">
         <div className="summary-status">
           <Block i={4} className="sk-pill" />
           <span className="badge-sep" />
@@ -79,7 +79,7 @@ export function PrSkeleton({ number, reviewApp = false }: { number: number; revi
           </div>
         </div>
       </div>
-      <section className="pr-section pr-card desc-card sk-card">
+      <section className="pr-section pr-card desc-card sk-card" data-note-anchor="description">
         <div className="card-band">
           <h3>
             <Block i={12} className="sk-description" />
@@ -93,7 +93,7 @@ export function PrSkeleton({ number, reviewApp = false }: { number: number; revi
           ))}
         </div>
       </section>
-      <section className="pr-section timeline-section">
+      <section className="pr-section timeline-section" data-note-anchor="conversation">
         <div className="pr-card conv-card sk-card one-line">
           <div className="card-band timeline-head">
             <h3>

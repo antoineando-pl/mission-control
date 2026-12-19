@@ -7,7 +7,9 @@ import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import { REVIEW_APP_LABELS, reviewAppState } from '../../shared/reviewApp.ts'
 import { stackPosition } from '../../shared/stack.ts'
 import type { WorktreeRow } from '../../shared/types.ts'
+import { useExit, useReducedMotion } from '../hooks/useNoteMotion.ts'
 import { ago } from '../lib/format.ts'
+import { CLOSE_MS } from '../lib/noteMotion.ts'
 import { nameBreaks, rowName, shortChange, steadyLine, type ChangeLine, type PrsState } from '../lib/stages.ts'
 import { Icon } from './Icon.tsx'
 import { ReviewAppGlyph } from './ReviewAppPower.tsx'
@@ -34,7 +36,7 @@ export function WrappedName({ name }: { name: string }) {
  * house icon and leads its line with its branch. A sun (v46; v64: the green sun shape) when its review app is awake,
  * the amber asterisk while it wakes;
  * kept awake (v49), its state in a green pill, whatever it is. v63: an amber bell while one of its sticky notes' reminders is
- * due (the note's text in the tooltip).
+ * due (the note's text in the tooltip); v91: it pops in when one just came due, and shrinks out when none is any more.
  * v47: a stacked PR says its place ("2/3"); one checked out nowhere is named by its branch, its place dashed.
  */
 export function SidebarRow({
@@ -44,6 +46,7 @@ export function SidebarRow({
   changes,
   now,
   dueReminders = [],
+  dueJustNow = false,
   prs,
   selected,
   moved = false,
@@ -58,6 +61,8 @@ export function SidebarRow({
   now: number
   /** v63: the texts of its sticky notes whose reminder is due, the longest due first */
   dueReminders?: string[]
+  /** v91: one of them just came due: its bell pops in */
+  dueJustNow?: boolean
   /** Its repo's PRs: before they were loaded a row without one isn't "No PR"; v74: off, it is "No PRs" */
   prs: PrsState
   selected: boolean
@@ -85,6 +90,9 @@ export function SidebarRow({
   const stackTitle = position ? `PR ${position} of a stack${row.offBranch ? `, checked out nowhere: opens in ${worktree.name}` : ''}` : null
   const name = rowName(row)
   const reminderLabel = dueReminders.length > 1 ? `${dueReminders.length} reminders due` : 'Reminder due'
+  // v91: done or snoozed, the bell shrinks out
+  const reduced = useReducedMotion()
+  const remind = useExit(dueReminders.length > 0 ? 'due' : null, (from) => (from === 'due' && !reduced ? CLOSE_MS : 0))
   const title = [
     worktree.isMain ? `${worktree.name} (main checkout)` : name,
     worktree.branch ?? '(detached)',
@@ -134,8 +142,8 @@ export function SidebarRow({
               <ReviewAppGlyph state={app} size="sm" label={appLabel ?? undefined} />
             </span>
           )}
-          {dueReminders.length > 0 && (
-            <span className="side-remind" title={reminderLabel}>
+          {remind.shown === 'due' && (
+            <span className={`side-remind${remind.leaving ? ' leaving' : dueJustNow ? ' pop-in' : ''}`} title={reminderLabel}>
               <Icon of={BellRingingIcon} size="xs" label={reminderLabel} />
             </span>
           )}

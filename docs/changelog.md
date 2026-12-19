@@ -396,6 +396,19 @@ One line per version; details live in the topic files.
   tab on the session it showed (`opencode -s <id>`), every other tab as a shell (its command is never run again). A
   toast says what was reopened. The app records the tabs in `~/.mission-control/terminals.json`; ptyd is unchanged.
   → [Terminals](terminals.md#reopening-the-terminals-after-a-daemon-restart-v90), [UI](ui.md#terminals-reopened-v90)
+- **v91** (2026-12-19): **Sticky notes move.** A note added is stuck onto the page, raised while you write it, leans
+  with your hand while carried and is put down where you drop it; a time read rolls into its chip, the "When" field
+  unfolds out of the chip, a due chip fills amber, a snoozed one drains, Done strikes it through, a deleted note drops
+  away; the list's bell pops in and Home's reminders slide to their new place. A note now **stays by the card it was
+  put by** (the summary, the description…) when the window is resized or the page changes, and the arrow keys no
+  longer move it. → [UI](ui.md#sticky-note-motion-v91)
+- **v92** (2026-12-19): **Delete all on Merged / closed**: the group's header (the list column, and Home's column)
+  has a "Delete all…" that opens a dialog listing its worktrees with what deleting each loses (uncommitted files,
+  unpushed commits, processes stopped). Those with nothing to lose start ticked, the others wait for you; Delete runs
+  them one after another through the usual delete and its checks, each line saying how it went.
+  → [UI](ui.md) ("Delete all"), [Actions](actions.md#deleting-a-worktree-v4)
+- **v93** (2026-12-19): "Ready for review" (or "Mark as ready") on a draft PR runs on one click, with no
+  "Confirm?" step: it only asks for reviews, like github.com. → [Actions](actions.md#ready-for-review-v26)
 - **vNEXT** (2026-12-19): **The UI says "Agent" where it said "OpenCode"**: the worktree's and the review's tab is
   **Agent**, "New agent", "Agent review", "Send to agent", "By agent status", "Agent finished", the notifications…
   OpenCode keeps its name where the program is meant (Settings › Prerequisites, errors naming it). Underneath, the

@@ -46,7 +46,7 @@ export function PrStack({
 }) {
   const n = stack.entries.length
   return (
-    <section className="pr-stack" aria-labelledby="pr-stack-head">
+    <section className="pr-stack" aria-labelledby="pr-stack-head" data-note-anchor="stack">
       <h3 id="pr-stack-head" className="stack-head">
         <Icon of={StackIcon} size="xs" />
         Stack · {n} PR{n === 1 ? '' : 's'} into {defaultBranch}

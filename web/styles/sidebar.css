@@ -959,3 +959,7 @@ button.sync > .ic {
   background: var(--amber-solid);
   color: var(--text-on-solid);
 }
+/* v91: done or snoozed, it shrinks out (it pops in when one just came due: `.pop-in`) */
+.side-remind.leaving {
+  animation: shrink-out var(--dur-fast) var(--ease-in) both;
+}

@@ -22,6 +22,7 @@ import { rowKey, stackFixPrompt, stackRows } from '../shared/stack.ts'
 import { prKey, samePr } from '../shared/prKey.ts'
 import type { PrKey, PrRef, RepoId, ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
 import { AppAlerts } from './components/AppAlerts.tsx'
+import { DeleteMergedButton } from './components/DeleteMergedButton.tsx'
 import { DiscardChangesDialog } from './components/DiscardChangesDialog.tsx'
 import { OrphanPrs, OtherSessions, OtherTerminals } from './components/ElsewhereSections.tsx'
 import { HomeBoard } from './components/HomeBoard.tsx'
@@ -56,7 +57,7 @@ import { hasTerminals } from './lib/mode.ts'
 import { notesToPrune } from './lib/notes.ts'
 import { homeColumns, homeRepoTag, homeSub } from './lib/home.ts'
 import { listForRoute, parseSideList, type SideList } from './lib/rail.ts'
-import { dueTexts, reminderItems } from './lib/reminderList.ts'
+import { dueTexts, justDueAt, reminderItems } from './lib/reminderList.ts'
 import { agentBadge, listedReviews, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
 import {
   defaultRepo,
@@ -531,6 +532,7 @@ export function App() {
         changes={info.changes}
         now={now}
         dueReminders={row.offBranch ? [] : dueTexts(reminders, row.worktree.path)}
+        dueJustNow={!row.offBranch && justDueAt(reminders, row.worktree.path, now)}
         prs={prsState(repoInfo(row.worktree.repo), !!loaded[row.worktree.repo]?.prs)}
         selected={key === selectedKey}
         moved={moved.has(key)}
@@ -797,6 +799,7 @@ export function App() {
         columns={homeColumns(workRows)}
         renderWork={homeCard}
         wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
+        deleteMerged={hasTerminals ? (rows) => <DeleteMergedButton rows={rows} onDelete={actions.deleteMerged} /> : undefined}
         elsewhere={elsewhere}
       />
     )
@@ -888,6 +891,7 @@ export function App() {
               selectedKey={selectedKey}
               renderRow={sidebarRow}
               wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
+              deleteMerged={hasTerminals ? (rows) => <DeleteMergedButton rows={rows} onDelete={actions.deleteMerged} /> : undefined}
               onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
               noRepos={snapshot.repos.length === 0}
             />
