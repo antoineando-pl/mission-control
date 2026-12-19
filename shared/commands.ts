@@ -16,7 +16,7 @@ export const COMMAND_KIND_LABELS: Record<CommandKind, string> = {
   builtin: 'Mission Control action',
 }
 
-export const BUILTIN_COMMANDS = ['address-issues', 'wake-review-app', 'open-editor', 'opencode-review', 'settings'] as const satisfies readonly BuiltinCommand[]
+export const BUILTIN_COMMANDS = ['address-issues', 'wake-review-app', 'open-editor', 'opencode-review', 'settings', 'rebuild-app'] as const satisfies readonly BuiltinCommand[]
 
 export const BUILTIN_LABELS: Record<BuiltinCommand, string> = {
   'address-issues': 'Address all issues (the PR tab’s button)',
@@ -24,6 +24,7 @@ export const BUILTIN_LABELS: Record<BuiltinCommand, string> = {
   'open-editor': 'Open the worktree in the editor',
   'opencode-review': 'OpenCode review of a PR asking for yours',
   settings: 'Open Settings',
+  'rebuild-app': 'Rebuild Mission Control from main, reinstall and relaunch it',
 }
 
 /** What a template can use, each `{name}` replaced by its value where the command runs */
@@ -148,6 +149,7 @@ export const defaultCommands = (): PaletteCommand[] => [
   { name: 'wt', description: 'New worktree from the default branch, OpenCode starting on the prompt', action: { kind: 'worktree', prompt: '{arg}' } },
   { name: 'review', description: 'Start an OpenCode review of a PR asking for yours', action: builtin('opencode-review') },
   { name: 'settings', description: 'Open Settings', action: builtin('settings') },
+  { name: 'rebuild', description: 'Rebuild Mission Control from main, reinstall and relaunch it', action: builtin('rebuild-app') },
 ]
 
 /** A repo's own commands when its settings have none yet: the review app's two with review apps switched on */

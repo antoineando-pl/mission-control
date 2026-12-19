@@ -7,7 +7,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 
 | Area | Current sections | History |
 | --- | --- | --- |
-| The look, tokens, motion | [Look (v56)](#look-v56-neo-brutalism) and its subsections v57–v64, [The app's alerts as toasts (v78)](#the-apps-alerts-as-toasts-v78) | Look (v17), Look (v14): superseded where they conflict |
+| The look, tokens, motion | [Look (v56)](#look-v56-neo-brutalism) and its subsections v57–v64, [Click again to confirm (v87)](#click-again-to-confirm-v87), [The app's alerts as toasts (v78)](#the-apps-alerts-as-toasts-v78), [The update toast (v89)](#the-update-toast-v89) | Look (v17), Look (v14): superseded where they conflict |
 | Window layout: rail and list column | [The rail (v79)](#the-rail-v79) (also v81: the open entry stays in view), the list's rows and groupings in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection) ("Your work's groupings (v24)" and below) | Layout (v20)'s top bar, "Since you last looked" button and footer: superseded by v79 |
 | ⌘K: search and commands | "Search (v52)" and "⌘K commands (v82)" in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection), keyboard navigation (v51) next to them | |
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
@@ -104,7 +104,7 @@ scrolled under half cut, glyphs at 1.4:1 on its blue, and long coloured state li
 Follow-ups, asked by Antoine after a first look (still v57):
 
 - **Scrollbars everywhere in the style**, after neobrutalism.dev's docs sidebar: a flat white track 14 px wide
-  (`--scrollbar-size`) with an ink line on its inner side, a solid ink thumb as wide as the track, square ends, no
+  (`--scrollbar-size`) with an ink line on its inner side, a ~~solid ink~~ thumb as wide as the track, square ends, no
   arrows (shared `::-webkit-scrollbar` rules in base.css: sidebar lists, the main pane, the PR tab, diffs, the file
   viewer, dialogs, text boxes). The line on the outer side is the scroller's own border (the sidebar's cards, the diff's
   file list, a diff file's frame under its horizontal bar) or the window's edge, so the track draws only the inner one
@@ -114,6 +114,14 @@ Follow-ups, asked by Antoine after a first look (still v57):
   scrollbar (`.xterm` is excluded). ~~Styled scrollbars take room in the layout (14 px), where macOS overlay ones
   didn't.~~ (Superseded in v60: they still take 14 px, but the main pane's, the sidebar list's and the dialogs'
   scrollers keep that room even with nothing to scroll, so a page doesn't get wider when its scrollbar goes.)
+  - **The thumb is the selection blue edged in ink** (v88; superseded the solid ink thumb, which made each scroller
+    the darkest mark on the screen: Home showed three or four thick black bars, louder than what they scroll). Same
+    shape and track, the thumb filled with `--selected` (the scroll position as "where you are", a blue the app
+    already uses for hover, press and selection) with an ink edge on its top, bottom and inner side, its outer side
+    left to the scroller's border; `--selected-hover` on hover, `--accent` while dragged. Turned down
+    (`tmp/artifacts/Scrollbar alternatives/`): a framed press-blue handle floating in a gutter with no line (in the
+    style, but the row tints of the sidebar list would stop short of the frame again, v60) and a slim grey pill with
+    no frame (calmest, but the one piece of the app with no ink).
 - **The open tab stands on the line.** It ended 10 px above the header's ink line, a white band between them: the
   worktree header is a grid, and a leftover `.spacer` (from when it was a flex row) fell into an implicit third row,
   which base.css's `header { gap: 12px }` separated from the tabs' row by a 12 px row gap. The spacer is gone and the
@@ -155,6 +163,36 @@ are toasts at the bottom right of the main pane, over its content, on every view
   frame keeps its height. Turned down: keeping them under the frame (v57), which resizes the terminal (and the TUI in
   it redraws) each time an alert comes or goes, which is what Antoine asked to stop.
 - In-view errors (a PR tab's failed load, a dialog's, a card's) stay `<Banner>`s: they say what failed where it did.
+
+### The update toast (v89)
+
+Antoine: when main's version is greater than the installed app's, a way to rebuild, reinstall and relaunch, as a
+button and a `/` command. The button is a toast with the app's alerts (`components/UpdateToast.tsx`, its words in
+`web/lib/appUpdate.ts` `updateNews`; the data and the rebuild in [Actions](actions.md#rebuild-and-relaunch-the-app-v89)):
+
+- **What it says**: "Mission Control v91 is on main", then "You run v88. Pulls main in the main checkout, rebuilds and
+  relaunches the app; your terminals keep running", and a primary **Rebuild and relaunch** under it. The plain
+  `toast-accent` look with the `ArrowCircleUp` icon: it is news, not a failure (no red), and not something done (no
+  green). The first toast of the stack, so the lowest.
+- **The click**: a new terminal tab in the main checkout running the rebuild, opened at once (the worktree view of
+  the mission-control repo's main checkout), so the build shows as it goes and a failure stays readable there. No
+  confirmation: nothing is lost (the terminals stay in ptyd, the window reopens where it was), and a click armed by
+  mistake is a Ctrl-C in that terminal. While it runs the toast says "Rebuilding Mission Control v91 · It quits and
+  reopens by itself once installed" and its button is **Show the rebuild** (that terminal).
+- **When it can't**: the main checkout on another branch (or detached): the same title, "The main checkout is on
+  me/x, not on main: switch it back to rebuild", no button.
+- **Closing**: its × hides it until a newer version is on main (its key is the version), from view to view, like a
+  lasting alert's.
+- **`/rebuild`** (⌘K, a default command, v89): the same rebuild at any time, the versions in its line ("v88 → v91:
+  pulls main, then builds, reinstalls and relaunches the app", or "Already v88, main's latest: … anyway"), the rebuild
+  running shown instead of a second one, off with the reason outside the installed app or with the main checkout
+  elsewhere. "Mission Control" on its right, the same `ArrowCircleUp` leading it.
+- Turned down: a rail item (always there, a tile the size of Home's for something needed once a day, and a click
+  quitting the app from the rail's corner is easy to make by mistake); a line in Settings only (found only by looking
+  for it); building in the background and asking to relaunch (a failed build would need its own error view, the
+  terminal already is one).
+
+Also (v89): a toast's × sits on its first line, with its icon, however many lines it has (it was centred).
 
 ### Stickers: the merge queue's spinner and burst (v58)
 
@@ -473,6 +511,53 @@ the status card B, the review app C, the tabs B.
   reads a little like a gear.
 - **Working is the asterisk**, never a spinner icon.
 
+### Click again to confirm (v87)
+
+Seven buttons asked through `window.confirm()`: Add to merge queue, Remove from queue, Ready for review (or Mark as
+ready), Squash and merge (`PrSummary.tsx`), Kill on the worktree's terminal bar (`TerminalPanel.tsx`), Kill on the
+review's OpenCode tab (stops the OpenCode review, `ReviewDetail.tsx`) and Discard draft (`ReviewSubmit.tsx`). The
+native alert said "OK" rather than the verb, Return confirmed it, and it froze the window's JavaScript while open:
+the terminals stopped drawing, polling and toasts waited. Three rounds of proposals (`tmp/artifacts/Confirmation UI
+proposals/`): Antoine turned down the app's own dialog, a popover on the button, act-then-Undo toasts and round 1's
+striped countdown tape, for a label swap with the button's own fill as its timer. Every one of the seven now asks by
+itself, one pattern everywhere.
+
+- **How it reads.**
+  - The first click arms it: its label rolls to **"Confirm?"** (the old one goes up and out, the new one comes in from
+    below, `--dur-fast`, clipped at the button's padding edge). The label cell already held every label (v59's busy
+    state), so "Confirm?" joins it and the button keeps its width; nothing else moves. The terminal bars' Kill is the
+    exception: its labels sit at its right edge and it grows into the bar's empty space on its left, then shrinks back
+    once "Kill" has rolled in again.
+  - While armed, the button's own colour is the timer: a fill layer covers it and its right edge moves left over 4 s
+    (`--dur-arm`; anchored on the left, a `clip-path` inset so its corners stay round), uncovering the colour's light
+    tint: green over `--green-subtle` (merge), the main blue over `--accent-subtle` (ready), `--red-subtle` over white
+    (danger), and on the dark terminal bar a red tint (`--term-danger-armed`) over the bar. No stripes and no ink edge:
+    it's lighter than the tape. The label keeps its colour at 4.5:1 over both tones; on the bar the armed Kill's label
+    is a lighter red (`--term-danger-armed-text`, 4.6:1 over the tint where `--term-danger` reached 3.6:1).
+  - The second click runs it: the usual busy state ("Queuing…", "Merging…": pressed in, the amber asterisk), then
+    what followed before (the sticker burst on queue and merge). Hover still presses it into its shadow.
+- **The rules** (`web/lib/confirmArm.ts`, pure, `test/confirm-arm.test.ts`; held by `hooks/useConfirmArm.ts`):
+  - **Double-click guard**: a click within 400 ms of arming is ignored (`ARM_GUARD_MS`), so a double-click only arms
+    it. A held Return doesn't repeat into a confirmation.
+  - **It disarms**, rolling back to its label, when the fill runs out, on Esc while it has the focus (Esc then goes no
+    further: `[data-armed]` is one of App.tsx's `ESC_OWNERS`), when the focus leaves it, when it is disabled or busy,
+    and when what it would confirm changes: its accessible name or its reset key. For the PR buttons that key is the
+    PR's head commit, since the backend pins the head the page showed: a push while armed disarms it. Kill's is the
+    terminal; an exited terminal still closes in one click, with no confirmation.
+  - A click once the time ran out (its timer not fired yet) arms it again rather than confirming.
+- **Accessibility.** While armed its accessible name says what it confirms ("Confirm: add #12 to the merge queue",
+  "Confirm: kill "npm run dev""), and a polite live region next to it (outside the button, whose content isn't read as
+  such) says "Click again to confirm". The context the old texts gave stays in the tooltip ("Squashes abc12345 into
+  master via the merge queue"). Armed from the keyboard (a click with `detail === 0`) it never times out: the fill
+  stays full, and only Esc or the focus leaving disarm it (WCAG 2.2.1). Reduced motion: the label swaps without
+  rolling (the global rule stops transitions), and the fill steps down once a second (`steps(4)`), a rule more
+  specific than the global one, whose `!important` would stop it.
+- **Built** as `<Button confirm={{ label, resetKey }}>` (`components/Buttons.tsx`): `onClick` only runs on the
+  confirming click. The terminal bars' Kill moved onto the shared Button for it (the bar's CSS still flattens it).
+- **What stays a dialog**: Delete worktree keeps its dialog, which lists what's lost (files, commits, processes) and
+  starts in a context menu. Submit review, Discard changes and Remove repo were dialogs already. No backend change:
+  queue, merge and ready still re-read the PR and pin the head.
+
 ### Look (v17)
 
 **Superseded (v56)** where it conflicts: soft grey borders and hairline shadows, the light grey canvas, white
@@ -700,7 +785,7 @@ labels, the overview's area titles, the panes' eyebrows).
     has no value where it would run is off: `{reviewApp}` is empty without a review app, so `/review-app` can't run on
     a PR with none, and says so. Never a constant naming a repo: a repo gets `/review-app` because its settings list it.
   - **Defaults**: a settings file without commands (every file before v82) gets `defaultCommands()` (`/address`,
-    `/github`, `/linear`, `/editor`, `/terminal`, `/wt`, `/review`, `/settings`), and each repo without commands, if its
+    `/github`, `/linear`, `/editor`, `/terminal`, `/wt`, `/review`, `/settings`; v89: `/rebuild`), and each repo without commands, if its
     review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`). Once saved, the lists
     are the user's: an emptied list stays empty.
   - **What is listed**: "/" lists what can run here (ready, or waiting for something to type); "/rev" the commands

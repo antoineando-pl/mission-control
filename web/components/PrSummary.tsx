@@ -98,41 +98,26 @@ export function PrSummary({
   }
 
   // v58: once GitHub took it (never on the click: the confirmation comes first, and the backend can refuse), a burst
-  // of stickers out of the button, and the "In queue" badge pops in
-  const enqueue = () => {
-    const ok = confirm(
-      `Add #${pr.number} "${pr.title}" to the merge queue?\n\nCommit ${pr.headRefOid.slice(0, 8)} will be squashed into ${pr.baseRefName}.`,
-    )
-    if (ok)
-      void run(
-        () => window.mc!.pr.enqueue(prRef(pr), pr.headRefOid),
-        () => {
-          if (actionRef.current) burstFrom(actionRef.current)
-          setJustQueued(true)
-        },
-      )
-  }
-  const dequeue = () => {
-    if (confirm(`Remove #${pr.number} from the merge queue?`)) void run(() => window.mc!.pr.dequeue(prRef(pr)))
-  }
-  const markReady = () => {
-    const ok = confirm(
-      pr.usesReviews
-        ? `Mark #${pr.number} "${pr.title}" ready for review?\n\nGitHub will ask its code owners for a review.`
-        : `Take #${pr.number} "${pr.title}" out of draft?`,
-    )
-    if (ok) void run(() => window.mc!.pr.markReady(prRef(pr)))
-  }
-  // v77: no merge queue on the default branch: squashed at once, like github.com's "Squash and merge"
-  const merge = () => {
-    const ok = confirm(`Merge #${pr.number} "${pr.title}"?\n\nCommit ${pr.headRefOid.slice(0, 8)} will be squashed into ${pr.baseRefName} now.`)
-    if (ok)
-      // The burst once GitHub merged it, before the refetch takes the button away
-      void run(async () => {
-        await window.mc!.pr.merge(prRef(pr), pr.headRefOid)
+  // of stickers out of the button, and the "In queue" badge pops in. v87: these buttons ask by themselves (click
+  // again to confirm, `confirm`), disarmed when the head moves: the backend pins the head shown here
+  const enqueue = () =>
+    void run(
+      () => window.mc!.pr.enqueue(prRef(pr), pr.headRefOid),
+      () => {
         if (actionRef.current) burstFrom(actionRef.current)
-      })
-  }
+        setJustQueued(true)
+      },
+    )
+  const dequeue = () => void run(() => window.mc!.pr.dequeue(prRef(pr)))
+  const markReady = () => void run(() => window.mc!.pr.markReady(prRef(pr)))
+  // v77: no merge queue on the default branch: squashed at once, like github.com's "Squash and merge"
+  const merge = () =>
+    // The burst once GitHub merged it, before the refetch takes the button away
+    void run(async () => {
+      await window.mc!.pr.merge(prRef(pr), pr.headRefOid)
+      if (actionRef.current) burstFrom(actionRef.current)
+    })
+  const head = pr.headRefOid.slice(0, 8)
 
   // No confirmation: one click hands it over (queued if OpenCode is busy)
   const fixAll = () => onSendToOpenCode(wrapFixPrompt ? wrapFixPrompt(fixPrompt(issues)) : fixPrompt(issues))
@@ -202,8 +187,9 @@ export function PrSummary({
             busy={busy}
             busyLabel="Removing…"
             disabled={!!ghBlocked}
+            confirm={{ label: `Confirm: remove #${pr.number} from the merge queue`, resetKey: pr.headRefOid }}
             onClick={dequeue}
-            title={ghBlocked ? blockedTitle(ghBlocked) : undefined}
+            title={ghBlocked ? blockedTitle(ghBlocked) : `Takes #${pr.number} out of the merge queue`}
           >
             Remove from queue
           </Button>
@@ -213,8 +199,18 @@ export function PrSummary({
             busy={busy}
             busyLabel="Marking…"
             disabled={!!ghBlocked}
+            confirm={{
+              label: pr.usesReviews ? `Confirm: mark #${pr.number} ready for review` : `Confirm: take #${pr.number} out of draft`,
+              resetKey: pr.headRefOid,
+            }}
             onClick={markReady}
-            title={ghBlocked ? blockedTitle(ghBlocked) : 'Take the PR out of draft'}
+            title={
+              ghBlocked
+                ? blockedTitle(ghBlocked)
+                : pr.usesReviews
+                  ? 'Takes the PR out of draft: GitHub asks its code owners for a review'
+                  : 'Takes the PR out of draft'
+            }
           >
             {pr.usesReviews ? 'Ready for review' : 'Mark as ready'}
           </Button>
@@ -225,13 +221,14 @@ export function PrSummary({
             busy={busy}
             busyLabel="Merging…"
             disabled={mergeBlocked.length > 0 || !!ghBlocked}
+            confirm={{ label: `Confirm: squash and merge #${pr.number} into ${pr.baseRefName}`, resetKey: pr.headRefOid }}
             onClick={merge}
             title={
               ghBlocked
                 ? blockedTitle(ghBlocked)
                 : mergeBlocked.length
                   ? `Can't merge: ${mergeBlocked.join('; ')}`
-                  : `Squash into ${pr.baseRefName} now (no merge queue there)`
+                  : `Squashes ${head} into ${pr.baseRefName} now (no merge queue there)`
             }
           >
             Squash and merge
@@ -244,13 +241,14 @@ export function PrSummary({
               busy={busy}
               busyLabel="Queuing…"
               disabled={blockers.length > 0 || !!ghBlocked}
+              confirm={{ label: `Confirm: add #${pr.number} to the merge queue`, resetKey: pr.headRefOid }}
               onClick={enqueue}
               title={
                 ghBlocked
                   ? blockedTitle(ghBlocked)
                   : blockers.length
                     ? `Can't queue: ${blockers.join('; ')}`
-                    : `Squash into ${pr.baseRefName} via the merge queue`
+                    : `Squashes ${head} into ${pr.baseRefName} via the merge queue`
               }
             >
               Add to merge queue

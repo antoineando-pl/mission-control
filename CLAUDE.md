@@ -26,7 +26,7 @@ npm run smoke [-- <screenshot dir>]   # end-to-end: drives the real app with Pla
                    # tmp/artifacts/<intent>/ instead). Its window never takes the focus (MC_INACTIVE, v30);
                    # SMOKE_FOREGROUND=1 to watch it, SMOKE_WORKTREE=<name> picks step 1's worktree. Needs a
                    # ~/.mission-control/settings.json with a repo with PRs on and a GitHub origin (only read)
-npm run probe [sessions|worktrees|prs|reviews|artifacts|opencodeReviews|reviewApps|stacks|prerequisites] [--repo <id>]
+npm run probe [sessions|worktrees|prs|reviews|artifacts|opencodeReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]
                    # raw collector output with timings: start here when data looks wrong
 npm run ptyd       # runs the terminal daemon in the foreground (debugging)
 npm run ptyd:login [install|uninstall]  # optional launchd agent starting ptyd at login (v29); no argument: status
@@ -99,6 +99,8 @@ shared/harness.ts        vNEXT: the coding agent ("harness") the app starts and 
                          into a terminal for the agent is written anywhere else.
 shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`).
 shared/rerun.ts          PR tab's "Re-run failed jobs" (v53): which Actions runs of the head to re-run (`rerunPlan`).
+shared/appUpdate.ts      v89: the installed app's version against main (`changelogVersion`, `parseAppBuild`,
+                         `newerVersion`), the rebuild (`rebuildCommand`, `rebuildBlocker`, `rebuildTerminal`). Pure.
 shared/prerequisites.ts  `blockedBy(action, prerequisites, repo?)` (v71): why an action is off for lack of its tool ("git
                          missing"), or null. Pure; the worktree and Files menus read it, and (v72) the window's buttons
                          through web/hooks/usePrerequisites.ts (`useBlocked`, a context App provides); `blocksActions`.
@@ -170,6 +172,8 @@ server/collectors/       One file per data source; parsing functions are exporte
                          ScaledObjects and the pods, one read-only `kubectl` call (the repo's `reviewApps.kube`), never HTTP
   stacks.ts              stacked PRs' local git (source `stacks`, 15 s, v47): which need a restack, which branches
                          without a PR sit on a stack (`merge-base --is-ancestor`, `for-each-ref --merged`)
+  appUpdate.ts           v89: the installed app's build.json against its main checkout's default branch (global
+                         source `appUpdate`, 10 min, the app only: a fetch of that branch, the changelog's version there)
   artifacts.ts           Files tab: what OpenCode saved in `<worktree>/tmp/artifacts/<intent>/` (`config.artifactsDir`),
                          grouped by subfolder (`files:artifacts`); only paths below it can be read. Also the
                          `artifacts` source: a per-worktree summary (count, newest files) for "N new files"
@@ -455,7 +459,10 @@ merges, queues, wakes or deletes outside its scratch repos (Rules).
 
 **UI pieces**: labels in sentence case, an action button is the shared `<Button variant… busy busyLabel>`
 (`components/Buttons.tsx`, v59): a button whose action runs passes `busy` and its "-ing…" `busyLabel` (pressed in,
-colour kept, amber asterisk, width held) rather than swapping its own label; an action OpenCode performs is an
+colour kept, amber asterisk, width held) rather than swapping its own label; an action that needs a confirmation
+asks by itself, click again to confirm (v87: `<Button confirm={{ label, resetKey }}>`, `hooks/useConfirmArm.ts`,
+rules in `web/lib/confirmArm.ts`; the PR buttons' `resetKey` is the head commit), never `window.confirm()` and never a
+dialog unless it lists what's lost (Delete worktree); an action OpenCode performs is an
 `<OpenCodeButton>` and refresh a
 `<RefreshButton>` (both built on it), a segmented control (a few options, one chosen) is a `<SegmentedControl>`
 (`components/SegmentedControl.tsx`, v60: its fill slides to the option picked), errors go in `<Banner>` (v78: the app-wide alerts, `AppAlerts`, are toasts), what a view tells you on top of its content
@@ -481,7 +488,8 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
 ## Rules
 
 - **`npm run app` updates the user's installed app** (v65): run it only when asked. v86: it quits and reopens a running
-  app itself (its terminals stay in ptyd), and never touches ptyd. Test it with `MC_HOME=<tmp> MC_APP_DIR=<tmp>`,
+  app itself (its terminals stay in ptyd), and never touches ptyd. v89: it writes `build.json` (what was installed)
+  next to the copy, and the app's "Rebuild and relaunch" runs it in a terminal on the user's click. Test it with `MC_HOME=<tmp> MC_APP_DIR=<tmp>`,
   then `lsregister -u` that bundle so Spotlight forgets it.
 - **Settings are only written on the user's click, and only `settings.json`** (v71, `server/actions/settings.ts`):
   atomically, never when it was unreadable at start (`settingsError`), never while an env override (`MC_REPO_PATH`…)
@@ -514,7 +522,9 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   finish the message, and (v47) the PR tab's stack "Restack", sent like "address all issues", and (v82) a ⌘K
   command on Enter or a click on it (`/terminal` and the user's terminal commands in a new tab, OpenCode commands and
   `/address` sent like "address all issues", `/wt`'s new worktree with its `opencode --prompt` tab), and (v84)
-  `npm run worktree`, which an agent runs only when Antoine asked for that worktree. Never on its own. A
+  `npm run worktree`, which an agent runs only when Antoine asked for that worktree, and (v89) the update toast's
+  "Rebuild and relaunch" and `/rebuild`: a terminal in the main checkout running `rebuildCommand` (`git pull
+  --ff-only`, `npm install`, `npm run app`), only with that checkout on its default branch. Never on its own. A
   prompt goes as `opencode --prompt <text>`: a bare argument is a directory. The app never rebases or pushes itself.
 - **An OpenCode review never posts to GitHub, changes the main checkout, nor reads its files**: it runs outside any
   checkout and reads the PR at its commit through `git -C <repo>` (the main checkout is on the user's own branch). The

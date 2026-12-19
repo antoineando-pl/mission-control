@@ -229,7 +229,9 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
 ## Merge queue (v3)
 
 - For repos on GitHub's merge queue (jeancaisse: squash into master). "Add to merge queue" is user-confirmed and sends
-  `expectedHeadOid` = the commit shown in the PR tab.
+  `expectedHeadOid` = the commit shown in the PR tab. v87: confirmed by clicking it again, not `window.confirm()`;
+  a new head disarms it ([UI](ui.md#click-again-to-confirm-v87)). The same for Remove from queue, Squash and merge
+  and Ready for review below.
 - The backend re-reads the PR and refuses if the branch moved or the PR isn't queueable (draft, conflicts, approval
   missing, required checks failing: `queueBlockers` in `shared/merge.ts`), so neither a stale screen nor a new push
   can queue unseen code.
@@ -390,6 +392,28 @@ backend of multi-repo steps 7–8. Each save runs on the user's click only, one 
 - Smoke test: on a temp settings.json (no `MC_REPO_PATH`, which refuses saving), a scratch repo's page is saved, a
   second scratch repo is added by picking its linked worktree (the picker's IPC answered by the main process), moved
   up, then removed; settings.json is checked after each, and the folders after the removal.
+
+## Rebuild and relaunch the app (v89)
+
+When the installed app is older than its checkout's default branch (the `appUpdate` source, see
+[Data sources](data-sources.md)), the update toast's **Rebuild and relaunch**, and ⌘K's `/rebuild` at any time, open
+a terminal tab in the main checkout `npm run app` named in `build.json`, running (`rebuildCommand`,
+`shared/appUpdate.ts`):
+
+    git pull --ff-only origin main && npm install --no-audit --no-fund && npm run app
+
+- **On a click only**, typed as the terminal's command like any other: nothing runs in the background, and the app
+  never pulls, builds or installs by itself. The pull is fast-forward only: local commits that diverged from origin,
+  or a change in the way, stop it with git's message, and nothing else runs.
+- **Only with the main checkout on its default branch** (`rebuildBlocker`): on another branch or detached, the toast
+  says so with no button and `/rebuild` is off with the reason. Uncommitted changes there are built too, as `npm run
+  app` always did.
+- **The relaunch is v86's**: `npm run app` quits the app once built and reopens it. The terminal is in ptyd, so it
+  goes on through the quit; the reopened app shows its end. While it runs (a terminal started with that command since
+  the installed build), the toast says "Rebuilding" and its button shows that terminal, as `/rebuild` does; a
+  rebuild that worked installed a newer build, so its terminal no longer counts.
+- Tests: `test/app-update.test.ts` (the rules, the toast's words, the collector on scratch repos);
+  `test/commands.test.ts` (`/rebuild`). The smoke test never clicks it.
 
 ## Prerequisites (v71)
 

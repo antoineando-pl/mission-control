@@ -42,7 +42,7 @@ export const machineConfig = {
   /**
    * opencode's state directory: its background service (`opencode serve --service`) writes its URL and password in
    * `service.json` there. Every session (TUIs', reviews') is read from that service's API, read-only
-   * (server/collectors/opencode.ts)
+   * (server/harness/opencode/api.ts)
    */
   opencodeStateDir:
     process.env.MC_OPENCODE_STATE_DIR ?? join(process.env.XDG_STATE_HOME || join(home, '.local/state'), 'opencode'),
@@ -67,6 +67,8 @@ export const machineConfig = {
     reviewApps: 60_000,
     /** v47: local git about stacked PRs (restack needed, a branch started on a stack): a few ms per check */
     stacks: 15_000,
+    /** v89: the installed app against its checkout's default branch (one `git fetch` of that branch) */
+    appUpdate: 10 * 60_000,
   },
   /** Parallel `git status` runs (each takes seconds on a large repo), v70: over every repo together */
   gitStatusConcurrency: 3,

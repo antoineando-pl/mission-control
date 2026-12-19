@@ -1,5 +1,6 @@
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type {
+  AppUpdate,
   ArtifactSummary,
   PrKey,
   Prerequisite,
@@ -21,6 +22,7 @@ import { ReviewAppWaker } from './actions/reviewApp.ts'
 import { KeepAwake } from './actions/keepAwake.ts'
 import { PODS_STALE_MS } from '../shared/reviewApp.ts'
 import { collectArtifactSummaries } from './collectors/artifacts.ts'
+import { collectAppUpdate } from './collectors/appUpdate.ts'
 import { collectOpenCodeReviews } from './collectors/opencodeReviews.ts'
 import { collectPrs, type PrData } from './collectors/prs.ts'
 import { collectReviewAppPods } from './collectors/reviewApps.ts'
@@ -235,7 +237,7 @@ const sameRepo = (a: RepoConfig, b: RepoConfig) =>
  * review apps switched on awake. v70: one `RepoSources` per repo (`setRepos`), started `repoStartStaggerMs` apart,
  * sharing one `git status` limiter; sessions, OpenCode reviews and the kept review apps are global
  */
-export async function startSources(config: Config, options: { keepAwake?: boolean } = {}) {
+export async function startSources(config: Config, options: { keepAwake?: boolean; appBuildFile?: string } = {}) {
   const gitLimit = limiter(config.gitStatusConcurrency)
   // The coding agent whose sessions and reviews are read
   const harness = harnessAdapter(config)
@@ -300,7 +302,10 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     }
   }
   const keepAwakeTimer = keepAwake ? setInterval(keepAwakeTick, config.reviewAppKeepAwake.tickMs) : null
-  const globals = [sessions, opencodeReviews]
+  // v89: the installed app's version against its checkout's default branch (the app only: its build record)
+  const buildFile = options.appBuildFile
+  const appUpdate = buildFile ? new Source<AppUpdate | null>('appUpdate', null, () => collectAppUpdate(buildFile), config.intervals.appUpdate) : null
+  const globals = [sessions, opencodeReviews, ...(appUpdate ? [appUpdate] : [])]
   setRepos(config.repos)
   globals.forEach((s) => s.start())
   // v71: the tools the app runs, checked at start and when asked (a settings change, "Check again"); never polled
@@ -325,6 +330,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
         prerequisites: prerequisites.value,
         // v82: from the settings as saved, not from the repos' configs: a command edited restarts no source
         commands: { global: config.settings.commands, repos: Object.fromEntries(config.settings.repos.map((r) => [r.id, r.commands])) },
+        appUpdate: appUpdate?.value ?? null,
         harness: harness.commands,
         stuckAfterMs: config.stuckAfterMs,
         terminals,

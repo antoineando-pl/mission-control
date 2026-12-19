@@ -96,7 +96,8 @@ import {
 } from './lib/stages.ts'
 
 /** Where Esc never means "back to the overview": terminals, text fields, dialogs and the lightbox handle it */
-const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root, .note-when'
+// v87: `[data-armed]`, a button waiting for its second click: Esc disarms it, and only that
+const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root, .note-when, [data-armed]'
 
 /** The coding agent that reviews, and whose review terminals are found */
 const harness = harnessCommands(DEFAULT_HARNESS)
@@ -456,6 +457,10 @@ export function App() {
         return opencodeReview(run.pr)
       case 'settings':
         return setRoute(SETTINGS)
+      case 'rebuild':
+        return actions.start(run.path, run.command)
+      case 'show-terminal':
+        return actions.openTerminal(run.path, run.terminalId)
     }
   }
   // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections (every repo's)
@@ -921,6 +926,8 @@ export function App() {
                   opencodeTerminal: (row) => opencodeTarget(row.sessions, row.terminals)?.terminalId ?? null,
                   branchPrefix: (repo) => commonPrefix(snapshot.rows.filter((r) => r.worktree.repo === repo).map((r) => r.worktree.branch)),
                   blocked: (action) => blockedBy(action, snapshot.prerequisites),
+                  appUpdate: snapshot.appUpdate,
+                  terminals,
                 },
                 query,
               )

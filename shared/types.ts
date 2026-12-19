@@ -20,7 +20,7 @@ export type PrKey = `${RepoId}#${number}`
 export type SessionStatus = 'idle' | 'busy' | (string & {})
 
 /**
- * A live OpenCode session (server/collectors/sessions.ts): an `opencode` TUI running on this machine and the session
+ * A live OpenCode session (server/harness/opencode/sessions.ts): an `opencode` TUI running on this machine and the session
  * it shows in opencode's service, or a session the service works on with no TUI open.
  */
 export interface Session {
@@ -495,6 +495,37 @@ export interface Snapshot {
   prerequisites: Prerequisite[]
   /** v82: the ⌘K commands of the settings: the global ones, and each repo's own (by repo id) */
   commands: { global: PaletteCommand[]; repos: Record<RepoId, PaletteCommand[]> }
+  /**
+   * v89: the installed app against the default branch of the checkout it was built from (`npm run app`'s
+   * build.json, server/collectors/appUpdate.ts); null: not the installed app (`npm start`, browser mode), no build
+   * record yet, or not read yet
+   */
+  appUpdate: AppUpdate | null
+}
+
+// ---- The installed app's version (v89): built by `npm run app`, compared with its checkout's default branch ----
+
+/** What `npm run app` writes next to the copy it installs (`~/.mission-control/app/build.json`) */
+export interface AppBuild {
+  /** The changelog's last `vN` in the checkout it was built from */
+  version: number
+  /** That checkout's HEAD commit; null when it couldn't be read */
+  commit: string | null
+  /** The repo's main checkout (the first of `git worktree list`), where a rebuild runs */
+  checkout: string
+  /** When it was installed (ms) */
+  builtAt: number
+}
+
+export interface AppUpdate {
+  installed: AppBuild
+  /** The checkout's default branch ("main") */
+  branch: string
+  /** The branch the main checkout has checked out; null: detached, or unreadable */
+  checkedOut: string | null
+  /** The highest version on that branch, local or `origin/<branch>` (fetched); null: unreadable */
+  latest: number | null
+  checkedAt: number
 }
 
 // ---- Prerequisites (v71): the tools the app runs, checked read-only (server/prerequisites.ts) ----
@@ -963,7 +994,7 @@ export type CommandAction =
   /** One of the app's own actions */
   | { kind: 'builtin'; builtin: BuiltinCommand }
 
-export type BuiltinCommand = 'address-issues' | 'wake-review-app' | 'open-editor' | 'opencode-review' | 'settings'
+export type BuiltinCommand = 'address-issues' | 'wake-review-app' | 'open-editor' | 'opencode-review' | 'settings' | 'rebuild-app'
 
 export interface Settings {
   version: 1
