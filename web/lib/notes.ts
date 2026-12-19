@@ -14,8 +14,20 @@ import type { Snapshot } from '../../shared/types.ts'
  */
 export type Reminder = { at: number; phrase: string | null; manual?: true; done?: true; notified?: true }
 
-/** A note: its text, where its top left corner sits, in px from the PR page's top left (`.pr-page`), its reminder (v63) */
-export type StickyNote = { id: string; x: number; y: number; text: string; reminder?: Reminder }
+/**
+ * v91: the card of the PR tab a note is held by (`data-note-anchor` on the card: head, summary, description,
+ * conversation, stack), measured from the card's edges nearest to the note when it was put there: its left edge `dx`
+ * px right of the card's left edge (or its right edge `dx` px left of the card's right edge), its top `dy` px below the
+ * card's top (or above its bottom). The card moving or changing size takes the note with it.
+ */
+export type NoteAnchor = { card: string; side: 'left' | 'right'; dx: number; edge: 'top' | 'bottom'; dy: number }
+
+/**
+ * A note: its text, where its top left corner sits, in px from the PR page's top left (`.pr-page`), its reminder
+ * (v63). v91: the card it is held by, when one was near (`x` and `y` stay where it was put, for while the card isn't
+ * there)
+ */
+export type StickyNote = { id: string; x: number; y: number; text: string; reminder?: Reminder; anchor?: NoteAnchor }
 
 /** A worktree's notes, and the repo it belongs to (only that repo's snapshot can tell it was deleted) */
 export type WorktreeNotes = { repo: string; notes: StickyNote[] }
@@ -50,6 +62,14 @@ function parseReminder(r: unknown): Reminder | undefined {
   }
 }
 
+/** A stored anchor, or none when it isn't one */
+function parseAnchor(a: unknown): NoteAnchor | undefined {
+  const o = a as Partial<NoteAnchor> | null
+  if (!o || typeof o !== 'object' || typeof o.card !== 'string' || !o.card) return undefined
+  if ((o.side !== 'left' && o.side !== 'right') || (o.edge !== 'top' && o.edge !== 'bottom') || !Number.isFinite(o.dx) || !Number.isFinite(o.dy)) return undefined
+  return { card: o.card, side: o.side, dx: o.dx!, edge: o.edge, dy: o.dy! }
+}
+
 /** What localStorage holds, tolerating anything: invalid entries go, and so do notes left empty (the app quit while one was being written) */
 export function parseNotes(stored: unknown): NotesStore {
   const store: NotesStore = {}
@@ -61,9 +81,10 @@ export function parseNotes(stored: unknown): NotesStore {
     if (notes.length)
       store[path] = {
         repo: e.repo,
-        notes: notes.map(({ id, x, y, text, reminder }) => {
+        notes: notes.map(({ id, x, y, text, reminder, anchor }) => {
           const r = parseReminder(reminder)
-          return r ? { id, x, y, text, reminder: r } : { id, x, y, text }
+          const a = parseAnchor(anchor)
+          return { id, x, y, text, ...(r && { reminder: r }), ...(a && { anchor: a }) }
         }),
       }
   }
@@ -126,4 +147,51 @@ export const dropsInside = (point: { x: number; y: number }, tab: Box): boolean 
 export function clampNote(p: { x: number; y: number }, bounds: { minX: number; maxX: number; minY: number }): { x: number; y: number } {
   const x = Math.max(bounds.minX, Math.min(p.x, bounds.maxX))
   return { x: Math.round(x), y: Math.round(Math.max(bounds.minY, p.y)) }
+}
+
+/** v91: the PR tab's cards a note can be held by, by their `data-note-anchor`, in the page's coordinates */
+export type Cards = Record<string, Box>
+
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+const gap = (a: Box, b: Box) => Math.hypot(Math.max(0, b.left - a.right, a.left - b.right), Math.max(0, b.top - a.bottom, a.top - b.bottom))
+
+/**
+ * v91: the card a note put at `box` (page coordinates) is held by: the one it covers most, else the nearest; its
+ * edges nearest to the note. None when the page shows no card.
+ */
+export function anchorFor(box: Box, cards: Cards): NoteAnchor | undefined {
+  let best: { id: string; covered: number; away: number } | null = null
+  for (const [id, c] of Object.entries(cards)) {
+    const covered = overlap(box, c)
+    const away = covered ? 0 : gap(box, c)
+    if (!best || covered > best.covered || (covered === best.covered && away < best.away)) best = { id, covered, away }
+  }
+  if (!best) return undefined
+  const c = cards[best.id]!
+  const right = box.left + box.right > c.left + c.right
+  const bottom = box.top - c.top > c.bottom - box.top
+  return {
+    card: best.id,
+    side: right ? 'right' : 'left',
+    dx: Math.round(right ? c.right - box.right : box.left - c.left),
+    edge: bottom ? 'bottom' : 'top',
+    dy: Math.round(bottom ? c.bottom - box.top : box.top - c.top),
+  }
+}
+
+/** v91: where a note's top left corner shows: by the card it is held by while the page shows it, else where it was put */
+export function notePlace(note: Pick<StickyNote, 'x' | 'y' | 'anchor'>, cards: Cards): { x: number; y: number } {
+  const a = note.anchor
+  const c = a && cards[a.card]
+  if (!a || !c) return { x: note.x, y: note.y }
+  return {
+    x: Math.round(a.side === 'left' ? c.left + a.dx : c.right - a.dx - NOTE_WIDTH),
+    y: Math.round(a.edge === 'top' ? c.top + a.dy : c.bottom - a.dy),
+  }
+}
+
+/** v91: a note put at `p` (page coordinates): there, held by the card nearest to it */
+export function placed(p: { x: number; y: number }, height: number, cards: Cards): Pick<StickyNote, 'x' | 'y' | 'anchor'> {
+  const anchor = anchorFor({ left: p.x, top: p.y, right: p.x + NOTE_WIDTH, bottom: p.y + height }, cards)
+  return anchor ? { x: p.x, y: p.y, anchor } : { x: p.x, y: p.y }
 }

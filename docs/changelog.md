@@ -396,3 +396,9 @@ One line per version; details live in the topic files.
   tab on the session it showed (`opencode -s <id>`), every other tab as a shell (its command is never run again). A
   toast says what was reopened. The app records the tabs in `~/.mission-control/terminals.json`; ptyd is unchanged.
   → [Terminals](terminals.md#reopening-the-terminals-after-a-daemon-restart-v90), [UI](ui.md#terminals-reopened-v90)
+- **v91** (2026-12-19): **Sticky notes move.** A note added is stuck onto the page, raised while you write it, leans
+  with your hand while carried and is put down where you drop it; a time read rolls into its chip, the "When" field
+  unfolds out of the chip, a due chip fills amber, a snoozed one drains, Done strikes it through, a deleted note drops
+  away; the list's bell pops in and Home's reminders slide to their new place. A note now **stays by the card it was
+  put by** (the summary, the description…) when the window is resized or the page changes, and the arrow keys no
+  longer move it. → [UI](ui.md#sticky-note-motion-v91)

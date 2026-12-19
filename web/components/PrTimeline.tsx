@@ -113,7 +113,7 @@ export function TimelineSection({ pr, onChanged, onShowFile }: { pr: PrDetail; o
   const shared: Shared = { prAuthor: pr.author, onChanged, onShowFile }
   const canComment = hasTerminals && pr.state === 'OPEN'
   return (
-    <section className="pr-section timeline-section">
+    <section className="pr-section timeline-section" data-note-anchor="conversation">
       {/* v61: the heading, the filter and the box to comment are one card; the timeline's own cards follow it */}
       <div className={`pr-card conv-card ${filter === 'all' && canComment ? '' : 'one-line'}`}>
         <div className="card-band timeline-head">

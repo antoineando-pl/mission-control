@@ -155,6 +155,8 @@
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   /* Overshoots, then settles: what pops in (v58) */
   --ease-pop: cubic-bezier(0.34, 1.8, 0.64, 1);
+  /* v91: speeds up into its end, for what leaves (shrinks out, drops away) */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --spin-live: 1.6s;
   /* A refresh in flight: the refresh button, the PR tab's badges while they are fetched again */
   --spin-busy: 0.9s;
@@ -196,6 +198,8 @@
   /* v63, a note's reminder: a due chip's hover, and how long its bell swings (it rings once, then settles) */
   --amber-solid-hover: #f0b400;
   --dur-ring: 650ms;
+  /* v91, sticky notes raised (being written, focused, carried): the paper this far up-left, its shadow --shadow-3 */
+  --note-lift: 2px;
   /* v72, Settings' Prerequisites card: the command column, as wide as the longest one ("opencode") with room */
   --prereq-command-width: 88px;
   /* v73, the on/off switch (Settings' feature cards): its framed track and knob */
@@ -715,6 +719,30 @@ button:is(.small, .rerequest) .asterisk-spinner {
 @keyframes pop-in {
   from {
     transform: scale(0.4);
+  }
+}
+/* v91: what goes shrinks out (a note's chip, the list's reminder bell) */
+@keyframes shrink-out {
+  to {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+/* v91: a reminder coming due: the amber fills its chip (or Home's tile) left to right; snoozed, it drains back */
+@keyframes amber-fill {
+  from {
+    background: linear-gradient(var(--amber-solid), var(--amber-solid)) no-repeat 0 0 / 0 100% var(--surface);
+  }
+  to {
+    background: linear-gradient(var(--amber-solid), var(--amber-solid)) no-repeat 0 0 / 100% 100% var(--surface);
+  }
+}
+@keyframes amber-drain {
+  from {
+    background: linear-gradient(var(--amber-solid), var(--amber-solid)) no-repeat 0 0 / 100% 100% var(--surface);
+  }
+  to {
+    background: linear-gradient(var(--amber-solid), var(--amber-solid)) no-repeat 0 0 / 0 100% var(--surface);
   }
 }
 button.danger,

@@ -69,7 +69,7 @@ number stored before v69 belongs to the settings' `legacyRepo`.
 | `mc.sideList` | `App.tsx` (`parseSideList`) | v79: the list shown, Your reviews or Your work. |
 | `mc.reviewFilters` | `ReviewsView.tsx` | All reviews' filters and sort (no parse function yet). |
 | `mc.reviewDraft.<prKey>` | `web/lib/reviewDraft.ts` (`draftKey`, `storedDraft`) | A review's draft, until it is submitted. Read directly, not through `useLocalStorage`. The legacy `.<N>` key is moved. |
-| `mc.notes` | `hooks/useNotes.ts` (`parseNotes`) | v62: the sticky notes and their reminders, per worktree. It has its own store, shared by every view. |
+| `mc.notes` | `hooks/useNotes.ts` (`parseNotes`) | v62: the sticky notes and their reminders, per worktree. It has its own store, shared by every view. v91: a note's `anchor`, the card it is held by. |
 | `mc.openReview`, `mc.tab`, `mc.layout` | `LEGACY_ROUTE_KEYS` (`web/lib/route.ts`) | From before `mc.route`: read once into it, then removed. |
 
 ## IPC channels
