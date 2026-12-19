@@ -257,8 +257,9 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
 ## Ready for review (v26)
 
 - A draft PR's summary card offers "Ready for review" in place of the queue button (a draft can't be queued, and
-  its next step is review; before, only the browser could do it). User-confirmed: GitHub then asks the code owners
-  for a review, which notifies people.
+  its next step is review; before, only the browser could do it). One click sends it (v93: no confirmation, like
+  github.com; v26–v92 asked first). GitHub then asks the code owners for a review, which notifies people, but nothing
+  is lost and nothing ships.
 - The backend re-reads the PR and sends `markPullRequestReadyForReview` only if it is still an open draft
   (`markPrReady`, `server/actions/pr.ts`). No way back to draft from here: that stays rare enough for github.com.
 - Tests mock GitHub (`test/pr-detail.test.ts`); the smoke test never clicks it.

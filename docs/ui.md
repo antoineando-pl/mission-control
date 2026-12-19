@@ -582,7 +582,8 @@ native alert said "OK" rather than the verb, Return confirmed it, and it froze t
 the terminals stopped drawing, polling and toasts waited. Three rounds of proposals (`tmp/artifacts/Confirmation UI
 proposals/`): Antoine turned down the app's own dialog, a popover on the button, act-then-Undo toasts and round 1's
 striped countdown tape, for a label swap with the button's own fill as its timer. Every one of the seven now asks by
-itself, one pattern everywhere.
+itself, one pattern everywhere. v93: Ready for review (Mark as ready) no longer asks: one click, like github.com (it
+only asks for reviews, nothing is lost); the other six still do.
 
 - **How it reads.**
   - The first click arms it: its label rolls to **"Confirm?"** (the old one goes up and out, the new one comes in from

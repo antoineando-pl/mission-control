@@ -575,8 +575,9 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   PR tab, and the backend re-reads the PR and checks `queueBlockers` (`shared/merge.ts`) before sending the
   mutation, so neither a moved branch nor stale UI state can queue something the user didn't see. Never use `jump`.
   Never click or call enqueue/dequeue on a real PR from a test: `test/pr-detail.test.ts` mocks `ghGraphql`, and the
-  smoke test only checks the button exists. A draft's "Ready for review" (v26, `markPrReady`) works the same way:
-  confirmed, re-read, sent only for an open draft, mocked in tests, never clicked by the smoke test. So does (v77)
+  smoke test only checks the button exists. A draft's "Ready for review" (v26, `markPrReady`) works the same way
+  but with no confirmation (v93, one click like github.com): re-read, sent only for an open draft, mocked in tests,
+  never clicked by the smoke test. So does (v77)
   "Squash and merge" (`mergePr`, `mergeBlockers`): only into a default branch with no merge queue, `expectedHeadOid`
   always passed, `mergeMethod: SQUASH`.
 - **Match worktrees by git's paths.** The same directory can be named through a symlink (`/private/var/…` vs

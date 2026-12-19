@@ -407,3 +407,5 @@ One line per version; details live in the topic files.
   unpushed commits, processes stopped). Those with nothing to lose start ticked, the others wait for you; Delete runs
   them one after another through the usual delete and its checks, each line saying how it went.
   → [UI](ui.md) ("Delete all"), [Actions](actions.md#deleting-a-worktree-v4)
+- **v93** (2026-12-19): "Ready for review" (or "Mark as ready") on a draft PR runs on one click, with no
+  "Confirm?" step: it only asks for reviews, like github.com. → [Actions](actions.md#ready-for-review-v26)
