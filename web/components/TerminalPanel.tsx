@@ -102,7 +102,7 @@ export function TerminalPanel({
    * Against what it looked like when opened (v21, web/lib/since.ts): the "Since" toast's content (null: nothing
    * changed, or dismissed), the files newer than then, the OpenCode tab's state
    */
-  since: { strip: Strip | null; newFiles: { count: number; after: number } | null; opencodeState: string | null }
+  since: { strip: Strip | null; newFiles: { count: number; after: number } | null; opencodeState: { text: string; accent: boolean } | null }
   now: number
   onDismissSince: () => void
   /** A review worktree's request in the snapshot (when you were asked); null once it no longer asks you */
@@ -251,7 +251,7 @@ export function TerminalPanel({
             <Icon of={TerminalWindowIcon} weight={weight('opencode')} />
             OpenCode{live > 1 ? <span className="faint"> {live}</span> : null}
             {since.opencodeState && (
-              <span className={`tab-state ${since.opencodeState === 'Waiting for you' ? 'accent-state' : ''}`}>{since.opencodeState}</span>
+              <span className={`tab-state ${since.opencodeState.accent ? 'accent-state' : ''}`}>{since.opencodeState.text}</span>
             )}
           </button>
           <button type="button" {...tab('files')}>
@@ -337,7 +337,7 @@ function EmbeddedReview({
         view={view}
         onView={setView}
         opencodeReview={null}
-        opencodeStatus={null}
+        opencodeState={null}
         opencodeStarting={false}
         onStartOpenCodeReview={() => {}}
         legacyRepo={legacyRepo}

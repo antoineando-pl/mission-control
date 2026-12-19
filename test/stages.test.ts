@@ -4,16 +4,19 @@ import type { DevStatus } from '../shared/devStatus.ts'
 import type { WorktreeRow } from '../shared/types.ts'
 import {
   activityOf,
+  asksYou,
   changeLine,
   groupByDevStatus,
   groupByStage,
   latestSession,
+  liveState,
   nameBreaks,
   parseCollapsed,
   parseDevCollapsed,
   parseSortMode,
   pinnedStage,
   rowName,
+  sessionState,
   shortChange,
   splitMain,
   steadyLine,
@@ -160,6 +163,14 @@ describe('steady line', () => {
     expect(steadyLine(one, 'working').text).toBe('Subagent running')
     expect(steadyLine(row({ sessions: [session({ title: null, subagentsRunning: 3 })] }), 'working').text).toBe('3 subagents running')
   })
+  it('your turn (v80): what OpenCode waits for you to answer, the command or question in the tooltip', () => {
+    const waiting = { kind: 'permission' as const, id: 'p', text: 'bash git push', count: 1 }
+    const r = row({ pr: pr({ number: 7 }), sessions: [session({ status: 'busy', title: 'Ship it', lastActivityAt: 9, waiting })] })
+    expect(steadyLine(r, 'your-turn')).toMatchObject({ text: '#7 · Asks for approval · bash git push', tone: 'accent', at: 9, tag: '#7' })
+    expect(steadyLine(r, 'your-turn').chip).toEqual({ text: 'Asks for approval', tone: 'accent', kind: 'session-finished' })
+    const question = row({ sessions: [session({ status: 'busy', waiting: { ...waiting, kind: 'question', text: 'Which one?', count: 2 } })] })
+    expect(steadyLine(question, 'your-turn').chip?.text).toBe('Asks 2 questions')
+  })
   it('with an open PR: what holds it, else where its approval stands', () => {
     expect(steadyLine(row({ pr: pr({ number: 7, ci: 'FAILURE' }) }), 'changed')).toMatchObject({ text: '#7 · CI failed', tone: 'bad' })
     expect(steadyLine(row({ pr: pr({ number: 7, unresolvedThreads: 2 }) }), 'changed')).toMatchObject({ text: '#7 · 2 threads', tone: 'warn' })
@@ -224,6 +235,23 @@ describe('steady line', () => {
 })
 
 describe('sessions and names', () => {
+  it("v80: a session's state says what it waits for, else how its run ended", () => {
+    const run = { id: 'i', outcome: 'succeeded', error: null, at: 1, asks: false }
+    const waiting = { kind: 'permission' as const, id: 'p', text: 'bash git push', count: 1 }
+    expect(sessionState(session({ status: 'busy', waiting }))).toBe('Asks for approval')
+    expect(sessionState(session({ status: 'busy' }))).toBe('Busy')
+    expect(sessionState(session({ lastRun: null }))).toBe('Idle')
+    expect(sessionState(session({ lastRun: run }))).toBe('Done')
+    expect(sessionState(session({ lastRun: { ...run, asks: true } }))).toBe('Waiting for you')
+    expect(sessionState(session({ lastRun: { ...run, outcome: 'failed' } }))).toBe('Failed')
+    expect(sessionState(session({ lastRun: { ...run, outcome: 'interrupted' } }))).toBe('Interrupted')
+    expect(asksYou(session({ lastRun: { ...run, asks: true } }))).toBe(true)
+    expect(asksYou(session({ status: 'busy', waiting }))).toBe(true)
+    expect(asksYou(session({ lastRun: run }))).toBe(false)
+    expect(liveState(session({ status: 'busy' }))).toBe('Working')
+    expect(liveState(session({ lastRun: null }))).toBe('Waiting for you')
+    expect(liveState(session({ lastRun: run }))).toBe('Done')
+  })
   it('the latest session is the one whose state changed last', () => {
     const a = session({ sessionId: 'a', statusUpdatedAt: 10, lastActivityAt: 10 })
     const b = session({ sessionId: 'b', statusUpdatedAt: 5, lastActivityAt: 20 })

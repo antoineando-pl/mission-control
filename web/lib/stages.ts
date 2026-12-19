@@ -14,7 +14,7 @@ import {
 } from '../../shared/attention.ts'
 import { DEV_STATUSES, type DevStatus } from '../../shared/devStatus.ts'
 import { rowKey } from '../../shared/stack.ts'
-import type { PendingTool, Session, WorktreeRow } from '../../shared/types.ts'
+import type { PendingTool, Session, SessionWaiting, WorktreeRow } from '../../shared/types.ts'
 import { ago, capitalize } from './format.ts'
 
 // How the sidebar and the overview show a worktree's stage and what changed: grouping, the
@@ -224,17 +224,48 @@ export const toolLabel = (t: PendingTool) => `${t.name}${t.detail ? `: ${t.detai
 /** "Stuck on shell: npm test", or "Stuck" when no tool call is open (a reply that doesn't come) */
 export const stuckOn = (s: Session) => (s.pendingTool ? `Stuck on ${toolLabel(s.pendingTool)}` : 'Stuck')
 
-/** A session's state in a word: "Busy", "Idle", or (v45) "Subagent running" while only its subagents work */
-export const sessionState = (s: Session) =>
-  s.status === 'idle' && s.subagentsRunning > 0
-    ? s.subagentsRunning === 1
-      ? 'Subagent running'
-      : `${s.subagentsRunning} subagents running`
-    : capitalize(s.status)
+/** v80: what a session waits for you to answer, in words: "Asks for approval", "Asks a question" ("Asks 3 questions") */
+export const waitingLabel = (w: SessionWaiting) =>
+  w.kind === 'permission' ? 'Asks for approval' : w.count > 1 ? `Asks ${w.count} questions` : 'Asks a question'
+
+/**
+ * v80: how a session's latest run ended, in words: "Waiting for you" when its last reply asks you something
+ * (`SessionRun.asks`), "Failed", "Interrupted", else "Done"
+ */
+export const runEndLabel = (s: Pick<Session, 'lastRun'>) => {
+  const outcome = s.lastRun?.outcome
+  if (outcome === 'failed') return 'Failed'
+  if (outcome === 'interrupted') return 'Interrupted'
+  return s.lastRun?.asks ? 'Waiting for you' : 'Done'
+}
+
+/** v80: the session needs your answer: it waits on a question or an approval, or its last reply asked you something */
+export const asksYou = (s: Session) => !!s.waiting || (!isWorking(s) && !!s.lastRun?.asks && s.lastRun.outcome === 'succeeded')
+
+/**
+ * v80: a live session's state for a review's OpenCode tab: what it waits for you to answer, "Working", how its run
+ * ended ("Done", "Waiting for you"), "Waiting for you" before any (a prompt to type)
+ */
+export const liveState = (s: Session) =>
+  s.waiting ? waitingLabel(s.waiting) : isWorking(s) ? 'Working' : s.lastRun ? runEndLabel(s) : 'Waiting for you'
+
+/**
+ * A session's state in a word: "Busy", or (v45) "Subagent running" while only its subagents work; v80: what it
+ * waits for you to answer ("Asks for approval"), and once a run ended how it did ("Done", "Waiting for you"), "Idle"
+ * before any did
+ */
+export const sessionState = (s: Session) => {
+  if (s.waiting) return waitingLabel(s.waiting)
+  if (s.status === 'idle' && s.subagentsRunning > 0) return s.subagentsRunning === 1 ? 'Subagent running' : `${s.subagentsRunning} subagents running`
+  if (s.status === 'idle' && s.lastRun) return runEndLabel(s)
+  return capitalize(s.status)
+}
 
 /**
  * Where the worktree stands when nothing changed, in the sidebar's short form:
  * - stuck (v35): what the quiet session is on ("#186012 · Stuck on shell: npm test"), aged from its last sign of life;
+ * - your turn with a session waiting for you (v80): "Asks for approval", "Asks a question" (the command or the
+ *   question in `text`, the tooltip), shown even when something changed;
  * - working: what OpenCode is on ("#186012 draft · Reproducing the flaky spec");
  * - clean up: "Merged" / "Closed", aged from then;
  * - with an open PR: its number and what holds it ("CI failed", "Conflicts", "Changes requested", "2 threads"), else
@@ -255,6 +286,18 @@ export function steadyLine(row: WorktreeRow, stage: Stage, prs: PrsState = 'load
   const joined = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ')
   if (stage === 'stuck' && stuck)
     return shortLine({ text: joined(prTag, stuckOn(stuck)), tone: 'warn', at: stuck.stuckSince ?? undefined, tag: prTag, chip: { text: stuckOn(stuck), tone: 'stuck' } })
+  // v80: a question or a permission request waiting for you, its words in the tooltip
+  const waiting = row.sessions.find((s) => s.waiting)
+  if (stage === 'your-turn' && waiting?.waiting) {
+    const label = waitingLabel(waiting.waiting)
+    return shortLine({
+      text: joined(prTag, label, waiting.waiting.text),
+      tone: 'accent',
+      at: waiting.lastActivityAt ?? waiting.statusUpdatedAt,
+      tag: prTag,
+      chip: { text: label, tone: 'accent', kind: 'session-finished' },
+    })
+  }
   if (stage === 'working' && active) {
     const words = active.title ?? sessionState(active)
     return shortLine({ text: joined(prTag, words), tone: 'neutral', at: active.statusUpdatedAt, tag: prTag, words })
@@ -289,7 +332,7 @@ export function steadyLine(row: WorktreeRow, stage: Stage, prs: PrsState = 'load
   const said = session ? (session.title ?? sessionState(session)) : 'No session'
   const noPr = prs !== 'loading' && !worktree.isMain ? noPrLabel(prs) : null
   const text = joined(worktree.isMain ? (worktree.branch ?? 'Detached') : null, said, noPr)
-  const idle = !session || (session.title == null && said === 'Idle')
+  const idle = !session || (session.title == null && !isWorking(session))
   return shortLine({ text, tone: 'neutral', at: session?.statusUpdatedAt, words: text, quiet: noPr && idle ? noPr : null })
 }
 

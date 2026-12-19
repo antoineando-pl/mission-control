@@ -388,6 +388,9 @@ describe('stuckSince (v35)', () => {
   it('an idle session is never stuck', () => {
     expect(stuckSince(busy({ status: 'idle' }), 60 * MIN, after)).toBeNull()
   })
+  it('v80: one waiting for your answer (a question, an approval) is not stuck, however long', () => {
+    expect(stuckSince(busy({ waiting: { kind: 'permission', id: 'p', text: 'bash git push', count: 1 } }), 60 * MIN, after)).toBeNull()
+  })
   it('v45: an idle session whose subagents went quiet is', () => {
     expect(stuckSince(busy({ status: 'idle', subagentsRunning: 1, subagentActivityAt: 5 * MIN }), 15 * MIN, after)).toBe(5 * MIN)
   })

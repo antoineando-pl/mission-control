@@ -37,7 +37,7 @@ function run(...snapshots: Snapshot[]) {
   return last
 }
 
-const ended = (id: string, outcome: string, error: string | null = null) => ({ lastRun: { id, outcome, error, at: 5 } })
+const ended = (id: string, outcome: string, error: string | null = null) => ({ lastRun: { id, outcome, error, at: 5, asks: false } })
 const asking = (id: string, kind: 'question' | 'permission' = 'question', count = 1) => ({
   status: 'busy',
   waiting: { kind, id, text: kind === 'question' ? 'Which one?' : 'bash git push', count },
@@ -65,6 +65,9 @@ describe('detectNotifications: OpenCode', () => {
   it('notifies when a run ends: finished, or failed on an error; not when interrupted', () => {
     const busy = snap([withSession({ status: 'busy', ...ended('i1', 'succeeded') })])
     expect(run(busy, snap([withSession(ended('i2', 'succeeded'))]))).toMatchObject([{ kind: 'done', title: 'OpenCode finished', body: 'Fix the spec' }])
+    // v80: its last reply asks you something
+    const asks = { lastRun: { ...ended('i2', 'succeeded').lastRun, asks: true } }
+    expect(run(busy, snap([withSession(asks)]))).toMatchObject([{ kind: 'done', title: 'OpenCode asks you' }])
     expect(run(busy, snap([withSession(ended('i2', 'failed', 'AWS token expired'))]))).toMatchObject([
       { kind: 'error', title: 'OpenCode stopped on an error', body: 'AWS token expired' },
     ])

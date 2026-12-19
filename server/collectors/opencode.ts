@@ -220,16 +220,48 @@ export function parseMessages(messages: OcMessage[], githubRepo: string | null):
   const running = (last?.content ?? []).filter((p) => p?.type === 'tool' && typeof p.name === 'string' && RUNNING.has(p.state?.status ?? ''))
   const pending = running.at(-1)
   if (pending) info.pendingTool = { name: pending.name!, detail: toolDetail(pending.state?.input), at: pending.time?.ran ?? pending.time?.created ?? null }
-  const idle = messages.findLast((m) => m.type === 'idle' && typeof m.id === 'string' && typeof m.outcome === 'string')
+  const idleAt = messages.findLastIndex((m) => m.type === 'idle' && typeof m.id === 'string' && typeof m.outcome === 'string')
+  const idle = idleAt >= 0 ? messages[idleAt]! : null
   if (idle)
     info.lastRun = {
       id: idle.id!,
       outcome: idle.outcome!,
       error: (typeof idle.error?.message === 'string' && idle.error.message.trim()) || null,
       at: idle.time?.created ?? null,
+      asks: asksYou(runReply(messages.slice(0, idleAt))),
     }
   info.prNumbers = [...prs]
   return info
+}
+
+/** The text of a run's last reply: its newest assistant text after the newest user message; null without any */
+function runReply(messages: OcMessage[]): string | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]!
+    if (m.type === 'user' || m.type === 'idle') return null
+    if (m.type !== 'assistant') continue
+    const text = (m.content ?? []).filter((p) => p?.type === 'text' && typeof p.text === 'string').map((p) => p.text!).join('\n').trim()
+    if (text) return text
+  }
+  return null
+}
+
+/** How many closing lines of a reply are read for a question */
+const CLOSING_LINES = 3
+
+/**
+ * v80: whether a reply ends on a question to you ("Want me to open the PR?", "Should I go with A or B? Once you've
+ * decided…", a closing list of questions): a `?` ending a sentence in its last lines, code and URLs left out. A guess:
+ * opencode marks no reply as waiting for an answer (its `question` tool, which does, keeps the session busy).
+ */
+export function asksYou(text: string | null): boolean {
+  if (!text) return false
+  const prose = text
+    .replace(/```[\s\S]*?(```|$)/g, '')
+    .replace(/`[^`\n]*`/g, '')
+    .replace(/https?:\/\/\S+/g, '')
+  const lines = prose.split('\n').filter((l) => l.trim())
+  return lines.slice(-CLOSING_LINES).some((l) => /\?(?=[\s*_)"'’”»]|$)/.test(l))
 }
 
 /** One short line: the first line of `text`, cut at `max` characters */

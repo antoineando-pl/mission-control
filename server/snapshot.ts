@@ -129,10 +129,12 @@ export function linearFor(texts: (string | null | undefined)[], workspace: strin
 /**
  * Since when an active session has been quiet, once that lasted `after` ms (v35), else null. Quiet: no message,
  * no subagent update, no status change. Working, OpenCode writes every few seconds (each tool call, its result, each
- * reply), however long the task: a long silence is one command that doesn't end, or a permission it waits for.
+ * reply), however long the task: a long silence is one command that doesn't end (v80: a question or a permission it
+ * waits for is `waiting`, never stuck).
  */
 export function stuckSince(s: Session, now: number, after: number): number | null {
-  if (!isWorking(s)) return null
+  // v80: waiting on your answer (a question, an approval) is your turn, not stuck
+  if (!isWorking(s) || s.waiting) return null
   const quiet = Math.max(s.statusUpdatedAt, s.lastActivityAt ?? 0, s.subagentActivityAt ?? 0)
   return quiet > 0 && now - quiet >= after ? quiet : null
 }

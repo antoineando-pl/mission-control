@@ -55,11 +55,31 @@ describe('the "Since 9:12" strip, against the baseline captured when the worktre
     expect(newFilesSince(after, emptySeen)).toBeNull()
   })
 
-  it('says OpenCode\'s state on its tab: working, or waiting for you once it finished since the baseline', () => {
-    expect(opencodeTabState(before, baseline)).toBe('Working')
-    expect(opencodeTabState(after, baseline)).toBe('Waiting for you')
+  it('says OpenCode\'s state on its tab: working, or once it finished since the baseline, done or waiting for you', () => {
+    expect(opencodeTabState(before, baseline)).toEqual({ text: 'Working', accent: false })
+    expect(opencodeTabState(after, baseline)).toEqual({ text: 'Done', accent: false })
+    // Its last reply asks you something: waiting for your answer
+    const run = { id: 'i1', outcome: 'succeeded', error: null, at: NOW - 12 * 60_000, asks: true }
+    const asked = row({ ...after, sessions: [session({ status: 'idle', statusUpdatedAt: NOW - 12 * 60_000, lastRun: run })] })
+    expect(opencodeTabState(asked, baseline)).toEqual({ text: 'Waiting for you', accent: true })
+    const failed = row({ ...after, sessions: [session({ status: 'idle', statusUpdatedAt: NOW - 12 * 60_000, lastRun: { ...run, outcome: 'failed', asks: false } })] })
+    expect(opencodeTabState(failed, baseline)).toEqual({ text: 'Failed', accent: true })
     // Idle since before the last look: nothing to say
     expect(opencodeTabState(after, markRowsSeen(baseline, [after], NOW))).toBeNull()
     expect(opencodeTabState(row(), null)).toBeNull()
+  })
+
+  it('says what OpenCode waits for you to answer rather than "Working"', () => {
+    const waiting = (kind: 'question' | 'permission', count = 1) =>
+      row({ sessions: [session({ status: 'busy', waiting: { kind, id: 'w1', text: 'bash git push', count } })] })
+    expect(opencodeTabState(waiting('permission'), baseline)).toEqual({ text: 'Asks for approval', accent: true })
+    expect(opencodeTabState(waiting('question'), baseline)).toEqual({ text: 'Asks a question', accent: true })
+    expect(opencodeTabState(waiting('question', 3), null)).toEqual({ text: 'Asks 3 questions', accent: true })
+  })
+
+  it('says OpenCode asked you when its last reply did', () => {
+    const run = { id: 'i1', outcome: 'succeeded', error: null, at: NOW - 12 * 60_000, asks: true }
+    const asked = row({ ...after, sessions: [session({ status: 'idle', statusUpdatedAt: NOW - 12 * 60_000, lastRun: run })] })
+    expect(sinceStrip(asked, baseline, NOW)!.parts[0]!.text).toBe('OpenCode asked you 12m ago')
   })
 })

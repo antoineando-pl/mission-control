@@ -99,9 +99,23 @@ describe('parseMessages', () => {
 
   it("reads how the latest run ended from its idle message: the error it failed on", () => {
     const messages = [prompt('go', 1), idle('i1', 'succeeded', 2), prompt('again', 3), idle('i2', 'failed', 4, 'AWS token expired')]
-    expect(parseMessages(messages, 'o/r').lastRun).toEqual({ id: 'i2', outcome: 'failed', error: 'AWS token expired', at: 4 })
-    expect(parseMessages(messages.slice(0, 3), 'o/r').lastRun).toEqual({ id: 'i1', outcome: 'succeeded', error: null, at: 2 })
+    expect(parseMessages(messages, 'o/r').lastRun).toEqual({ id: 'i2', outcome: 'failed', error: 'AWS token expired', at: 4, asks: false })
+    expect(parseMessages(messages.slice(0, 3), 'o/r').lastRun).toEqual({ id: 'i1', outcome: 'succeeded', error: null, at: 2, asks: false })
     expect(parseMessages([{ type: 'idle' }], 'o/r').lastRun).toBeNull()
+  })
+
+  it("tells a run whose last reply asks you something from one that is done", () => {
+    const asks = (text: string) => parseMessages([prompt('go', 1), reply('Looking.', 2), reply(text, 3), idle('i1', 'succeeded', 4)], 'o/r').lastRun!.asks
+    expect(asks('Committed and pushed.\n\nWant me to open the PR?')).toBe(true)
+    expect(asks('**Should I go with the 7 PRs?** Once you have decided, I will start.')).toBe(true)
+    expect(asks('Two questions left:\n\n1. Now or later?\n2. Keep the rule?')).toBe(true)
+    expect(asks('Committed as `b99d09e`. Screenshots are in `tmp/artifacts/QA/`.')).toBe(false)
+    // A question long before the end, or inside code and URLs, isn't asked of you
+    expect(asks('Why did it fail? A missing env var.\n\nFixed it.\nCI passes.\nThe PR is updated.')).toBe(false)
+    expect(asks('Run:\n\n```sh\nread -p "Continue?"\n```\n\nSee `a?b` and https://x.dev/?q=1')).toBe(false)
+    // Only the run's own reply: a prompt after it, with no reply yet, asks nothing
+    const unanswered = [prompt('go', 1), reply('Want me to push?', 2), prompt('yes', 3), idle('i1', 'interrupted', 4)]
+    expect(parseMessages(unanswered, 'o/r').lastRun!.asks).toBe(false)
   })
 
   it('names the tool call still running in the newest assistant message only', () => {

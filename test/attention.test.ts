@@ -174,6 +174,11 @@ describe('changesSince', () => {
     expect(changesSince(row({ sessions: [session({ status: 'busy', statusUpdatedAt: 200 })] }), seen, NOW)).toEqual([])
     expect(changesSince(r, emptySeen, NOW)).toEqual([]) // never seen: not flagged until first sight
   })
+  it("v80: says when the latest finished session's last reply asks you something", () => {
+    const run = { id: 'i', outcome: 'succeeded', error: null, at: 200, asks: true }
+    const r = row({ sessions: [session({ statusUpdatedAt: 200, lastRun: run })] })
+    expect(changesSince(r, { ...emptySeen, sessions: { s1: 100 } }, NOW)[0]).toMatchObject({ kind: 'session-finished', asks: true })
+  })
 
   it('PR opened: a PR appeared on a branch seen without one', () => {
     expect(diff(row(), row({ pr: pr() }))).toEqual([{ kind: 'pr-opened', at: at('2026-11-24T10:00:00Z'), pr: 100 }])
@@ -303,6 +308,8 @@ describe('changeLabel', () => {
     const labels: Record<string, string> = {
       'session-finished': changeLabel({ kind: 'session-finished', count: 1 }),
       'sessions-finished': changeLabel({ kind: 'session-finished', count: 2 }),
+      'session-asks': changeLabel({ kind: 'session-finished', count: 1, asks: true }),
+      'session-failed': changeLabel({ kind: 'session-finished', count: 1, failed: true }),
       'new-worktree': changeLabel({ kind: 'new-worktree' }),
       'review-requested': changeLabel({ kind: 'review-requested' }),
       'ci-failed': changeLabel({ kind: 'ci-failed', count: 3 }),
@@ -329,6 +336,8 @@ describe('changeLabel', () => {
     expect(labels).toEqual({
       'session-finished': 'OpenCode finished',
       'sessions-finished': '2 sessions finished',
+      'session-asks': 'OpenCode asks you',
+      'session-failed': 'OpenCode failed',
       'new-worktree': 'New worktree',
       'review-requested': 'Review requested',
       'ci-failed': 'CI failed · 3 checks',
@@ -369,6 +378,11 @@ describe('stageOf', () => {
   })
   it('your turn: a session finished since seen', () => {
     expect(stage({ sessions: [session({ statusUpdatedAt: 200 })], pr: failing })).toBe('your-turn')
+  })
+  it('your turn (v80): a session waits for your answer, a question or an approval, though it is busy', () => {
+    const waits = (kind: 'question' | 'permission') => session({ status: 'busy', statusUpdatedAt: 50, waiting: { kind, id: 'w', text: 'bash git push', count: 1 } })
+    expect(stage({ sessions: [waits('permission')], pr: failing })).toBe('your-turn')
+    expect(stage({ sessions: [waits('question')] })).toBe('your-turn')
   })
   it('working: a session is active', () => {
     expect(stage({ sessions: [session({ status: 'busy', statusUpdatedAt: 200 })], pr: failing })).toBe('working')

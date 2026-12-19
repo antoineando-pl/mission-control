@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   changesSince,
   emptySeen,
-  isWorking,
   loadedSources,
   markReviewSeen,
   markRowsSeen,
@@ -78,6 +77,7 @@ import {
   defaultDevCollapsed,
   groupByDevStatus,
   groupByStage,
+  liveState,
   parseCollapsed,
   parseDevCollapsed,
   parseSortMode,
@@ -357,10 +357,9 @@ export function App() {
   /** Its live review terminal, else the last one that ended (its screen stays readable) */
   const reviewTerminal = (pr: Pick<ReviewRequest, 'number' | 'url'>) =>
     runningReview(pr) ?? terminals.filter((t) => isReviewOf(t.command, pr)).at(-1) ?? null
-  const reviewStatus = (terminalId: string | undefined) => {
+  const reviewState = (terminalId: string | undefined) => {
     const s = snapshot.otherSessions.find((x) => x.terminalId === terminalId)
-    // Its subagents still work: still working
-    return s ? (isWorking(s) ? 'busy' : s.status) : null
+    return s ? liveState(s) : null
   }
   /** Starts an OpenCode review on the user's click; `startReview` resolves once the snapshot has its terminal */
   const startReview = (pr: ReviewTarget) => {
@@ -627,7 +626,7 @@ export function App() {
           view={route.view}
           onView={(v) => setRoute({ kind: 'review', ...routeReview, view: v })}
           opencodeReview={terminal}
-          opencodeStatus={reviewStatus(terminal?.id)}
+          opencodeState={reviewState(terminal?.id)}
           opencodeStarting={startingReview === prKey(routeReview)}
           onStartOpenCodeReview={startReview}
           legacyRepo={snapshot.legacyRepo}
