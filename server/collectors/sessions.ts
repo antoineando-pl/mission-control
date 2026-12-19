@@ -72,11 +72,16 @@ export function parseLsofCwds(lsof: string): Map<number, string> {
   return out
 }
 
-/** A positional argument that is not a subcommand: `opencode ../other` starts in that directory */
-const dirArg = (args: string[]) => {
-  const flagsWithValue = new Set(['--prompt', '--session', '-s', '--server', '--model', '-m', '--agent', '--log-level'])
+/**
+ * A positional argument that is not a subcommand: `opencode ../other` starts in that directory. `ps` loses the quoting,
+ * so a prompt of several words (`--prompt Read the brief`) reads as more arguments: whatever follows `--prompt` is
+ * the prompt, never a directory (the app and its users put the prompt last)
+ */
+export const dirArg = (args: string[]) => {
+  const flagsWithValue = new Set(['--session', '-s', '--server', '--model', '-m', '--agent', '--log-level'])
   for (let i = 1; i < args.length; i++) {
     const a = args[i]!
+    if (a === '--prompt' || a.startsWith('--prompt=')) return null
     if (flagsWithValue.has(a)) i++
     else if (!a.startsWith('-') && a !== 'mini') return a
   }

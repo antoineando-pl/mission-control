@@ -358,3 +358,7 @@ One line per version; details live in the topic files.
   with `/review-app` and `/wake`), each one editable, removable, and new ones added (open a link, run in a terminal,
   send to OpenCode, new worktree, or an app action, with `{pr}`, `{reviewApp}`, `{arg}`… variables). A command that
   can't run here says why. → [UI](ui.md#the-commands-cards-v82)
+- **v83** (2026-12-19): an OpenCode started with a prompt of several words (New worktree with a prompt, `/wt`, a
+  terminal command) shows its own session again: Mission Control read the prompt's second word as the directory it
+  runs in, so the session showed on another OpenCode tab of that worktree, or "In the background", and its own tab
+  said "New session". → [Data sources](data-sources.md#sources)

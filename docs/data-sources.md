@@ -17,7 +17,10 @@ keeps its fields.
   started by the first `opencode`); a TUI in a terminal is only its client. `collectSessions` (every 3 s) reads:
   - the **TUIs**: `ps -axo pid,ppid,lstart,args` (C locale, UTC), the processes whose program is `opencode` with no
     subcommand other than `mini` (not `serve`, `run`, `api`…, nor the `opencode-pty` helper), then their cwd
-    (`lsof -a -d cwd -Fpn`; a directory argument wins), canonicalised like the paths opencode stores;
+    (`lsof -a -d cwd -Fpn`; a directory argument wins), canonicalised like the paths opencode stores. v83: nothing
+    after `--prompt` is a directory argument: `ps` drops the quotes, so `--prompt Read tmp/brief.md` read
+    `tmp/brief.md` as the TUI's directory, and its session (in the worktree) went to another TUI there or showed in the
+    background, the TUI itself "New session";
   - the **service**, over its HTTP API (read-only GETs, `server/collectors/opencode.ts`): the URL and password are in
     `~/.local/state/opencode/service.json` (`config.opencodeStateDir`, `MC_OPENCODE_STATE_DIR`; basic auth, user
     `opencode`). `GET /api/session?parentID=null` (root sessions, every directory, newest first),

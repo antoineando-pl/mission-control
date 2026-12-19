@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { linkSessions, parseLsofCwds, parseTuiProcesses, runningSubagents, toSession, type TuiProcess } from '../server/collectors/sessions.ts'
+import { dirArg, linkSessions, parseLsofCwds, parseTuiProcesses, runningSubagents, toSession, type TuiProcess } from '../server/collectors/sessions.ts'
 import { ocSession, prompt, startFakeOpencode, type FakeOpencode } from './fake-opencode.ts'
 
 describe('parseTuiProcesses', () => {
@@ -19,6 +19,24 @@ describe('parseTuiProcesses', () => {
   })
   it('reads the parent and the start time (UTC)', () => {
     expect(parseTuiProcesses(ps)[1]).toMatchObject({ pid: 102, ppid: 50, startedAt: Date.parse('2026-12-04T09:40:00Z') })
+  })
+})
+
+describe('dirArg', () => {
+  const args = (line: string) => line.split(' ')
+  it('reads a directory given as argument', () => {
+    expect(dirArg(args('opencode ../other'))).toBe('../other')
+    expect(dirArg(args('opencode --model x/y ../other'))).toBe('../other')
+  })
+  it('none for plain TUIs', () => {
+    expect(dirArg(args('opencode'))).toBeNull()
+    expect(dirArg(args('opencode --continue'))).toBeNull()
+    expect(dirArg(args('opencode mini'))).toBeNull()
+  })
+  it("never takes a prompt's words for a directory (ps loses the quotes)", () => {
+    expect(dirArg(args('opencode --prompt Read tmp/brief.md and carry it out'))).toBeNull()
+    expect(dirArg(args('opencode --prompt Review pull request #5'))).toBeNull()
+    expect(dirArg(args('opencode --prompt=Read the brief'))).toBeNull()
   })
 })
 
