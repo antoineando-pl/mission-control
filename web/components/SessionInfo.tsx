@@ -45,7 +45,7 @@ export function SessionInfo({ session, now }: { session: Session; now: number })
           </span>
         )}
         {background && (
-          <span className="faint" title="opencode's service works on it with no TUI open: open it with opencode --continue">
+          <span className="faint" title="opencode's service works on it with no window open">
             In the background
           </span>
         )}

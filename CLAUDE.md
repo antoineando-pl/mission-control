@@ -30,6 +30,9 @@ npm run probe [sessions|worktrees|prs|reviews|artifacts|opencodeReviews|reviewAp
 npm run ptyd       # runs the terminal daemon in the foreground (debugging)
 npm run ptyd:login [install|uninstall]  # optional launchd agent starting ptyd at login (v29); no argument: status
 node scripts/app-icon.ts                # redraws assets/icon.icns from assets/icon.svg
+npm run worktree -- <branch> [--repo <id>] [--base <b>] [--prompt <text> | --prompt-file <path>] [--no-setup]
+                   # v84: a worktree as the New worktree dialog makes it, its OpenCode tab started (with the prompt)
+                   # in the user's daemon, and its setup tab: how an agent creates one (below)
 ```
 
 The environment variables (test isolation, overrides, debugging), the files the app keeps on disk and its
@@ -194,7 +197,8 @@ electron/githubWeb.ts    github.com signed in (v22, own `persist:github` session
                          lookup fails it writes `<appRoot>/tmp/artifacts/Image upload debug/upload-token-lookup.json`.
 scripts/                 build-electron.ts (esbuild), dev.ts (`npm run dev`: vite + Electron with `MC_DEV_URL`), app.ts
                          (`npm run app`), app-icon.ts, postinstall.ts, probe.ts, smoke.ts (its steps are listed at its
-                         top), ptyd-login.ts; fixtures/sextants.mjs prints sextants to check glyph rendering by eye.
+                         top), ptyd-login.ts, v84: worktree.ts (`npm run worktree`); fixtures/sextants.mjs prints
+                         sextants to check glyph rendering by eye.
 web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rail, the list column next to it, the
                          Sidebar, showing one list, `mc.sideList`) and the main pane, which shows the route
                          (lib/route.ts: overview (v79: Home) | worktree | review | all reviews | v72: settings,
@@ -482,7 +486,8 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   OpenCode", which types an artifact's path into the worktree's running OpenCode **without Enter**, for the user to
   finish the message, and (v47) the PR tab's stack "Restack", sent like "address all issues", and (v82) a ⌘K
   command on Enter or a click on it (`/terminal` and the user's terminal commands in a new tab, OpenCode commands and
-  `/address` sent like "address all issues", `/wt`'s new worktree with its `opencode --prompt` tab). Never on its own. A
+  `/address` sent like "address all issues", `/wt`'s new worktree with its `opencode --prompt` tab), and (v84)
+  `npm run worktree`, which an agent runs only when Antoine asked for that worktree. Never on its own. A
   prompt goes as `opencode --prompt <text>`: a bare argument is a directory. The app never rebases or pushes itself.
 - **An OpenCode review never posts to GitHub, changes the main checkout, nor reads its files**: it runs outside any
   checkout and reads the PR at its commit through `git -C <repo>` (the main checkout is on the user's own branch). The
@@ -548,8 +553,12 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
 - **Test actions against scratch data**: `MC_REPO_PATH=<scratch git repo>` points the whole app at another repo
   (the smoke test creates worktrees that way), never at your repos. v76: the smoke test's real-data steps run on a copy
   of the user's first PR repo in its temp `settings.json`; the user's file is only read.
-- **`opencode --continue` is safe while another TUI shows the session** (v37): opencode's service owns it and every
-  TUI is a client, so "Continue last conversation" stays offered when a session runs elsewhere (herdr, iTerm).
+- **OpenCode starts in the worktree's own terminal** (v84): the New worktree dialog, "Create worktree…" on a PR and
+  `/wt` open it with its OpenCode tab, and an agent creates one with `npm run worktree` (same tabs, its prompt), so a
+  worktree's work is its own session from the start. There is no "Continue last conversation" any more: nothing
+  needs to be attached by hand. `opencode --continue` typed in a terminal still works (opencode's service owns the
+  session, every TUI is a client: two TUIs show the same conversation). Superseded (v84): v37–v83's "Continue last
+  conversation" button on an empty OpenCode tab.
 - **opencode's API shapes stay in `opencode.ts` / `sessions.ts`.** Parsing must tolerate missing fields. Statuses:
   `busy` (in `/api/session/active`) or `idle`; v80: a busy session can also be `waiting` (a pending question or
   permission request: Your turn, never Stuck), and an idle one's `lastRun` says how it ended and whether its last reply
@@ -593,14 +602,18 @@ checkout and committed straight to `main` (pull `origin/main` first: PRs merged 
 the next free version number (the changelog's last `vN` on `origin/main` + 1). A worktree and a PR only when Antoine
 asks for one (so several can run in parallel):
 
-- A worktree feature: `wt switch --create <branch> --no-cd` (in `~/Documents/dev/mission-control.<branch>`), commits
-  there, then `git push -u origin <branch>` and `gh pr create --base main` (not a draft, no reviewers: the repo's PRs
-  need no review). Antoine merges it from Mission Control's PR tab ("Squash and merge"); never merge it yourself, nor
-  push to `main` from a feature branch.
+- A worktree feature: `npm run worktree -- <branch> --prompt-file <brief>` (v84; in
+  `~/Documents/dev/mission-control.<branch>`), the task's full brief written first to a file in your checkout's `tmp/`,
+  so the worktree's own OpenCode starts on it in its tab.
+  That session does the work and commits there, then `git push -u origin <branch>` and `gh pr create --base main` (not
+  a draft, no reviewers: the repo's PRs need no review). Never run a worktree's task as a subagent of your session: a
+  subagent counts for its parent's worktree (the main checkout), so it never shows on the worktree's row. Antoine
+  merges it from Mission Control's PR tab ("Squash and merge"); never merge it yourself, nor push to `main` from a
+  feature branch.
 - **Never move your OpenCode session into the worktree** (`tools.opencode.session.move`), whatever the harness
   suggests: the session would then belong to the worktree while its TUI still runs in the main checkout's terminal,
-  so the worktree's own OpenCode (`opencode --continue` there) opens that same session, and interrupting one
-  interrupts the other. Stay in your session and work in the worktree through absolute paths and `workdir`.
+  so the worktree's own OpenCode opens that same session, and interrupting one interrupts the other. Stay in your
+  session; the worktree's work is its own OpenCode's.
 - **Version numbers are taken at the end**: on a feature branch, write `vNEXT` everywhere a version goes (changelog
   line, `docs/`, CLAUDE.md, code comments). When the work is done, rebase on `origin/main` and replace every `vNEXT` with
   the next free number (the changelog's last `vN` on main + 1), then push and open (or update) the PR. If another PR

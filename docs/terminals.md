@@ -41,9 +41,10 @@ The terminal daemon and everything about embedded terminals.
   - **A script, not an app setting**: installing is a one-off on this machine, and an app toggle would have to find
     node from Electron. Run it from the checkout the app runs from: the agent points at its `ptyd/index.ts`.
 - **Coexisting with herdr**: sessions still running in herdr/iTerm show as "external" (no embedded terminal), and one
-  the service works on with no TUI open as "in the background". "Continue last conversation" (`opencode --continue`)
-  opens the latest one in Mission Control, even while another TUI shows it (v37): opencode's service owns the session
-  and every TUI is a client of it, so both show the same conversation.
+  the service works on with no TUI open as "in the background". ~~"Continue last conversation" (`opencode --continue`)
+  opens the latest one in Mission Control, even while another TUI shows it (v37)~~ (v84: the button is gone, a
+  worktree's OpenCode starts in its own tab, [ui.md](ui.md#open-worktree)): opencode's service owns the session
+  and every TUI is a client of it, so two TUIs show the same conversation (`opencode --continue` typed in a tab).
   - Superseded (v37): with Claude Code, two processes on one conversation wrote the same transcript, so the button was
     hidden while an outside session ran in the worktree; the user quit it there first.
 - **Block glyphs** (e.g. the blue-tit Claude Code mod drawn with sextants, before v37; any TUI's pixel art): the system fonts lack "Symbols for Legacy

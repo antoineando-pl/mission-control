@@ -6,7 +6,8 @@ import type { Session, Snapshot } from '../../shared/types.ts'
 /**
  * Sessions running here but not in one of `terminals`: outside Mission Control (herdr, iTerm), or in a
  * Mission Control terminal opened in another directory that later `cd`'d here, or opencode's service with no TUI.
- * Either way they can't be shown in this panel; `opencode --continue` here opens the latest one in a TUI of its own.
+ * Either way they can't be shown in this panel (v84: no more "Continue last conversation": OpenCode is started in the
+ * worktree's own terminal from the start).
  */
 export const sessionsElsewhere = (sessions: Session[], terminals: TerminalInfo[]) =>
   sessions.filter((s) => !s.terminalId || !terminals.some((t) => t.id === s.terminalId))

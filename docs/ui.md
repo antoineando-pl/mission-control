@@ -1520,11 +1520,14 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   in its terminal bar), and Home's cards' session line ("Done", "Idle" before any run ended); **Files** says "3 new" (accent pill) for the files saved since the
   baseline (`newFilesSince`, from the 50 newest of the artifacts summary), else its file count, faint. On the Files
   tab, those files' tiles carry a "New" tag and an accent border.
-- **OpenCode**: the worktree's terminals, with "New OpenCode / New shell" and kill; when empty, start buttons and
-  "Continue last conversation" (`opencode --continue`), also while a session runs there from elsewhere (herdr, iTerm,
-  a Mission Control terminal opened in another directory that `cd`'d here, opencode's service with no TUI): since v37
-  both TUIs show the one session the service holds. Superseded (v37): v6–v36 hid it then (two Claude Code processes
-  would write one transcript).
+- **OpenCode**: the worktree's terminals, with "New OpenCode / New shell" and kill; when empty, Start OpenCode and
+  Shell. ~~"Continue last conversation" (`opencode --continue`), also while a session runs there from elsewhere (herdr,
+  iTerm, a Mission Control terminal opened in another directory that `cd`'d here, opencode's service with no TUI):
+  since v37 both TUIs show the one session the service holds.~~ Superseded (v84): every way a worktree is made opens
+  it with its OpenCode tab (the dialog, a PR's "Create worktree…", `/wt`, an agent's `npm run worktree`), so its
+  session runs there from the start and nothing is attached by hand; Antoine asked for it once all his work moved into
+  Mission Control. A session from elsewhere is still named under the empty tab's buttons. Superseded (v37): v6–v36 hid
+  it then (two Claude Code processes would write one transcript).
 - **Files** (v16): what OpenCode saved for me in the worktree, to look at right after it says it's done (a visual QA's
   screenshots, a report, an HTML page). OpenCode saves them in `tmp/artifacts/<intent>/` (`config.artifactsDir`,
   [data-sources.md](data-sources.md)); the tab shows them as a grid of thumbnails, one section per subfolder titled

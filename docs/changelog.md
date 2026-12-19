@@ -362,3 +362,8 @@ One line per version; details live in the topic files.
   terminal command) shows its own session again: Mission Control read the prompt's second word as the directory it
   runs in, so the session showed on another OpenCode tab of that worktree, or "In the background", and its own tab
   said "New session". → [Data sources](data-sources.md#sources)
+- **v84** (2026-12-19): **No more "Continue last conversation"**: every way a worktree is made starts its OpenCode in
+  its own tab (the New worktree dialog, "Create worktree…" on a PR, `/wt`), and an agent asked for a worktree now
+  creates it with `npm run worktree`, which opens the same tabs with the task as its prompt. A worktree's work is its
+  own session from the start, on its row, with nothing to attach by hand. → [Actions](actions.md#new-worktree-v3),
+  [UI](ui.md#open-worktree)

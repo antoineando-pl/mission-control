@@ -12,7 +12,8 @@
     "ptyd": "node ptyd/index.ts",
     "ptyd:login": "node scripts/ptyd-login.ts",
     "smoke": "node scripts/smoke.ts",
-    "app": "node scripts/app.ts"
+    "app": "node scripts/app.ts",
+    "worktree": "node scripts/worktree.ts"
   },
   "type": "module",
   "private": "true",

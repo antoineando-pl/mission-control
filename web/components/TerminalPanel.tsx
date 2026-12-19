@@ -413,16 +413,11 @@ function OpenCodeTab({
                 <p className="muted">
                   {externalSessions.length === 1 ? 'An OpenCode session runs' : `${externalSessions.length} OpenCode sessions run`}{' '}
                   here from somewhere else (herdr, iTerm, a terminal opened in another directory, or opencode's service
-                  with no TUI open), so it can't be shown here. “Continue last conversation” opens the latest one here
-                  too: opencode's service holds the session, both TUIs show the same conversation.
+                  with no window open), so it can't be shown here.
                 </p>
               )}
               <div className="terminal-empty-actions">
                 <OpenCodeButton onClick={() => onStart('opencode')}>Start OpenCode</OpenCodeButton>
-                {/* --continue opens the latest session here; safe while another TUI shows it (the service owns it) */}
-                <OpenCodeButton onClick={() => onStart('opencode --continue')} title="Runs opencode --continue">
-                  Continue last conversation
-                </OpenCodeButton>
                 <button type="button" onClick={() => onStart()}>
                   Shell
                 </button>

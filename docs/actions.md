@@ -25,6 +25,12 @@ v37: the agent is opencode (`opencode`, `opencode --prompt <text>`, `opencode --
   the main process resolves to that repo's main checkout (`wt -C <its path> switch --create`). A repo whose worktrees
   can't be listed isn't offered. "Create worktree…" from a PR's or a review's menu always uses that PR's repo, with no
   choice shown.
+- **An agent's worktree** (v84, `npm run worktree`, `scripts/worktree.ts`): an agent Antoine asks to work in a new
+  worktree creates it the dialog's way (`createWorktree`: the same `wt switch --create`, hooks, env) and opens the same
+  tabs in the user's terminal daemon: OpenCode started with the task (`--prompt` or `--prompt-file`) and the repo's
+  setup tab. Why: a subagent of the agent's own session counts for the main checkout, and a session started there by
+  hand needed "Continue last conversation" to show in the worktree; now the worktree's OpenCode works on it from the
+  start, in its tab. It never starts or restarts ptyd: without it, the worktree is made and the script says so.
 
 ## Worktree for an existing PR (v7)
 
