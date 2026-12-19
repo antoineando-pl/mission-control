@@ -26,7 +26,7 @@ import type { SourceStatus } from '../shared/types.ts'
 import { assistantText, startFakeClaude, userPrompt, type FakeClaude } from './fake-claude.ts'
 import { repoInput, review, session } from './fixtures.ts'
 
-// vNEXT: Claude Code's reviews: one shared folder, told apart by the session id the app picks and records, the denied
+// v94: Claude Code's reviews: one shared folder, told apart by the session id the app picks and records, the denied
 // tools in a settings file passed on the command. Synthetic paths and a fake config dir only
 
 const pr = { repo: 'repo', number: 200, title: "Don't break `it`", url: 'https://github.com/o/r/pull/200', author: 'someone', baseRefName: 'master', headRefName: 'someone/thing', headRefOid: 'a'.repeat(40) }

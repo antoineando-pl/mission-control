@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-/** `text`: what is copied, or a function making it at the click (vNEXT: a review command with a fresh session id) */
+/** `text`: what is copied, or a function making it at the click (v94: a review command with a fresh session id) */
 export function CopyButton({ text, label, title }: { text: string | (() => string); label: string; title?: string }) {
   const [copied, setCopied] = useState(false)
   return (

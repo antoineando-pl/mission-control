@@ -4,7 +4,7 @@ import type { RepoConfig } from '../server/config.ts'
 
 const loadedSource: SourceStatus = { updatedAt: 1, error: null, running: false }
 
-/** vNEXT: the snapshot's harness (`Snapshot.harness`) */
+/** v94: the snapshot's harness (`Snapshot.harness`) */
 export const harness = harnessInfo(OPENCODE)
 
 /** A repo as the snapshot shows it (v70): on GitHub, every source loaded */

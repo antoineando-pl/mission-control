@@ -22,8 +22,8 @@ None of them is needed for daily use. Tests, the smoke test and visual QA set th
 | `MC_ARTIFACTS_DIR` | `server/settings.ts` | The artifacts directory, instead of `tmp/artifacts`. |
 | `MC_OPENCODE_URL`, `MC_OPENCODE_PASSWORD` | `server/config.ts` | An opencode server to read instead of the one in `service.json` (the smoke test's fake one). |
 | `MC_OPENCODE_STATE_DIR` | `server/config.ts` | Where opencode's `service.json` is (default `$XDG_STATE_HOME/opencode`). |
-| `MC_CLAUDE_CONFIG_DIR` | `server/config.ts` | vNEXT: the Claude Code config directory read (default `$CLAUDE_CONFIG_DIR`, else `~/.claude`): its `sessions/` and `projects/` (the tests' temp one). When it differs from Claude Code's own, `claude agents --json` runs with `CLAUDE_CONFIG_DIR` set to it. |
-| `MC_CLAUDE_BIN` | `server/config.ts` | vNEXT: the `claude` program run for `agents --json` and `--version` (default `claude` on the login shell's PATH; the tests' fake, `test/fake-claude.ts`). |
+| `MC_CLAUDE_CONFIG_DIR` | `server/config.ts` | v94: the Claude Code config directory read (default `$CLAUDE_CONFIG_DIR`, else `~/.claude`): its `sessions/` and `projects/` (the tests' temp one). When it differs from Claude Code's own, `claude agents --json` runs with `CLAUDE_CONFIG_DIR` set to it. |
+| `MC_CLAUDE_BIN` | `server/config.ts` | v94: the `claude` program run for `agents --json` and `--version` (default `claude` on the login shell's PATH; the tests' fake, `test/fake-claude.ts`). |
 | `MC_STUCK_AFTER_MS` | `server/config.ts` | When a silent busy session counts as Stuck (default 10 min), to see it sooner. |
 | `MC_FAKE_MISSING` | `server/prerequisites.ts` | v72: `gh,opencode,…` are reported as not installed (smoke test, visual QA). |
 | `MC_APP_DIR` | `scripts/app.ts` | Where `npm run app` puts the bundle (default `/Applications`, or `~/Applications` when it isn't writable). |
@@ -40,14 +40,14 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 
 | Path | Written by | What |
 | --- | --- | --- |
-| `~/.mission-control/settings.json` | `server/actions/settings.ts`, on a save in Settings | The repos and preferences (v66). Never written before the first save (v76), nor over a file it couldn't read. vNEXT: ⌘K commands of kind `opencode` and the built-in `opencode-review` read as `agent` and `agent-review` (`parseCommands`); a save writes the new names. vNEXT: `harness`, the coding agent (Settings › General: `"opencode"` or `"claude-code"`; missing in older files: OpenCode, written by the next save; an unknown one makes the file unreadable rather than be overwritten). |
+| `~/.mission-control/settings.json` | `server/actions/settings.ts`, on a save in Settings | The repos and preferences (v66). Never written before the first save (v76), nor over a file it couldn't read. v94: ⌘K commands of kind `opencode` and the built-in `opencode-review` read as `agent` and `agent-review` (`parseCommands`); a save writes the new names. v94: `harness`, the coding agent (Settings › General: `"opencode"` or `"claude-code"`; missing in older files: OpenCode, written by the next save; an unknown one makes the file unreadable rather than be overwritten). |
 | `~/.mission-control/ptyd.sock`, `ptyd.log` | ptyd | The daemon's socket and log. |
-| `~/.mission-control/terminals.json` | `electron/ptyd.ts` (`server/terminalLedger.ts`), while connected | v90: the daemon's terminals (folder, command, the agent session each shows) and which daemon ran them, for reopening them in the next one. vNEXT: each terminal's `agent` is the harness that ran in it (`"opencode"`, `"claude-code"`) or null; v90's `opencode: boolean` is still read. |
+| `~/.mission-control/terminals.json` | `electron/ptyd.ts` (`server/terminalLedger.ts`), while connected | v90: the daemon's terminals (folder, command, the agent session each shows) and which daemon ran them, for reopening them in the next one. v94: each terminal's `agent` is the harness that ran in it (`"opencode"`, `"claude-code"`) or null; v90's `opencode: boolean` is still read. |
 | `~/.mission-control/keep-awake.json` | `server/actions/keepAwake.ts` | The review apps kept awake (v48), keyed by PR key. |
 | `~/.mission-control/reviews/<repo id>/pr-N/` (the legacy repo: `reviews/pr-N/`) | `pr:reviewDir`, on "Agent review" with OpenCode | A review's empty directory, holding only its `opencode.json` (the denied tools). |
-| `~/.mission-control/claude-code/review/` | `pr:reviewDir`, on "Agent review" with Claude Code | vNEXT: the one empty folder every Claude Code review runs in, for every repo (trusted once, in Claude Code's own dialog). |
-| `~/.mission-control/claude-code/reviews.jsonl` | `pr:reviewDir` (`server/actions/agentReview.ts`), the copied review command | vNEXT: one line per Claude Code review started, `{"pr": "<prKey>", "sessionId": "<uuid>", "at": <ms>}`: how a PR's review sessions are found (`parseReviewRecord`, the latest 40 per PR). Appended, never rewritten. |
-| `~/.mission-control/claude-code/review-settings/<repo id>.json` | `pr:reviewDir`, the copied review command | vNEXT: the denied tools of that repo's Claude Code reviews (`claudeReviewSettings`), passed with `--settings`; rewritten on each start. |
+| `~/.mission-control/claude-code/review/` | `pr:reviewDir`, on "Agent review" with Claude Code | v94: the one empty folder every Claude Code review runs in, for every repo (trusted once, in Claude Code's own dialog). |
+| `~/.mission-control/claude-code/reviews.jsonl` | `pr:reviewDir` (`server/actions/agentReview.ts`), the copied review command | v94: one line per Claude Code review started, `{"pr": "<prKey>", "sessionId": "<uuid>", "at": <ms>}`: how a PR's review sessions are found (`parseReviewRecord`, the latest 40 per PR). Appended, never rewritten. |
+| `~/.mission-control/claude-code/review-settings/<repo id>.json` | `pr:reviewDir`, the copied review command | v94: the denied tools of that repo's Claude Code reviews (`claudeReviewSettings`), passed with `--settings`; rewritten on each start. |
 | `~/.mission-control/app/` | `npm run app` | The installed app's copy (v65). The bundle itself goes in `MC_APP_DIR`. |
 | `~/.mission-control/app/build.json` | `npm run app` | v89: what was installed (`AppBuild`: version, commit, main checkout, when), read by the `appUpdate` source. |
 | `~/Library/LaunchAgents/…plist` | `npm run ptyd:login install` | The optional login agent (v29), one label per `MC_HOME`. |
@@ -55,7 +55,7 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 | `<userData>/` localStorage | the window | See the next table. |
 | `<appRoot>/tmp/artifacts/Image upload debug/upload-token-lookup.json` | `electron/githubWeb.ts` | Only when an image upload's token lookup fails (debugging). |
 
-Read only: opencode's `service.json`, the repos' git data, `gh`'s and `kubectl`'s config. vNEXT, when Claude Code is
+Read only: opencode's `service.json`, the repos' git data, `gh`'s and `kubectl`'s config. v94, when Claude Code is
 the agent read (Settings › General › Coding agent, or `npm run probe -- --harness claude-code`): `claude agents --json` and `claude
 --version` (the only `claude` commands run), `<claude config dir>/sessions/<pid>.json`,
 `<claude config dir>/projects/<cwd>/<sessionId>.jsonl` (its last 2 MB; a review's last 8 MB, by the session ids the app recorded) and the modification
@@ -70,7 +70,7 @@ number stored before v69 belongs to the settings' `legacyRepo`.
 | Key | Defined in | Holds |
 | --- | --- | --- |
 | `mc.seen` | `App.tsx` (`migrateSeen`, `upgradeSeen`) | What you last saw per worktree and PR (v3 since v69). |
-| `mc.route` | `hooks/useAppActions.ts` (`parseRoute`, `legacyRoute`) | The place open, and its tab. The agent's tab (worktree and review) is `'agent'` (vNEXT); `'opencode'` (v37 until vNEXT) and `'claude'` (before) read as it. |
+| `mc.route` | `hooks/useAppActions.ts` (`parseRoute`, `legacyRoute`) | The place open, and its tab. The agent's tab (worktree and review) is `'agent'` (v94); `'opencode'` (v37 until v94) and `'claude'` (before) read as it. |
 | `mc.sort` | `App.tsx` (`parseSortMode`) | Your work's grouping: Dev or OpenCode status (`'dev'` \| `'agent'`; `'opencode'` and `'claude'` read as `'agent'`). |
 | `mc.collapsed`, `mc.devCollapsed` | `App.tsx` | The folded stage and dev-status groups. |
 | `mc.repoCollapsed` | `App.tsx` (`parseRepoCollapsed`) | v74: the folded repo sections. |

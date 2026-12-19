@@ -9,7 +9,7 @@ import { Icon } from './Icon.tsx'
  * One live agent session: state, title, and the last prompt. A stuck one (v35) says so in amber, aged from its
  * last sign of life, and the tool call it is on (none: a reply that doesn't come). v80: one waiting for you says what
  * ("Asks for approval") in the accent, and the command or the question. One that runs with no TUI (opencode's
- * service, a TUI quit mid-task; vNEXT: a `claude --bg` session) says "In the background".
+ * service, a TUI quit mid-task; v94: a `claude --bg` session) says "In the background".
  */
 export function SessionInfo({ session, now }: { session: Session; now: number }) {
   const context = session.lastPrompt ? `› ${session.lastPrompt}` : null

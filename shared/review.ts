@@ -5,7 +5,7 @@ import type { AgentFindingsSummary, AgentReviewStatus, PrKey, ReviewFindings, Re
 
 // The Reviews tab's "Agent review": an agent session that reviews a PR locally. It runs in an empty directory, not in
 // a checkout: the main checkout is where the user works, on another branch, and a worktree per review costs minutes.
-// OpenCode's has a directory of its own per PR (`reviewDirOf`); vNEXT, Claude Code's all share one folder trusted once
+// OpenCode's has a directory of its own per PR (`reviewDirOf`); v94, Claude Code's all share one folder trusted once
 // (`sharedReviewDir`), told apart by the session id the app picks and records (`reviewRecordLine`). The agent reads
 // the PR's code from the repo's objects at the PR's commit (`git -C <repo> diff/show/grep`). Nothing goes to GitHub:
 // the prompt says so, and the tools that could post, change the checkout, or read its (other branch's) files are
@@ -20,7 +20,7 @@ export interface ReviewContext {
   githubRepo: string
   /** Parent of the per-PR review directories (~/.mission-control/reviews) */
   reviewsDir: string
-  /** vNEXT: the app's own directory (`Snapshot.home`): where a harness's shared review folder and its files are */
+  /** v94: the app's own directory (`Snapshot.home`): where a harness's shared review folder and its files are */
   home: string
   /** The agent that reviews: its command, its instructions file, its review directory's files */
   harness: HarnessCommands
@@ -33,7 +33,7 @@ export const reviewDirOf = (reviewsDir: string, number: number) => `${reviewsDir
 export const isReviewDir = (reviewsDirs: string[], cwd: string) => reviewsDirs.some((d) => cwd.startsWith(`${d.replace(/\/+$/, '')}/pr-`))
 
 /**
- * vNEXT: whether `cwd` is where an agent review runs: a repo's per-PR review directories (`isReviewDir`), or the
+ * v94: whether `cwd` is where an agent review runs: a repo's per-PR review directories (`isReviewDir`), or the
  * harness's one shared review folder (`sharedDir`, Claude Code's), or inside it
  */
 export const isReviewPlace = (reviewsDirs: string[], sharedDir: string | null, cwd: string) =>
@@ -43,7 +43,7 @@ export const isReviewPlace = (reviewsDirs: string[], sharedDir: string | null, c
 const GIT_WRITES = ['checkout', 'switch', 'restore', 'reset', 'stash', 'commit', 'merge', 'rebase', 'pull', 'push', 'apply', 'clean', 'worktree']
 
 /**
- * vNEXT: what a review session may not do, whatever the agent, on top of what the prompt asks; each harness writes it
+ * v94: what a review session may not do, whatever the agent, on top of what the prompt asks; each harness writes it
  * in its own rules (OpenCode: `reviewDeniedRules`, Claude Code: `claudeReviewSettings` in shared/harness.ts)
  */
 export interface ReviewDenials {
@@ -167,7 +167,7 @@ export function parseFindings(text: string, number: number, at: number | null = 
 
 /**
  * The command typed into the new terminal, in the review directory the app created with the harness's files
- * (`reviewFiles`, `pr:reviewDir`): the TUI, sending the prompt at once. `run`: what `pr:reviewDir` prepared (vNEXT:
+ * (`reviewFiles`, `pr:reviewDir`): the TUI, sending the prompt at once. `run`: what `pr:reviewDir` prepared (v94:
  * Claude Code's session id and settings file; OpenCode needs none)
  */
 export function reviewCommand(pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo' | 'harness'>, run?: ReviewRun): string {
@@ -178,7 +178,7 @@ const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/'
 
 /**
  * The same review as one command to paste in any terminal (the "copy command" fallback outside the app): creates the
- * review directory and the harness's files (OpenCode's `opencode.json` in it; vNEXT: Claude Code's settings file),
+ * review directory and the harness's files (OpenCode's `opencode.json` in it; v94: Claude Code's settings file),
  * records the session id picked (`sessionId`, Claude Code's: a fresh one each time), then starts the review there.
  */
 export function reviewShellCommand(pr: ReviewTarget, ctx: ReviewContext, sessionId: string | null = null, now = Date.now()): string {
@@ -194,7 +194,7 @@ export function reviewShellCommand(pr: ReviewTarget, ctx: ReviewContext, session
   return `mkdir -p ${[...new Set(dirs)].map(shellQuote).join(' ')} && cd ${shellQuote(run.dir)} && ${writes.join('')}${record}${reviewCommand(pr, ctx, run)}`
 }
 
-// ---- vNEXT: the review sessions the app picked, for a harness whose reviews share one folder (Claude Code) ----
+// ---- v94: the review sessions the app picked, for a harness whose reviews share one folder (Claude Code) ----
 
 /** One review started: the PR, the session id picked for it, when */
 export interface ReviewRecordEntry {

@@ -79,9 +79,9 @@ export interface SnapshotInput {
   commands?: Snapshot['commands']
   /** v89: the installed app's version against its checkout's (the app only); missing: none */
   appUpdate?: AppUpdate | null
-  /** The coding agent: which terminals run its reviews and the session they name, and (vNEXT) what the UI is told of it */
+  /** The coding agent: which terminals run its reviews and the session they name, and (v94) what the UI is told of it */
   harness: HarnessInfo & Pick<HarnessCommands, 'isReviewCommand' | 'sessionOfCommand'>
-  /** vNEXT: the app's own directory (`config.home`), told to the UI (`Snapshot.home`); missing: none known */
+  /** v94: the app's own directory (`config.home`), told to the UI (`Snapshot.home`); missing: none known */
   home?: string
   now: number
 }
@@ -224,7 +224,7 @@ function repoPart(
     rows,
     orphanPrs: prs.open.filter((p) => !branchesWithWorktree.has(p.headRefName) && !stacked.has(prKey(p))),
     reviewRequests: repo.reviewRequests.map((r) => {
-      // Its review sessions: OpenCode's run in its own directory, under its repo's reviews directory; vNEXT, Claude
+      // Its review sessions: OpenCode's run in its own directory, under its repo's reviews directory; v94, Claude
       // Code's all in one shared folder, so they are told apart by session: the latest one found for it, the one its
       // review terminal names, the one running in that terminal. A busy review counts for its own PR only
       const dirs = reviewsDirs.map((d) => reviewDirOf(d, r.number))

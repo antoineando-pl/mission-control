@@ -409,7 +409,7 @@ One line per version; details live in the topic files.
   → [UI](ui.md) ("Delete all"), [Actions](actions.md#deleting-a-worktree-v4)
 - **v93** (2026-12-19): "Ready for review" (or "Mark as ready") on a draft PR runs on one click, with no
   "Confirm?" step: it only asks for reviews, like github.com. → [Actions](actions.md#ready-for-review-v26)
-- **vNEXT** (2026-12-19): **The UI says "Agent" where it said "OpenCode"**: the worktree's and the review's tab is
+- **v94** (2026-12-19): **The UI says "Agent" where it said "OpenCode"**: the worktree's and the review's tab is
   **Agent**, "New agent", "Agent review", "Send to agent", "By agent status", "Agent finished", the notifications…
   OpenCode keeps its name where the program is meant (Settings › Prerequisites, errors naming it). Underneath, the
   coding agent sits behind one seam (`shared/harness.ts`, `server/harness/`), OpenCode its only harness, every

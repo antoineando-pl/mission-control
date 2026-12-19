@@ -57,14 +57,14 @@ export const machineConfig = {
   opencodeUrl: process.env.MC_OPENCODE_URL || null,
   opencodePassword: process.env.MC_OPENCODE_PASSWORD || null,
   /**
-   * vNEXT: Claude Code's config directory (`~/.claude`, moved by `CLAUDE_CONFIG_DIR`; `MC_CLAUDE_CONFIG_DIR` for tests):
+   * v94: Claude Code's config directory (`~/.claude`, moved by `CLAUDE_CONFIG_DIR`; `MC_CLAUDE_CONFIG_DIR` for tests):
    * its live sessions' files (`sessions/<pid>.json`) and transcripts (`projects/`), read-only
    * (server/harness/claude-code/)
    */
   claudeConfigDir: process.env.MC_CLAUDE_CONFIG_DIR || defaultClaudeConfigDir(),
-  /** vNEXT: the `claude` program run for `claude agents --json` and `--version` (`MC_CLAUDE_BIN`: the tests' fake) */
+  /** v94: the `claude` program run for `claude agents --json` and `--version` (`MC_CLAUDE_BIN`: the tests' fake) */
   claudeBin: process.env.MC_CLAUDE_BIN || 'claude',
-  /** vNEXT: how much of the end of a Claude Code transcript is read for a live session (its latest turns) */
+  /** v94: how much of the end of a Claude Code transcript is read for a live session (its latest turns) */
   transcriptTailBytes: 2 * 1024 * 1024,
   /** Collector intervals in ms */
   intervals: {
@@ -132,7 +132,7 @@ export interface RepoConfig {
   setupCommand: string | null
   /** v85: the commands run in a worktree as it is created / before it is deleted (shared/worktrees.ts); null: none */
   hooks: { afterCreate: string | null; beforeRemove: string | null }
-  /** OpenCode reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`; vNEXT: Claude Code's in one shared folder) */
+  /** OpenCode reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`; v94: Claude Code's in one shared folder) */
   reviewsDir: string
 }
 
@@ -150,7 +150,7 @@ export type Config = MachineConfig & {
    */
   editor: string
   /**
-   * vNEXT: the coding agent the app starts, drives and reads (`Settings.harness`): `harnessAdapter(config)` picks its
+   * v94: the coding agent the app starts, drives and reads (`Settings.harness`): `harnessAdapter(config)` picks its
    * adapter. Read at each call, like the repos: a save changes it in place (`reloadConfig`)
    */
   harness: HarnessId

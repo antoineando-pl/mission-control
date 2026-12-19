@@ -155,7 +155,7 @@ describe('settingsActions', () => {
     rmSync(home, { recursive: true, force: true })
   })
 
-  it('saves the editor, the artifacts directory and (vNEXT) the coding agent, validated', async () => {
+  it('saves the editor, the artifacts directory and (v94) the coding agent, validated', async () => {
     const { home, config, rechecks, actions } = await setup()
     expect(config.harness).toBe('opencode')
     expect(file(home).harness).toBe('opencode')
@@ -169,7 +169,7 @@ describe('settingsActions', () => {
     await expect(actions.saveGeneral({ editor: 'code', artifactsDir: 'x', harness: 'codex' as HarnessId })).rejects.toThrow('The coding agent must be one of OpenCode, Claude Code')
     await expect(actions.saveGeneral({ editor: 'code', artifactsDir: 'x' })).rejects.toThrow(/coding agent/)
     expect(file(home).artifactsDir).toBe('out/files')
-    // vNEXT: Claude Code is a choice too
+    // v94: Claude Code is a choice too
     await actions.saveGeneral({ editor: 'code', artifactsDir: 'out/files', harness: 'claude-code' })
     expect([config.harness, file(home).harness]).toEqual(['claude-code', 'claude-code'])
     rmSync(home, { recursive: true, force: true })

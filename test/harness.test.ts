@@ -101,7 +101,7 @@ describe('OpenCode commands', () => {
   })
 })
 
-// vNEXT: Claude Code's commands and keys, as checked by hand with Claude Code 2.1.352 (docs/terminals.md)
+// v94: Claude Code's commands and keys, as checked by hand with Claude Code 2.1.352 (docs/terminals.md)
 describe('Claude Code commands', () => {
   it('starts the TUI, with a prompt as its one argument after --', () => {
     expect(CLAUDE_CODE).toMatchObject({ id: 'claude-code', name: 'Claude Code', shortName: 'Claude', binary: 'claude', instructionsFile: 'CLAUDE.md' })
@@ -162,7 +162,7 @@ describe('Claude Code commands', () => {
     for (const [c, id] of cases) expect(CLAUDE_CODE.sessionOfCommand(c), String(c)).toBe(id)
   })
 
-  it('vNEXT: is a choice, and a review needs what pr:reviewDir prepared', () => {
+  it('v94: is a choice, and a review needs what pr:reviewDir prepared', () => {
     expect(isHarnessId('claude-code')).toBe(true)
     expect(isKnownHarnessId('claude-code')).toBe(true)
     expect(isKnownHarnessId('other')).toBe(false)
@@ -172,7 +172,7 @@ describe('Claude Code commands', () => {
 })
 
 describe('harnessAdapter', () => {
-  it('vNEXT: is the adapter of the harness the settings pick', () => {
+  it('v94: is the adapter of the harness the settings pick', () => {
     expect(harnessAdapter({ ...machineConfig, harness: 'opencode' }).commands).toBe(OPENCODE)
     expect(harnessAdapter({ ...machineConfig, harness: 'claude-code' }).commands).toBe(CLAUDE_CODE)
   })
@@ -181,7 +181,7 @@ describe('harnessAdapter', () => {
 describe('the agent prerequisite', () => {
   const line = (tool: Prerequisite['tool'], state: Prerequisite['state']): Prerequisite => ({ tool, command: tool, state, found: null, detail: null, neededBy: [], off: [], repo: null, checkedAt: 0 })
 
-  it("vNEXT: is the chosen harness's line, whichever it is (only that one is checked)", () => {
+  it("v94: is the chosen harness's line, whichever it is (only that one is checked)", () => {
     expect(HARNESS_IDS).toEqual(['opencode', 'claude-code'])
     expect(blockedBy('agent', [line('git', 'ok'), { ...line('claude-code', 'missing'), command: 'claude' }])).toBe('claude missing')
     expect(blockedBy('agent', [line('git', 'ok'), line('opencode', 'missing')])).toBe('opencode missing')

@@ -2,7 +2,7 @@
 // a reboot or a logout). ptyd keeps nothing on disk and is kept small (CLAUDE.md, "ptyd rules"), so the record is the
 // app's: `<MC_HOME>/terminals.json`, written by the Electron main process while it is connected to a daemon, read when
 // it connects to another one. An agent tab reopens on the session it showed (its harness's `resume`: `opencode -s
-// <id>`; vNEXT: a Claude Code review's with its `--settings` again), every other tab as a shell in its folder: no
+// <id>`; v94: a Claude Code review's with its `--settings` again), every other tab as a shell in its folder: no
 // command (a prompt, a setup, a dev server) is ever run again.
 import { randomUUID } from 'node:crypto'
 import { readFile, rename, stat, writeFile } from 'node:fs/promises'
@@ -20,7 +20,7 @@ export interface LedgerTerminal {
   createdAt: number
   /**
    * The harness whose TUI ran in it when last seen, reopened with that harness's commands whatever the app drives
-   * then; null: none (a shell). vNEXT: was `opencode: boolean` (v90), read as 'opencode' / null
+   * then; null: none (a shell). v94: was `opencode: boolean` (v90), read as 'opencode' / null
    */
   agent: HarnessId | null
   /** The agent session it showed; null: none yet (nothing sent), or no agent */
@@ -88,7 +88,7 @@ export interface RestoreStep {
   cwd: string
   /** undefined: a shell */
   command: string | undefined
-  /** vNEXT: 'started' was 'opencode' */
+  /** v94: 'started' was 'opencode' */
   kind: 'resumed' | 'started' | 'shell'
 }
 
@@ -134,9 +134,9 @@ export async function restoreTerminals(
 }
 
 /**
- * A stored terminal's agent: `agent` (vNEXT), else v90's `opencode` boolean; undefined: neither (a broken entry). A
+ * A stored terminal's agent: `agent` (v94), else v90's `opencode` boolean; undefined: neither (a broken entry). A
  * harness this build doesn't know (written by a newer one) reads as none: never resumed with another's command. One it
- * knows but doesn't offer (vNEXT: Claude Code) is reopened with its own commands
+ * knows but doesn't offer (v94: Claude Code) is reopened with its own commands
  */
 function agentOf(t: Record<string, unknown>): HarnessId | null | undefined {
   if ('agent' in t) return t.agent === null || isKnownHarnessId(t.agent) ? t.agent : typeof t.agent === 'string' ? null : undefined

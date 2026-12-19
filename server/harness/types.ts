@@ -33,7 +33,7 @@ export interface HarnessAdapter {
   collectSessions(githubAt: (cwd: string) => string | null): Promise<Session[]>
   /**
    * PR key -> the sessions that reviewed it, most recently updated first; PRs without any are left out. OpenCode: those
-   * of its review directory; vNEXT, Claude Code: those whose id the app recorded for it (one shared folder)
+   * of its review directory; v94, Claude Code: those whose id the app recorded for it (one shared folder)
    */
   reviewSessions(prs: ReviewedPr[]): Promise<Map<PrKey, ReviewSessionRef[]>>
   /**

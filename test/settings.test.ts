@@ -97,7 +97,7 @@ describe('parseSettings', () => {
     expect(s.legacyRepo).toBeNull()
   })
 
-  it('vNEXT: reads the coding agent, OpenCode when an older file has none; refuses one the app lacks', () => {
+  it('v94: reads the coding agent, OpenCode when an older file has none; refuses one the app lacks', () => {
     expect(parse([]).harness).toBe('opencode')
     expect(parse([], { harness: 'opencode' }).harness).toBe('opencode')
     expect(parse([], { harness: 'claude-code' }).harness).toBe('claude-code')
@@ -105,7 +105,7 @@ describe('parseSettings', () => {
     expect(() => parse([], { harness: 1 })).toThrow(/settings.harness/)
   })
 
-  it('vNEXT: an older file without one loads, and is written with it only by a save', () => {
+  it('v94: an older file without one loads, and is written with it only by a save', () => {
     const old = JSON.stringify({ version: 1, repos: [{ id: 'app', path: '/r/app' }], editor: 'cursor' })
     writeFileSync(settingsFile(home), old)
     const loaded = loadSettings(home)
@@ -169,7 +169,7 @@ describe('parseSettings', () => {
     expect(() => withCommands(oneRepo(), [{ ...docs, action: { kind: 'url', url: 'nope' } }])).toThrow(/web link/)
   })
 
-  it("vNEXT: reads commands saved under OpenCode's names as the agent's, and writes the new names only when saved", () => {
+  it("v94: reads commands saved under OpenCode's names as the agent's, and writes the new names only when saved", () => {
     const old = {
       version: 1,
       repos: [{ id: 'app', path: '/r/app', commands: [{ name: 'qa', description: '', action: { kind: 'opencode', prompt: 'QA {branch}' } }] }],
@@ -193,7 +193,7 @@ describe('parseSettings', () => {
     expect(JSON.parse(readFileSync(settingsFile(home), 'utf8'))).toEqual(old)
     writeSettings(home, s)
     const saved = readFileSync(settingsFile(home), 'utf8')
-    // vNEXT: only the coding agent's own field names it (the harness id)
+    // v94: only the coding agent's own field names it (the harness id)
     const { harness, ...rest } = JSON.parse(saved)
     expect(JSON.stringify(rest)).not.toMatch(/opencode/)
     expect(harness).toBe('opencode')

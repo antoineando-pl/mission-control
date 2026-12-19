@@ -8,7 +8,7 @@ import { repoConfig, worktree } from './fixtures.ts'
 
 // v70: per-repo sources. No real opencode service nor GitHub: the global collectors are mocked, the repos' paths don't
 // exist (their worktrees fail at once, without running git)
-// vNEXT: the adapter of the harness the config names, whatever its id (one session outside any worktree, named for it)
+// v94: the adapter of the harness the config names, whatever its id (one session outside any worktree, named for it)
 const { adaptersMade } = vi.hoisted(() => ({ adaptersMade: [] as string[] }))
 vi.mock('../server/harness/index.ts', async () => {
   const { OPENCODE } = await import('../shared/harness.ts')
@@ -119,7 +119,7 @@ describe('the coding agent', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
-  it('vNEXT: follows config.harness with no restart: its adapter made once, only its sessions shown', async () => {
+  it('v94: follows config.harness with no restart: its adapter made once, only its sessions shown', async () => {
     adaptersMade.length = 0
     const c = config()
     const sources = await startSources(c)

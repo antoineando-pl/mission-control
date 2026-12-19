@@ -44,7 +44,7 @@ describe('stored route', () => {
 })
 
 describe('older view names', () => {
-  it("reads the agent's tab under its older names: 'claude' (before v37), 'opencode' (v37 until vNEXT)", () => {
+  it("reads the agent's tab under its older names: 'claude' (before v37), 'opencode' (v37 until v94)", () => {
     for (const old of ['claude', 'opencode']) {
       expect(parseRoute({ kind: 'worktree', path: '/r/repo.feat', view: old, terminalId: 't1' })).toEqual({
         kind: 'worktree',

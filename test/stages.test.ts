@@ -32,7 +32,7 @@ describe('stored settings', () => {
   it('defaults to Dev status, every older stored sort included; OpenCode status once chosen', () => {
     for (const old of ['attention', 'stage', 'name', undefined]) expect(parseSortMode(old)).toBe('dev')
     expect(parseSortMode('agent')).toBe('agent')
-    // The same grouping as stored before vNEXT ('opencode') and before v37 ('claude')
+    // The same grouping as stored before v94 ('opencode') and before v37 ('claude')
     for (const old of ['opencode', 'claude']) expect(parseSortMode(old)).toBe('agent')
   })
   it('folds Merged / closed by default; any dev status group folds', () => {
@@ -241,7 +241,7 @@ describe('sessions and names', () => {
     const run = { id: 'i', outcome: 'succeeded', error: null, at: 1, asks: false }
     const waiting = { kind: 'permission' as const, id: 'p', text: 'bash git push', count: 1 }
     expect(sessionState(session({ status: 'busy', waiting }))).toBe('Asks for approval')
-    // vNEXT: Claude Code's TUI holding a dialog open
+    // v94: Claude Code's TUI holding a dialog open
     expect(sessionState(session({ status: 'busy', waiting: { kind: 'dialog', id: 'd', text: 'A dialog is open in its terminal', count: 1 } }))).toBe('Shows a dialog')
     expect(sessionState(session({ status: 'busy' }))).toBe('Busy')
     expect(sessionState(session({ lastRun: null }))).toBe('Idle')

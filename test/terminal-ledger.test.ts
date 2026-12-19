@@ -102,7 +102,7 @@ describe('restorePlan', () => {
     const [step] = restorePlan({ daemon, terminals: [{ id: 'a', cwd: '/r', command: null, createdAt: 1, agent: 'opencode', sessionId: 'a b' }] })
     expect(step!.command).toBe("opencode -s 'a b'")
   })
-  it('vNEXT: reopens a Claude Code tab with Claude Code, on its session, whatever the app drives', () => {
+  it('v94: reopens a Claude Code tab with Claude Code, on its session, whatever the app drives', () => {
     const id = '00c81706-d67a-4135-8f6d-f173d1804399'
     const plan = restorePlan({
       daemon,
@@ -145,7 +145,7 @@ describe('parseLedger', () => {
     const text = JSON.stringify({ daemon, terminals: [{ id: 'a', cwd: '/r', command: 'other', createdAt: 1, agent: 'other-agent', sessionId: 'x' }] })
     expect(parseLedger(text)?.terminals).toEqual([{ id: 'a', cwd: '/r', command: 'other', createdAt: 1, agent: null, sessionId: null }])
   })
-  it('vNEXT: reads a terminal recorded under Claude Code, and reopens it with claude --resume', () => {
+  it('v94: reads a terminal recorded under Claude Code, and reopens it with claude --resume', () => {
     const text = JSON.stringify({ daemon, terminals: [{ id: 'a', cwd: '/r', command: 'claude', createdAt: 1, agent: 'claude-code', sessionId: 'sess-1' }] })
     expect(parseLedger(text)?.terminals).toEqual([{ id: 'a', cwd: '/r', command: 'claude', createdAt: 1, agent: 'claude-code', sessionId: 'sess-1' }])
     expect(restorePlan(parseLedger(text)!)).toEqual([{ cwd: '/r', command: 'claude --resume sess-1', kind: 'resumed' }])

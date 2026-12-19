@@ -16,7 +16,7 @@ const NEEDS: Record<PrerequisiteAction, Need> = {
   // v85: git itself makes and removes worktrees (was Worktrunk's wt)
   'new-worktree': { tools: ['git'], blocking: ['missing', 'error'] },
   'delete-worktree': { tools: ['git'], blocking: ['missing', 'error'] },
-  // The agent's program (vNEXT: was the action 'opencode'): the chosen harness's line, the only one checked. Only its
+  // The agent's program (v94: was the action 'opencode'): the chosen harness's line, the only one checked. Only its
   // program missing turns it off: OpenCode's service not running doesn't stop a TUI, the first `opencode` starts it
   agent: { tools: HARNESS_IDS, blocking: ['missing'] },
   'pr-actions': { tools: ['gh'], blocking: ['missing', 'signed-out'] },

@@ -15,7 +15,7 @@ import { CLAUDE_CODE, harnessCommands, HARNESS_IDS, isHarnessId, KNOWN_HARNESS_I
 import { FINDINGS_TAG } from '../shared/review.ts'
 import { apiError, assistantText, interrupted, startFakeClaude, toolResult, toolUse, turnEnd, userPrompt, type FakeClaude } from './fake-claude.ts'
 
-// vNEXT: Claude Code's read-only reader, on synthetic `agents --json` output and transcripts only
+// v94: Claude Code's read-only reader, on synthetic `agents --json` output and transcripts only
 
 const jsonl = (lines: (Record<string, unknown> | string)[]) => lines.map((l) => (typeof l === 'string' ? l : JSON.stringify(l))).join('\n')
 
@@ -33,7 +33,7 @@ const agent = (over: Partial<ClaudeAgent> = {}): ClaudeAgent => ({
 })
 
 describe('Claude Code harness', () => {
-  it('vNEXT: is a choice, known and read (its commands: test/harness.test.ts)', () => {
+  it('v94: is a choice, known and read (its commands: test/harness.test.ts)', () => {
     expect(KNOWN_HARNESS_IDS).toEqual(['opencode', 'claude-code'])
     expect(HARNESS_IDS).toEqual(['opencode', 'claude-code'])
     expect(isHarnessId('claude-code')).toBe(true)
@@ -157,7 +157,7 @@ describe('parseTranscript', () => {
     expect(parseTranscript(jsonl([userPrompt('Typed', 1), userPrompt('<command-name>/clear</command-name>', 2)]), null).lastPrompt).toBe('Typed')
   })
 
-  it('vNEXT: the newest prompt, typed, from a last-prompt entry or queued while it worked (seen with 2.1.352)', () => {
+  it('v94: the newest prompt, typed, from a last-prompt entry or queued while it worked (seen with 2.1.352)', () => {
     // last-prompt entries are written now and then: an older one doesn't hide the prompts typed since
     const older = [userPrompt('First', 1), { type: 'last-prompt', lastPrompt: 'First' }, userPrompt('Second', 2)]
     expect(parseTranscript(jsonl(older), null).lastPrompt).toBe('Second')

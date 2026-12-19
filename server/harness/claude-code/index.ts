@@ -7,7 +7,7 @@ import { claudeEnv, type ClaudeConfig } from './agents.ts'
 import { reviewSessions } from './reviews.ts'
 import { claudeSessions } from './sessions.ts'
 
-// vNEXT: Claude Code as the app's harness: its sessions from `claude agents --json` and their transcripts (agents.ts,
+// v94: Claude Code as the app's harness: its sessions from `claude agents --json` and their transcripts (agents.ts,
 // transcript.ts, sessions.ts), read-only; its reviews' sessions by the ids the app recorded (reviews.ts); its
 // prerequisite line; its reviews' settings file (the denied tools, passed on their command).
 

@@ -9,7 +9,7 @@ import type { RepoConfig } from '../config.ts'
 import type { HarnessAdapter } from '../harness/types.ts'
 
 // The Reviews tab's "Agent review", on the user's click (`pr:reviewDir`): what the review needs before its terminal
-// starts, all in the app's own directory. OpenCode: the PR's empty directory and its opencode.json. vNEXT, Claude Code:
+// starts, all in the app's own directory. OpenCode: the PR's empty directory and its opencode.json. v94, Claude Code:
 // its one shared folder, the repo's settings file (the denied tools, passed on the command) and a fresh session id,
 // recorded for the PR so its status and findings are found again. The files are ours: rewritten each time.
 

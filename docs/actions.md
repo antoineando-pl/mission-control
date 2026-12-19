@@ -9,14 +9,14 @@ The app types into a terminal only on an explicit click: the command the user pi
 "address all issues" prompt, and (v10) the Reviews tab's OpenCode review command. Never on its own. Posting to GitHub
 (v11: reviews, replies, resolving, comments) is an action too, on a click, and the OpenCode review session never does it.
 v37: the agent is opencode (`opencode`, `opencode --prompt <text>`, `opencode --continue`), where it was Claude Code.
-vNEXT: the agent is the one Settings › General › Coding agent picks, OpenCode or Claude Code.
+v94: the agent is the one Settings › General › Coding agent picks, OpenCode or Claude Code.
 
-### What is typed for each agent (vNEXT)
+### What is typed for each agent (v94)
 
 Every command and keystroke the app types for the agent comes from its harness's `HarnessCommands`
 (`shared/harness.ts`, pinned in `test/harness.test.ts`); the clicks that type them are the ones above and below.
 
-| | OpenCode | Claude Code (vNEXT) |
+| | OpenCode | Claude Code (v94) |
 | --- | --- | --- |
 | Start | `opencode` | `claude` |
 | Start with a prompt | `opencode --prompt <text>` (a bare argument is a directory) | `claude -- <text>`, a one-word prompt with a space after it |
@@ -193,7 +193,7 @@ nothing.
   (gh can't infer the repo there). The head oid is the one the card (or the view) listed, so the review covers what
   was shown.
 - **Posts nothing, changes nothing**, enforced twice (v37): the prompt says so, and the review directory holds an
-  `opencode.json` (`reviewConfig(repoPath)` in shared/harness.ts; vNEXT: OpenCode's `reviewFiles`, written by
+  `opencode.json` (`reviewConfig(repoPath)` in shared/harness.ts; v94: OpenCode's `reviewFiles`, written by
   `pr:reviewDir` through the harness adapter's `reviewSandbox` on each start, the repo named canonically)
   that denies: `gh pr comment/review/edit/merge/close/ready/reopen/checkout`, `gh issue`, `gh api` (it can send any
   mutation; reading goes through `gh pr view/diff`), the git commands that change a checkout (checkout, switch,
@@ -211,12 +211,12 @@ nothing.
   - Superseded (v37): v10–v36 started `claude` with `--disallowed-tools` (the same list as Claude Code rules,
     `Bash(git -C * stash *)`, `Read(//<repo>/**)`, Edit, Write, `mcp__github`) and `--name review-pr-N`.
 - **One review per PR**: while a terminal started by `reviewCommand` for the PR is open (the harness's
-  `isReviewCommand`, vNEXT, was `isReviewOf`: `opencode --prompt 'Review pull request #N …'`; the TUI has no session
-  name flag; vNEXT, Claude Code: `claude … --settings <file> -- 'Review pull request #N …'`), the button reads "Open
+  `isReviewCommand`, v94, was `isReviewOf`: `opencode --prompt 'Review pull request #N …'`; the TUI has no session
+  name flag; v94, Claude Code: `claude … --settings <file> -- 'Review pull request #N …'`), the button reads "Open
   agent review" and shows it instead of starting another. Once it has ended, the Agent tab still shows its last
   screen, with "start a new review".
 - Browser mode has no terminals: the card offers "copy review command" (`reviewShellCommand`: `mkdir -p <dir> && cd
-  <dir> && printf … > opencode.json && opencode --prompt …`, so a review started by hand is sandboxed too; vNEXT,
+  <dir> && printf … > opencode.json && opencode --prompt …`, so a review started by hand is sandboxed too; v94,
   Claude Code: the folder, its settings file, the session id appended to the record, then `claude --session-id …`, a
   fresh id made at each copy).
 - **Findings for the user to post** (v11): the prompt's last step has OpenCode end its reply with a `mc-findings` JSON
@@ -224,7 +224,7 @@ nothing.
   a local draft ([data-sources.md](data-sources.md), [ui.md](ui.md)). The session itself still can't post: the user
   edits the draft and submits it.
 
-### Claude Code's reviews (vNEXT)
+### Claude Code's reviews (v94)
 
 The same review (prompt, findings block, one per PR, read-only), set up differently, because Claude Code shows "Do you
 trust this folder?" in every folder not trusted yet (a review folder per PR would stall each review on it, unseen):
@@ -460,7 +460,7 @@ backend of multi-repo steps 7–8. Each save runs on the user's click only, one 
 - **`removeRepo`** drops it from the list and stops its sources. Nothing on disk changes: its checkout, worktrees,
   terminals, reviews directory and stored data stay (adding it again finds them). `legacyRepo` stays too.
 - **`moveRepo(id, index)`** reorders (the sidebar's section order, step 9); **`saveGeneral`** sets the editor CLI,
-  the artifacts directory (a path inside the worktree) and (vNEXT) the coding agent (`harness`, one the app has:
+  the artifacts directory (a path inside the worktree) and (v94) the coding agent (`harness`, one the app has:
   `isHarnessId`).
 - **`inspect(path)`**, read-only git: a folder in a git repo, its main checkout (the first entry of
   `git worktree list`), `origin` and its GitHub name, the default branch, and an id: the folder's name slugged to the
@@ -487,7 +487,7 @@ backend of multi-repo steps 7–8. Each save runs on the user's click only, one 
   changed (`sameRepo`), its sources stop and start again with them (worktrees, git status, PRs, reviews, stacks,
   artifacts, review apps), the other repos' go on untouched; the prerequisites are checked again (a kube context added
   needs kubectl, PRs need gh). Moving a repo restarts nothing but changes the order. The General card's Save (`saveGeneral`) changes the editor and the artifacts
-  directory for every repo, checked again at once. vNEXT: a change of coding agent restarts nothing either: the
+  directory for every repo, checked again at once. v94: a change of coding agent restarts nothing either: the
   sessions, agent reviews, prerequisites and the snapshot's harness read `config.harness` at each pass (the
   sessions within 3 s), and what the app types next (Agent tab, new worktree, Agent review) is the new agent's.
 - **Removing** ("Remove from Mission Control" on its page, confirmed in a dialog): `removeRepo` drops it from
@@ -529,7 +529,7 @@ prerequisites, repo?)` (`shared/prerequisites.ts`, pure) gives the reason in a f
 | Action | Off when |
 | --- | --- |
 | `new-worktree`, `delete-worktree` | git missing or failing (v85; was wt) |
-| `agent` (vNEXT; was `opencode`) | the agent's program missing: opencode (its service not running doesn't stop a TUI: the first `opencode` starts it) |
+| `agent` (v94; was `opencode`) | the agent's program missing: opencode (its service not running doesn't stop a TUI: the first `opencode` starts it) |
 | `pr-actions` | gh missing or not signed in |
 | `open-in-editor` | the editor CLI missing |
 | `review-app-status` | kubectl missing, failing, or the repo's kube context missing (checked per repo) |

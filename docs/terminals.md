@@ -76,7 +76,7 @@ The terminal daemon and everything about embedded terminals.
     with its `start`, `opencode`), every other tab as a shell in its folder: **a recorded command is never run again** (a `--prompt` would send its prompt twice, a setup
     or a dev server would run unasked). A folder gone since is skipped. Works whenever the app connects: after a kill
     while it runs (it reconnects in 1 s), or at its next launch after a reboot.
-  - **Each tab names its harness** (vNEXT): the record's `agent` is the harness whose TUI ran in it (`'opencode'`), or
+  - **Each tab names its harness** (v94): the record's `agent` is the harness whose TUI ran in it (`'opencode'`), or
     null for a shell, so a tab is reopened with the commands of the agent that ran there, whatever the app drives by
     then. v90 stored `opencode: true | false`, read as `'opencode'` / null; a harness this build doesn't know is
     reopened as a shell. What the ledger types and reads in a command (`resume`, `isAgentCommand`,
@@ -98,12 +98,12 @@ The terminal daemon and everything about embedded terminals.
   alt+return,ctrl+j`; v36 relied on Claude Code's `/terminal-setup` binding the same).
   A shell's line editor reads it as Meta+Return. Done in the UI, not in ptyd. The smoke test checks that the pty
   receives ESC.
-  - **Claude Code's line break is ESC CR too** (vNEXT, `CLAUDE_CODE.lineBreak`): checked in a terminal of an isolated
+  - **Claude Code's line break is ESC CR too** (v94, `CLAUDE_CODE.lineBreak`): checked in a terminal of an isolated
     daemon with Claude Code 2.1.352, no keybindings file: "first", ESC CR, "second" left both lines in its prompt box,
     unsent. Ctrl+J (LF), which its docs give for every terminal, did the same; ESC CR is kept because the key is the
     one for every tab of the window (TerminalView reads the harness the app drives, not the tab's program), and in a
     shell tab LF runs the line where ESC CR doesn't. `\`+Enter is its other documented way.
-- **Claude Code in a terminal** (vNEXT, the commands in [actions.md](actions.md#what-is-typed-for-each-agent-vnext)):
+- **Claude Code in a terminal** (v94, the commands in [actions.md](actions.md#what-is-typed-for-each-agent-vnext)):
   the Homebrew `claude` (`/opt/homebrew/bin/claude`, a link to the cask's native binary) is one process, a child of
   the terminal's shell (`zsh -l -i -c 'claude …; exec zsh -l'`): the pid `claude agents --json` gives has the shell's
   pid as its parent, the terminal's pid in ptyd, so `Session.terminalId` links with no launcher step; still linked

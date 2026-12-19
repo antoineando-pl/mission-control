@@ -23,7 +23,7 @@ export type SessionStatus = 'idle' | 'busy' | (string & {})
 /**
  * A live session of the coding agent, normalised by its harness's reader (server/harness/<id>/): OpenCode's
  * (server/harness/opencode/sessions.ts: an `opencode` TUI and the session it shows in opencode's service, or a session
- * the service works on with no TUI open), Claude Code's (vNEXT, server/harness/claude-code/: a session `claude agents
+ * the service works on with no TUI open), Claude Code's (v94, server/harness/claude-code/: a session `claude agents
  * --json` lists, its transcript read for the rest).
  */
 export interface Session {
@@ -40,7 +40,7 @@ export interface Session {
   statusUpdatedAt: number
   startedAt: number
   /**
-   * 'tui': a TUI shows it; 'background' (vNEXT, was 'service'): it runs with no TUI (OpenCode's service, Claude Code's
+   * 'tui': a TUI shows it; 'background' (v94, was 'service'): it runs with no TUI (OpenCode's service, Claude Code's
    * `--bg` sessions)
    */
   kind: 'tui' | 'background'
@@ -81,7 +81,7 @@ export interface Session {
 }
 
 /**
- * A question (opencode's form, Claude Code's AskUserQuestion), a permission request, or (vNEXT) a dialog open in the
+ * A question (opencode's form, Claude Code's AskUserQuestion), a permission request, or (v94) a dialog open in the
  * TUI (Claude Code's `dialog open`), pending in a session
  */
 export interface SessionWaiting {
@@ -318,7 +318,7 @@ export interface ReviewRequest {
   /** Your latest review, when you already reviewed it and were asked again */
   yourLastReview: YourReview | null
   /**
-   * The agent's latest local review of it (v21): joined in the snapshot from its review sessions (vNEXT: told apart by
+   * The agent's latest local review of it (v21): joined in the snapshot from its review sessions (v94: told apart by
    * session id, Claude Code's sharing one folder) and terminals (`agentReviewStatus`, shared/review.ts); 'none' as the collector returns it
    */
   agentReview: AgentReviewStatus
@@ -374,7 +374,7 @@ export interface RepoInfo {
   /** owner/name on GitHub; null: no PRs nor reviews */
   github: string | null
   defaultBranch: string
-  /** Parent of the empty per-PR directories its OpenCode reviews run in (vNEXT: Claude Code's share one folder instead) */
+  /** Parent of the empty per-PR directories its OpenCode reviews run in (v94: Claude Code's share one folder instead) */
   reviewsDir: string
   /** The command a new worktree's setup tab runs; null: no setup tab */
   setupCommand: string | null
@@ -513,10 +513,10 @@ export interface Snapshot {
    * record yet, or not read yet
    */
   appUpdate: AppUpdate | null
-  /** vNEXT: the coding agent the app starts and drives, and whose sessions it reads (server/harness/) */
+  /** v94: the coding agent the app starts and drives, and whose sessions it reads (server/harness/) */
   harness: HarnessInfo
   /**
-   * vNEXT: the app's own directory (`~/.mission-control`, `MC_HOME`): where a harness's shared review folder is
+   * v94: the app's own directory (`~/.mission-control`, `MC_HOME`): where a harness's shared review folder is
    * (`sharedReviewDir`), and the files a copied review command writes; empty: not known
    */
   home: string
@@ -533,7 +533,7 @@ export interface TerminalsRestored {
   at: number
   /** Agent tabs reopened on the session they showed (the harness's `resume`: `opencode -s <id>`) */
   resumed: number
-  /** Agent tabs that showed no session yet, reopened as a new one (vNEXT: was `opencode`) */
+  /** Agent tabs that showed no session yet, reopened as a new one (v94: was `opencode`) */
   started: number
   /** Every other tab, reopened as a shell in its folder (its command not run again) */
   shells: number
@@ -569,7 +569,7 @@ export interface AppUpdate {
 
 // ---- Prerequisites (v71): the tools the app runs, checked read-only (server/prerequisites.ts) ----
 
-/** vNEXT: the coding agent's line is its harness id (only the chosen harness's is checked) */
+/** v94: the coding agent's line is its harness id (only the chosen harness's is checked) */
 export type PrerequisiteTool = 'git' | 'gh' | HarnessId | 'kubectl' | 'editor'
 
 /**
@@ -1001,7 +1001,7 @@ export interface RepoSettings {
    * Empty: none. In place of Worktrunk's project hooks
    */
   hooks: { afterCreate: string; beforeRemove: string }
-  /** Where its OpenCode reviews run, one empty directory per PR (vNEXT: Claude Code's share one folder instead) */
+  /** Where its OpenCode reviews run, one empty directory per PR (v94: Claude Code's share one folder instead) */
   reviewsDir: string
   /** v82: its own ⌘K commands, offered while one of its worktrees or PRs is open; one named like a global one replaces it */
   commands: PaletteCommand[]
@@ -1047,7 +1047,7 @@ export interface Settings {
   /** Where the agent saves files for the user, relative to a worktree */
   artifactsDir: string
   /**
-   * vNEXT: the coding agent the app starts, drives and reads (Settings › General › Coding agent): only its sessions
+   * v94: the coding agent the app starts, drives and reads (Settings › General › Coding agent): only its sessions
    * and reviews show. Missing in older files: OpenCode
    */
   harness: HarnessId

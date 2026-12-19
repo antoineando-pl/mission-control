@@ -34,7 +34,7 @@ export const repoSettings = (repo: RepoId): Route => ({ kind: 'settings', repo }
 const PANEL_VIEWS: readonly PanelView[] = ['agent', 'files', 'pr']
 const REVIEW_VIEWS: readonly ReviewView[] = ['overview', 'files', 'submit', 'agent']
 
-/** The agent's tab as older builds stored it: 'claude' before v37, 'opencode' v37 to vNEXT */
+/** The agent's tab as older builds stored it: 'claude' before v37, 'opencode' v37 to v94 */
 const renamedView = (view: unknown) => (view === 'claude' || view === 'opencode' ? 'agent' : view)
 
 /** A stored route, checked field by field: anything unexpected reads as the overview */

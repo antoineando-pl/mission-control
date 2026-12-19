@@ -4,7 +4,7 @@ import type { RepoId, ReviewRequest } from './types.ts'
 
 // The coding agent ("harness") the app starts and drives in its terminals: what it types to start one, to send it a
 // prompt, a line break, and what a review needs. Pure, read by the UI and the server; what reads the agent's sessions
-// is server-side (server/harness/). vNEXT: OpenCode and Claude Code, one at a time (Settings › General › Coding agent).
+// is server-side (server/harness/). v94: OpenCode and Claude Code, one at a time (Settings › General › Coding agent).
 
 export type HarnessId = 'opencode' | 'claude-code'
 
@@ -30,7 +30,7 @@ export interface ReviewFile {
   json: unknown
 }
 
-/** vNEXT: where a PR's review goes: the app's directory, the PR's repo and its reviews directory, the PR's number */
+/** v94: where a PR's review goes: the app's directory, the PR's repo and its reviews directory, the PR's number */
 export interface ReviewPlace {
   /** The app's own directory (`~/.mission-control`, `MC_HOME`; the UI's `Snapshot.home`) */
   home: string
@@ -40,7 +40,7 @@ export interface ReviewPlace {
   number: number
 }
 
-/** vNEXT: a review about to start (`pr:reviewDir` prepares it): where it runs and what its command takes */
+/** v94: a review about to start (`pr:reviewDir` prepares it): where it runs and what its command takes */
 export interface ReviewRun {
   /** The harness it was prepared for: its command must be that one's */
   harness: HarnessId
@@ -70,18 +70,18 @@ export interface HarnessCommands extends HarnessInfo {
   instructionsFile: string
   /** The files written before a review starts (the denied tools), for the repo at `repoPath` */
   reviewFiles(repoPath: string, place?: ReviewPlace): ReviewFile[]
-  /** vNEXT: where PR `place`'s review runs and what its command takes, with the session id picked for it (`reviewRecordFile`) */
+  /** v94: where PR `place`'s review runs and what its command takes, with the session id picked for it (`reviewRecordFile`) */
   reviewRun(place: ReviewPlace, sessionId: string | null): ReviewRun
-  /** vNEXT: the one folder every review runs in, null: one directory per PR (`reviewDirOf`) */
+  /** v94: the one folder every review runs in, null: one directory per PR (`reviewDirOf`) */
   sharedReviewDir(home: string): string | null
   /**
-   * vNEXT: where the app records the session id it picks for each review (JSON lines, `reviewRecordLine`), to tell
+   * v94: where the app records the session id it picks for each review (JSON lines, `reviewRecordLine`), to tell
    * the reviews of its shared folder apart; null: it picks none (each PR's are found by their directory)
    */
   reviewRecordFile(home: string): string | null
   /**
    * The command that reopens the TUI on session `sessionId` (a tab reopened after the terminal daemon restarted);
-   * `command`: the one the tab ran, whose review settings the session keeps (vNEXT, Claude Code's `--settings`)
+   * `command`: the one the tab ran, whose review settings the session keeps (v94, Claude Code's `--settings`)
    */
   resume(sessionId: string, command?: string | null): string
   /** Whether a terminal's command starts the TUI (any of the commands above) */
@@ -175,7 +175,7 @@ const promptArg = (prompt: string) => shellQuote(/\s/.test(prompt) ? prompt : `$
 const claudePrompt = (prompt: string) => `claude -- ${promptArg(prompt)}`
 
 /**
- * vNEXT: Claude Code's reviews, all in one folder trusted once (a new folder shows its "Do you trust this folder?"),
+ * v94: Claude Code's reviews, all in one folder trusted once (a new folder shows its "Do you trust this folder?"),
  * told apart by the session id the app picks and records; their denied tools in a settings file per repo, passed on
  * the command (`--settings`). Everything under the app's directory, nothing in Claude Code's own
  */
@@ -192,7 +192,7 @@ export const claudeReviewPaths = (home: string) => {
 }
 
 /**
- * vNEXT: Claude Code's settings for a review of the repo at `repoPath` (`--settings`): `reviewDenials` as deny
+ * v94: Claude Code's settings for a review of the repo at `repoPath` (`--settings`): `reviewDenials` as deny
  * rules, which no other level of settings, no "always allow" and no permission mode can lift (denied calls never
  * prompt), and bypass mode (`--dangerously-skip-permissions`) disabled. A Bash rule's `*` is any text; " *" at the end
  * also matches the bare command only when it is the rule's one `*`, so `git -C * stash *` comes with `git -C * stash`.
@@ -231,7 +231,7 @@ const claudeOptions = (command: string | null | undefined) => {
 }
 
 /**
- * vNEXT: Claude Code. Its commands and keys are checked by hand (docs/actions.md, "What is typed for each agent"), its
+ * v94: Claude Code. Its commands and keys are checked by hand (docs/actions.md, "What is typed for each agent"), its
  * reader is server/harness/claude-code/, its reviews run in one shared folder (`claudeReviewPaths`)
  */
 export const CLAUDE_CODE: HarnessCommands = {
@@ -283,7 +283,7 @@ export const CLAUDE_CODE: HarnessCommands = {
 /** The harnesses the app can start and drive: only those whose commands, review and reader are all done (a choice in Settings) */
 const HARNESSES: Partial<Record<HarnessId, HarnessCommands>> = { opencode: OPENCODE, 'claude-code': CLAUDE_CODE }
 
-/** vNEXT: the harnesses Settings › General › Coding agent offers, in its order */
+/** v94: the harnesses Settings › General › Coding agent offers, in its order */
 export const HARNESS_IDS = Object.keys(HARNESSES) as HarnessId[]
 
 /**

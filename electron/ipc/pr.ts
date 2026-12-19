@@ -89,7 +89,7 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   })
   // What an agent review needs before it starts, created on the user's click in the app's own directory: its directory
   // and the harness's files that deny posting, writing and reading the checkout (OpenCode: the PR's directory and its
-  // opencode.json; vNEXT, Claude Code: the shared folder, the repo's settings file and a session id recorded for the PR)
+  // opencode.json; v94, Claude Code: the shared folder, the repo's settings file and a session id recorded for the PR)
   ipcMain.handle('pr:reviewDir', (_, pr: unknown) => {
     const { ref, repo } = resolve(pr)
     return prepareReview(sources.harness(), config.home, repo, ref)

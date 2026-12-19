@@ -176,7 +176,7 @@ describe('commandResults', () => {
     expect(one(input({ global: [cmd('qa', { kind: 'agent', prompt: 'QA' })] }), '/qa').state).toBe('needs-arg')
   })
 
-  it("vNEXT: commands saved under OpenCode's names (kind 'opencode', 'opencode-review') run as the agent's", () => {
+  it("v94: commands saved under OpenCode's names (kind 'opencode', 'opencode-review') run as the agent's", () => {
     const old = [
       { name: 'qa', description: 'QA', action: { kind: 'opencode', prompt: 'QA {branch}. {arg}' } },
       { name: 'review', description: 'Review', action: { kind: 'builtin', builtin: 'opencode-review' } },

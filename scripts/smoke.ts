@@ -33,7 +33,7 @@
 //       link opens Files on their folder, × hides the toast
 //   5. delete it from the context menu: the dialog lists uncommitted files and processes, then everything is gone
 //   1d. v73: Settings' Repositories card lists the copied repo, its page has its four switches (none flipped)
-//   6. v73: relaunched without MC_REPO_PATH on a temp settings.json listing the scratch repo: vNEXT: the General card's
+//   6. v73: relaunched without MC_REPO_PATH on a temp settings.json listing the scratch repo: v94: the General card's
 //      Coding agent offers OpenCode and Claude Code, OpenCode chosen (the file names none; nothing saved); its page's setup tab is
 //      switched on from the keyboard and saved (settings.json checked), a second scratch repo is added by picking its
 //      linked worktree (the folder picker answered by the main process), moved up, then removed (its folders stay);
@@ -505,7 +505,7 @@ try {
   const moved = (await storedNotes())[0]!
   if (Math.abs(moved.x - before.x + 160) > 1 || Math.abs(moved.y - before.y - 180) > 1)
     throw new Error(`the note moved by ${moved.x - before.x}, ${moved.y - before.y} instead of -160, 180`)
-  // And it shows there, where it was let go (a note grabbed while raised was put 2 px up-left of it before vNEXT)
+  // And it shows there, where it was let go (a note grabbed while raised was put 2 px up-left of it before v94)
   const drawnMoved = await drawnAt()
   if (Math.abs(drawnMoved.x - drawnBefore.x + 160) > 1 || Math.abs(drawnMoved.y - drawnBefore.y - 180) > 1)
     throw new Error(`the note shows ${drawnMoved.x - drawnBefore.x}, ${drawnMoved.y - drawnBefore.y} away instead of -160, 180`)
@@ -1216,7 +1216,7 @@ try {
   await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('settings')?.click())
   await page.locator('.repo-line[data-repo="scratch"]').waitFor({ timeout: 15_000 })
   if ((await page.locator('.settings > .banner').count()) > 0) throw new Error(`Settings is read-only: ${await page.locator('.settings > .banner').first().innerText()}`)
-  // vNEXT: the General card's Coding agent offers OpenCode and Claude Code, OpenCode chosen in a file that names none
+  // v94: the General card's Coding agent offers OpenCode and Claude Code, OpenCode chosen in a file that names none
   // (nothing saved: no change)
   const agentChoice = page.getByRole('group', { name: 'Coding agent' })
   const agentOptions = await agentChoice.getByRole('button').allInnerTexts()

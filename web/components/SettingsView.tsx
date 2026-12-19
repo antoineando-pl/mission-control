@@ -431,7 +431,7 @@ function RepositoriesCard({
 }
 
 /**
- * For every repo: vNEXT: the coding agent (with its check next to it), the editor CLI ("Open in editor", with its
+ * For every repo: v94: the coding agent (with its check next to it), the editor CLI ("Open in editor", with its
  * check) and where the agent saves files
  */
 function GeneralCard({
@@ -454,7 +454,7 @@ function GeneralCard({
   const errors = shown && tried ? checkGeneral(shown) : {}
   const editorCheck = prerequisites.find((p) => p.tool === 'editor') ?? null
   const editorLine = editorCheck && shown && editorCheck.command === shown.editor.trim() ? prerequisiteLine(editorCheck) : null
-  // vNEXT: only the chosen agent is checked: its line once the choice is saved
+  // v94: only the chosen agent is checked: its line once the choice is saved
   const agentCheck = shown && saved && shown.harness === saved.harness ? (prerequisites.find((p) => p.tool === shown.harness) ?? null) : null
   const agentLine = agentCheck ? prerequisiteLine(agentCheck) : null
 

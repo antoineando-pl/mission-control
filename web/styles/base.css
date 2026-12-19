@@ -73,7 +73,7 @@
   --avatar-6: #c5e86c;
   /* Stickers (v58, the merge queue's burst): the status fills above plus a pink, never violet nor orange */
   --sticker-pink: #ff9ccc;
-  /* The agent (vNEXT: renamed from --opencode*): its actions and states only (its mark, hover tint) */
+  /* The agent (v94: renamed from --opencode*): its actions and states only (its mark, hover tint) */
   --agent: #ff7a05;
   --agent-text: #a34400;
   --agent-subtle: #ffedd6;

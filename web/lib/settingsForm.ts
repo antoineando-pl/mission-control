@@ -208,7 +208,7 @@ export function movedIds(ids: readonly RepoId[], id: RepoId, step: -1 | 1): Repo
 export interface GeneralForm {
   editor: string
   artifactsDir: string
-  /** vNEXT: the coding agent */
+  /** v94: the coding agent */
   harness: HarnessId
 }
 
@@ -219,7 +219,7 @@ export const generalFormOf = (s: Pick<Settings, 'editor' | 'artifactsDir' | 'har
 export const generalChanged = (form: GeneralForm, saved: GeneralForm): boolean =>
   form.editor.trim() !== saved.editor || form.artifactsDir.trim().replace(/\/+$/, '') !== saved.artifactsDir || form.harness !== saved.harness
 
-/** vNEXT: the Coding agent line's choices, the harnesses the app can drive (vNEXT: OpenCode, Claude Code), by their name */
+/** v94: the Coding agent line's choices, the harnesses the app can drive (v94: OpenCode, Claude Code), by their name */
 export const harnessOptions = (): { value: HarnessId; label: string }[] => HARNESS_IDS.map((id) => ({ value: id, label: harnessCommands(id).name }))
 
 /** As server/settings.ts' `withGeneral` checks them */

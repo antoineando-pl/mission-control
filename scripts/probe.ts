@@ -1,7 +1,7 @@
 // Prints what each collector returns, with timings. Debugging aid:
 // `npm run probe [sessions|worktrees|prs|reviews|artifacts|agentReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]
 // [--harness <id>]`. v70: over each repo of the settings (or the one named), then the global sources (sessions, the
-// agent's reviews). vNEXT: `--harness claude-code` reads another agent than the settings'.
+// agent's reviews). v94: `--harness claude-code` reads another agent than the settings'.
 import { join } from 'node:path'
 import { mcHome } from '../ptyd/paths.ts'
 import { collectAppUpdate } from '../server/collectors/appUpdate.ts'
@@ -34,7 +34,7 @@ const flag = (name: string) => {
 const repoId = flag('--repo')
 const harnessId = flag('--harness')
 const named = args.filter((a, i) => !['--repo', '--harness'].includes(a) && !['--repo', '--harness'].includes(args[i - 1]!))[0]
-// vNEXT: `opencodeReviews` is the old name of `agentReviews`, still accepted
+// v94: `opencodeReviews` is the old name of `agentReviews`, still accepted
 const only = named === 'opencodeReviews' ? 'agentReviews' : named
 const repos = repoId ? config.repos.filter((r) => r.id === repoId) : config.repos
 if (repoId && !repos.length) throw new Error(`No repo "${repoId}" in the settings (${config.repos.map((r) => r.id).join(', ') || 'none'})`)

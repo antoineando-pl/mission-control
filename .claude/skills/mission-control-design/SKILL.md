@@ -109,14 +109,14 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
   - No gradients other than hard-stop stripes.
 - **Meanings, never broken:**
   - Violet (`--review*`) only means reviewing someone else's PR.
-  - Orange (`--agent*`, renamed vNEXT from `--opencode*`) only means the agent (OpenCode or Claude Code, vNEXT).
+  - Orange (`--agent*`, renamed v94 from `--opencode*`) only means the agent (OpenCode or Claude Code, v94).
   - Green: merge and approve. Red: delete and failures. Amber: warning, and "working" (the asterisk, the tape).
   - Status is never colour alone: an icon or a word goes with it.
 - **Type:**
   - DM Sans, bundled and never fetched: weight 500 for text, 700–800 for headings.
   - Monospace for code, branches and paths.
   - Labels in sentence case.
-  - The coding agent is **"Agent"** on screen (vNEXT, `docs/ui.md` "The agent in words"): "Agent" tab, "New agent",
+  - The coding agent is **"Agent"** on screen (v94, `docs/ui.md` "The agent in words"): "Agent" tab, "New agent",
     "Agent review", "Send to agent", lower case mid-sentence. The harness's own name (OpenCode, Claude Code) only where the
     program is meant (Settings › Prerequisites, errors naming it).
 - **Corners:** 5 px on frames, 4 px on the smallest pieces.
@@ -142,7 +142,7 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
 - **Buttons** (`components/Buttons.tsx`):
   - Use the shared button with its variants (primary, merge/approve, danger, ghost, small, icon) and its busy state:
     pressed in, colour kept, amber asterisk, label width held.
-  - `<AgentButton>` (vNEXT: was `OpenCodeButton`) for anything the agent performs, `<RefreshButton>` for refresh.
+  - `<AgentButton>` (v94: was `OpenCodeButton`) for anything the agent performs, `<RefreshButton>` for refresh.
   - **An action that needs a confirmation asks by itself: click again to confirm** (v87, `docs/ui.md`):
     `<Button confirm={{ label, resetKey }}>` (`hooks/useConfirmArm.ts`, rules in `web/lib/confirmArm.ts`). `label` is
     its accessible name while armed ("Confirm: add #12 to the merge queue"); a PR button's `resetKey` is the head

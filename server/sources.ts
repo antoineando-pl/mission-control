@@ -236,12 +236,12 @@ const sameRepo = (a: RepoConfig, b: RepoConfig) =>
  * Starts every collector on its own schedule. Used by both the Electron app and the browser server;
  * `snapshot()` only joins cached values, so it is cheap to call often. `keepAwake` (v48, the app only): keeps the
  * review apps switched on awake. v70: one `RepoSources` per repo (`setRepos`), started `repoStartStaggerMs` apart,
- * sharing one `git status` limiter; sessions, the agent's reviews and the kept review apps are global. vNEXT: the
+ * sharing one `git status` limiter; sessions, the agent's reviews and the kept review apps are global. v94: the
  * coding agent read is the one the settings pick at each pass (`config.harness`, changed in place by a save)
  */
 export async function startSources(config: Config, options: { keepAwake?: boolean; appBuildFile?: string } = {}) {
   const gitLimit = limiter(config.gitStatusConcurrency)
-  // vNEXT: the coding agent whose sessions and reviews are read, and whose prerequisite is checked: the one the settings
+  // v94: the coding agent whose sessions and reviews are read, and whose prerequisite is checked: the one the settings
   // pick now. Its adapter is made again only when the choice changes, so a change of agent needs no restart
   let picked: { id: HarnessId; adapter: HarnessAdapter } = { id: config.harness, adapter: harnessAdapter(config) }
   const harness = (): HarnessAdapter => {

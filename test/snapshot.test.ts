@@ -72,7 +72,7 @@ describe('linearFor', () => {
 })
 
 describe('buildSnapshot', () => {
-  it("tells the UI the harness's id, names and program, none of its commands (vNEXT)", () => {
+  it("tells the UI the harness's id, names and program, none of its commands (v94)", () => {
     expect(build({}).harness).toEqual({ id: 'opencode', name: 'OpenCode', shortName: 'OpenCode', binary: 'opencode' })
     expect(JSON.parse(JSON.stringify(build({}))).harness).toEqual(build({}).harness)
   })

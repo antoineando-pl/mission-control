@@ -89,21 +89,21 @@ shared/worktrees.ts      v85: a new worktree's folder (`folderFor`) and the repo
                          `renderHook`, `hookError`). Pure; server/actions/worktree.ts runs them.
 shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to OpenCode.
 shared/review.ts         Reviews tab's "Agent review": the local review prompt, its command (`reviewCommand`, the
-                         copied `reviewShellCommand`), the denied tools (vNEXT: `reviewDenials`, one neutral list;
+                         copied `reviewShellCommand`), the denied tools (v94: `reviewDenials`, one neutral list;
                          OpenCode's rules `reviewDeniedRules`), the review record (`reviewRecordLine`,
                          `parseReviewRecord`: PR key -> session ids), `isReviewPlace`, `parseFindings`
                          (the findings block OpenCode ends its reply with), and `agentReviewStatus` (none /
                          reviewing / findings ready / ended, v21).
-shared/harness.ts        vNEXT: the coding agent ("harness") the app starts and drives, pure: `HarnessCommands` (start
+shared/harness.ts        v94: the coding agent ("harness") the app starts and drives, pure: `HarnessCommands` (start
                          with or without a prompt, the review command, `isReviewCommand`, the line break, the send and
                          prefill writes, the instructions file, the review directory's files, `resume` a session and tell
-                         its commands: the terminal ledger; vNEXT: where a review runs, `reviewRun`, `sharedReviewDir`,
+                         its commands: the terminal ledger; v94: where a review runs, `reviewRun`, `sharedReviewDir`,
                          `reviewRecordFile`), `OPENCODE` (and its `opencode.json`, `reviewConfig`), `CLAUDE_CODE`
                          (its review paths `claudeReviewPaths`, its settings file `claudeReviewSettings`),
                          `harnessCommands(id)`, `harnessInfo` (`Snapshot.harness`, what the UI is told; web/hooks/
                          useHarness.ts provides it), `DEFAULT_HARNESS` (the UI's before the first snapshot). Nothing
                          typed into a terminal for the agent is written anywhere else. The UI says "Agent" for it
-                         (vNEXT, docs/ui.md "The agent in words"), its own name only where the program is meant.
+                         (v94, docs/ui.md "The agent in words"), its own name only where the program is meant.
 shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`).
 shared/rerun.ts          PR tab's "Re-run failed jobs" (v53): which Actions runs of the head to re-run (`rerunPlan`).
 shared/appUpdate.ts      v89: the installed app's version against main (`changelogVersion`, `parseAppBuild`,
@@ -142,11 +142,11 @@ server/prerequisites.ts  The tools the app runs (v71: git, gh + its sign-in, the
 server/actions/settings.ts  The settings IPC's work (v71): inspect a folder (main checkout, origin, an id; v73: what the
                          folder picked is, `picked`), save / remove / move a repo, the general preferences; writes
                          settings.json, `reloadConfig`, `setRepos`.
-server/harness/          vNEXT: what the server knows of the coding agent. types.ts: `HarnessAdapter` (its commands,
+server/harness/          v94: what the server knows of the coding agent. types.ts: `HarnessAdapter` (its commands,
                          `prerequisite`, `collectSessions`, `reviewSessions(prs)`: the sessions that reviewed each PR,
                          their replies read on demand, `reviewSandbox`: a review's files, the repo named as the agent
                          matches paths), `ReviewedPr`;
-                         index.ts: `harnessAdapter(config)`, the one place that picks it (vNEXT: by `config.harness`,
+                         index.ts: `harnessAdapter(config)`, the one place that picks it (v94: by `config.harness`,
                          Settings › General › Coding agent; server/sources.ts takes it at each pass). One folder per
                          harness:
   opencode/api.ts        opencode's background service (v37; was server/collectors/opencode.ts): finds it
@@ -161,7 +161,7 @@ server/harness/          vNEXT: what the server knows of the coding agent. types
                          (`waitingOf`). Stuck (`stuckSince`) is worked out in server/snapshot.ts
   opencode/reviews.ts    each PR's review sessions: the root sessions of its review directory, named canonically
   opencode/index.ts      `opencodeAdapter(config)`, its prerequisite (`opencodePrerequisite`: installed, service running)
-  claude-code/           vNEXT: Claude Code's reader, read-only (`npm run probe sessions -- --harness claude-code`
+  claude-code/           v94: Claude Code's reader, read-only (`npm run probe sessions -- --harness claude-code`
                          reads it whatever the settings pick). agents.ts: `claude agents
                          --json` (`parseAgents`), the session files (`statusUpdatedAt`, `version`), `claudeEnv`;
                          transcript.ts: the transcripts' tail (`parseTranscript`: title, last prompt, PR links, pending
@@ -170,10 +170,10 @@ server/harness/          vNEXT: what the server knows of the coding agent. types
                          dialog, `shellOf`, `statusSince`); reviews.ts: a PR's review sessions, by the session ids
                          recorded for it in the shared review folder (`recordedTranscripts`), and those of its own
                          review directory; index.ts: `claudeCodeAdapter`, `claudePrerequisite`
-  text.ts                vNEXT: what every harness's reader uses on its agent's text: `toolDetail`, `asksYou`
+  text.ts                v94: what every harness's reader uses on its agent's text: `toolDetail`, `asksYou`
                          (moved from opencode/api.ts), `oneLine`, `prUrlPattern`
 server/collectors/       One file per data source; parsing functions are exported and tested.
-  processes.ts           vNEXT: the processes (`ps`, `lsof` for their cwd), for the harnesses' readers
+  processes.ts           v94: the processes (`ps`, `lsof` for their cwd), for the harnesses' readers
   worktrees.ts           git worktree list (fast, + each worktree's creation date) + git status/rev-list per
                          worktree (slow, background)
   prs.ts                 one GraphQL query via `gh api graphql`
@@ -217,11 +217,11 @@ server/terminalLedger.ts v90: the record of the daemon's terminals and their age
 server/actions/          What the user's clicks run (Rules below): worktree.ts (`createWorktree`), removeWorktree.ts,
                          pr.ts (`enqueuePr`, `mergePr`, `markPrReady`, `rerequestReview`, `rerunFailedJobs`), review.ts
                          (submitting a review, replies, resolving, comments), imageUpload.ts, reviewApp.ts (wake),
-                         keepAwake.ts (`KeepAwake`), editor.ts, settings.ts (below), vNEXT: agentReview.ts
+                         keepAwake.ts (`KeepAwake`), editor.ts, settings.ts (below), v94: agentReview.ts
                          (`prepareReview`: `pr:reviewDir`'s directory, files and recorded session id).
 server/lib/              exec (`run`, `limiter`: the shared git status limit), source (Source), env (`userEnv`: strips
                          launch, npm, herdr and OpenCode variables), shellEnv (v65: the login shell's environment for
-                         the installed app), paths (`isInside`, vNEXT: `canonical`, the realpath), launchAgent (login
+                         the installed app), paths (`isInside`, v94: `canonical`, the realpath), launchAgent (login
                          agent, v29).
 ptyd/                    Terminal daemon: index.ts (the socket server), terminal.ts (one node-pty + headless xterm
                          mirror; `terminalEnv` strips its own list of variables), paths.ts (`mcHome`, `socketPath`,
@@ -361,11 +361,11 @@ OpenCode does, else in a tooltip): its words in `web/lib/home.ts` (`cardContext`
 in `test/home.test.ts`), drawn by `HomeWorkCard.tsx` / `HomeReviewCard.tsx` (props passed in `App.tsx`, `.home-card*`
 in overview.css); in the list, `SidebarRow.tsx` and the state line in `web/lib/stages.ts`.
 
-**An agent session state** (v80, like "Asks for approval"; "An OpenCode session state" until vNEXT): the field on
+**An agent session state** (v80, like "Asks for approval"; "An OpenCode session state" until v94): the field on
 `Session` / `SessionWaiting` /
 `SessionRun` (`shared/types.ts`), read from the service in `server/harness/opencode/api.ts` (`parseWaiting`,
 `parseMessages`; `asksYou` and `toolDetail` in `server/harness/text.ts`), set in `server/harness/opencode/sessions.ts` (`toSession`, `waitingOf`: subagents count
-for their root), and (vNEXT) by Claude Code's reader (`server/harness/claude-code/sessions.ts` `toSession`,
+for their root), and (v94) by Claude Code's reader (`server/harness/claude-code/sessions.ts` `toSession`,
 `waitingOf`, from `agents --json` and `transcript.ts`), Stuck in `stuckSince` (server/snapshot.ts), the stage in `stageOf` / `isWorking`
 (shared/attention.ts), its words in `web/lib/stages.ts` (`waitingLabel`, `runEndLabel`, `liveState`, `sessionState`,
 `asksYou`), `cardSession` (home.ts), `agentTabState` (since.ts), `SessionInfo.tsx` and the review's Agent tab
@@ -373,12 +373,12 @@ for their root), and (vNEXT) by Claude Code's reader (`server/harness/claude-cod
 test/opencode.test.ts, test/sessions.test.ts (fake server
 `test/fake-opencode.ts`), test/claude-code.test.ts (fake `claude`, `test/fake-claude.ts`), test/attention.test.ts, test/stages.test.ts.
 
-**A harness** (vNEXT; a coding agent the app starts and reads, like OpenCode): its `HarnessId` and `HarnessCommands`
+**A harness** (v94; a coding agent the app starts and reads, like OpenCode): its `HarnessId` and `HarnessCommands`
 in `shared/harness.ts` (every command and keystroke typed for it, its review directory's files), its `HarnessAdapter`
 in `server/harness/<id>/` (sessions normalised to `Session`, its review sessions by PR, its prerequisite check, the
 review sandbox), registered in `server/harness/index.ts`; nothing outside these two names a harness's program, flags
 or keys. Its entry in `HARNESSES` (shared/harness.ts) is what makes it a choice in Settings › General › Coding agent
-(`HARNESS_IDS`), so it goes there only once its commands, its review and its reader all work (vNEXT: OpenCode and
+(`HARNESS_IDS`), so it goes there only once its commands, its review and its reader all work (v94: OpenCode and
 Claude Code are); its review's place (`reviewRun`: a directory per PR, or one shared folder with `sharedReviewDir`
 and `reviewRecordFile` when its reviews are told apart by session id) and its denied tools mapped from
 `reviewDenials`, checked by hand against a scratch repo before it ships (docs/actions.md); its prerequisite line's name and
@@ -437,9 +437,9 @@ field of `RepoInfo` filled in `server/snapshot.ts`.
 `withGeneral` in `server/settings.ts` (plus `ENV_OVERRIDES` / `withEnvOverrides` if a test needs to override it), its
 `Config` field in `loadConfig` and `reloadConfig`, the `saveGeneral` type in `shared/bridge.ts` (forwarded by
 preload.ts and `electron/ipc/settings.ts`), `server/actions/settings.ts`, then `GeneralForm` / `checkGeneral` in
-`web/lib/settingsForm.ts` (vNEXT: `generalFormOf`, `generalChanged`) and the card in `SettingsView.tsx`; tests in
+`web/lib/settingsForm.ts` (v94: `generalFormOf`, `generalChanged`) and the card in `SettingsView.tsx`; tests in
 test/settings.test.ts, test/settings-actions.test.ts and test/settings-form.test.ts. Whatever reads it reads
-`config.<field>` at each call (a save changes it in place), never a copy taken at start: vNEXT's `harness` is the
+`config.<field>` at each call (a save changes it in place), never a copy taken at start: v94's `harness` is the
 example (server/sources.ts).
 
 **A prerequisite** (a tool an action needs): `PrerequisiteTool` in `shared/types.ts`, its check in
@@ -519,7 +519,7 @@ hex in area CSS; add a token there instead). The look is neo-brutalism (v56, `do
 `label` when the icon alone carries the meaning; a status shown by an icon alone is a `<StatusSticker kind>` (v64:
 a disc in the status fill, an ink ring, an ink mark), never a coloured line icon; working is the asterisk, never a
 spinner icon; no text glyphs or emoji as icons. Violet (`--review*`) only
-means reviews, orange (`--agent*`, vNEXT: was `--opencode*`) only the agent. A review leads with its author's
+means reviews, orange (`--agent*`, v94: was `--opencode*`) only the agent. A review leads with its author's
 `<Avatar>`, a worktree with its
 `<StageGlyph>`. A new main pane view is a `Route` kind (`web/lib/route.ts`: `parseRoute`, `shownRoute`, `routeKey`
 (a change of key moves the focus to the heading) and `escapeRoute` (where Esc goes) included; `samePlace` in
@@ -557,9 +557,9 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   smoke test never clicks a wake button nor the switch.
 - **The app types into a terminal only on an explicit user click**: the command picked when starting it (e.g.
   `opencode`), and the PR tab's "address all issues" prompt, pasted into the worktree's running OpenCode (queued if
-  it is busy), with no confirmation, and (v10) the Reviews tab's "Agent review" (vNEXT: was "OpenCode review"), which starts an `opencode --prompt`
+  it is busy), with no confirmation, and (v10) the Reviews tab's "Agent review" (v94: was "OpenCode review"), which starts an `opencode --prompt`
   terminal with a local review prompt (`shared/review.ts`) in the PR's own empty directory (v12,
-  `~/.mission-control/reviews/pr-N`; vNEXT, Claude Code: `claude --session-id <uuid> -n review-pr-N --settings <file>
+  `~/.mission-control/reviews/pr-N`; v94, Claude Code: `claude --session-id <uuid> -n review-pr-N --settings <file>
   -- <prompt>` in its shared review folder), shown in the review view's Agent tab, and (v16) the Files tab's "Send to
   agent", which types an artifact's path into the worktree's running OpenCode **without Enter**, for the user to
   finish the message, and (v47) the PR tab's stack "Restack", sent like "address all issues", and (v82) a ⌘K
@@ -571,16 +571,16 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   terminal daemon restarted, the tabs it had, reopened with no click: an agent tab with its harness's `resume` (`opencode -s <id>`) on its
   session, any other as a bare shell, never a recorded command or prompt again (`restorePlan`). Never on its own. A
   prompt goes as the harness's `start(prompt)` (OpenCode: `opencode --prompt <text>`, a bare argument is a directory;
-  vNEXT, Claude Code: `claude -- <text>`, a one-word prompt with a space after it, else `claude -- doctor` runs `claude
+  v94, Claude Code: `claude -- <text>`, a one-word prompt with a space after it, else `claude -- doctor` runs `claude
   doctor`). The app never rebases or pushes itself.
-- **An agent review never posts to GitHub, changes the main checkout, nor reads its files** (vNEXT: was "An OpenCode
+- **An agent review never posts to GitHub, changes the main checkout, nor reads its files** (v94: was "An OpenCode
   review"): it runs outside any checkout and reads the PR at its commit through `git -C <repo>` (the main checkout is on the user's own branch). The
   prompt says so, and the review directory's `opencode.json` (`reviewConfig(repo)` in shared/harness.ts, the harness's
   `reviewFiles`, written by `pr:reviewDir` through the adapter's `reviewSandbox` and by the copied command) denies
   `reviewDeniedRules(repo)` (gh pr comment/review/edit/merge, `gh api`, git checkout/switch/reset… also as
   `git -C * …`, every edit, `read` of `<repo>/*`) as `permissions` and again as `policies`, which approvals and agent
   rules can't lift. Add to that list rather than relying on the prompt alone.
-  A config file, not an env var: `OPENCODE_CONFIG` doesn't reach opencode's background service. vNEXT, **Claude
+  A config file, not an env var: `OPENCODE_CONFIG` doesn't reach opencode's background service. v94, **Claude
   Code's** reviews all run in one shared folder (`~/.mission-control/claude-code/review`, trusted once), each with a
   session id the app picks (`--session-id`, recorded per PR key in `claude-code/reviews.jsonl`, never in Claude
   Code's files), so its sessions are told apart by id, never by cwd; the same list (`reviewDenials`) goes as
@@ -608,13 +608,13 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   the PR, refuses unless it is open and still at the head shown, and takes the run ids from that fresh read
   (`rerunPlan`, `shared/rerun.ts`), never from the UI. Never click or call it on a real PR from a test:
   `test/pr-detail.test.ts` mocks `run`, the smoke test only checks where the button sits.
-- **Agent sessions are read, never written** (v37; "OpenCode sessions…" until vNEXT): the `sessions` and `agentReviews` sources and
+- **Agent sessions are read, never written** (v37; "OpenCode sessions…" until v94): the `sessions` and `agentReviews` sources and
   `pr:findings` only GET from opencode's service (`server/harness/opencode/api.ts`); nothing in the app prompts,
   aborts or deletes a session through its API. Tests use a fake server (`test/fake-opencode.ts`); the smoke test
   points the app at one (`MC_OPENCODE_URL`) holding a synthetic review, and gives the `opencode` TUIs it starts their
   own `XDG_DATA_HOME` / `XDG_STATE_HOME` and a free port in `$OPENCODE_CONFIG_DIR/service.json` (the default is the
   user's service's port: a second service fails to start; not `XDG_CONFIG_HOME`, it hides gh's login), stopped at the
-  end; never the user's. vNEXT, **Claude Code sessions too**: its reader (`server/harness/claude-code/`) only runs
+  end; never the user's. v94, **Claude Code sessions too**: its reader (`server/harness/claude-code/`) only runs
   `claude agents --json` and `claude --version` (`config.claudeBin`), and reads `<claude config dir>/sessions/` and
   `projects/` (transcripts, subagents' mtimes); it never writes under that dir nor `~/.claude.json`, never starts a
   session (the only ones the app starts are typed in a terminal on a click: the rule above), never uses a session's
@@ -663,7 +663,7 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   needs to be attached by hand. `opencode --continue` typed in a terminal still works (opencode's service owns the
   session, every TUI is a client: two TUIs show the same conversation). Superseded (v84): v37–v83's "Continue last
   conversation" button on an empty OpenCode tab.
-- **opencode's API shapes stay in `server/harness/opencode/`** (vNEXT; was `server/collectors/opencode.ts` /
+- **opencode's API shapes stay in `server/harness/opencode/`** (v94; was `server/collectors/opencode.ts` /
   `sessions.ts`), and what is typed for it in `shared/harness.ts`. Parsing must tolerate missing fields. Statuses:
   `busy` (in `/api/session/active`) or `idle`; v80: a busy session can also be `waiting` (a pending question or
   permission request: Your turn, never Stuck), and an idle one's `lastRun` says how it ended and whether its last reply

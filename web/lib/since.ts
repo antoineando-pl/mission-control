@@ -39,7 +39,7 @@ const PR_KINDS: ReadonlySet<ChangeKind> = new Set([
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** Mid-line, words start lower case ("new commit", vNEXT: "agent finished"), acronyms don't ("CI failed", "PR merged") */
+/** Mid-line, words start lower case ("new commit", v94: "agent finished"), acronyms don't ("CI failed", "PR merged") */
 const midLine = (text: string) => (/^[A-Z][a-z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text)
 
 function partText(c: Change, row: WorktreeRow, all: Change[], now: number): string {

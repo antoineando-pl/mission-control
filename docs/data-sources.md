@@ -14,7 +14,7 @@ review apps' body block, deploy check, kube context and sign-in hint are per-rep
 keeps its fields.
 
 - **Sessions** (v37, OpenCode): opencode runs every session in one background service (`opencode serve --service`,
-  started by the first `opencode`); a TUI in a terminal is only its client. `collectSessions` (every 3 s; vNEXT: the
+  started by the first `opencode`); a TUI in a terminal is only its client. `collectSessions` (every 3 s; v94: the
   harness adapter's, `server/harness/opencode/sessions.ts`, the processes read by `server/collectors/processes.ts`)
   reads:
   - the **TUIs**: `ps -axo pid,ppid,lstart,args` (C locale, UTC), the processes whose program is `opencode` with no
@@ -37,7 +37,7 @@ keeps its fields.
     `--continue` touches the session it opens, so it links too. v90: a TUI started on a session (`opencode -s <id>`, how
     the app reopens a tab after a daemon restart) shows that one, before any guess (`sessionArg`); switching it to
     another session from inside the TUI isn't seen. A busy session no TUI shows (its TUI quit mid-task:
-    the service carries on; `opencode run`) is listed with `pid: null` and `kind: 'background'` (vNEXT: was
+    the service carries on; `opencode run`) is listed with `pid: null` and `kind: 'background'` (v94: was
     `'service'`) ("In the background").
   - **Session fields**: busy while in `/api/session/active`, else idle; title (opencode's); last prompt (latest user
     message); PR numbers from `github.com/<repo>/pull/N` URLs in its messages and tool outputs (replies to
@@ -82,7 +82,7 @@ keeps its fields.
     `procStart`) and the tail of its transcript `~/.claude/projects/<cwd>/<sessionId>.jsonl` (AI title, last prompt,
     away summary, pr-link entries, `tool_use` without `tool_result`, subagent transcripts' mtimes): the app moved to
     opencode.
-- **Sessions (Claude Code)** (vNEXT, `server/harness/claude-code/`; read-only, read when Settings › General › Coding
+- **Sessions (Claude Code)** (v94, `server/harness/claude-code/`; read-only, read when Settings › General › Coding
   agent is Claude Code, or by `npm run probe sessions -- --harness claude-code`). v1–v36 read Claude Code's files
   (above, superseded v37): the precedent this one revives, with today's fields. Each pass:
   - **`claude agents --json`** (`agents.ts`, `config.claudeBin`, `MC_CLAUDE_BIN`; with `userEnv`, a 5 s timeout):
@@ -104,7 +104,7 @@ keeps its fields.
     `config.transcriptTailBytes` (2 MB) are read, again only when its mtime or size changed (`TranscriptCache`); a
     tail that cut off the title or the last prompt keeps the ones seen before. Names over 200 characters are cut and
     hashed by Claude Code: not found, the session shows without what the transcript gives. Read from it, subagents'
-    lines (`isSidechain`) left out: the title (`custom-title`, else `ai-title`), the last prompt (vNEXT: the newest of
+    lines (`isSidechain`) left out: the title (`custom-title`, else `ai-title`), the last prompt (v94: the newest of
     a `last-prompt` entry, a typed user text, not a `<command-…>` tag, and a `queued_command` attachment, a message sent
     while it worked; checked on 2.1.352: `last-prompt` is written now and then, not at each prompt, so preferring it
     showed a prompt three turns old), the newest entry's time, the PRs of the session's repo
@@ -119,7 +119,7 @@ keeps its fields.
     session with no `status` by its `state`. `kind` `tui` / `background` ("In the background": only `--bg` sessions,
     a closed TUI ends a normal one). `cwd` canonical (`server/lib/paths.ts`). `ppid` from `ps`: the TUI's parent,
     which the snapshot matches to a terminal's shell as for OpenCode (Homebrew's `claude` is one native process,
-    vNEXT: checked in a Mission Control terminal, its parent is the terminal's shell and `terminalId` links, busy
+    v94: checked in a Mission Control terminal, its parent is the terminal's shell and `terminalId` links, busy
     while it ran `sleep 6` with that `Bash` call as `pendingTool`, then idle; a
     `claude` launcher running the real one as its child is skipped, `shellOf`); none for a background session. The
     pid makes the TUI ↔ session link exact: no guess by directory and time (`linkSessions`). `name`: its `name`, else
@@ -129,7 +129,7 @@ keeps its fields.
     permission, its text the newest pending tool call and its detail ("Bash git push"; not an `Agent` / `Task` call,
     whose subagent is what asks); `input needed` (or a background session `blocked`) a question, its text the pending
     `AskUserQuestion`'s first question and `count` its questions; `dialog open`, and any value a later release adds, a
-    `dialog` (a third `SessionWaiting` kind, vNEXT: "Shows a dialog", notified like a question). Its `id` is the
+    `dialog` (a third `SessionWaiting` kind, v94: "Shows a dialog", notified like a question). Its `id` is the
     pending tool call's, else `<session>:<waitingFor>:<statusUpdatedAt>`. Without the words (no transcript, a format
     change): "Permission requested", "Question", "A dialog is open in its terminal".
   - **What degrades** against OpenCode (decision 5 of the harness report, accepted): no count of running subagents
@@ -275,27 +275,27 @@ keeps its fields.
   stops there and links to GitHub for older activity, so it never shows holes (commits missing between two reviews).
   Suggested changes come inside a comment's `bodyHTML` as GitHub's own markup (`js-suggested-changes-blob`, `pl-*`
   syntax classes), styled in `pr.css`.
-- **The agent's review findings** (v11, `pr:findings`; v37 from opencode's service; vNEXT also Claude Code's transcripts, by
+- **The agent's review findings** (v11, `pr:findings`; v37 from opencode's service; v94 also Claude Code's transcripts, by
   the session ids recorded for the PR): the review prompt has the agent end
   its reply with a `mc-findings` fenced JSON block (`{pr, commit, summary, comments: [{path, line, body}]}`).
-  `reviewFindings.ts` asks the harness for the sessions that reviewed the PR (vNEXT, `reviewSessions`; OpenCode's,
+  `reviewFindings.ts` asks the harness for the sessions that reviewed the PR (v94, `reviewSessions`; OpenCode's,
   `server/harness/opencode/reviews.ts`: the root sessions of the review's own directory, v12), reads the latest 200 messages of the
   40 most recently touched (last 30 days), OpenCode's text replies only (`assistantTexts`: no reasoning, no tool
   output, not the prompt), and keeps the latest block naming the PR. It does not depend on the review terminal still
   being open. Read-only.
-  - **Agent review status** (v21, background source `agentReviews` (vNEXT: was `opencodeReviews`; `npm run probe
+  - **Agent review status** (v21, background source `agentReviews` (v94: was `opencodeReviews`; `npm run probe
     opencodeReviews` still works), every 5 s, `config.intervals.agentReviews`):
     one root session list (500 newest) per pass; for each PR asking for my review (the `reviews` source's list, a
     dozen), the most recently touched session of its review directory (`agentReviews.ts`, through the harness's
     `reviewSessions`) and the findings block its messages end with, if any (count, commit, time:
-    `AgentFindingsSummary`); a session's messages are refetched only when it changed (vNEXT: its findings are kept
+    `AgentFindingsSummary`); a session's messages are refetched only when it changed (v94: its findings are kept
     by session and update time). Its own source rather than part of `reviews`: that one polls GitHub every 2 min, findings
     must show within seconds of OpenCode writing them. Hidden from the freshness footer, like `artifacts`.
     `buildSnapshot` joins it into `ReviewRequest.agentReview` with the PR's review sessions and the terminal started for
-    it (the harness's `isReviewCommand`, vNEXT, was `isReviewOf`: `opencode --prompt 'Review pull request #N …'`;
+    it (the harness's `isReviewCommand`, v94, was `isReviewOf`: `opencode --prompt 'Review pull request #N …'`;
     Claude Code: `claude … --settings <file> -- 'Review pull request #N …'`). A review session is one whose cwd is the
     PR's review directory (as given and as opencode names it, canonically: `/private/var/…` for `/var/…`), and
-    (vNEXT) one told by session: the latest found for the PR, the one its review terminal's command names
+    (v94) one told by session: the latest found for the PR, the one its review terminal's command names
     (`--session-id`), the one running in that terminal. Claude Code's reviews all share one folder, so its cwd tells
     nothing: a busy review counts for its own PR only.
     `agentReviewStatus` (shared/review.ts) says **reviewing** if a session there is busy, **findings ready** if the latest session has a block (even while its
@@ -443,7 +443,7 @@ while only one is set up.
   ([Actions](actions.md#settings-v71)), once the config is read again in place.
   `refresh` and `refreshWorktrees` take an optional repo id (a PR action refreshes its repo, `wt:create` and
   `wt:remove` theirs). v71: `worktreeAt(path)` gives the worktree and its repo's config, which the worktree IPC uses.
-- `npm run probe [source] [--repo <id>]` runs over each repo (or the one named), then the global sources. vNEXT:
+- `npm run probe [source] [--repo <id>]` runs over each repo (or the one named), then the global sources. v94:
   `--harness <id>` reads another coding agent than the settings' (`claude-code`, not offered yet).
 
 ## Prerequisites
@@ -460,7 +460,7 @@ sources already show their own failures.
 | git | `git --version` | every repo (v85: and making and deleting worktrees) | missing |
 | gh | `gh --version`; signed in: `gh auth status --active --hostname github.com --no-refresh` exits 0, its account is shown | repos with pull requests | missing, signed-out (error when the sign-in couldn't be checked: no network); skipped when no repo needs it |
 | opencode | `opencode --version`; its service: `service.json` found (`serverOf`, or `MC_OPENCODE_URL`) | every repo | missing; error when the service isn't running |
-| claude-code (vNEXT, when it is the coding agent) | `claude --version` (`config.claudeBin`) | every repo | missing |
+| claude-code (v94, when it is the coding agent) | `claude --version` (`config.claudeBin`) | every repo | missing |
 | kubectl | `kubectl version --client` and `kubectl config get-contexts -o name`, both in the repo's checkout (asdf reads its `.tool-versions`) | each repo with review apps and a kube context: one line per repo | missing; error when its context isn't listed |
 | editor CLI | `<editor> --version` | optional | skipped when missing, not failed |
 

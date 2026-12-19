@@ -80,7 +80,7 @@ function watchedSessions(snap: Snapshot): Watched[] {
     for (const s of row.sessions)
       if (s.terminalId)
         out.push({ session: s, path: row.worktree.path, name: notifySubtitle(snap.repos, row.worktree.repo, row.worktree.name) })
-  // vNEXT: one in the harness's shared review folder (Claude Code's) by its own name, "review-pr-12": the folder is every review's
+  // v94: one in the harness's shared review folder (Claude Code's) by its own name, "review-pr-12": the folder is every review's
   const shared = snap.home ? harnessCommands(snap.harness.id).sharedReviewDir(snap.home) : null
   for (const s of snap.otherSessions)
     if (s.terminalId) out.push({ session: s, path: s.cwd, name: shared && s.cwd === shared ? s.name : lastSegment(s.cwd) })
@@ -164,7 +164,7 @@ export function detectNotifications(prev: NotifyState | null, snap: Snapshot): {
             w.kind === 'question'
               ? { kind: 'question', title: 'Agent has a question', subtitle: name, body: w.text + more(w.count), target }
               : w.kind === 'dialog'
-                ? // vNEXT: a dialog waits for you like a question does, under the same switch
+                ? // v94: a dialog waits for you like a question does, under the same switch
                   { kind: 'question', title: 'Agent shows a dialog', subtitle: name, body: w.text, target }
                 : { kind: 'permission', title: 'Agent needs your approval', subtitle: name, body: w.text, target },
           )

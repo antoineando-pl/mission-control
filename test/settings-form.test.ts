@@ -191,7 +191,7 @@ describe('checkGeneral', () => {
     expect(checkGeneral(general({ harness: 'codex' as HarnessId })).harness).toBe('One of OpenCode, Claude Code')
   })
 
-  it('vNEXT: offers the harnesses the app drives, by name; a change of agent is a change to save', () => {
+  it('v94: offers the harnesses the app drives, by name; a change of agent is a change to save', () => {
     expect(harnessOptions()).toEqual([{ value: 'opencode', label: 'OpenCode' }, { value: 'claude-code', label: 'Claude Code' }])
     const saved = generalFormOf({ editor: 'code', artifactsDir: 'tmp/artifacts', harness: 'opencode' })
     expect(saved).toEqual({ editor: 'code', artifactsDir: 'tmp/artifacts', harness: 'opencode' })

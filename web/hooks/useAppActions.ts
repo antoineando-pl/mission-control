@@ -168,7 +168,7 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
 
   /**
    * On the user's click (a review's "Agent review"): starts the agent reviewing the PR locally (`reviewCommand`: nothing
-   * posted), where the main process prepared it (OpenCode: the PR's own empty directory; vNEXT, Claude Code: the shared
+   * posted), where the main process prepared it (OpenCode: the PR's own empty directory; v94, Claude Code: the shared
    * folder, with the session id it recorded). No panel opens: the review view shows the terminal in its Agent tab.
    */
   const startReview = (pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo' | 'harness'>) =>

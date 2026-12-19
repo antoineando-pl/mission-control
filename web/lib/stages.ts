@@ -25,7 +25,7 @@ import { ago, capitalize } from './format.ts'
 /**
  * The sidebar's two groupings (v24): by dev status (`DEV_STATUSES`, the default) or by OpenCode status (the stage,
  * `STAGES` order). v19–v23 stored 'stage' (By stage) or 'name' (A–Z, gone), before them 'attention': all read as
- * the new default, Dev status, once; choosing OpenCode status stores 'agent' (v24–v36: 'claude', v37 until vNEXT:
+ * the new default, Dev status, once; choosing OpenCode status stores 'agent' (v24–v36: 'claude', v37 until v94:
  * 'opencode', both read the same).
  */
 export type SortMode = 'dev' | 'agent'
@@ -227,7 +227,7 @@ export const stuckOn = (s: Session) => (s.pendingTool ? `Stuck on ${toolLabel(s.
 
 /**
  * v80: what a session waits for you to answer, in words: "Asks for approval", "Asks a question" ("Asks 3 questions");
- * vNEXT: "Shows a dialog" (Claude Code's TUI holds a dialog open)
+ * v94: "Shows a dialog" (Claude Code's TUI holds a dialog open)
  */
 export const waitingLabel = (w: SessionWaiting) =>
   w.kind === 'permission' ? 'Asks for approval' : w.kind === 'dialog' ? 'Shows a dialog' : w.count > 1 ? `Asks ${w.count} questions` : 'Asks a question'

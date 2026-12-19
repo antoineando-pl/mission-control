@@ -138,7 +138,7 @@ export function App() {
   // v78: the app's alerts (components/AppAlerts.tsx) closed with their ×, and the height of the pane's toasts
   const [dismissedAlerts, setDismissedAlerts] = useState<ReadonlySet<string>>(() => new Set())
   const [paneToastRoom, setPaneToastRoom] = useState(0)
-  // vNEXT: the coding agent the app drives, from the snapshot (OpenCode until the first one): it reviews, and its
+  // v94: the coding agent the app drives, from the snapshot (OpenCode until the first one): it reviews, and its
   // review terminals are found by its command
   const harnessId = snapshot?.harness.id ?? DEFAULT_HARNESS
   const harness = harnessCommands(harnessId)
@@ -468,7 +468,7 @@ export function App() {
   }
   // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections (every repo's)
   const reviewsDirs = snapshot.repos.map((r) => r.reviewsDir)
-  // vNEXT: and the harness's shared review folder (Claude Code's)
+  // v94: and the harness's shared review folder (Claude Code's)
   const sharedReviewDir = snapshot.home ? harness.sharedReviewDir(snapshot.home) : null
   const otherSessions = snapshot.otherSessions.filter((s) => !isReviewPlace(reviewsDirs, sharedReviewDir, s.cwd))
   const otherTerminals = snapshot.otherTerminals?.filter((t) => !isReviewPlace(reviewsDirs, sharedReviewDir, t.cwd)) ?? null

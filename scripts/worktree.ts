@@ -1,6 +1,6 @@
 // Creates a worktree the way the New worktree dialog does, for an agent asked to work in one (v84): `git worktree add`
 // and the repo's after-create hook (v85; was `wt switch --create`), then, in the user's terminal daemon, its Agent tab
-// started with the prompt (vNEXT: the coding agent the settings pick, like the app) and its setup tab when the repo has
+// started with the prompt (v94: the coding agent the settings pick, like the app) and its setup tab when the repo has
 // one. The worktree's own agent works on it from the start and shows as its Agent tab: nothing to start or continue by
 // hand, and no subagent of another worktree's session.
 //

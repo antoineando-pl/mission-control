@@ -6,7 +6,7 @@ import { canonical } from '../../lib/paths.ts'
 import type { ReviewedPr, ReviewSessionRef } from '../types.ts'
 import { assistantTexts, projectDir, readTail } from './transcript.ts'
 
-// Claude Code's local reviews. vNEXT (decision 3): the app starts them all in one shared folder trusted once
+// Claude Code's local reviews. v94 (decision 3): the app starts them all in one shared folder trusted once
 // (`claudeReviewPaths(home).folder`), each with a session id it picks and records for the PR (`reviews.jsonl`), so a
 // PR's are the transcripts of those ids in that folder's project, never the folder's other sessions. Also the sessions
 // run in the PR's own review directory (`reviewDirOf`): a review started there by hand. Read-only.

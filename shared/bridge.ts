@@ -107,7 +107,7 @@ export interface MissionControlBridge {
     removeRepo(id: RepoId): Promise<void>
     /** Moves it to `index` in the list (the sidebar's order) */
     moveRepo(id: RepoId, index: number): Promise<void>
-    /** The General card's preferences (vNEXT: the coding agent too); validated like the file's */
+    /** The General card's preferences (v94: the coding agent too); validated like the file's */
     saveGeneral(general: Pick<Settings, 'editor' | 'artifactsDir' | 'harness'>): Promise<void>
     /** v82: replaces the global ⌘K commands (validated: refused with the first thing wrong) */
     saveCommands(commands: PaletteCommand[]): Promise<void>
@@ -156,7 +156,7 @@ export interface MissionControlBridge {
      */
     uploadImage(pr: PrRef, image: PastedImage): Promise<string>
     /**
-     * Prepares the PR's agent review (its directory, the files denying it posting and writing; vNEXT: Claude Code's
+     * Prepares the PR's agent review (its directory, the files denying it posting and writing; v94: Claude Code's
      * session id, recorded) and returns where it runs and what its command takes
      */
     reviewDir(pr: PrRef): Promise<ReviewRun>

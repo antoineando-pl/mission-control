@@ -64,7 +64,7 @@ describe('detectNotifications: OpenCode', () => {
     expect(run(idle, q, snap([withSession(asking('p1', 'permission'))]))).toMatchObject([
       { kind: 'permission', title: 'Agent needs your approval', body: 'bash git push' },
     ])
-    // vNEXT: a dialog open in Claude Code's TUI waits for you like a question, under its switch
+    // v94: a dialog open in Claude Code's TUI waits for you like a question, under its switch
     expect(run(idle, snap([withSession(asking('d1', 'dialog'))]))).toMatchObject([
       { kind: 'question', title: 'Agent shows a dialog', body: 'A dialog is open in its terminal' },
     ])
@@ -122,7 +122,7 @@ describe('detectNotifications: OpenCode', () => {
     ])
   })
 
-  it("vNEXT: names a Claude Code review by its session's name, its shared folder being every review's", () => {
+  it("v94: names a Claude Code review by its session's name, its shared folder being every review's", () => {
     const shared = '/h/.mission-control/claude-code/review'
     const cc = { id: 'claude-code' as const, name: 'Claude Code', shortName: 'Claude', binary: 'claude' }
     const other = (over: Partial<Session>) =>

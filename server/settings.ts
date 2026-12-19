@@ -62,7 +62,7 @@ const str = (v: unknown): v is string => typeof v === 'string'
 const bool = (v: unknown): v is boolean => typeof v === 'boolean'
 const strOrNull = (v: unknown): v is string | null => v === null || typeof v === 'string'
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every(str)
-/** vNEXT: what an unknown coding agent is refused with ("one of opencode") */
+/** v94: what an unknown coding agent is refused with ("one of opencode") */
 const HARNESS_KIND = `one of ${HARNESS_IDS.join(', ')}`
 
 function section(o: Raw, key: string, where: string): Raw {
@@ -76,7 +76,7 @@ function section(o: Raw, key: string, where: string): Raw {
  * `fallback` when it is missing
  */
 /**
- * ⌘K actions as files before vNEXT name them: the agent's kind and built-in review were named for OpenCode. Read as
+ * ⌘K actions as files before v94 name them: the agent's kind and built-in review were named for OpenCode. Read as
  * the new names; the file keeps the old ones until the user's next save writes it
  */
 const RENAMED_KINDS: Record<string, CommandAction['kind']> = { opencode: 'agent' }
@@ -253,7 +253,7 @@ export function withRepoMoved(settings: Settings, id: RepoId, index: number): Se
 }
 
 /**
- * v71: the app-wide preferences changed (validated: an editor command, a relative artifacts directory, vNEXT: a coding
+ * v71: the app-wide preferences changed (validated: an editor command, a relative artifacts directory, v94: a coding
  * agent the app has)
  */
 export function withGeneral(settings: Settings, general: unknown): Settings {
