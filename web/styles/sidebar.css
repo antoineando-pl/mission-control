@@ -526,7 +526,10 @@ h2.side-repo-head {
   -webkit-box-orient: vertical;
   overflow-wrap: anywhere;
 }
-/* Scrolled to (⌥Tab), an entry stops below the headers that stick over it */
+/* Scrolled to (⌥Tab, v81: brought back into view), an entry stops below the headers that stick over it */
+.side-group .side-row {
+  scroll-margin-top: 28px;
+}
 .side-repos .side-row {
   scroll-margin-top: var(--side-repo-head);
 }

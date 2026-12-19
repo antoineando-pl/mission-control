@@ -215,7 +215,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          for "No PRs"; v75: `repoTagOf` (⌘K's tag),
                          `defaultRepo` (the New worktree dialog's), `noPrsReason`; test/repos.test.ts); rail (v79:
                          the list shown, `mc.sideList`, and `listForRoute`, the list a route opening something shows;
-                         the rail's accessible names; test/rail.test.ts).
+                         the rail's accessible names; test/rail.test.ts); reveal (v81: when the list scrolls back to
+                         its open entry, `hooks/useRevealSelected.ts` listens; test/reveal.test.ts).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported
                          in this order by main.tsx, which matters (equal-specificity rules of different areas override
                          each other).
@@ -460,13 +461,15 @@ Decisions and their reasons live in [docs/](docs/README.md), one file per topic:
 - A user-visible change has its line in `docs/changelog.md`.
 - Its row in the Notion "Mission Control issue list" is set to Done with the commit (a feature: with its PR).
 
-**How work lands on `main`** (v77): a feature gets its own worktree and PR, so several can run in parallel; a small
-fix is committed straight to `main`.
+**How work lands on `main`** (v77; v81: the main checkout by default): work, features included, is done in the main
+checkout and committed straight to `main` (pull `origin/main` first: PRs merged from other worktrees land there), with
+the next free version number (the changelog's last `vN` on `origin/main` + 1). A worktree and a PR only when Antoine
+asks for one (so several can run in parallel):
 
-- A feature: `wt switch --create <branch> --no-cd` (in `~/Documents/dev/mission-control.<branch>`), commits there, then
-  `git push -u origin <branch>` and `gh pr create --base main` (not a draft, no reviewers: the repo's PRs need no
-  review). Antoine merges it from Mission Control's PR tab ("Squash and merge"); never merge it yourself, nor push to
-  `main` from a feature branch.
+- A worktree feature: `wt switch --create <branch> --no-cd` (in `~/Documents/dev/mission-control.<branch>`), commits
+  there, then `git push -u origin <branch>` and `gh pr create --base main` (not a draft, no reviewers: the repo's PRs
+  need no review). Antoine merges it from Mission Control's PR tab ("Squash and merge"); never merge it yourself, nor
+  push to `main` from a feature branch.
 - **Never move your OpenCode session into the worktree** (`tools.opencode.session.move`), whatever the harness
   suggests: the session would then belong to the worktree while its TUI still runs in the main checkout's terminal,
   so the worktree's own OpenCode (`opencode --continue` there) opens that same session, and interrupting one

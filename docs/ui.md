@@ -751,6 +751,16 @@ on screen together, only their counts on the rail.
   worktree (a click, ⌥Tab, ⌘K, a notification, a stacked PR, ⌘← / ⌘→, a new worktree) shows Work, a review worktree
   (`reviewing`), a review or All reviews shows Reviews; Home and Settings leave it; the first load keeps the list stored.
   Followed while rendering, so ⌥Tab's scroll to the open entry finds it.
+- **The open entry stays in view (v81, `web/lib/reveal.ts`, `useRevealSelected`)**, like VS Code's explorer
+  revealing the active file: when you work in the main pane (a key, a wheel or trackpad scroll, a click inside
+  `.pane`: typing in OpenCode, scrolling the PR) and the list's open entry isn't wholly in view (scrolled away, or
+  under the sticky repo and group headers: their `scroll-margin-top`), the list scrolls back to it (`block: 'nearest'`,
+  smooth; instant under reduced motion). Also when a place opens from elsewhere (Home, ⌘K, a notification), and at
+  once when the list opens or switches (it starts at the top). Left alone for a second after you touched the list
+  (scrolled, clicked or typed in it), so its own scroll isn't fought; at most one reveal per 500 ms (a smooth scroll
+  restarted on each wheel event would never arrive). Not for the rail, a dialog or the lightbox. Considered: a
+  "Reveal" button or key (VS Code has both), turned down since Antoine asked for it to happen by itself; revealing on
+  every snapshot refresh, turned down since a list you scrolled to look at would jump back without you doing anything.
 - **⌘\ and the toggle** hide or show the list column only (`mc.sidebar` keeps meaning "the list is shown"); the rail
   stays and is the way back, so v20's `.side-show` button at the pane's top left and the headers' room for it are gone.
   The grid is `64px 300px 1fr`, `64px 1fr` with the list hidden.

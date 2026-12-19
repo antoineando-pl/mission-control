@@ -344,3 +344,9 @@ One line per version; details live in the topic files.
   finished run says "Done" unless its last reply asks you something (a question in its closing lines: "Waiting for
   you" on the tab, "OpenCode asks you" in the sidebar and the notification); a failed one "Failed" / "OpenCode
   failed". → [UI](ui.md), [Data sources](data-sources.md)
+- **v81** (2026-12-19): **The list keeps the open entry in view**, like VS Code's explorer: typing, scrolling or
+  clicking in the main pane (OpenCode, the PR tab…) scrolls the list column back to the open worktree or review when it
+  was scrolled out of view or under its sticky headers; also when a place opens from Home, ⌘K or a notification, and
+  when the list opens or switches. Left alone for a second after you scroll or click the list itself. Mission Control's
+  own work now happens in the main checkout by default, a worktree and a PR only when asked (CLAUDE.md).
+  → [UI](ui.md#the-rail-v79)

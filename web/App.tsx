@@ -45,6 +45,7 @@ import { useLocalStorage } from './hooks/useLocalStorage.ts'
 import { Prerequisites } from './hooks/usePrerequisites.ts'
 import { pruneNotes, useAllNotes } from './hooks/useNotes.ts'
 import { useReminderAlerts } from './hooks/useReminderAlerts.ts'
+import { useRevealSelected } from './hooks/useRevealSelected.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
 import { hasTerminals } from './lib/mode.ts'
 import { notesToPrune } from './lib/notes.ts'
@@ -272,6 +273,9 @@ export function App() {
     })
     return () => cancelAnimationFrame(frame)
   }, [key])
+
+  // v81: the list column keeps the open entry in view while you work in the main pane
+  useRevealSelected(snapshot && sidebarOpen ? sideList : null, key)
 
   // Esc in the main pane (not in a terminal, a text field, a dialog or the lightbox) goes back to the overview;
   // ⌘\ shows or hides the list column (v79: the rail stays); ⌘K (v52, app only) opens or closes the search, from a terminal too. Capture
