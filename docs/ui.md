@@ -51,10 +51,11 @@ scrolled under half cut, glyphs at 1.4:1 on its blue, and long coloured state li
   colour (`--review` violet, `--accent` blue, black text) holding its name, its count in a pill ("15", "N to do" and
   "N worktrees" in the tooltip) and its control: "All N ›", a small raised button (pressed while All reviews is open),
   and the sort (Dev | OpenCode, the chosen one in ink). The violet rail beside the reviews is gone (the header says
-  it). Rows sit on white with a 1 px `--divider` between them; "+N more to do" is the reviews card's last row (violet:
-  pr.css's `button.link` had turned it blue).
-- **"Since you last looked" is a button** like the others: raised, and when open filled blue and pressed into its
-  shadow. Its count is a framed pill.
+  it). Rows sit on white with a 1 px `--divider` between them; ~~"+N more to do" is the reviews card's last row (violet:
+  pr.css's `button.link` had turned it blue)~~ (superseded in vNEXT: the reviews card lists every review to do, at full
+  height, and only one card shows at a time, see "The rail").
+- ~~**"Since you last looked" is a button** like the others: raised, and when open filled blue and pressed into its
+  shadow. Its count is a framed pill.~~ (Superseded in vNEXT: it is the rail's Home tile, chosen the same way.)
 - **Selected entry**: its tint (`--selected`, `--review-selected`) and ~~an ink frame drawn inside (an inset shadow:
   nothing moves)~~ (superseded in v60: its side lines doubled up with the card's 2 px frame, so the entry keeps only an
   ink line above and below); the focus ring sits inside the entry. Hover stays a plain tint.
@@ -71,7 +72,8 @@ scrolled under half cut, glyphs at 1.4:1 on its blue, and long coloured state li
   or white: 3:1 and more on every background. Changed became a white ring with an amber core, apart from Stuck's
   amber disc without needing its "!". The unseen dot and the sync dot got an ink ring too, avatars in the sidebar an
   ink outline.
-- **Smaller**: a logo tile (a blue framed square with a crosshair) beside the wordmark, now 15 px / 800; ~~a thin ink
+- **Smaller**: a logo tile (a blue framed square with a crosshair) beside the wordmark, now 15 px / 800 (vNEXT: the
+  tile alone, atop the rail; the wordmark is gone); ~~a thin ink
   scrollbar on the work list~~ (superseded below: every scroller has the style's scrollbar).
 - **Main pane**: folder tabs. The open tab of a worktree and of the review view is framed in ink on the header's line,
   tinted (`--accent-subtle`, `--review-subtle` in a review), the others flat; v15's coloured underline is gone, the only
@@ -547,14 +549,16 @@ labels, the overview's area titles, the panes' eyebrows).
   with one neutral count: the items with an unseen dot, the same number as the overview's "N new"; **Your reviews**
   (violet label, "N to do", "All N ›" for the full list, a thin violet rail beside the list; v57: a card under a violet
   header, the rail gone, see "The sidebar in the style"): the reviews to do
-  (below), at most ~~8~~ 6 (v21: leaves room for the work list on the laptop) then "+N more to do", each its author's avatar (OpenCode's state as a badge), the title on one
+  (below), at most ~~8~~ ~~6~~ (v21: leaves room for the work list on the laptop) ~~then "+N more to do"~~ (vNEXT: every one), each its author's avatar (OpenCode's state as a badge), the title on one
   line (number, author, size and every change in the tooltip), the violet unseen dot and its age; **Your work** ("N
   worktrees" and a compact ~~**Stage | A–Z**~~ **Dev | OpenCode** sort (v24, below), moved from v19's
   header): the **main checkout pinned first** (v33, below), then ~~v19's stage groups~~ the dev status groups by
   default, v19's stage groups as OpenCode status (`SidebarRow`, folded Waiting and Clean up, pins); then the **sync footer** (`SyncStatus`): "Synced 3s ago" (the latest refresh) or which
   sources fail, in words, every source's age in the tooltip and, on click, in a list above it, and refresh. Errors
   still get their banner. Only the work list scrolls (at 1512×945 with 10 reviews to do and 12 worktrees, the rest
-  stays put).
+  stays put). Superseded (vNEXT, see "The rail" below): the top bar (app name, +, gear, hide), "Since you last looked",
+  the sync footer and the hidden sidebar's button moved to the rail, and the column shows one card at full height,
+  Your reviews or Your work: the reviews card's fixed height left 8 work entries on the laptop.
 - **Reviews to do** (`listedReviews`, `web/lib/overview.ts`): never reviewed by you, or new commits since your
   review (the list's "to do only", `isToDo`), plus any other with something new (asked again on the same commit) and
   the open one (so it doesn't vanish once seen). Ordered by latest activity (asked, head commit, opened), not by
@@ -573,7 +577,7 @@ labels, the overview's area titles, the panes' eyebrows).
   - Never under "Your work" (sidebar groups, the overview's work, the counts and "N new"). Under **Your reviews**:
     the review's entry gets a branch icon ("Checked out in a worktree", the worktree in the tooltip) and **opens the
     worktree**; one entry per PR, so the selected one is never ambiguous (selected while its worktree is open). A
-    review worktree no shown review stands for (GitHub no longer asks you once you reviewed, or past the first 6) gets
+    review worktree no shown review stands for (GitHub no longer asks you once you reviewed, or, before vNEXT, past the first 6) gets
     its own entry after them (`SidebarReviewWorktreeRow`: avatar, PR title, branch icon; its menu deletes the
     worktree). The overview's review cards open the worktree the same way; "Watch" and "Read findings" still open the
     review view, where OpenCode's local review lives.
@@ -615,7 +619,7 @@ labels, the overview's area titles, the panes' eyebrows).
     they keep their meaning (start / end of the line); in a terminal they navigate.
 - **Search (v52, ⌘K, `web/lib/search.ts`, `SearchPalette`)**, app only: a Spotlight-like field over the snapshot, to
   jump to a worktree without scanning a 45-row sidebar. Opened by ⌘K from anywhere, terminals included (window capture
-  phase, like ⌘\), or the sidebar's magnifier; ⌘K again, Esc or a click outside closes it and gives the focus back.
+  phase, like ⌘\), or the sidebar's magnifier (vNEXT: the rail's Search); ⌘K again, Esc or a click outside closes it and gives the focus back.
   Not over another dialog or the lightbox; the navigation keys, Esc-to-overview and ⌘W stay off while it is open (it
   is a `Modal`).
   - **What it finds**: your work as the sidebar lists it (main checkout, then the current grouping's rows, stacked
@@ -681,6 +685,49 @@ labels, the overview's area titles, the panes' eyebrows).
   and "Mark all seen", `AppHeader`, its `h1.page-title`, its full list of worktree rows, `WorktreeRow`, and their
   stage-coloured left edge), the split view's own sidebar with that header and the freshness row, the panel's ×, and
   the review view's "← Reviews". The sidebar is the way back; Esc too.
+
+## The rail (vNEXT)
+
+The reviews card's fixed height (~350 px: 6 reviews and "+8 more to do") left Your work 8 entries out of 22 on the
+laptop, and Antoine scrolled a narrow list to see where his work stood. Option S2 of `tmp/artifacts/Home and layout
+proposals/` (rail and one full-height list), picked by Antoine on 2026-12-19 over S1 (a roomier sidebar: the reviews
+card folding, a draggable edge, one-line entries) and S3 (the board over the open worktree on demand): reviews and work
+each get the whole height, and it is how the app would grow to more repos. What it costs: reviews and work are never
+on screen together, only their counts on the rail.
+
+- **The rail** (`Rail`, a `nav` labelled "Places", 64 px on the sidebar's blue, an ink line on its right; always there),
+  top to bottom: the app's logo tile (the wordmark is gone); **Home** (`SquaresFour`: the overview, which step 2 turns
+  into a board named Home; its count the items with an unseen dot, as "Since you last looked" had); **Reviews** (its
+  count the reviews to do, in violet, the violet unseen dot when one is new) and **Work** (the worktree count of Your
+  work's header, the unseen dot when any of your work is new), which pick the list; an ink separator, **Search** (⌘K)
+  and **New** (New worktree, off with its tooltip while `wt` is missing); then **Settings** (the gear), the **list's
+  toggle** (`SidebarSimple`, ⌘\, "Hide the list" / "Show the list") and the **sync status**.
+- **A place** is a 40×36 framed tile on `--shadow-1` with its icon, its word under it, its count as a small pill on the
+  tile's top right (`.nav-count`), the unseen dot on its top left. Hover presses the tile into its shadow like the other
+  raised buttons. Chosen (the list shown; the route for Home and Settings) it is filled (`--accent`, Reviews
+  `--review`), pressed in, its icon filled, `aria-current` ("page" for a route, "true" for the list), its pill white.
+  Accessible names carry the counts ("Reviews, 14 to do, 1 new", `railNames` in `web/lib/rail.ts`). The focus ring goes
+  round the place, its word included (round the tile alone, it crossed the word under a chosen, pressed tile). Browser
+  mode has no Search, New or Settings.
+- **The sync status** (`SyncStatus`, compacted from v20's footer): the green dot and the latest refresh's age ("2s"), or
+  a red fail sticker and "Failing" in red; its tooltip says it in words with every source's age; a click opens a
+  popover to the right of the rail ("Synced 3s ago" or "GitHub failing", Refresh, a line per source, failing ones in
+  red), closed by a click outside or Esc. The prerequisites warning ("wt missing", amber) sits above it and still opens
+  Settings. The footer's spinning refresh icon is gone: sources refresh every few seconds, and it blinked.
+- **The list column** (`Sidebar`, 300 px as before) shows one card at full height, its rows scrolling inside it: **Your
+  work** exactly as before (repo sections, groups, the pinned main checkout, Dev | OpenCode, Wake N apps), or **Your
+  reviews**: every review to do (`SIDEBAR_REVIEWS` and "+N more to do" are gone), then the review worktrees none of them
+  stands for (`unlistedReviewWorktrees`, now against the whole list), "All N ›" in its header, "Nothing to review" when
+  empty. Tab order: the rail, the list, the pane.
+- **Which list** (`mc.sideList`: `'reviews'` | `'work'`, Work by default, anything else read as Work): the rail's
+  Reviews and Work switch it without changing the route, and show the column if it was hidden. It **follows the route**
+  whenever the route opens something, so the open entry is always in view (`listForRoute`, `web/lib/rail.ts`): a
+  worktree (a click, ⌥Tab, ⌘K, a notification, a stacked PR, ⌘← / ⌘→, a new worktree) shows Work, a review worktree
+  (`reviewing`), a review or All reviews shows Reviews; Home and Settings leave it; the first load keeps the list stored.
+  Followed while rendering, so ⌥Tab's scroll to the open entry finds it. The overview's links to a stage show Work.
+- **⌘\ and the toggle** hide or show the list column only (`mc.sidebar` keeps meaning "the list is shown"); the rail
+  stays and is the way back, so v20's `.side-show` button at the pane's top left and the headers' room for it are gone.
+  The grid is `64px 300px 1fr`, `64px 1fr` with the list hidden.
 
 ## Repos (v74)
 

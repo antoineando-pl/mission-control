@@ -158,16 +158,19 @@ electron/notifications.ts  Notifications (v39): polls the snapshot, shows native
                          click (`app:open`), skips the one shown while focused (`app:shown`), Notifications menu.
 electron/githubWeb.ts    github.com signed in (v22, own `persist:github` session + sign-in window): images pasted in
                          comments, uploaded by server/actions/imageUpload.ts (`pr:uploadImage`).
-web/                     React UI (Vite). App.tsx: one layout (v20), the persistent Sidebar and the main pane, which
-                         shows the route (lib/route.ts: overview | worktree | review | all reviews | v72: settings,
+web/                     React UI (Vite). App.tsx: one layout (v20; vNEXT: the Rail, the list column next to it, the
+                         Sidebar, showing one list, `mc.sideList`) and the main pane, which shows the route
+                         (lib/route.ts: overview | worktree | review | all reviews | v72: settings,
                          v73: a repo's settings page, `mc.route`);
                          hooks/useSnapshot.ts polls the snapshot every 3 s; hooks/useAppActions.ts holds the route
                          and what the user does (open, terminals, menus, dialogs).
   components/            One component per file; Banner (⚠ errors), Toast (+ Toasts: a view's toasts, v57), Modal
                          (dialog backdrop), PrView + Pr*.tsx
                          (PrTimeline: the conversation, v41),
-                         Sidebar (+ SidebarRow, SidebarReviewRow; v74: a section per repo in Your work,
-                         `SidebarSection`, its header `RepoSectionView`), Overview (+ OverviewWorkItem, OverviewReviewItem),
+                         vNEXT: Rail (the window's left column: Home, Reviews, Work, Search, New, Settings, the list's
+                         toggle, the sync status `SyncStatus` from Freshness.tsx), Sidebar (the list column: Your
+                         reviews or Your work at full height; + SidebarRow, SidebarReviewRow; v74: a section per repo
+                         in Your work, `SidebarSection`, its header `RepoSectionView`), Overview (+ OverviewWorkItem, OverviewReviewItem),
                          Avatar (a PR author: initials, tint, OpenCode badge), StageGlyph, ChangeLine, v72:
                          SettingsView (Settings: the Prerequisites, v73: Repositories and General cards), v73:
                          RepoSettingsPage (a repo's page: its cards, Save / Cancel, Remove), SettingsFields (a
@@ -199,14 +202,16 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          store, components/StickyNotes.tsx draws them); reminders (v63: a note's day and time read from
                          its text with chrono-node and a working day's defaults, kept while its words stay the same,
                          due, snoozed; test/reminders.test.ts; components/NoteReminder.tsx shows one on its note);
-                         prerequisites (v72: Settings' prerequisite lines, the card's head, the footer's "wt missing",
+                         prerequisites (v72: Settings' prerequisite lines, the card's head, the rail's "wt missing",
                          a disabled action's tooltip; test/prerequisites-ui.test.ts); settingsForm (v73: the
                          Repositories card's chips, a repo page's form and its validation, adding a folder, the
                          reorder, the General card's checks; test/settings-form.test.ts); repos (v74: Your work's
                          sections, `showsRepo`, `repoSections`, the fold `mc.repoCollapsed`, `sectionRows` and
                          `sidebarOrder` (what a section shows, ⌥Tab), the folded header's `urgentStage`, `prsState`
                          for "No PRs"; v75: `mixesRepos` (when the overview tags), `repoTagOf` (⌘K's tag),
-                         `defaultRepo` (the New worktree dialog's), `noPrsReason`; test/repos.test.ts).
+                         `defaultRepo` (the New worktree dialog's), `noPrsReason`; test/repos.test.ts); rail (vNEXT:
+                         the list shown, `mc.sideList`, and `listForRoute`, the list a route opening something shows;
+                         the rail's accessible names; test/rail.test.ts).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported
                          in this order by main.tsx, which matters (equal-specificity rules of different areas override
                          each other).
@@ -276,7 +281,7 @@ needs, `Pick<RepoConfig, 'path'>`), never the whole `Config`. Never a constant n
 the code.
 
 **A new data source**: `server/collectors/<name>.ts` with a pure parser + `collect<Name>(config)`, a `Source` in
-`server/sources.ts` with an interval in `config.intervals`, its name in `SourceName` (shows in the freshness footer and
+`server/sources.ts` with an interval in `config.intervals`, its name in `SourceName` (shows in the rail's sync status and
 error banner), join it in `buildSnapshot`. v70: decide whether it is **per repo** or **global**. Per repo (it reads one
 repo: git, its GitHub PRs), it goes in `repoSources`, takes that repo's `RepoConfig`, its name in `RepoSourceName` and
 `REPO_SOURCES` (server/snapshot.ts, so `RepoInfo.sources` and the aggregate carry it), its value in `RepoSnapshotInput`;
@@ -314,7 +319,7 @@ spinner icon; no text glyphs or emoji as icons. Violet (`--review*`) only
 means reviews, orange (`--opencode*`) only OpenCode. A review leads with its author's `<Avatar>`, a worktree with its
 `<StageGlyph>`. A new main pane view is a `Route` kind (`web/lib/route.ts`, `parseRoute` and `shownRoute`
 included) whose header has an `h1.pane-heading` with `tabIndex={-1}` (the focus lands there on a route change) and
-the `.pane-head` class (room for the sidebar's show button); Esc in it goes back to the overview.
+the `.pane-head` class; Esc in it goes back to the overview.
 
 ## Rules
 

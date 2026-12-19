@@ -1,6 +1,7 @@
 // End-to-end check of the Electron app with an isolated terminal daemon (temp MC_HOME), at the laptop's 1512×945:
-//   1. the overview; open a worktree from the sidebar with the keyboard, start a shell from the UI, type a command
-//   1c. v72: Settings… (the app menu's ⌘, item) and the sidebar's gear open Settings; its Prerequisites card has a
+//   1. the overview; vNEXT: the rail picks the list column's list (Your reviews lists every review to do); open a
+//      worktree from the list with the keyboard, start a shell from the UI, type a command
+//   1c. v72: Settings… (the app menu's ⌘, item) and the rail's gear open Settings; its Prerequisites card has a
 //       line per tool (the checks run for real, read-only), the editor CLI's never failed; Esc goes back
 //   1b. open its Files tab: the artifacts grid or its empty state (nothing is written in that worktree)
 //   2. quit and relaunch the app: the remembered route reopens the worktree, its terminal and output still there
@@ -16,11 +17,12 @@
 //       origin) and Submit, whose buttons are only checked, never clicked (they would post a real review)
 //   3k. seed an older "seen" baseline (sessions finished since, CI passing then, older heads, a review never seen):
 //       unseen dots and change lines in the overview, the sidebar and the review cards; the open row keeps its group;
-//       the sidebar hides and comes back; the overview at 2560×1440
+//       the list column hides and comes back (the rail stays); the overview at 2560×1440
 //   3l. a synthetic OpenCode review session (on a fake opencode server, MC_OPENCODE_URL) for a PR to review: its avatar's badge, the
 //       overview's "OpenCode review ready · 2 findings" and "Read findings", which opens Submit review with them loaded
 //       ("Add to my review" and the submit buttons are not clicked); the OpenCode tab says "Findings ready"
-//   3m. a worktree on someone else's PR (v32), if there is one: not under "Your work", its entry under "Your reviews"
+//   3m. a worktree on someone else's PR (v32), if there is one: not under "Your work"; opened from ⌘K the list shows
+//       "Your reviews" (vNEXT); Home leaves it there; its entry under "Your reviews"
 //       opens it, "Reviewing" eyebrow, its "Review #N" tab is the review (Overview | Changes | Submit review; the
 //       submit buttons are only checked)
 //   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check opencode opens in it
@@ -32,7 +34,7 @@
 //   6. v73: relaunched without MC_REPO_PATH on a temp settings.json listing the scratch repo: its page's setup tab is
 //      switched on from the keyboard and saved (settings.json checked), a second scratch repo is added by picking its
 //      linked worktree (the folder picker answered by the main process), moved up, then removed (its folders stay);
-//      v74: leaving the page with a change not saved asks first (Esc: kept; the sidebar: discarded)
+//      v74: leaving the page with a change not saved asks first (Esc: kept; Home on the rail: discarded)
 //   7. v74: relaunched on a temp settings.json with two scratch repos and one whose folder is gone: a section each in
 //      that order, both mains pinned, "No PRs", the unreadable one says so, ⌥Tab across them, a fold from the keyboard;
 //      step 4's one-repo run (MC_REPO_PATH) shows no repo header
@@ -163,18 +165,25 @@ async function launch(launchEnv = env, { keepRoute = false } = {}): Promise<{ ap
     if (fits) win.setPosition(fits.workArea.x, fits.workArea.y)
     win.setContentSize(size.width, size.height)
   }, LAPTOP)
-  // The sidebar's state and the route are remembered: a run that stopped with the sidebar hidden, or inside a review,
-  // would leave them so
-  const show = page.getByRole('button', { name: 'Show sidebar' })
-  await page.waitForSelector('.sidebar, .side-show', { timeout: 30_000 })
+  // The list column's state, its list and the route are remembered: a run that stopped with the list hidden, on Your
+  // reviews, or inside a review, would leave them so
+  await page.waitForSelector('.rail', { timeout: 30_000 })
+  const show = page.getByRole('button', { name: 'Show the list' })
   if (await show.count()) await show.click()
-  if (!keepRoute) await page.locator('.sidebar button.side-nav').click()
+  if (!keepRoute) await page.locator('.rail .rail-home').click()
   await showAllRows(page)
   return { app, page }
 }
 
-/** Waits for the sidebar's worktree entries, unfolding the groups that are folded (remembered in the profile) */
+/** vNEXT: shows one of the list column's lists, from the rail */
+async function showList(page: Page, list: 'reviews' | 'work') {
+  await page.locator(`.rail .rail-${list}`).click()
+  await page.waitForSelector(`.sidebar .terr-${list === 'reviews' ? 'review' : 'work'}`)
+}
+
+/** Shows Your work and waits for its entries, unfolding the groups that are folded (remembered in the profile) */
 async function showAllRows(page: Page) {
+  await showList(page, 'work')
   await page.waitForSelector('.sidebar .side-row', { timeout: 30_000 })
   // One at a time: the locator filters on aria-expanded, so each click shifts the ones after it
   const folded = page.locator('.sidebar .group-toggle[aria-expanded="false"]')
@@ -183,7 +192,7 @@ async function showAllRows(page: Page) {
 
 /** Back to the overview from wherever the main pane is */
 async function toOverview(page: Page) {
-  await page.locator('.sidebar button.side-nav').click()
+  await page.locator('.rail .rail-home').click()
   await page.waitForSelector('.overview .pane-heading')
 }
 
@@ -202,20 +211,25 @@ async function waitForText(page: Page, text: string | RegExp, timeoutMs = 15_000
 
 let ok = false
 try {
-  step('launch: the sidebar and the overview')
+  step('launch: the rail, the list column and the overview')
   let { app, page } = await launch()
   await page.waitForSelector('.overview .pane-heading:text("Since you last looked")')
   const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
   step(`window content ${size.width}×${size.height}`)
-  for (const part of ['Your reviews', 'Your work'])
-    if (!(await page.locator('.sidebar .terr-label', { hasText: part }).count())) throw new Error(`sidebar without "${part}"`)
+  if (!(await page.locator('.sidebar .terr-label', { hasText: 'Your work' }).count())) throw new Error('the list column without "Your work"')
   if (await page.getByRole('group', { name: 'View' }).count()) throw new Error('the worktrees | reviews toggle is back')
   await page.screenshot({ path: join(shots, 'mc-1-overview.png') })
-  // v21: at most 6 reviews in the sidebar, then "+N more to do"
-  await page.locator('.sidebar .side-reviews:not(.side-review-worktrees) > li').first().waitFor({ timeout: 30_000 }).catch(() => undefined)
+  // vNEXT: one list at a time, picked on the rail; Your reviews lists every review to do (no "+N more to do")
+  await showList(page, 'reviews')
+  if (await page.locator('.sidebar .terr-work').count()) throw new Error('both lists show')
+  await page.locator('.sidebar .terr-review .terr-count').waitFor({ timeout: 60_000 }).catch(() => undefined)
   const sideReviews = await page.locator('.sidebar .side-reviews:not(.side-review-worktrees) > li').count()
-  if (sideReviews > 6) throw new Error(`${sideReviews} reviews in the sidebar, at most 6`)
-  step(`${sideReviews} review(s) in the sidebar${(await page.locator('.sidebar .side-more').count()) ? `, then "${await page.locator('.sidebar .side-more').innerText()}"` : ''}`)
+  const toDo = Number((await page.locator('.sidebar .terr-review .terr-count').innerText().catch(() => '0')).trim())
+  if (sideReviews !== toDo) throw new Error(`${sideReviews} reviews in the list, ${toDo} to do`)
+  if ((await page.locator('.rail .rail-reviews').getAttribute('aria-current')) !== 'true') throw new Error('Reviews is not chosen on the rail')
+  await page.screenshot({ path: join(shots, 'mc-1-reviews-list.png') })
+  step(`${sideReviews} review(s) in Your reviews, all of them`)
+  await showAllRows(page)
 
   // v72: Settings, from the app menu's item (what ⌘, presses: Playwright's keys reach the page, not the menu) and the
   // sidebar's gear; its Prerequisites card runs the read-only checks for real
@@ -227,7 +241,7 @@ try {
   })
   if (settingsItem?.label !== 'Settings…' || settingsItem.accelerator !== 'CmdOrCtrl+,') throw new Error(`app menu's Settings item: ${JSON.stringify(settingsItem)}`)
   await page.waitForSelector('.pane-settings .pane-heading:text("Settings")')
-  const gear = page.locator('.side-top').getByRole('button', { name: 'Settings', exact: true })
+  const gear = page.locator('.rail').getByRole('button', { name: 'Settings', exact: true })
   if ((await gear.getAttribute('aria-current')) !== 'page') throw new Error('the gear is not current while Settings is open')
   await page.waitForSelector('.settings-card:not([aria-busy]) .prereq-line', { timeout: 60_000 })
   const tools = await page.locator('.prereq-line').evaluateAll((els) => els.map((e) => e.getAttribute('data-tool') ?? ''))
@@ -654,15 +668,15 @@ try {
   // The later steps (the open row pinned under "Your turn") read the stage groups: OpenCode status stays on
   if (await page.getByRole('group', { name: 'Layout' }).count()) throw new Error('the cards layout toggle is back')
 
-  step('only the lists scroll: the sidebar keeps its top, the overview its bar')
-  const navTop = await page.locator('.sidebar button.side-nav').evaluate((el) => el.getBoundingClientRect().top)
+  step('only the lists scroll: the list column keeps its card header, the overview its bar')
+  const navTop = await page.locator('.sidebar .terr-label').evaluate((el) => el.getBoundingClientRect().top)
   await page.locator('.sidebar .side-rows').hover()
   await page.mouse.wheel(0, 5_000)
   await page.locator('.overview .pane-scroll').hover()
   await page.mouse.wheel(0, 5_000)
   await page.waitForTimeout(300)
-  if ((await page.locator('.sidebar button.side-nav').evaluate((el) => el.getBoundingClientRect().top)) !== navTop)
-    throw new Error('the sidebar scrolled as a whole')
+  if ((await page.locator('.sidebar .terr-label').evaluate((el) => el.getBoundingClientRect().top)) !== navTop)
+    throw new Error('the list column scrolled as a whole')
   const barTop = await page.locator('.overview .pane-bar').evaluate((el) => el.getBoundingClientRect().top)
   if (Math.abs(barTop) > 1) throw new Error(`overview bar scrolled away (top = ${barTop})`)
   await page.screenshot({ path: join(shots, 'mc-3d-scrolled.png') })
@@ -686,6 +700,7 @@ try {
 
   // Read-only: "OpenCode review" is not clicked (it would start a real OpenCode review of a real PR)
   step('all reviews: PRs asking for my review, each card with an avatar, "Open" and "OpenCode review"')
+  await showList(page, 'reviews')
   await page.locator('.sidebar .terr-link').waitFor({ timeout: 60_000 }).catch(() => undefined)
   const allReviews = page.locator('.sidebar .terr-link')
   if (await allReviews.count()) {
@@ -772,9 +787,20 @@ try {
   })
   if (reviewWorktree) {
     step(`review worktree ${reviewWorktree.name}: under "Your reviews", its PR tab is the review (nothing posted)`)
+    await showAllRows(page)
     const names = (await page.locator('.sidebar .side-row .side-name').allInnerTexts()).map((t) => t.replace(/\s+/g, ''))
     if (names.includes(reviewWorktree.name)) throw new Error(`${reviewWorktree.name} is still under "Your work"`)
-    // Its review's entry when GitHub still asks you, else its own entry after the reviews
+    // vNEXT: opened (from ⌘K) while Your work shows, the list follows the route to Your reviews, its entry selected
+    await page.keyboard.press('Meta+k')
+    await page.waitForSelector('.search-palette input:focus', { timeout: 2_000 })
+    await page.locator('.search-palette input').fill(reviewWorktree.name)
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('.terminal-panel .eyebrow.eb-review:has-text("Reviewing")')
+    await page.waitForSelector('.sidebar .terr-review .side-reviews button.selected', { timeout: 5_000 })
+    // Home leaves the list as it is; its review's entry (when GitHub still asks you, else its own entry after the
+    // reviews) opens the worktree
+    await toOverview(page)
+    if (!(await page.locator('.sidebar .terr-review').count())) throw new Error('Home changed the list')
     const entry = page.locator(`.sidebar .side-reviews button[title*="#${reviewWorktree.number} "]`).first()
     await entry.click()
     await page.waitForSelector('.terminal-panel .eyebrow.eb-review:has-text("Reviewing")')
@@ -833,7 +859,7 @@ try {
     if (!(await page.locator('.review-tabs button', { hasText: 'Findings ready' }).count())) throw new Error('OpenCode tab without "Findings ready"')
     if (!(await page.locator('.review-detail-header .av-badge-findings').count())) throw new Error('review header without the OpenCode mark')
     await page.screenshot({ path: join(shots, 'mc-10b-findings-submit.png') })
-    step(`#${toReview.number}: findings shown in the overview, the sidebar${(await page.locator('.sidebar .side-review .av-badge-findings').count()) ? '' : ' (not among its 6)'} and Submit review`)
+    step(`#${toReview.number}: findings shown in the overview, the sidebar${(await page.locator('.sidebar .side-review .av-badge-findings').count()) ? '' : ' (not listed)'} and Submit review`)
     await toOverview(page)
     await showAllRows(page)
   } else step('no review to do: the findings status is not checked')
@@ -871,10 +897,10 @@ try {
   await page.reload()
   await showAllRows(page)
   await page.waitForSelector('.overview .ov-item.unseen .unseen-dot', { timeout: 10_000 })
-  // One number: the sidebar's count is the overview's "N new"
-  const count = await page.locator('.sidebar .nav-count').innerText()
+  // One number: Home's count on the rail is the overview's "N new"
+  const count = await page.locator('.rail .rail-home .rail-count').innerText()
   const sub = await page.locator('.overview .bar-sub').innerText()
-  if (!sub.startsWith(`${count} new`)) throw new Error(`sidebar says ${count}, overview says "${sub}"`)
+  if (!sub.startsWith(`${count} new`)) throw new Error(`the rail says ${count}, overview says "${sub}"`)
   step(`${count} new ("${sub}"): ${await page.locator('.overview .ov-item.unseen').count()} unseen item(s), ${await page.locator('.overview .change-line').count()} change line(s), ${await page.locator('.sidebar .unseen-dot').count()} dot(s) in the sidebar`)
   await page.locator('.overview .pane-scroll').evaluate((el) => el.scrollTo(0, 0))
   await page.screenshot({ path: join(shots, 'mc-7-unseen-overview.png') })
@@ -903,6 +929,8 @@ try {
     await showAllRows(page)
   } else step('no worktree under "Your turn": the pinned open row is not checked')
   if (seeded.reviews) {
+    await page.waitForSelector('.rail .rail-reviews .rail-dot', { timeout: 10_000 })
+    await showList(page, 'reviews')
     await page.waitForSelector('.sidebar .side-review.unseen .unseen-dot', { timeout: 10_000 })
     await allReviews.click()
     await page.waitForSelector('.review-card.unseen .change-line', { timeout: 10_000 })
@@ -912,16 +940,21 @@ try {
     await showAllRows(page)
   }
 
-  step('the sidebar hides and comes back (⌘\\ too), remembered')
-  await page.getByRole('button', { name: 'Hide sidebar' }).click()
+  step('the list column hides and comes back (⌘\\ too, and a list picked on the rail), the rail stays')
+  await page.getByRole('button', { name: 'Hide the list' }).click()
   await page.waitForSelector('.sidebar', { state: 'detached' })
+  if (!(await page.locator('.rail').isVisible())) throw new Error('the rail went with the list')
   await page.screenshot({ path: join(shots, 'mc-8-sidebar-collapsed.png') })
-  await page.getByRole('button', { name: 'Show sidebar' }).click()
+  await page.getByRole('button', { name: 'Show the list' }).click()
   await page.waitForSelector('.sidebar')
   await page.keyboard.press('Meta+Backslash')
   await page.waitForSelector('.sidebar', { state: 'detached' })
   await page.keyboard.press('Meta+Backslash')
   await page.waitForSelector('.sidebar')
+  await page.keyboard.press('Meta+Backslash')
+  await page.waitForSelector('.sidebar', { state: 'detached' })
+  await showList(page, 'reviews')
+  await showAllRows(page)
 
   step('start opencode in a scratch folder')
   await page.evaluate((cwd) => window.mc!.pty.create(cwd, 120, 40, 'opencode'), scratch)
@@ -1147,7 +1180,7 @@ try {
   await page.locator('.discard-dialog').getByRole('button', { name: 'Keep editing' }).click()
   await page.locator('.discard-dialog').waitFor({ state: 'detached' })
   if ((await page.locator('#repo-name').inputValue()) !== 'scratch renamed') throw new Error('"Keep editing" lost the change')
-  await page.locator('.sidebar button.side-nav').click()
+  await page.locator('.rail .rail-home').click()
   await page.locator('.discard-dialog').getByRole('button', { name: 'Discard' }).click()
   await page.waitForSelector('.overview .pane-heading')
   if (readSettings().repos[0]!.id !== 'scratch' || 'name' in readSettings().repos[0]!) throw new Error('discarding wrote settings.json')

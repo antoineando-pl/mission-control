@@ -1,4 +1,3 @@
-import { SidebarSimpleIcon } from '@phosphor-icons/react/SidebarSimple'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   changesSince,
@@ -23,7 +22,6 @@ import type { PrKey, PrRef, RepoId, ReviewRequest, WorktreeRow as Row } from '..
 import { AppBanners } from './components/AppBanners.tsx'
 import { DiscardChangesDialog } from './components/DiscardChangesDialog.tsx'
 import { OrphanPrs, OtherSessions, OtherTerminals } from './components/ElsewhereSections.tsx'
-import { Icon } from './components/Icon.tsx'
 import { NavigationKeys } from './components/NavigationKeys.tsx'
 import { Overview } from './components/Overview.tsx'
 import { OverviewReminders } from './components/OverviewReminders.tsx'
@@ -34,7 +32,8 @@ import { ReviewDetail, type ReviewView } from './components/ReviewDetail.tsx'
 import { ReviewsView } from './components/ReviewsView.tsx'
 import { SearchPalette } from './components/SearchPalette.tsx'
 import { SettingsView } from './components/SettingsView.tsx'
-import { Sidebar, SIDEBAR_REVIEWS, type SidebarSection } from './components/Sidebar.tsx'
+import { Rail } from './components/Rail.tsx'
+import { Sidebar, type SidebarSection } from './components/Sidebar.tsx'
 import { SidebarReviewRow } from './components/SidebarReviewRow.tsx'
 import { SidebarReviewWorktreeRow } from './components/SidebarReviewWorktreeRow.tsx'
 import { SidebarRow } from './components/SidebarRow.tsx'
@@ -48,6 +47,7 @@ import { useReminderAlerts } from './hooks/useReminderAlerts.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
 import { hasTerminals } from './lib/mode.ts'
 import { notesToPrune } from './lib/notes.ts'
+import { listForRoute, parseSideList, type SideList } from './lib/rail.ts'
 import { dueTexts, reminderItems } from './lib/reminderList.ts'
 import { opencodeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
 import {
@@ -91,9 +91,10 @@ import {
 const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root, .note-when'
 
 /**
- * One layout (v20): the persistent sidebar (your reviews, your work by stage) and the main pane, which shows the
- * route: "Since you last looked" (the overview), a worktree's panel, a review, or every review. The route is
- * remembered (`mc.route`, in useAppActions); the sidebar can be hidden (`mc.sidebar`).
+ * One layout (v20): the rail (vNEXT: Home, Reviews, Work, Search, New, Settings, the sync status), the list column
+ * next to it (your reviews or your work, picked on the rail, `mc.sideList`) and the main pane, which shows the route:
+ * "Since you last looked" (the overview), a worktree's panel, a review, or every review. The route is remembered
+ * (`mc.route`, in useAppActions); the list column can be hidden (`mc.sidebar`), the rail stays.
  */
 export function App() {
   const { snapshot, error, refresh, reload } = useSnapshot()
@@ -113,7 +114,9 @@ export function App() {
   // Folded sidebar groups: stages (Waiting, Clean up) and dev statuses (Merged / closed by default)
   const [collapsed, setCollapsed] = useLocalStorage<Collapsed>('mc.collapsed', defaultCollapsed, parseCollapsed)
   const [devCollapsed, setDevCollapsed] = useLocalStorage<DevCollapsed>('mc.devCollapsed', defaultDevCollapsed, parseDevCollapsed)
+  // The list column is shown (`mc.sidebar`, the sidebar before vNEXT); vNEXT: which list it shows
   const [sidebarOpen, setSidebarOpen] = useLocalStorage<boolean>('mc.sidebar', true, (v) => v !== false)
+  const [sideList, setSideList] = useLocalStorage<SideList>('mc.sideList', 'work', parseSideList)
   // v74: folded repo sections (with more than one repo)
   const [repoCollapsed, setRepoCollapsed] = useLocalStorage<RepoCollapsed>('mc.repoCollapsed', {}, parseRepoCollapsed)
   // PR whose OpenCode review is being started, until its terminal is in the snapshot (no second start meanwhile)
@@ -242,6 +245,15 @@ export function App() {
   // worktree is for typing into OpenCode), or (v76) anything took it before the next frame: a background window's
   // frame can come late, and stole the focus from a switch focused meanwhile. Not on the first load
   const key = snapshot ? routeKey(route) : null
+  // vNEXT: a route opening something (a worktree, a review, All reviews) shows the list its entry is in, so the open
+  // entry is in view; not on the first load (the list stored stays). While rendering, so a scroll to the open entry
+  // right after (⌥Tab) finds it
+  const [followedKey, setFollowedKey] = useState<string | null>(null)
+  if (snapshot && key !== followedKey) {
+    setFollowedKey(key)
+    const to = followedKey !== null ? listForRoute(route, snapshot.rows) : null
+    if (to && to !== sideList) setSideList(to)
+  }
   const lastKey = useRef<string | null>(null)
   useEffect(() => {
     if (key === null) return
@@ -257,7 +269,7 @@ export function App() {
   }, [key])
 
   // Esc in the main pane (not in a terminal, a text field, a dialog or the lightbox) goes back to the overview;
-  // ⌘\ shows or hides the sidebar; ⌘K (v52, app only) opens or closes the search, from a terminal too. Capture
+  // ⌘\ shows or hides the list column (vNEXT: the rail stays); ⌘K (v52, app only) opens or closes the search, from a terminal too. Capture
   // phase: the lightbox and dialogs close on the same Esc, and xterm never reads ⌘K
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -435,11 +447,12 @@ export function App() {
   const reminders = reminderItems(notes, snapshot.rows, now)
 
   /**
-   * Shows a stage's group in the sidebar: opens the sidebar, unfolds the group (v74: and the repo sections holding
-   * it), scrolls to its first header
+   * Shows a stage's group in the sidebar: opens the list column on Your work (vNEXT), unfolds the group (v74: and the
+   * repo sections holding it), scrolls to its first header
    */
   const reveal = (stage: Stage) => {
     setSidebarOpen(true)
+    setSideList('work')
     setSort('opencode')
     if (COLLAPSIBLE.includes(stage)) setCollapsed((c) => ({ ...c, [stage]: false }))
     const holding = sections.filter((s) => s.groups.some((g) => g.stage === stage)).map((s) => s.repo.id)
@@ -710,11 +723,47 @@ export function App() {
   return (
     <Prerequisites.Provider value={snapshot.prerequisites}>
       <div className={`app ${sidebarOpen ? '' : 'side-hidden'}`}>
+        <Rail
+          unseen={unseen}
+          homeSelected={route.kind === 'overview'}
+          onHome={() => setRoute(OVERVIEW)}
+          reviewsToDo={snapshot.sources.reviews.updatedAt ? reviewItems.length : null}
+          reviewsUnseen={unseenReviews.length}
+          worktrees={sections.reduce((n, s) => n + s.count, 0)}
+          workUnseen={unseenRows.length}
+          list={sidebarOpen ? sideList : null}
+          onList={(l) => {
+            setSideList(l)
+            setSidebarOpen(true)
+          }}
+          listOpen={sidebarOpen}
+          onToggleList={() => setSidebarOpen((open) => !open)}
+          onSearch={
+            hasTerminals
+              ? () => {
+                  focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+                  setSearching(true)
+                }
+              : undefined
+          }
+          onNewWorktree={
+            hasTerminals
+              ? () => {
+                  const repo = defaultRepo(snapshot.repos, openRepo)
+                  if (repo) actions.newWorktree(repo)
+                }
+              : undefined
+          }
+          settingsSelected={route.kind === 'settings'}
+          onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
+          sources={snapshot.sources}
+          now={now}
+          onRefresh={() => void refresh()}
+          prerequisites={snapshot.prerequisites}
+        />
         {sidebarOpen && (
           <Sidebar
-            unseen={unseen}
-            overviewSelected={route.kind === 'overview'}
-            onOverview={() => setRoute(OVERVIEW)}
+            list={sideList}
             reviews={reviewItems}
             reviewsTotal={snapshot.reviewRequests.length}
             reviewsSource={snapshot.sources.reviews}
@@ -735,7 +784,7 @@ export function App() {
                 onContextMenu={actions.reviewContextMenu(item.pr)}
               />
             )}
-            reviewWorktrees={unlistedReviewWorktrees(snapshot.rows, reviewItems.slice(0, SIDEBAR_REVIEWS).map((i) => i.pr))}
+            reviewWorktrees={unlistedReviewWorktrees(snapshot.rows, reviewItems.map((i) => i.pr))}
             renderReviewWorktree={(row) => (
               <SidebarReviewWorktreeRow
                 key={row.worktree.path}
@@ -755,31 +804,12 @@ export function App() {
             onDevToggle={devToggle}
             selectedKey={selectedKey}
             renderRow={sidebarRow}
-            sources={snapshot.sources}
-            now={now}
-            onRefresh={() => void refresh()}
-            onNewWorktree={() => {
-              const repo = defaultRepo(snapshot.repos, openRepo)
-              if (repo) actions.newWorktree(repo)
-            }}
-            onSearch={() => {
-              focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-              setSearching(true)
-            }}
-            onHide={() => setSidebarOpen(false)}
             wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
-            prerequisites={snapshot.prerequisites}
-            settingsSelected={route.kind === 'settings'}
             onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
             noRepos={snapshot.repos.length === 0}
           />
         )}
         <main className={`pane pane-${route.kind}`}>
-          {!sidebarOpen && (
-            <button type="button" className="icon-button ghost side-show" onClick={() => setSidebarOpen(true)} title="Show the sidebar (⌘\)" aria-label="Show sidebar">
-              <Icon of={SidebarSimpleIcon} size="md" />
-            </button>
-          )}
           <div className="pane-banners">
             <AppBanners snapshot={snapshot} error={error} actions={actions} inSettings={route.kind === 'settings'} />
           </div>

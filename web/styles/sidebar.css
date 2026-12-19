@@ -1,14 +1,16 @@
-/* The app frame (v20): the persistent sidebar (300 px, v49; can be hidden) and the main pane. Then the sidebar: top bar,
-   "Since you last looked", the two territories (v57: framed cards, reviews in violet, work by stage), the sync footer.
-   Glyphs, tones, avatars and the unseen dot come from overview.css */
+/* The app frame (v20; vNEXT: the rail, then the list column, 300 px since v49, which can be hidden, then the main
+   pane). Then the rail: logo, places, search and New, Settings, the list's toggle, the sync status. Then the list
+   column: one of the two territories at full height (v57: framed cards, reviews in violet, work by stage). Glyphs,
+   tones, avatars and the unseen dot come from overview.css */
 .app {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: var(--rail-width) 300px minmax(0, 1fr);
   height: 100vh;
   overflow: hidden;
+  --rail-width: 64px;
 }
 .app.side-hidden {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
 }
 .loading {
   padding: 40px;
@@ -36,15 +38,160 @@
 .pane-banners .notice {
   margin-bottom: var(--sp-2);
 }
-/* Sidebar hidden: a button at the pane's top left brings it back; headers make room for it */
-.side-show {
-  position: absolute;
-  top: 12px;
-  left: 10px;
-  z-index: 2;
+
+/* vNEXT: the rail, on the sidebar's blue with an ink line on its right. Above the list column, so the sync popover
+   opens over it */
+.rail {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 0;
+  padding: 13px 0 10px;
+  background: var(--surface-sidebar);
+  border-right: var(--bw) solid var(--border);
 }
-.side-hidden .pane-head {
-  padding-left: 52px;
+.rail .side-logo {
+  margin: 0 0 var(--sp-1);
+}
+.rail-sep {
+  flex-shrink: 0;
+  width: 32px;
+  margin: var(--sp-0-5) 0;
+  border: none;
+  border-top: var(--bw) solid var(--border);
+}
+/* A place: the tile, its word under it. The button itself is flat: the tile is what's raised */
+button.rail-item {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 60px;
+  padding: 0;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: var(--r-md);
+  box-shadow: none;
+}
+button.rail-item:hover,
+button.rail-item:active {
+  background: transparent;
+}
+.rail-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
+  transition:
+    background-color var(--dur-instant) var(--ease-out),
+    box-shadow var(--dur-instant) var(--ease-out),
+    transform var(--dur-instant) var(--ease-out);
+}
+.rail-tile > .ic {
+  margin: 0;
+}
+/* Hover, like the other raised buttons: pressed into its shadow */
+button.rail-item:hover:not(:disabled) .rail-tile,
+button.rail-item:active:not(:disabled) .rail-tile {
+  background: var(--hover);
+  box-shadow: none;
+  transform: translate(var(--shadow-offset), var(--shadow-offset));
+}
+/* Chosen (the list shown, or the route for Home and Settings): filled, pressed in; Reviews in violet */
+button.rail-item.chosen .rail-tile,
+button.rail-item.chosen:hover .rail-tile {
+  background: var(--accent);
+  box-shadow: none;
+  transform: translate(var(--shadow-offset), var(--shadow-offset));
+}
+button.rail-reviews.chosen .rail-tile,
+button.rail-reviews.chosen:hover .rail-tile {
+  background: var(--review);
+}
+/* The focus ring goes round the place, its word included */
+button.rail-item:focus-visible {
+  outline-offset: 0;
+}
+/* New while wt is missing: flat and greyed, its tooltip says why */
+button.rail-item:disabled,
+button.rail-item:disabled:hover {
+  color: var(--text-disabled);
+  background: transparent;
+}
+button.rail-item:disabled .rail-tile {
+  background: var(--surface-subtle);
+  border-color: var(--text-disabled);
+  box-shadow: none;
+}
+.rail-label {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-xs);
+}
+/* Its count on the tile's top right (Home's in blue, Reviews' in violet, Work's in white); white on a chosen tile */
+.rail-count {
+  position: absolute;
+  top: -9px;
+  left: 26px;
+}
+.rail-reviews .rail-count {
+  background: var(--review);
+}
+.rail-work .rail-count,
+.rail-item.chosen .rail-count {
+  background: var(--surface);
+}
+/* Something new in that list: the unseen dot on the tile's top left */
+.rail-dot {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+}
+.rail-reviews .rail-dot {
+  background: var(--review);
+}
+/* The list's toggle (⌘\): a quiet icon button, no tile */
+button.rail-toggle {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+button.rail-toggle:hover {
+  background: var(--hover);
+}
+button.rail-toggle > .ic {
+  margin: 0;
+}
+/* The sync status at the rail's foot: the tool missing above it, its popover to the right of the rail */
+.rail-sync {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  width: 100%;
+}
+.rail-sync button.sync {
+  max-width: calc(var(--rail-width) - var(--sp-1));
+  padding: 2px;
+  white-space: nowrap;
 }
 
 .sidebar {
@@ -55,62 +202,27 @@
   background: var(--surface-sidebar);
   overflow: hidden;
 }
-.side-top {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-0-5);
-  height: 52px;
-  padding: 0 var(--sp-2) 0 var(--sp-3);
-}
-/* v57: the app's mark, a small blue tile in the style's frame and shadow */
+/* v57: the app's mark, a small blue tile in the style's frame and shadow (vNEXT: atop the rail) */
 .side-logo {
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   width: 26px;
   height: 26px;
-  margin-right: var(--sp-2);
   background: var(--accent);
   border: var(--bw) solid var(--border);
   border-radius: var(--r-md);
   box-shadow: var(--shadow-1);
 }
-.wordmark {
-  font-weight: var(--fw-bold);
-  font-size: var(--fs-md);
-  letter-spacing: -0.01em;
-}
-.side-top button.icon-button {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-}
-/* v72: the gear while Settings is open, chosen like the overview's button; the "+" off while wt is missing stays flat */
-.side-top button.icon-button.selected {
-  background: var(--accent);
-  border-color: var(--border);
-}
-.side-top button.icon-button:disabled:not([aria-busy='true']) {
-  background: transparent;
-  border-color: transparent;
-}
-/* Everything between the top bar and the footer: the overview's button and the two cards. Right padding leaves room
-   for the cards' shadow */
+/* The list column's card at full height. Right padding leaves room for the card's shadow */
 .side-body {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 0 var(--sp-4) 14px var(--sp-3);
+  padding: 14px var(--sp-4) 14px var(--sp-3);
 }
-.side-fixed {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-/* A small count in a pill: the cards' headers, the overview's button, the groups' headers */
+/* A small count in a pill: the cards' headers, the rail's places, the groups' headers */
 .terr-count,
 .nav-count {
   flex-shrink: 0;
@@ -126,37 +238,8 @@
   border: 1px solid var(--border);
   border-radius: var(--r-pill);
 }
-/* "Since you last looked": a button like the others (v57), raised; open, filled blue and pressed into its shadow */
-button.side-nav {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  width: 100%;
-  height: 36px;
-  padding: 0 var(--sp-2) 0 10px;
-  font-weight: var(--fw-semibold);
-  text-align: left;
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-}
-button.side-nav > .ic {
-  margin: 0;
-}
-button.side-nav:hover {
-  background: var(--hover);
-}
-button.side-nav.selected {
-  background: var(--accent);
-  box-shadow: none;
-  transform: translate(var(--shadow-offset), var(--shadow-offset));
-}
 .nav-count {
-  margin-left: auto;
   background: var(--accent);
-}
-.side-nav.selected .nav-count {
-  background: var(--surface);
 }
 
 /* v57: a territory is a card, framed and on a hard shadow, under a header in its colour (violet for reviews, blue for
@@ -300,29 +383,6 @@ button.terr-link.selected {
 .side-review .unseen-dot {
   background: var(--review);
 }
-/* "+N more to do": the reviews card's last row. Two classes: pr.css's `button.link` came later and turned it blue */
-.side-card button.side-more {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  width: 100%;
-  height: 30px;
-  padding: 0 10px 0 40px;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  color: var(--review-text);
-  background: var(--review-subtle);
-  border: none;
-  border-top: 1px solid var(--divider);
-  border-radius: 0;
-  box-shadow: none;
-}
-.side-card button.side-more:hover {
-  background: var(--review-selected);
-}
-.side-card button.side-more > .ic {
-  margin: 0;
-}
 .side-review-worktrees {
   border-top: 1px solid var(--divider);
 }
@@ -337,8 +397,9 @@ button.terr-link.selected {
   padding-left: 10px;
 }
 
-/* Your work: its header stays, the groups under it are the only thing that scrolls */
-.terr-work {
+/* The card shown takes the column's height: its header stays, its rows are the only thing that scrolls */
+.terr-work,
+.terr-review {
   flex: 1;
 }
 /* The main checkout (v33): pinned above the groups, out of the scroll, on a tint, the ink line under it */
@@ -474,26 +535,14 @@ h2.side-repo-head {
 .side-repos .side-group .side-row {
   scroll-margin-top: calc(var(--side-repo-head) + 28px);
 }
-/* The footer: "Synced 3s ago" (details on click), refresh */
-.side-foot {
-  position: relative;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
-  height: 42px;
-  padding: 0 var(--sp-2) 0 var(--sp-3);
-  border-top: var(--bw) solid var(--border);
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-}
+/* The sync status (vNEXT: at the rail's foot): a dot and the age, or a red sticker and "Failing" */
 button.sync {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-1);
   min-width: 0;
-  padding: 2px 6px;
-  font-size: var(--fs-sm);
+  padding: 2px var(--sp-1);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-regular);
   color: var(--text-2);
   background: transparent;
@@ -504,16 +553,25 @@ button.sync {
 button.sync:hover {
   background: var(--hover);
 }
+button.sync.bad {
+  color: var(--red);
+  font-weight: var(--fw-semibold);
+}
 button.sync > .ic {
   margin: 0;
 }
-/* v72: a tool missing ("wt missing"), opening Settings: amber's warning tone, like the footer's other words in size */
+/* v72: a tool missing ("wt missing"), opening Settings: amber's warning tone, centred over the sync status, on two
+   lines if it must */
 .sync.prereq-warning {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-0-5);
   flex-shrink: 0;
-  padding: 2px 6px;
+  padding: 2px var(--sp-1);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  text-align: center;
   color: var(--amber);
   font-weight: var(--fw-semibold);
 }
@@ -527,23 +585,13 @@ button.sync > .ic {
 .sync-dot.never {
   background: var(--text-disabled);
 }
-.side-foot button.icon-button {
-  padding: 3px 5px;
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-.side-foot button.icon-button:hover {
-  background: var(--hover);
-}
+/* Its popover, to the right of the rail, its foot on the rail's foot: what it says in words, Refresh, every source */
 .sync-details {
   position: absolute;
-  left: var(--sp-2);
-  right: var(--sp-2);
-  bottom: 100%;
-  margin: 0 0 var(--sp-1);
-  padding: 6px 10px;
-  list-style: none;
+  left: calc(100% + var(--sp-2));
+  bottom: 0;
+  width: 280px;
+  padding: 6px 10px 8px;
   background: var(--surface);
   border: var(--bw) solid var(--border);
   border-radius: var(--r-md);
@@ -551,7 +599,20 @@ button.sync > .ic {
   font-size: var(--fs-xs);
   line-height: 18px;
   color: var(--text-2);
-  z-index: 3;
+}
+.sync-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+.sync-details ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* A group's header in the sidebar (v57): small capitals on a light band, its count in a pill, stuck to the top of the

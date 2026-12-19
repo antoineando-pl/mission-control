@@ -324,3 +324,8 @@ One line per version; details live in the topic files.
   takes the queue button's place on a PR into a default branch with no merge queue: confirmed, pinned to the head shown,
   re-read and checked (`mergeBlockers`) by the backend. Mission Control's own work moves to a worktree and a PR per
   feature, merged from the app (CLAUDE.md). → [Actions](actions.md#squash-and-merge-v77), [UI](ui.md#open-worktree)
+- **vNEXT** (2026-12-19): The rail. A 64 px column at the window's left (Home, Reviews, Work, Search, New, Settings, the
+  list's toggle and the sync status) replaces the sidebar's top bar, its "Since you last looked" button and its sync
+  footer; the list column next to it shows one list at full height, Your reviews (every review to do, no more "+N more
+  to do") or Your work, picked on the rail and following what opens. ⌘\ hides the list only. →
+  [UI](ui.md#the-rail-vnext)
