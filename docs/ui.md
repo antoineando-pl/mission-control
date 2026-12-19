@@ -314,7 +314,8 @@ cut when long, the review app in the header card, the same cards in the review v
   and the box to comment under them (on "All", when one can comment). The timeline's own cards follow it, outside: one
   card holding a long timeline would put cards inside a card and push the comment box away from the first items. The
   rail starts at the card's bottom edge. Commits are a flat framed list, a line each between 1 px dividers, their marks
-  on the rail beside it. "No comments, reviews or commits yet.", "No unresolved threads." and "Older activity is on
+  on the rail beside it. (v78) The rail ends on the last bead when the timeline ends with commits (it ran on to the
+  bottom of their list, Antoine: "the end should finish nicely"); after a card it ends under the card, as before. "No comments, reviews or commits yet.", "No unresolved threads." and "Older activity is on
   GitHub." are a dashed white box, quieter than the cards.
 - **The skeleton** (v59) has the new shapes on the same classes: the header card (with its review app band when the
   worktree's review app is known from the snapshot), the summary card with the checks' line, the description card's
@@ -441,7 +442,7 @@ the status card B, the review app C, the tabs B.
 - **Inside something already framed and filled** (a badge, a pill, a button, a toast) the icon stays the bold glyph
   in the text's colour: the frame does the sticker's job. **Neutral icons** (people, bot, comment, link out) are bold
   in the text's colour; team and bot marks are avatar discs (`--avatar-0`); "Required" is a white badge, black text.
-- **The conversation's rail** is ink (`.timeline::before`), a commit a 12 px white bead with a 2 px ink ring (the
+- **The conversation's rail** is ink (`.timeline::before`; v78: each item's `.tl-item::before`), a commit a 12 px white bead with a 2 px ink ring (the
   `GitCommit` icon went).
 - **The review app** (`ReviewAppGlyph` in `components/ReviewAppPower.tsx`; shapes in `lib/stickers.ts`
   `GLYPH_SHAPES`, the mapping `REVIEW_APP_GLYPHS` in `lib/reviewApp.ts`): awake a green sun shape, asleep a white

@@ -527,7 +527,10 @@ button.checks-all {
   flex-direction: column;
   gap: var(--sp-4);
 }
-.timeline::before {
+/* The rail, drawn by each item from the gap above it (the first's reaches the conversation card) down to its bottom;
+   the cards cover it. vNEXT: it ends on the last bead when the timeline ends with commits, rather than running on to
+   the bottom of their list */
+.tl-item::before {
   content: '';
   position: absolute;
   left: 19px;
@@ -536,6 +539,26 @@ button.checks-all {
   width: 2px;
   /* v64: ink, like every frame it joins */
   background: var(--ink);
+}
+.tl-item:last-child:has(> .tl-commits)::before {
+  bottom: auto;
+  height: calc(var(--sp-4) + var(--bw));
+}
+.tl-item:last-child .tl-commit::before {
+  content: '';
+  position: absolute;
+  left: calc(19px - 32px - var(--bw));
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink);
+}
+.tl-item:last-child .tl-commit:last-of-type::before {
+  bottom: 50%;
+}
+/* Through the 1 px divider above the row */
+.tl-item:last-child .tl-commit + .tl-commit::before {
+  top: -1px;
 }
 .tl-item {
   position: relative;

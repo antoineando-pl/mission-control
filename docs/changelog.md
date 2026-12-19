@@ -329,4 +329,5 @@ One line per version; details live in the topic files.
   down: they're toasts at the bottom right of the main pane, over its content, with the worktree panel's own (red for a
   failure, green for done). Sources failing with the same error share one ("GitHub, Reviews failing · showing data from
   43m ago", its first 3 lines, all of it in the tooltip). Each closes with its ×; a lasting failure stays hidden until
-  it changes. On the OpenCode tab every toast now sits over the terminal, which keeps its size. → [UI](ui.md#the-apps-alerts-as-toasts-vnext)
+  it changes. On the OpenCode tab every toast now sits over the terminal, which keeps its size. Fix: the PR tab's
+  conversation rail ends on the last commit's bead rather than running past it. → [UI](ui.md#the-apps-alerts-as-toasts-vnext)
