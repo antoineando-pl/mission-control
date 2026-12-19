@@ -213,6 +213,11 @@ export interface PullRequest {
    * tab's buttons); null while it wrote none (never deployed, or no review app)
    */
   reviewAppUrl: string | null
+  /**
+   * v77: its repo uses reviews (the repo's Reviews switch, `prs.reviews`). Off: no approval is waited for, so an open PR
+   * that isn't a draft is ready to merge once GitHub says it is clean, and no approval is shown
+   */
+  usesReviews: boolean
 }
 
 /**
@@ -690,6 +695,10 @@ export interface PrDetail {
    */
   timelineSince: string | null
   mergeQueue: { enabled: boolean; entry: MergeQueueEntry | null }
+  /** v77: the repo's default branch (null when GitHub doesn't say): a PR into it with no merge queue merges directly */
+  defaultBranch: string | null
+  /** v77: as `PullRequest.usesReviews` */
+  usesReviews: boolean
   /** You opened this PR (GitHub refuses your approval or change request on it) */
   viewerDidAuthor: boolean
   viewerLatestReview: YourReview | null
@@ -880,7 +889,12 @@ export interface RepoSettings {
   name?: string
   // One entry per switch on the repo's Settings page. Switched off, a feature keeps its fields
   /** Pull requests and reviews. The GitHub owner/name is read from `origin` at each start */
-  prs: { enabled: boolean; botReviewers: string[] }
+  prs: {
+    enabled: boolean
+    botReviewers: string[]
+    /** v77: whether its PRs wait for reviews and approval; off (a solo repo): none is shown nor waited for */
+    reviews: boolean
+  }
   /** Linear links from ticket keys in branch names and PR titles (`abc` -> ABC-123) */
   linear: { enabled: boolean; workspace: string; ticketKeys: string[] }
   /**

@@ -98,6 +98,8 @@ export interface RepoConfig {
   linear: { workspace: string; pattern: RegExp; key: string } | null
   /** Review authors counted as bots (in addition to GitHub Bot accounts) */
   botReviewers: string[]
+  /** v77: its PRs wait for reviews and approval (the Reviews switch); false: no approval is shown nor waited for */
+  reviews: boolean
   /**
    * Review apps: the PR body's block a CI job fills with their links (v27, between `<!--- start of <block> -->` and
    * `<!--- end of <block> -->`), the CI job that deploys them (v31: whether one runs the commit shown; null: links
@@ -150,6 +152,7 @@ export function repoConfigOf(repo: RepoSettings, github: string | null): RepoCon
     github: repo.prs.enabled ? github : null,
     linear: repo.linear.enabled && keys.length ? { workspace: repo.linear.workspace, pattern: ticketPattern(keys), key: keys[0]! } : null,
     botReviewers: repo.prs.botReviewers,
+    reviews: repo.prs.reviews,
     reviewApps:
       ra.enabled && ra.bodyBlock ? { bodyBlock: ra.bodyBlock, deployCheck: ra.deployCheck, kube: ra.kube, signInHint: ra.signInHint } : null,
     setupCommand: repo.newWorktrees.setupTab && repo.newWorktrees.setupCommand.trim() ? repo.newWorktrees.setupCommand.trim() : null,

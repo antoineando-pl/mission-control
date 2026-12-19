@@ -153,6 +153,13 @@ export function RepoSettingsPage({
             switchDisabled={!github}
             switchTitle={github ? undefined : 'No GitHub remote: its origin isn’t on GitHub'}
           >
+            <Field
+              id="repo-reviews"
+              label="Reviews"
+              hint="Off for a repo you work on alone: no approval shown nor waited for, a clean PR is ready to merge"
+            >
+              <Switch id="repo-reviews" checked={form.reviews} onChange={(on) => set({ reviews: on })} label="Reviews" />
+            </Field>
             <Field id="repo-botReviewers" label="Bot reviewers" hint="Their approvals count as bot approvals: logins, by commas or spaces" error={errors.botReviewers}>
               {text('botReviewers', 'e.g. review-bot, ci-bot')}
             </Field>

@@ -20,7 +20,8 @@ const upper = (keys: string[]) => keys.map((k) => k.trim().toUpperCase()).filter
  * GitHub origin, Linear a ticket key, review apps their PR body block, the setup tab its command
  */
 export function featureChips(repo: RepoSettings, github: string | null): FeatureChip[] {
-  const chips: FeatureChip[] = [repo.prs.enabled && github ? { label: 'PRs and reviews' } : { label: 'No PRs', quiet: true }]
+  const prs = repo.prs.reviews ? 'PRs and reviews' : 'PRs, no reviews'
+  const chips: FeatureChip[] = [repo.prs.enabled && github ? { label: prs } : { label: 'No PRs', quiet: true }]
   const keys = upper(repo.linear.ticketKeys)
   if (repo.linear.enabled && keys.length) chips.push({ label: `Linear ${keys.join(' ')}` })
   if (repo.reviewApps.enabled && repo.reviewApps.bodyBlock.trim()) chips.push({ label: 'Review apps' })
@@ -32,6 +33,8 @@ export function featureChips(repo: RepoSettings, github: string | null): Feature
 export interface RepoForm {
   name: string
   prs: boolean
+  /** v77: its PRs wait for reviews and approval */
+  reviews: boolean
   botReviewers: string
   linear: boolean
   workspace: string
@@ -53,6 +56,7 @@ export function repoFormOf(repo: RepoSettings): RepoForm {
   return {
     name: repo.name ?? '',
     prs: repo.prs.enabled,
+    reviews: repo.prs.reviews,
     botReviewers: repo.prs.botReviewers.join(', '),
     linear: repo.linear.enabled,
     workspace: repo.linear.workspace,
@@ -117,7 +121,7 @@ export function repoFromForm(repo: RepoSettings | RepoDraft, form: RepoForm): Re
   return {
     ...rest,
     ...(name && name !== repo.id ? { name } : {}),
-    prs: { enabled: form.prs, botReviewers: listOf(form.botReviewers) },
+    prs: { enabled: form.prs, botReviewers: listOf(form.botReviewers), reviews: form.reviews },
     linear: { enabled: form.linear, workspace: form.workspace.trim(), ticketKeys: listOf(form.ticketKeys).map((k) => k.toLowerCase()) },
     reviewApps: {
       enabled: form.reviewApps,
@@ -140,7 +144,7 @@ export function newRepo(found: RepoInspection & { mainCheckout: string; suggeste
   return {
     id: found.suggestedId,
     path: found.mainCheckout,
-    prs: { enabled: found.github !== null, botReviewers: [] },
+    prs: { enabled: found.github !== null, botReviewers: [], reviews: true },
     linear: { enabled: false, workspace: '', ticketKeys: [] },
     reviewApps: { enabled: false, bodyBlock: '', deployCheck: null, kube: null, signInHint: null },
     newWorktrees: { setupTab: false, setupCommand: '' },

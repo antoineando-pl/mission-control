@@ -300,7 +300,7 @@ export function Sidebar({
               onChange={onSort}
               options={(
                 [
-                  ['dev', 'Dev', 'By dev status', 'Grouped by where the PR stands: WIP, QA, review, approved, queue, merged; oldest worktree first'],
+                  ['dev', 'Dev', 'By dev status', 'Grouped by where the PR stands: WIP, QA, review, approved, to merge, queue, merged; oldest worktree first'],
                   ['opencode', 'OpenCode', 'By OpenCode status', 'Grouped by stage: stuck, your turn, working, changed…; latest activity first'],
                 ] as const
               ).map(([v, text, name, title]) => ({ value: v, label: text, ariaLabel: name, title }))}

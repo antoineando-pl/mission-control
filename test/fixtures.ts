@@ -33,6 +33,7 @@ export const repoConfig = (over: Partial<RepoConfig> = {}): RepoConfig => ({
   github: 'o/r',
   linear: null,
   botReviewers: [],
+  reviews: true,
   reviewApps: null,
   setupCommand: null,
   reviewsDir: '/mc/reviews/repo',
@@ -108,6 +109,7 @@ export const pr = (over: Partial<PullRequest> = {}): PullRequest => ({
   unresolvedThreadIds: [],
   updatedAt: '2026-11-25T10:00:00Z',
   reviewAppUrl: null,
+  usesReviews: true,
   ...over,
 })
 

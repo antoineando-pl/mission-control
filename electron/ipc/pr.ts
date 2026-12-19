@@ -2,7 +2,7 @@ import { clipboard, ipcMain, shell } from 'electron'
 import type { PastedImage, PrMenuAction } from '../../shared/bridge.ts'
 import type { PrRef, SubmitReview } from '../../shared/types.ts'
 import { prKey, resolvePrRef } from '../../shared/prKey.ts'
-import { dequeuePr, enqueuePr, markPrReady, rerequestReview, rerunFailedJobs } from '../../server/actions/pr.ts'
+import { dequeuePr, enqueuePr, markPrReady, mergePr, rerequestReview, rerunFailedJobs } from '../../server/actions/pr.ts'
 import { commentOnPr, replyToThread, setThreadResolved, submitReview } from '../../server/actions/review.ts'
 import { fetchConflicts } from '../../server/collectors/conflicts.ts'
 import { fetchPrDetail } from '../../server/collectors/prDetail.ts'
@@ -42,6 +42,12 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   ipcMain.handle('pr:dequeue', async (_, pr: unknown) => {
     const { ref, repo } = resolve(pr)
     await dequeuePr(repo, ref.number)
+    void sources.refresh(repo.id)
+  })
+  // Direct merge (v77, no merge queue on the default branch): user-confirmed in the UI
+  ipcMain.handle('pr:merge', async (_, pr: unknown, head: string) => {
+    const { ref, repo } = resolve(pr)
+    await mergePr(repo, ref.number, head)
     void sources.refresh(repo.id)
   })
   // Draft to ready for review: user-confirmed in the UI

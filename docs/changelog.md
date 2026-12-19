@@ -317,3 +317,10 @@ One line per version; details live in the topic files.
   picks its first worktree without a PR. The code and its comments name no company repo; settings hints use neutral
   examples (ABC-123). Fix: a new route's focus move to the heading no longer steals the focus taken meanwhile (the smoke
   test's flaky Space on a switch). → [Overview](overview.md#principles)
+- **v77** (2026-12-19): Repos without reviews, and Squash and merge. A repo's page gets a Reviews switch (Pull requests
+  card, `prs.reviews`, on by default): off, its PRs show no approval nor reviewers, an open PR groups as "To merge"
+  (new dev status), is Ready once GitHub says it is clean, and reads "CI running" or "Open" rather than "Needs
+  approval"; a draft's button says "Mark as ready"; its chip says "PRs, no reviews". The PR tab's "Squash and merge"
+  takes the queue button's place on a PR into a default branch with no merge queue: confirmed, pinned to the head shown,
+  re-read and checked (`mergeBlockers`) by the backend. Mission Control's own work moves to a worktree and a PR per
+  feature, merged from the app (CLAUDE.md). → [Actions](actions.md#squash-and-merge-v77), [UI](ui.md#open-worktree)

@@ -45,6 +45,7 @@ export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: 
       mergeable mergeStateStatus reviewDecision
       isMergeQueueEnabled
       mergeQueueEntry { position state enqueuedAt estimatedTimeToMerge }
+      repository { defaultBranchRef { name } }
       reviewRequests(first: 30) { nodes { requestedReviewer { ${REVIEWER} } } }
       latestOpinionatedReviews(first: 30) { nodes { state author { __typename login } } }
       latestReviews(first: 50) { nodes { state submittedAt author { __typename login ... on User { name } } } }
@@ -260,7 +261,7 @@ export function requiredApprovals(baseRef: Raw): number | null {
 
 /**
  * `reviewAppBlock`: the repo's review apps block, null to read no review app links; `reviewAppCheck`:
- * its deploy check, null for no review app status
+ * its deploy check, null for no review app status; `usesReviews`: its Reviews switch (v77)
  */
 export function mapPrDetail(
   repo: RepoId,
@@ -270,6 +271,7 @@ export function mapPrDetail(
   now: number,
   reviewAppBlock: string | null = null,
   reviewAppCheck: string | null = null,
+  usesReviews = true,
 ): PrDetail {
   const rollup = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup
   const rawChecks = [...(rollup?.contexts?.nodes ?? []), ...extraChecks]
@@ -344,6 +346,8 @@ export function mapPrDetail(
           }
         : null,
     },
+    defaultBranch: pr.repository?.defaultBranchRef?.name ?? null,
+    usesReviews,
     viewerDidAuthor: Boolean(pr.viewerDidAuthor),
     viewerLatestReview: yourReview(pr.viewerLatestReview),
     pendingReview: pending?.id ? { id: pending.id, comments: pending.comments?.totalCount ?? 0 } : null,
@@ -367,5 +371,14 @@ export async function fetchPrDetail(repo: RepoConfig, number: number): Promise<P
     extra.push(...(contexts?.nodes ?? []))
     page = contexts?.pageInfo
   }
-  return mapPrDetail(repo.id, pr, extra, repo.botReviewers, Date.now(), repo.reviewApps?.bodyBlock ?? null, repo.reviewApps?.deployCheck ?? null)
+  return mapPrDetail(
+    repo.id,
+    pr,
+    extra,
+    repo.botReviewers,
+    Date.now(),
+    repo.reviewApps?.bodyBlock ?? null,
+    repo.reviewApps?.deployCheck ?? null,
+    repo.reviews,
+  )
 }

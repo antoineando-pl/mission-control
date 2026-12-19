@@ -142,6 +142,12 @@ describe('mapResponse', () => {
     expect(p).toMatchObject({ baseRefName: '', previousBaseRefName: null })
   })
 
+  it('v77: carries its repo’s Reviews switch, on by default', () => {
+    expect(mapPullRequest('repo', node(), []).usesReviews).toBe(true)
+    expect(mapPullRequest('repo', node(), [], null, false).usesReviews).toBe(false)
+    expect(mapResponse('repo', data, ['old'], [], null, false).open.every((p) => !p.usesReviews)).toBe(true)
+  })
+
   it('v47: reads the base, and the base before GitHub (or you) moved it', () => {
     const moved = { baseRefName: 'master', timelineItems: { nodes: [{ previousRefName: 'me/below' }] } }
     expect(mapPullRequest('repo', node(moved), [])).toMatchObject({ baseRefName: 'master', previousBaseRefName: 'me/below' })

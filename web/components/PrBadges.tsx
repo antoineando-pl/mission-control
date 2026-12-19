@@ -64,12 +64,16 @@ export function PrBadges({ pr, newThreads, number = true }: { pr: PullRequest; n
           #{pr.number}
         </a>
       )}
-      {/* Approval first and set apart: it is the bottleneck, the badges after it are easy to fix */}
-      <ApprovalPill
-        approval={approvalOf({ reviewDecision: pr.reviewDecision, approvers: pr.humanApprovals, changesRequestedBy: pr.changesRequestedBy })}
-        requested={pr.requestedReviewers}
-      />
-      <span className="badge-sep" />
+      {/* Approval first and set apart: it is the bottleneck, the badges after it are easy to fix (v77: none without reviews) */}
+      {pr.usesReviews && (
+        <>
+          <ApprovalPill
+            approval={approvalOf({ reviewDecision: pr.reviewDecision, approvers: pr.humanApprovals, changesRequestedBy: pr.changesRequestedBy })}
+            requested={pr.requestedReviewers}
+          />
+          <span className="badge-sep" />
+        </>
+      )}
       {pr.isDraft && <span className="badge faint">Draft</span>}
       <Ci pr={pr} />
       {pr.botApprovals.length > 0 && (

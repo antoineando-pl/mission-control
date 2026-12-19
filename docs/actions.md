@@ -206,6 +206,19 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
 - No "jump to front". Tests mock GitHub; nothing is ever queued from a test (the smoke test only checks the button
   exists).
 
+## Squash and merge (v77)
+
+- For a PR into the default branch when that branch has no merge queue (`mergesDirectly`, `shared/merge.ts`): a repo
+  merged by hand, like Mission Control's own since it moved to worktrees and PRs (its PRs need no review). The PR
+  tab's "Squash and merge" is user-confirmed and sends `expectedHeadOid` = the commit shown, like the queue.
+- The backend (`mergePr`, `server/actions/pr.ts`) re-reads the PR and refuses if the branch moved or `mergeBlockers`
+  finds a reason (closed, a merge queue on the base, a base other than the default branch, draft, conflicts, approval
+  missing or changes requested, required checks failing, branch protection), then sends `mergePullRequest` with
+  `mergeMethod: SQUASH`: one commit per PR on main, as the merge queue does for jeancaisse.
+- The branch is left alone: deleting the worktree deletes it (and GitHub's "Automatically delete head branches" the
+  remote one). Only a stacked PR's own merge could need its base kept, and those never merge this way.
+- Tests mock GitHub (`test/pr-detail.test.ts`); the smoke test never clicks it.
+
 ## Ready for review (v26)
 
 - A draft PR's summary card offers "Ready for review" in place of the queue button (a draft can't be queued, and

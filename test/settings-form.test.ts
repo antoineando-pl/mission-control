@@ -19,7 +19,7 @@ import {
 const repo = (over: Partial<RepoSettings> = {}): RepoSettings => ({
   id: 'app',
   path: '/Users/me/dev/app',
-  prs: { enabled: true, botReviewers: [] },
+  prs: { enabled: true, botReviewers: [], reviews: true },
   linear: { enabled: false, workspace: '', ticketKeys: [] },
   reviewApps: { enabled: false, bodyBlock: '', deployCheck: null, kube: null, signInHint: null },
   newWorktrees: { setupTab: false, setupCommand: '' },
@@ -29,7 +29,7 @@ const repo = (over: Partial<RepoSettings> = {}): RepoSettings => ({
 
 const everything = repo({
   name: 'App',
-  prs: { enabled: true, botReviewers: ['review-bot', 'ci[bot]'] },
+  prs: { enabled: true, botReviewers: ['review-bot', 'ci[bot]'], reviews: true },
   linear: { enabled: true, workspace: 'acme', ticketKeys: ['abc', 'xy2'] },
   reviewApps: { enabled: true, bodyBlock: 'review_app', deployCheck: 'deploy', kube: { context: 'ra', namespace: 'apps' }, signInHint: 'run login' },
   newWorktrees: { setupTab: true, setupCommand: 'npm install' },
@@ -41,7 +41,10 @@ describe('featureChips', () => {
   })
   it('says "No PRs", quietly, when they are off or there is no GitHub origin', () => {
     expect(featureChips(repo(), null)).toEqual([{ label: 'No PRs', quiet: true }])
-    expect(featureChips(repo({ prs: { enabled: false, botReviewers: [] } }), 'octo/app')).toEqual([{ label: 'No PRs', quiet: true }])
+    expect(featureChips(repo({ prs: { enabled: false, botReviewers: [], reviews: true } }), 'octo/app')).toEqual([{ label: 'No PRs', quiet: true }])
+  })
+  it('says "PRs, no reviews" when the repo’s reviews are off (v77)', () => {
+    expect(featureChips(repo({ prs: { enabled: true, botReviewers: [], reviews: false } }), 'octo/app')).toEqual([{ label: 'PRs, no reviews' }])
   })
   it('leaves out a feature switched on without what it needs (a key, a body block, a command)', () => {
     const half = repo({
@@ -82,6 +85,11 @@ describe('the repo form', () => {
     const off = repoFromForm(everything, { ...repoFormOf(everything), linear: false, reviewApps: false })
     expect(off.linear).toEqual({ enabled: false, workspace: 'acme', ticketKeys: ['abc', 'xy2'] })
     expect(off.reviewApps).toMatchObject({ enabled: false, bodyBlock: 'review_app', kube: { context: 'ra', namespace: 'apps' } })
+  })
+  it('the Reviews switch (v77) round-trips with the bot reviewers kept', () => {
+    const form = { ...repoFormOf(everything), reviews: false }
+    expect(formChanged(everything, form)).toBe(true)
+    expect(repoFromForm(everything, form).prs).toEqual({ enabled: true, botReviewers: ['review-bot', 'ci[bot]'], reviews: false })
   })
 })
 

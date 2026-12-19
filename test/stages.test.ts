@@ -169,6 +169,12 @@ describe('steady line', () => {
     })
     expect(steadyLine(row({ pr: pr({ number: 7 }) }), 'waiting')).toMatchObject({ text: '#7 · Needs approval', tone: 'neutral' })
   })
+  it('with an open PR of a repo without reviews (v77): ready once clean, else CI running or open, never approval', () => {
+    const solo = { number: 7, usesReviews: false, reviewDecision: null }
+    expect(steadyLine(row({ pr: pr({ ...solo, mergeStateStatus: 'CLEAN' }) }), 'ready')).toMatchObject({ text: '#7 · Ready to merge', tone: 'good' })
+    expect(steadyLine(row({ pr: pr({ ...solo, ci: 'PENDING', mergeStateStatus: 'UNSTABLE' }) }), 'waiting').chip).toEqual({ text: 'CI running', tone: 'pending' })
+    expect(steadyLine(row({ pr: pr({ ...solo, ci: null, mergeStateStatus: 'UNKNOWN' }) }), 'waiting').text).toBe('#7 · Open')
+  })
   it('with an open PR (v57): the first blocker as a chip, "+N" for the others; approval as a chip', () => {
     const blocked = row({ pr: pr({ number: 7, ci: 'FAILURE', reviewDecision: 'CHANGES_REQUESTED', unresolvedThreads: 1 }) })
     expect(steadyLine(blocked, 'changed')).toMatchObject({

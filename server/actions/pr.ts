@@ -1,4 +1,4 @@
-import { queueBlockers } from '../../shared/merge.ts'
+import { mergeBlockers, queueBlockers } from '../../shared/merge.ts'
 import { canRerequest } from '../../shared/rerequest.ts'
 import { rerunPlan } from '../../shared/rerun.ts'
 import type { MergeQueueEntry } from '../../shared/types.ts'
@@ -7,8 +7,8 @@ import { ghGraphql } from '../collectors/prs.ts'
 import { githubOf, type RepoConfig } from '../config.ts'
 import { run } from '../lib/exec.ts'
 
-// Merge queue, draft, review request and CI re-run actions. They only run on an explicit user click (the merge queue
-// and drafts with a confirmation in the UI).
+// Merge queue, direct merge (v77), draft, review request and CI re-run actions. They only run on an explicit user click
+// (the merge queue, merging and drafts with a confirmation in the UI).
 
 const ENQUEUE = `mutation($id: ID!, $head: GitObjectID!) {
   enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) {
@@ -18,6 +18,10 @@ const ENQUEUE = `mutation($id: ID!, $head: GitObjectID!) {
 
 const DEQUEUE = `mutation($id: ID!) {
   dequeuePullRequest(input: { id: $id }) { mergeQueueEntry { state } }
+}`
+
+const MERGE = `mutation($id: ID!, $head: GitObjectID!) {
+  mergePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head, mergeMethod: SQUASH }) { pullRequest { state } }
 }`
 
 /**
@@ -41,6 +45,21 @@ export async function dequeuePr(repo: RepoConfig, number: number): Promise<void>
   const pr = await fetchPrDetail(repo, number)
   if (!pr.mergeQueue.entry) throw new Error(`#${number} is not in the merge queue`)
   await ghGraphql(DEQUEUE, { id: pr.id })
+}
+
+/**
+ * v77: squashes the PR into its base, for a PR into the default branch with no merge queue (`mergesDirectly`), like
+ * github.com's "Squash and merge". `expectedHeadOid` is the commit the user was looking at: GitHub refuses if the
+ * branch moved since. The PR is re-read first so stale UI state can't merge a PR that became unmergeable. The branch is
+ * left as it is (deleting the worktree deletes it).
+ */
+export async function mergePr(repo: RepoConfig, number: number, expectedHeadOid: string): Promise<void> {
+  const pr = await fetchPrDetail(repo, number)
+  if (pr.headRefOid !== expectedHeadOid)
+    throw new Error(`#${number} has new commits since you loaded it (${pr.headRefOid.slice(0, 8)}): reload and check again`)
+  const blockers = mergeBlockers(pr)
+  if (blockers.length) throw new Error(`Can't merge #${number}: ${blockers.join('; ')}`)
+  await ghGraphql(MERGE, { id: pr.id, head: expectedHeadOid })
 }
 
 const MARK_READY = `mutation($id: ID!) {

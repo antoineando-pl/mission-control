@@ -407,7 +407,9 @@ the `.pane-head` class (room for the sidebar's show button); Esc in it goes back
   mutation, so neither a moved branch nor stale UI state can queue something the user didn't see. Never use `jump`.
   Never click or call enqueue/dequeue on a real PR from a test: `test/pr-detail.test.ts` mocks `ghGraphql`, and the
   smoke test only checks the button exists. A draft's "Ready for review" (v26, `markPrReady`) works the same way:
-  confirmed, re-read, sent only for an open draft, mocked in tests, never clicked by the smoke test.
+  confirmed, re-read, sent only for an open draft, mocked in tests, never clicked by the smoke test. So does (v77)
+  "Squash and merge" (`mergePr`, `mergeBlockers`): only into a default branch with no merge queue, `expectedHeadOid`
+  always passed, `mergeMethod: SQUASH`.
 - **Match worktrees by git's paths.** Other tools can report the same directory through a symlink (`wt` says
   `/private/var/…` where git says `/var/…`); after creating a worktree, look it up by branch in the worktree list.
 - **Test actions against scratch data**: `MC_REPO_PATH=<scratch git repo>` points the whole app at another repo
@@ -447,8 +449,20 @@ Decisions and their reasons live in [docs/](docs/README.md), one file per topic:
 - A new or changed decision (what and why) is in its topic file, edited in place; a replaced one is marked
   "Superseded (vN)" with the reason. If a CLAUDE.md rule above changed, update it too.
 - A user-visible change has its line in `docs/changelog.md`.
-- Its row in the Notion "Mission Control issue list" is set to Done with the commit (no PRs on this project: work is
-  committed straight to `main`).
+- Its row in the Notion "Mission Control issue list" is set to Done with the commit (a feature: with its PR).
+
+**How work lands on `main`** (v77): a feature gets its own worktree and PR, so several can run in parallel; a small
+fix is committed straight to `main`.
+
+- A feature: `wt switch --create <branch> --no-cd` (in `~/Documents/dev/mission-control.<branch>`), commits there, then
+  `git push -u origin <branch>` and `gh pr create --base main` (not a draft, no reviewers: the repo's PRs need no
+  review). Antoine merges it from Mission Control's PR tab ("Squash and merge"); never merge it yourself, nor push to
+  `main` from a feature branch.
+- **Version numbers are taken at the end**: on a feature branch, write `vNEXT` everywhere a version goes (changelog
+  line, `docs/`, CLAUDE.md, code comments). When the work is done, rebase on `origin/main` and replace every `vNEXT` with
+  the next free number (the changelog's last `vN` on main + 1), then push and open (or update) the PR. If another PR
+  took that number first, the changelog conflicts: on the rebase, take the next free number again.
+- Address all issues on such a PR (conflicts included) the same way: rebase, renumber if needed, push.
 
 Not-yet-built work and improvement ideas go in that issue list (data source
 `collection://4242276c-03bf-8033-bffb-000b2fd6e08f`, properties Name, Description, Status, PR), not in `docs/`.

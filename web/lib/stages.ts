@@ -238,7 +238,7 @@ export const sessionState = (s: Session) =>
  * - working: what OpenCode is on ("#186012 draft · Reproducing the flaky spec");
  * - clean up: "Merged" / "Closed", aged from then;
  * - with an open PR: its number and what holds it ("CI failed", "Conflicts", "Changes requested", "2 threads"), else
- *   "Ready to merge", "Approved" or "Needs approval";
+ *   "Ready to merge", "Approved" or "Needs approval" (v77, a repo without reviews: "CI running" or "Open");
  * - without a PR: the latest session's title (or "Idle"; "No session"), "No PR" (once PRs were loaded: before, a
  *   missing PR says nothing; v74: "No PRs" in a repo without PRs); the main checkout (pinned, v33) leads with its
  *   branch instead, and never says "No PR".
@@ -277,6 +277,11 @@ export function steadyLine(row: WorktreeRow, stage: Stage, prs: PrsState = 'load
       return shortLine({ text: joined(prTag, ...blockers.map((b) => b.text)), tone: bad ? 'bad' : 'warn', at, tag: prTag, chip: first, more: others.length })
     }
     if (isReady(pr)) return shortLine({ text: `${prTag} · Ready to merge`, tone: 'good', at, tag: prTag, chip: { text: 'Ready to merge', tone: 'good', kind: 'approved' } })
+    // v77: a repo without reviews waits for no approval, only for CI (or GitHub's own merge check)
+    if (!pr.usesReviews) {
+      const words = pr.ci === 'PENDING' || pr.ci === 'EXPECTED' ? 'CI running' : 'Open'
+      return shortLine({ text: `${prTag} · ${words}`, tone: 'neutral', at, tag: prTag, chip: { text: words, tone: 'pending' } })
+    }
     if (pr.reviewDecision === 'APPROVED')
       return shortLine({ text: `${prTag} · Approved`, tone: 'neutral', at, tag: prTag, chip: { text: 'Approved', tone: 'good', kind: 'approved' } })
     return shortLine({ text: `${prTag} · Needs approval`, tone: 'neutral', at, tag: prTag, chip: { text: 'Needs approval', tone: 'pending' } })

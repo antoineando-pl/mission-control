@@ -104,8 +104,8 @@ export function ciReachedAt(state: string | null, contexts: any[]): string | nul
 }
 
 // GraphQL payloads are loosely typed on purpose: this file (with github.ts) is the only place that knows their shape.
-/** `repo`: the repo's id; `reviewAppBlock`: its review apps block, null to read no review app URL */
-export function mapPullRequest(repo: RepoId, n: any, botReviewers: string[], reviewAppBlock: string | null = null): PullRequest {
+/** `repo`: the repo's id; `reviewAppBlock`: its review apps block, null to read no review app URL; `usesReviews`: its Reviews switch */
+export function mapPullRequest(repo: RepoId, n: any, botReviewers: string[], reviewAppBlock: string | null = null, usesReviews = true): PullRequest {
   const commit = n.commits?.nodes?.[0]?.commit
   const rollup = commit?.statusCheckRollup
   const failingChecks: FailingCheck[] = []
@@ -159,6 +159,7 @@ export function mapPullRequest(repo: RepoId, n: any, botReviewers: string[], rev
     unresolvedThreadIds: unresolved.map((t: { id?: string }) => t.id).filter((id: unknown): id is string => typeof id === 'string'),
     updatedAt: n.updatedAt,
     reviewAppUrl: reviewAppLinks(n.body, reviewAppBlock)[0]?.url ?? null,
+    usesReviews,
   }
 }
 
@@ -210,16 +211,23 @@ export function mapMergedBases(repo: any, branches: string[]): Map<string, Merge
   return out
 }
 
-export function mapResponse(repo: RepoId, data: any, branches: string[], botReviewers: string[], reviewAppBlock: string | null = null): PrData {
+export function mapResponse(
+  repo: RepoId,
+  data: any,
+  branches: string[],
+  botReviewers: string[],
+  reviewAppBlock: string | null = null,
+  usesReviews = true,
+): PrData {
   const open = (data.open?.nodes ?? []).filter((n: unknown) => n && typeof n === 'object' && 'number' in n)
   const byBranch = new Map<string, PullRequest>()
   branches.forEach((b, i) => {
     const node = data.repo?.[`b${i}`]?.nodes?.[0]
-    if (node) byBranch.set(b, mapPullRequest(repo, node, botReviewers, reviewAppBlock))
+    if (node) byBranch.set(b, mapPullRequest(repo, node, botReviewers, reviewAppBlock, usesReviews))
   })
   return {
     viewer: data.viewer?.login ?? null,
-    open: open.map((n: unknown) => mapPullRequest(repo, n, botReviewers, reviewAppBlock)),
+    open: open.map((n: unknown) => mapPullRequest(repo, n, botReviewers, reviewAppBlock, usesReviews)),
     byBranch,
   }
 }
@@ -291,6 +299,7 @@ export async function collectPrs(repo: RepoConfig, branches: string[], defaultBr
     branches,
     repo.botReviewers,
     repo.reviewApps?.bodyBlock ?? null,
+    repo.reviews,
   )
   // v47: the merged PRs stacked branches may still carry. A failure leaves them out (no "Restack" shown), not the PRs
   const bases = defaultBranch ? mergedBaseBranches(data.open, defaultBranch) : []

@@ -115,6 +115,8 @@ export interface MissionControlBridge {
     /** Adds the PR to the merge queue, only if its head is still `expectedHeadOid` */
     enqueue(pr: PrRef, expectedHeadOid: string): Promise<MergeQueueEntry | null>
     dequeue(pr: PrRef): Promise<void>
+    /** v77: squashes the PR into its default branch (no merge queue there), only if its head is still `expectedHeadOid` */
+    merge(pr: PrRef, expectedHeadOid: string): Promise<void>
     /** Marks a draft PR ready for review (refused unless it is still an open draft) */
     markReady(pr: PrRef): Promise<void>
     /** Asks a reviewer who reviewed without approving for their review again (refused unless `canRerequest` still holds) */

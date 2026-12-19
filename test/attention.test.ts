@@ -390,6 +390,11 @@ describe('stageOf', () => {
     expect(stage({ pr: pr({ reviewDecision: 'APPROVED', mergeStateStatus: 'CLEAN' }) })).toBe('ready')
     expect(stage({ pr: pr({ reviewDecision: 'APPROVED', mergeStateStatus: 'CLEAN', isDraft: true }) })).toBe('waiting')
   })
+  it('ready (v77): clean and not a draft is enough in a repo without reviews', () => {
+    expect(stage({ pr: pr({ usesReviews: false, reviewDecision: null, mergeStateStatus: 'CLEAN' }) })).toBe('ready')
+    expect(stage({ pr: pr({ usesReviews: false, reviewDecision: null, mergeStateStatus: 'UNSTABLE' }) })).toBe('waiting')
+    expect(stage({ pr: pr({ reviewDecision: null, mergeStateStatus: 'CLEAN' }) })).toBe('waiting')
+  })
   it('clean up: merged or closed, none open', () => {
     expect(stage({ closedPr: pr({ state: 'MERGED' }) })).toBe('cleanup')
     expect(stage({ closedPr: pr({ state: 'CLOSED' }) })).toBe('cleanup')

@@ -29,7 +29,7 @@ export function defaultRepo(id: RepoId, path: string, home: string): RepoSetting
   return {
     id,
     path,
-    prs: { enabled: true, botReviewers: [] },
+    prs: { enabled: true, botReviewers: [], reviews: true },
     linear: { enabled: false, workspace: '', ticketKeys: [] },
     reviewApps: {
       enabled: false,
@@ -83,6 +83,7 @@ function parseRepo(raw: unknown, where: string, home: string): RepoSettings {
     prs: {
       enabled: field(prs, 'enabled', `${where}.prs`, bool, d.prs.enabled, 'true or false'),
       botReviewers: field(prs, 'botReviewers', `${where}.prs`, strings, d.prs.botReviewers, 'a list of logins'),
+      reviews: field(prs, 'reviews', `${where}.prs`, bool, d.prs.reviews, 'true or false'),
     },
     linear: {
       enabled: field(linear, 'enabled', `${where}.linear`, bool, d.linear.enabled, 'true or false'),

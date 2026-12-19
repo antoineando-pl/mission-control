@@ -30,4 +30,9 @@ describe('devStatusOf', () => {
   it('In queue when the PR has a merge queue entry, before Approved and Draft', () => {
     expect(devStatusOf(row({ pr: pr({ reviewDecision: 'APPROVED', humanApprovals: ['bob'], inMergeQueue: true }) }))).toBe('queue')
   })
+  it('To merge for an open PR of a repo without reviews (v77); a draft stays Waiting for QA', () => {
+    expect(devStatusOf(row({ pr: pr({ usesReviews: false, reviewDecision: null }) }))).toBe('merge')
+    expect(devStatusOf(row({ pr: pr({ usesReviews: false, reviewDecision: null, ci: 'FAILURE' }) }))).toBe('merge')
+    expect(devStatusOf(row({ pr: pr({ usesReviews: false, isDraft: true }) }))).toBe('qa')
+  })
 })

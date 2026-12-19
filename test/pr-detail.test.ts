@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { checkStatus, mapCheck, mapPrDetail, requiredApprovals, sortChecks, reviewAppLinks, reviewAppStatus, timelineSince } from '../server/collectors/prDetail.ts'
-import { queueBlockers } from '../shared/merge.ts'
+import { mergeBlockers, mergesDirectly, queueBlockers } from '../shared/merge.ts'
 import type { CheckStatus, PrCheck, PrDetail } from '../shared/types.ts'
 import { repoConfig } from './fixtures.ts'
 
@@ -214,6 +214,30 @@ describe('queueBlockers', () => {
   })
 })
 
+// v77: a PR into the default branch with no merge queue merges directly
+describe('mergesDirectly and mergeBlockers', () => {
+  const solo = mapPrDetail('repo', raw({ commits: { nodes: [] }, isMergeQueueEnabled: false, reviewDecision: null, repository: { defaultBranchRef: { name: 'main' } } }), [], [], 0, null, null, false)
+  it('reads the default branch and the Reviews switch', () => {
+    expect(solo).toMatchObject({ defaultBranch: 'main', usesReviews: false })
+    expect(mapPrDetail('repo', raw(), [], [], 0)).toMatchObject({ defaultBranch: null, usesReviews: true })
+  })
+  it('merges directly only into the default branch, without a merge queue', () => {
+    expect(mergesDirectly(solo)).toBe(true)
+    expect(mergeBlockers(solo)).toEqual([])
+    expect(mergesDirectly({ ...solo, mergeQueue: { enabled: true, entry: null } })).toBe(false)
+    expect(mergeBlockers({ ...solo, mergeQueue: { enabled: true, entry: null } })).toEqual(['main merges through its merge queue'])
+    // A stacked PR goes in once the PR below it merged
+    expect(mergesDirectly({ ...solo, baseRefName: 'me/below' })).toBe(false)
+    expect(mergeBlockers({ ...solo, baseRefName: 'me/below' })).toEqual(['based on me/below, not main'])
+    expect(mergesDirectly({ ...solo, defaultBranch: null })).toBe(false)
+  })
+  it('lists what holds it back, as the queue would', () => {
+    expect(mergeBlockers({ ...solo, isDraft: true, mergeable: 'CONFLICTING' })).toEqual(['PR is a draft', 'merge conflicts with the base branch'])
+    expect(mergeBlockers({ ...solo, state: 'MERGED' })).toEqual(['PR is merged'])
+    expect(mergeBlockers({ ...solo, mergeStateStatus: 'BLOCKED' })).toEqual(['blocked by branch protection'])
+  })
+})
+
 // The merge queue mutation must only ever be sent for the head the user saw, and only when queueable
 const gh = vi.hoisted(() => ({
   calls: [] as { query: string; vars: object }[],
@@ -236,6 +260,7 @@ vi.mock('../server/collectors/prs.ts', () => ({
   ghGraphql: async (query: string, vars: object) => {
     gh.calls.push({ query, vars })
     if (query.includes('enqueuePullRequest')) return { enqueuePullRequest: { mergeQueueEntry: { position: 5, state: 'QUEUED' } } }
+    if (query.includes('mergePullRequest')) return { mergePullRequest: { pullRequest: { state: 'MERGED' } } }
     if (query.includes('markPullRequestReadyForReview')) return { markPullRequestReadyForReview: { pullRequest: { isDraft: false } } }
     return { repository: { pullRequest: gh.pr } }
   },
@@ -262,6 +287,39 @@ describe('enqueuePr', async () => {
   it('refuses when the PR is not queueable', async () => {
     gh.pr = raw({ commits: { nodes: [] }, isDraft: true })
     await expect(enqueuePr(config, 7, 'abc123')).rejects.toThrow('draft')
+    expect(mutations()).toEqual([])
+  })
+})
+
+// v77: a squash merge is only ever sent for the head the user saw, into the default branch with no merge queue
+describe('mergePr', async () => {
+  const { mergePr } = await import('../server/actions/pr.ts')
+  const config = repoConfig({ reviews: false })
+  const mutations = () => gh.calls.filter((c) => c.query.includes('mutation'))
+  const solo = (over: object = {}) =>
+    raw({ commits: { nodes: [] }, isMergeQueueEnabled: false, reviewDecision: null, repository: { defaultBranchRef: { name: 'main' } }, ...over })
+  beforeEach(() => {
+    gh.calls = []
+  })
+
+  it('squashes the PR at the expected head', async () => {
+    gh.pr = solo()
+    await mergePr(config, 7, 'abc123')
+    expect(mutations().map((m) => m.vars)).toEqual([{ id: 'PR_1', head: 'abc123' }])
+    expect(mutations()[0]!.query).toContain('mergeMethod: SQUASH')
+  })
+  it('refuses when the branch moved since the user loaded it', async () => {
+    gh.pr = solo({ headRefOid: 'def456' })
+    await expect(mergePr(config, 7, 'abc123')).rejects.toThrow('new commits')
+    expect(mutations()).toEqual([])
+  })
+  it('refuses a PR that goes through a merge queue, a stacked one, or a draft', async () => {
+    gh.pr = solo({ isMergeQueueEnabled: true })
+    await expect(mergePr(config, 7, 'abc123')).rejects.toThrow('merge queue')
+    gh.pr = solo({ baseRefName: 'me/below' })
+    await expect(mergePr(config, 7, 'abc123')).rejects.toThrow('based on me/below')
+    gh.pr = solo({ isDraft: true })
+    await expect(mergePr(config, 7, 'abc123')).rejects.toThrow('draft')
     expect(mutations()).toEqual([])
   })
 })

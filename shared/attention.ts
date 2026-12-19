@@ -533,8 +533,9 @@ export function changeLabel(c: Change): string {
   }
 }
 
+/** Open, not a draft, approved (v77: or in a repo without reviews) and clean: only merging is left */
 export const isReady = (pr: PullRequest) =>
-  pr.state === 'OPEN' && !pr.isDraft && pr.reviewDecision === 'APPROVED' && pr.mergeStateStatus === 'CLEAN'
+  pr.state === 'OPEN' && !pr.isDraft && (pr.reviewDecision === 'APPROVED' || !pr.usesReviews) && pr.mergeStateStatus === 'CLEAN'
 
 const isFailing = (ci: CiState) => ci === 'FAILURE' || ci === 'ERROR'
 export const hasFailedCi = (pr: PullRequest) => isFailing(pr.ci)

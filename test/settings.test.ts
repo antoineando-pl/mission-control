@@ -35,7 +35,7 @@ const oneRepo = (): Settings => ({
 const acme = (): RepoSettings => ({
   id: 'acme',
   path: '/r/acme',
-  prs: { enabled: true, botReviewers: ['acme-bot'] },
+  prs: { enabled: true, botReviewers: ['acme-bot'], reviews: true },
   linear: { enabled: true, workspace: 'acme', ticketKeys: ['abc'] },
   reviewApps: {
     enabled: true,
@@ -95,6 +95,12 @@ describe('parseSettings', () => {
   it('keeps a switched-off feature’s fields', () => {
     const linear = { enabled: false, workspace: 'acme', ticketKeys: ['abc'] }
     expect(parse([{ id: 'app', path: '/r/app', linear }]).repos[0]!.linear).toEqual(linear)
+  })
+
+  it('reads the Reviews switch (v77): on when an older file lacks it', () => {
+    expect(parse([{ id: 'app', path: '/r/app', prs: { enabled: true } }]).repos[0]!.prs.reviews).toBe(true)
+    expect(parse([{ id: 'app', path: '/r/app', prs: { reviews: false } }]).repos[0]!.prs).toEqual({ enabled: true, botReviewers: [], reviews: false })
+    expect(() => parse([{ id: 'app', path: '/r/app', prs: { reviews: 'no' } }])).toThrow(/prs\.reviews/)
   })
 
   it('refuses bad ids, relative paths, duplicates and unknown versions', () => {
@@ -224,6 +230,8 @@ describe('repoConfigOf', () => {
     expect(c).toMatchObject({ path: '/r/acme', name: 'acme', github: 'acme/app', reviewsDir: join(home, 'reviews') })
     expect(c.reviewApps?.kube).not.toBeNull()
     expect(c.setupCommand).toBe('make setup')
+    expect(c.reviews).toBe(true)
+    expect(repoConfigOf({ ...acme(), prs: { ...acme().prs, reviews: false } }, 'acme/app').reviews).toBe(false)
     expect(c.linear?.pattern.test(`${c.linear.key}-1`)).toBe(true)
   })
 

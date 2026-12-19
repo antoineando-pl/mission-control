@@ -7,7 +7,7 @@ import { useRef, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import { prRef } from '../../shared/prKey.ts'
 import { fixPrompt, hasIssues, prIssues } from '../../shared/fixPrompt.ts'
-import { queueBlockers } from '../../shared/merge.ts'
+import { mergeBlockers, mergesDirectly, queueBlockers } from '../../shared/merge.ts'
 import type { PrConflicts, PrDetail } from '../../shared/types.ts'
 import { ago, capitalize, errorMessage } from '../lib/format.ts'
 import { blockedTitle } from '../lib/prerequisites.ts'
@@ -31,7 +31,8 @@ export interface ConflictState {
 /**
  * The PR at a glance: status badges, reviewers, its checks (v61: one line of counts with the failing ones under it, and
  * every check in place on "Show all"), the conflicting files with links, and the
- * two actions: hand everything to OpenCode, or queue it. Queuing always targets the head commit shown here.
+ * two actions: hand everything to OpenCode, or queue it (v77: or squash it at once, with no merge queue on the default
+ * branch). Queuing and merging always target the head commit shown here.
  * While the PR is fetched again (`refreshing`, v50) it keeps showing the previous values, each badge's icon a
  * spinner and one after the headings, so a value that didn't change reads apart from one not checked yet; v59: the
  * spinner is the ink asterisk, and a hatched tape slides along the card's top edge (`aria-busy`, pr.css).
@@ -64,6 +65,9 @@ export function PrSummary({
   const actionRef = useRef<HTMLButtonElement>(null)
   const [justQueued, setJustQueued] = useState(false)
   const blockers = queueBlockers(pr)
+  // v77: a PR into the default branch with no merge queue merges directly
+  const direct = mergesDirectly(pr)
+  const mergeBlocked = direct ? mergeBlockers(pr) : []
   const entry = pr.mergeQueue.entry
   const humans = pr.reviews.filter((r) => !r.isBot)
   const failing = pr.checks.filter((c) => c.status === 'failure')
@@ -112,8 +116,22 @@ export function PrSummary({
     if (confirm(`Remove #${pr.number} from the merge queue?`)) void run(() => window.mc!.pr.dequeue(prRef(pr)))
   }
   const markReady = () => {
-    const ok = confirm(`Mark #${pr.number} "${pr.title}" ready for review?\n\nGitHub will ask its code owners for a review.`)
+    const ok = confirm(
+      pr.usesReviews
+        ? `Mark #${pr.number} "${pr.title}" ready for review?\n\nGitHub will ask its code owners for a review.`
+        : `Take #${pr.number} "${pr.title}" out of draft?`,
+    )
     if (ok) void run(() => window.mc!.pr.markReady(prRef(pr)))
+  }
+  // v77: no merge queue on the default branch: squashed at once, like github.com's "Squash and merge"
+  const merge = () => {
+    const ok = confirm(`Merge #${pr.number} "${pr.title}"?\n\nCommit ${pr.headRefOid.slice(0, 8)} will be squashed into ${pr.baseRefName} now.`)
+    if (ok)
+      // The burst once GitHub merged it, before the refetch takes the button away
+      void run(async () => {
+        await window.mc!.pr.merge(prRef(pr), pr.headRefOid)
+        if (actionRef.current) burstFrom(actionRef.current)
+      })
   }
 
   // No confirmation: one click hands it over (queued if OpenCode is busy)
@@ -136,9 +154,9 @@ export function PrSummary({
   return (
     <section className="pr-section pr-summary" aria-busy={refreshing}>
       <div className="summary-status">
-        {/* Approval first and set apart: it is the bottleneck, the badges after it are easy to fix */}
-        {open && <ApprovalPill approval={approval} requested={pr.requestedReviewers} refreshing={refreshing} />}
-        {open && <span className="badge-sep" />}
+        {/* Approval first and set apart: it is the bottleneck, the badges after it are easy to fix (v77: none without reviews) */}
+        {open && pr.usesReviews && <ApprovalPill approval={approval} requested={pr.requestedReviewers} refreshing={refreshing} />}
+        {open && pr.usesReviews && <span className="badge-sep" />}
         {!open && <span className="badge closed">{capitalize(pr.state.toLowerCase())}</span>}
         {pr.isDraft && <span className="badge faint">Draft</span>}
         <span className={`badge ${ciTone}`}>
@@ -198,7 +216,25 @@ export function PrSummary({
             onClick={markReady}
             title={ghBlocked ? blockedTitle(ghBlocked) : 'Take the PR out of draft'}
           >
-            Ready for review
+            {pr.usesReviews ? 'Ready for review' : 'Mark as ready'}
+          </Button>
+        ) : open && direct ? (
+          <Button
+            ref={actionRef}
+            variant="merge"
+            busy={busy}
+            busyLabel="Merging…"
+            disabled={mergeBlocked.length > 0 || !!ghBlocked}
+            onClick={merge}
+            title={
+              ghBlocked
+                ? blockedTitle(ghBlocked)
+                : mergeBlocked.length
+                  ? `Can't merge: ${mergeBlocked.join('; ')}`
+                  : `Squash into ${pr.baseRefName} now (no merge queue there)`
+            }
+          >
+            Squash and merge
           </Button>
         ) : (
           open && (
@@ -223,7 +259,7 @@ export function PrSummary({
         )}
       </div>
 
-      <PrReviewers pr={pr} now={Date.now()} refreshing={refreshing} onChanged={onChanged} />
+      {pr.usesReviews && <PrReviewers pr={pr} now={Date.now()} refreshing={refreshing} onChanged={onChanged} />}
 
       {error && <div className="banner">{error}</div>}
 

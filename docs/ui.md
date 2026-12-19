@@ -640,10 +640,11 @@ labels, the overview's area titles, the panes' eyebrows).
   - **Dev status** says where the PR stands on its way to main (`devStatusOf`, `shared/devStatus.ts`, from the PR
     alone: no seen state, no sessions), first match wins: **Merged / closed** (no open PR, the latest one merged or
     closed), **In queue** (the open PR has a merge queue entry; checked before Approved, a queued PR is approved too),
-    **Waiting for QA** (a draft, approved or not), **Approved** (the approval is complete, `approvalOf`: the Approval
+    **Waiting for QA** (a draft, approved or not), **To merge** (v77: an open PR of a repo whose Reviews switch is off,
+    `usesReviews`: nothing but you stands before merging), **Approved** (the approval is complete, `approvalOf`: the Approval
     badge's rule, so one of two required approvals isn't; whatever CI, conflicts or open threads say), **Waiting for
     review** (any other open PR, changes requested included), **WIP** (no PR yet). Groups in that order: WIP, Waiting
-    for QA, Waiting for review, Approved, In queue, Merged / closed; empty ones left out.
+    for QA, Waiting for review, Approved, To merge, In queue, Merged / closed; empty ones left out.
   - **The main checkout (v33)** is not in a group: it is where you work on the default branch, not a piece of work
     on its way to main, so it read as a WIP worktree with "No PR" forever. It sits alone above the groups, in both
     groupings, out of the scroll (always in reach) with a hairline under it (`splitMain`, `web/lib/stages.ts`): its
@@ -935,8 +936,8 @@ the left and the field on the right (one column on a narrow pane):
   the name (editable; its id, shown in the head, when empty).
 - **One card per feature**, its switch in the head (`<Switch>`, `components/Switch.tsx`: v48's "Keep awake" switch
   moved to a shared `.switch` in base.css and framed, so it reads on the head's tint; "On" / "Off" next to it, both in
-  one cell): Pull requests and reviews (bot reviewers, a comma or space list; the switch disabled with "No GitHub
-  remote" when origin isn't GitHub), Linear (workspace, ticket keys, shown upper-case, stored lower-case), Review apps
+  one cell): Pull requests and reviews (v77: a Reviews switch on its own line, below; bot reviewers, a comma or space
+  list; the switch disabled with "No GitHub remote" when origin isn't GitHub), Linear (workspace, ticket keys, shown upper-case, stored lower-case), Review apps
   (PR body block, deploy check, Kubernetes context · namespace, sign-in hint; its hint says the KEDA `pr<N>-rollout`
   naming is the supported one, and that it needs kubectl: no fields for the naming), New worktrees (the setup tab's
   switch and its command).
@@ -1365,6 +1366,16 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     ([actions.md](actions.md)) and the merge queue, or "Ready for review" in its place on a draft (v26). The "Not
     queueable yet: …" line is gone: the badges already say it, and the disabled queue button's tooltip lists the
     reasons.
+  - **Squash and merge (v77)** takes the queue button's place, green too, on a PR into the default branch when that
+    branch has no merge queue (`mergesDirectly`, `shared/merge.ts`): a repo merged by hand, like Mission Control's own.
+    Confirmed like the queue, "Merging…" while it runs, the queue's sticker burst once GitHub merged it, then the card
+    says Merged. A stacked PR keeps the disabled queue button (it goes in once the PR below it merged). Its disabled
+    tooltip lists `mergeBlockers`.
+  - **A repo without reviews (v77, its page's Reviews switch, `PullRequest.usesReviews`)**: no approval pill (summary
+    card, sidebar and overview badges) and no reviewers' block, a draft's button says "Mark as ready" (nobody is asked
+    for a review), the stage is Ready once GitHub says the PR is clean, and the short line says "Ready to merge", "CI
+    running" or "Open", never "Needs approval". Chosen over hiding nothing: a solo repo's PRs would read "Needs
+    approval" and "Waiting for review" forever. Its threads and change kinds stay: a bot can still comment.
   - **Approval apart** (v9): approval is the migration's bottleneck, while CI, conflicts and threads are quick to fix,
     so it comes first, before a divider, as a pill (`shared/approval.ts`, `ApprovalPill`) on dashboard rows
     and the summary card: filled green "✓ approved" only once the approval is complete (review decision
