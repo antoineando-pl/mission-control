@@ -7,3 +7,6 @@ dist-electron/
 
 # Files Claude saves for me (tmp/artifacts/<intent>/) and other scratch output
 tmp/
+
+# Python bytecode (the skills' scripts)
+__pycache__/
