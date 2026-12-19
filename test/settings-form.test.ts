@@ -101,7 +101,7 @@ describe('checkRepoForm', () => {
     expect(checkRepoForm(off, { github: true }).botReviewers).toMatch(/“login!” isn't a GitHub login/)
   })
   it('the formats: workspace, ticket keys, both or neither of the kube context and namespace', () => {
-    const errors = checkRepoForm({ ...base, linear: true, workspace: 'linear.app/acme', ticketKeys: 'FRO, 2x', reviewApps: true, bodyBlock: 'b', kubeNamespace: 'apps' }, { github: true })
+    const errors = checkRepoForm({ ...base, linear: true, workspace: 'linear.app/acme', ticketKeys: 'ABC, 2x', reviewApps: true, bodyBlock: 'b', kubeNamespace: 'apps' }, { github: true })
     expect(errors.workspace).toMatch(/Letters, digits/)
     expect(errors.ticketKeys).toMatch(/“2x”/)
     expect(errors.kubeContext).toMatch(/context too/)

@@ -28,7 +28,7 @@
 //   4c. seed an older look at it: reopened, the "Since …" toast says the files saved since, Files says "3 new", its
 //       link opens Files on their folder, × hides the toast
 //   5. delete it from the context menu: the dialog lists uncommitted files and processes, then everything is gone
-//   1d. v73: Settings' Repositories card lists the seeded repo, its page has its four switches (none flipped)
+//   1d. v73: Settings' Repositories card lists the copied repo, its page has its four switches (none flipped)
 //   6. v73: relaunched without MC_REPO_PATH on a temp settings.json listing the scratch repo: its page's setup tab is
 //      switched on from the keyboard and saved (settings.json checked), a second scratch repo is added by picking its
 //      linked worktree (the folder picker answered by the main process), moved up, then removed (its folders stay);
@@ -39,6 +39,8 @@
 //      v75: a worktree created in the second repo from the New worktree dialog's repo choice (opened on the open
 //      worktree's repo; folder and setup tab follow the choice), both repos' items tagged in the overview (seeded as
 //      never looked at) and ⌘K, then deleted; the one-repo runs show no tag (⌘K, overview) and no repo choice
+// Steps 1–3m run on the user's real data: v76: the temp home's settings.json holds a copy of the user's first repo
+// with pull requests on a GitHub origin (their settings.json is only read). SMOKE_WORKTREE names step 1's worktree.
 // Screenshots go to the directory given as argument (default /tmp). Run `npm start` once first (builds).
 //
 // Usage: npm run smoke [-- <screenshot dir>]
@@ -55,7 +57,8 @@ import { processesIn } from '../server/actions/removeWorktree.ts'
 import { DEV_STATUS_LABELS, DEV_STATUSES, devStatusOf } from '../shared/devStatus.ts'
 import { stackRows } from '../shared/stack.ts'
 import { groupByDevStatus, rowName, splitMain } from '../web/lib/stages.ts'
-import { socketPath } from '../ptyd/paths.ts'
+import { mcHome, socketPath } from '../ptyd/paths.ts'
+import { githubRepoOf, parseSettings, settingsFile } from '../server/settings.ts'
 
 /** A TCP port nothing listens on right now */
 function freePort(): Promise<number> {
@@ -97,7 +100,37 @@ const env = {
   ...opencodeEnv,
   ...(process.env.SMOKE_FOREGROUND ? {} : { MC_INACTIVE: '1' }),
 } as Record<string, string>
-const WORKTREE = process.env.SMOKE_WORKTREE ?? 'chromatik'
+const WORKTREE_ENV = process.env.SMOKE_WORKTREE ?? null
+
+// v76: the app has no repo until settings.json lists one, so the runs on real data (steps 1–3m) get a settings.json in
+// the temp home: the user's first repo with pull requests on and a GitHub origin, copied from their settings.json
+// (only read, never written). One repo, as before multi-repo: the runs with several are on scratch repos (steps 6–7).
+// Its reviews go in the temp home's flat reviews/ (step 3l's synthetic review)
+const userSettingsFile = settingsFile(mcHome())
+if (!existsSync(userSettingsFile)) throw new Error(`no ${userSettingsFile}: add a repository in Settings first`)
+const userSettings = parseSettings(JSON.parse(readFileSync(userSettingsFile, 'utf8')), mcHome())
+const githubOrigin = (path: string) => {
+  try {
+    return githubRepoOf(execFileSync('git', ['-C', path, 'remote', 'get-url', 'origin'], { encoding: 'utf8' }))
+  } catch {
+    return null
+  }
+}
+const realRepo = userSettings.repos.find((r) => r.prs.enabled && githubOrigin(r.path))
+if (!realRepo) throw new Error(`no repo with pull requests on and a GitHub origin in ${userSettingsFile}`)
+const realReviewsDir = join(home, 'reviews')
+writeFileSync(
+  settingsFile(home),
+  JSON.stringify(
+    {
+      ...userSettings,
+      repos: [{ ...realRepo, reviewsDir: realReviewsDir }],
+      legacyRepo: userSettings.legacyRepo === realRepo.id ? realRepo.id : null,
+    },
+    null,
+    2,
+  ),
+)
 
 const step = (msg: string) => console.log(`• ${msg}`)
 
@@ -209,22 +242,35 @@ try {
   await page.waitForSelector('.overview .pane-heading')
   await gear.click()
   await page.waitForSelector('.pane-settings .pane-heading:text("Settings")')
-  // v73: the Repositories card lists the seeded repo; its page shows its four switches (none is flipped here: this
+  // v73: the Repositories card lists the copied repo; its page shows its four switches (none is flipped here: this
   // run's settings.json lists the user's real checkout), and Esc goes back to Settings
-  const seededLine = page.locator('.repo-line').first()
-  await seededLine.waitFor({ timeout: 15_000 })
-  const seededName = await seededLine.locator('.repo-open').innerText()
-  const chips = await seededLine.locator('.feature-chip').allInnerTexts()
-  await seededLine.locator('.repo-open').click()
-  await page.waitForSelector(`.pane-settings .pane-heading:text("${seededName}")`)
+  const copiedLine = page.locator('.repo-line').first()
+  await copiedLine.waitFor({ timeout: 15_000 })
+  const copiedName = await copiedLine.locator('.repo-open').innerText()
+  const chips = await copiedLine.locator('.feature-chip').allInnerTexts()
+  await copiedLine.locator('.repo-open').click()
+  await page.waitForSelector(`.pane-settings .pane-heading:text("${copiedName}")`)
   const switches = await page.locator('.feature-card [role="switch"]').count()
-  if (switches !== 4) throw new Error(`${seededName}'s page has ${switches} switches, not 4`)
-  step(`Repositories: ${seededName} (${chips.join(', ')}); its page has ${switches} switches, not flipped`)
+  if (switches !== 4) throw new Error(`${copiedName}'s page has ${switches} switches, not 4`)
+  step(`Repositories: ${copiedName} (${chips.join(', ')}); its page has ${switches} switches, not flipped`)
   await page.screenshot({ path: join(shots, 'mc-1d-settings-repo.png') })
   await page.locator('.pane-heading').focus()
   await page.keyboard.press('Escape')
   await page.waitForSelector('.pane-settings .pane-heading:text("Settings")')
   await toOverview(page)
+  // SMOKE_WORKTREE, else the repo's first worktree without a PR once its PRs are read (its PR tab must be disabled),
+  // a linked one before the main checkout
+  let WORKTREE = WORKTREE_ENV
+  for (let i = 0; i < 90 && WORKTREE === null; i++) {
+    WORKTREE = await page.evaluate(async () => {
+      const snap = await window.mc!.snapshot()
+      if (!snap.sources.prs.updatedAt) return null
+      const free = snap.rows.filter((r) => !r.pr && !r.reviewing)
+      return (free.find((r) => !r.worktree.isMain) ?? free[0])?.worktree.name ?? ''
+    })
+    if (WORKTREE === null) await page.waitForTimeout(1_000)
+  }
+  if (!WORKTREE) throw new Error(`no worktree without a PR in ${realRepo.id} (or its PRs never loaded): set SMOKE_WORKTREE`)
   step(`open ${WORKTREE} from the keyboard (its sidebar entry is a button) and start a shell`)
   // Tab from the entry before it lands on this one: the focus ring is drawn inside it
   const entry = page.locator('.sidebar .side-row', { hasText: WORKTREE }).first()
@@ -760,7 +806,7 @@ try {
   })
   if (toReview) {
     // A review session of that PR in its review directory (named canonically, like opencode does), on the fake server
-    const reviewDir = reviewDirOf(join(home, 'reviews'), toReview.number)
+    const reviewDir = reviewDirOf(realReviewsDir, toReview.number)
     mkdirSync(reviewDir, { recursive: true })
     const dir = realpathSync(reviewDir)
     const block = { pr: toReview.number, commit: toReview.head, summary: 'Smoke test findings: not a real review.', comments: [
@@ -799,7 +845,7 @@ try {
     const snap = await window.mc!.snapshot()
     const seen = JSON.parse(localStorage.getItem('mc.seen') ?? 'null')
     // v69: the app stores v3 (PR keys, `since` per repo) once it has read a snapshot; seeded as such
-    if (seen?.version !== 3 || !seen.worktrees || !seen.since?.reviews?.[snap.repo.id]) return null
+    if (seen?.version !== 3 || !seen.worktrees || !seen.since?.reviews?.[snap.repos[0]!.id]) return null
     let finished = 0
     let prs = 0
     snap.rows.forEach((r, i) => {
@@ -907,20 +953,20 @@ try {
   // v75: one repo: no repo choice
   await page.getByLabel('Branch').waitFor()
   if (await page.locator('.new-worktree-dialog [role="group"][aria-label="Repository"]').count()) throw new Error('the dialog offers a repo choice with a single repo')
-  await page.getByLabel('Branch').fill('me/fro-1-smoke')
-  if ((await page.getByLabel('Folder').inputValue()) !== 'repo.fro-1-smoke') throw new Error('folder not suggested from branch')
-  await page.getByLabel(/Run setup/).uncheck() // `wt setup` is a jeancaisse alias
+  await page.getByLabel('Branch').fill('me/abc-1-smoke')
+  if ((await page.getByLabel('Folder').inputValue()) !== 'repo.abc-1-smoke') throw new Error('folder not suggested from branch')
+  await page.getByLabel(/Run setup/).uncheck() // the copied repo's setup command may not exist in a scratch repo
   await page.getByRole('button', { name: 'create' }).click()
   await page.waitForSelector('.terminal-view .xterm', { timeout: 30_000 })
   await waitForText(page, 'Ask anything', 45_000)
-  await page.waitForSelector('.side-row.selected:has-text("fro-1-smoke")', { timeout: 15_000 })
+  await page.waitForSelector('.side-row.selected:has-text("abc-1-smoke")', { timeout: 15_000 })
   // v74: one repo (MC_REPO_PATH): no repo header, the main checkout pinned outside the scroll as before
   if (await page.locator('.sidebar .side-repo-head').count()) throw new Error('a repo header shows with a single repo')
   if ((await page.locator('.sidebar .terr-work > .side-pinned .side-row').count()) !== 1) throw new Error('the single repo’s main checkout is not pinned above the groups')
   const listed = execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' })
-  if (!listed.includes('repo.fro-1-smoke')) throw new Error(`worktree not created:\n${listed}`)
+  if (!listed.includes('repo.abc-1-smoke')) throw new Error(`worktree not created:\n${listed}`)
   await page.screenshot({ path: join(shots, 'mc-5-new-worktree.png') })
-  const wtPath = join(home, 'repo.fro-1-smoke')
+  const wtPath = join(home, 'repo.abc-1-smoke')
 
   step('Files tab: artifacts grouped by folder, with Quick Look thumbnails')
   const artifacts = join(wtPath, 'tmp/artifacts')
@@ -966,14 +1012,14 @@ try {
   await closePane()
   await page.waitForSelector('.overview .pane-heading', { timeout: 5_000 })
   if ((await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) !== 1) throw new Error('⌘W closed the window')
-  await page.locator('.side-row', { hasText: 'fro-1-smoke' }).click()
+  await page.locator('.side-row', { hasText: 'abc-1-smoke' }).click()
 
   step('reopened after an older look: the "Since …" toast and Files "3 new"')
   await toOverview(page)
   if (await page.locator('.overview .repo-tag').count()) throw new Error('the overview tags its items with a single repo')
   const seededPath = await page.evaluate(async () => {
     const snap = await window.mc!.snapshot()
-    return snap.rows.find((r) => r.worktree.branch === 'me/fro-1-smoke')?.worktree.path ?? null
+    return snap.rows.find((r) => r.worktree.branch === 'me/abc-1-smoke')?.worktree.path ?? null
   })
   if (!seededPath) throw new Error('the new worktree is not in the snapshot')
   // The `artifacts` source polls every 15 s: the files saved a few seconds ago must be in the snapshot first
@@ -1003,7 +1049,7 @@ try {
   if (!reseeded) throw new Error('the new worktree is not in the seen state')
   await page.reload()
   await showAllRows(page)
-  await page.locator('.side-row', { hasText: 'fro-1-smoke' }).click()
+  await page.locator('.side-row', { hasText: 'abc-1-smoke' }).click()
   const sinceStrip = page.locator('.toasts .since-toast')
   await sinceStrip.waitFor({ timeout: 10_000 }).catch(async (e) => {
     const state = await page.evaluate(async (path) => {
@@ -1037,7 +1083,7 @@ try {
     ipcMain.removeHandler('wt:contextMenu')
     ipcMain.handle('wt:contextMenu', () => 'delete')
   })
-  await page.locator('.side-row', { hasText: 'fro-1-smoke' }).click({ button: 'right' })
+  await page.locator('.side-row', { hasText: 'abc-1-smoke' }).click({ button: 'right' })
   await page.waitForSelector('.delete-dialog .file-list', { timeout: 15_000 })
   const dialog = await page.locator('.delete-dialog').innerText()
   if (!dialog.includes('notes.md')) throw new Error(`uncommitted file not listed:\n${dialog}`)
@@ -1046,9 +1092,9 @@ try {
   await page.locator('.delete-dialog').getByRole('button', { name: 'delete' }).click()
   await page.waitForSelector('.notice', { timeout: 30_000 })
   if (existsSync(wtPath)) throw new Error('worktree folder still exists')
-  if (execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' }).includes('fro-1-smoke'))
+  if (execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' }).includes('abc-1-smoke'))
     throw new Error('git still lists the worktree')
-  if (execFileSync('git', ['branch', '--list', 'me/fro-1-smoke'], { cwd: repo, encoding: 'utf8' }).trim())
+  if (execFileSync('git', ['branch', '--list', 'me/abc-1-smoke'], { cwd: repo, encoding: 'utf8' }).trim())
     throw new Error('branch was not deleted')
   const strays = await processesIn(wtPath, [])
   if (strays.length) throw new Error(`stray processes: ${JSON.stringify(strays)}`)
@@ -1083,6 +1129,7 @@ try {
   // The setup tab, from the keyboard: Space flips the focused switch
   await page.locator('#repo-setup-switch').focus()
   await page.keyboard.press('Space')
+  if (!(await page.locator('#repo-setup-switch').isChecked())) throw new Error(`Space didn't flip the setup tab switch (focus on ${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))})`)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await page.waitForSelector('#repo-setupCommand-error')
   await page.locator('#repo-setupCommand').fill('echo setup')
@@ -1200,24 +1247,24 @@ try {
   const chosen = () => repoChoice.locator('button[aria-pressed="true"]').innerText()
   if ((await chosen()) !== 'scratch') throw new Error(`the dialog opened on ${await chosen()}, not the open worktree's repo`)
   if (!(await page.getByLabel(/Run setup/).count())) throw new Error("scratch's setup tab is not offered")
-  await page.getByLabel('Branch').fill('me/fro-2-second')
+  await page.getByLabel('Branch').fill('me/abc-2-second')
   await repoChoice.getByRole('button', { name: 'second', exact: true }).click()
   if ((await chosen()) !== 'second') throw new Error('the repo choice did not move')
-  if ((await page.getByLabel('Folder').inputValue()) !== 'second.fro-2-second') throw new Error(`folder: ${await page.getByLabel('Folder').inputValue()}`)
+  if ((await page.getByLabel('Folder').inputValue()) !== 'second.abc-2-second') throw new Error(`folder: ${await page.getByLabel('Folder').inputValue()}`)
   if (await page.getByLabel(/Run setup/).count()) throw new Error('second has no setup tab, yet it is offered')
   if ((await page.getByLabel('Base').getAttribute('placeholder')) !== 'main') throw new Error("the base is not second's default branch")
   await page.screenshot({ path: join(shots, 'mc-13-new-worktree-repo-choice.png') })
   await page.getByRole('button', { name: 'create' }).click()
   await page.waitForSelector('.terminal-view .xterm', { timeout: 30_000 })
-  await page.waitForSelector('.side-repo[data-repo="second"] .side-row.selected:has-text("fro-2-second")', { timeout: 30_000 })
-  const secondWt = join(home, 'second.fro-2-second')
-  if (!execFileSync('git', ['worktree', 'list'], { cwd: second, encoding: 'utf8' }).includes('second.fro-2-second')) throw new Error('not created in second')
-  if (execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' }).includes('fro-2-second')) throw new Error('created in scratch too')
+  await page.waitForSelector('.side-repo[data-repo="second"] .side-row.selected:has-text("abc-2-second")', { timeout: 30_000 })
+  const secondWt = join(home, 'second.abc-2-second')
+  if (!execFileSync('git', ['worktree', 'list'], { cwd: second, encoding: 'utf8' }).includes('second.abc-2-second')) throw new Error('not created in second')
+  if (execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' }).includes('abc-2-second')) throw new Error('created in scratch too')
   // In the overview, items of both repos (scratch's main and the new one, seeded as never looked at) carry their tag
   await toOverview(page)
   const seedPaths = await page.evaluate(async () => {
     const { rows } = await window.mc!.snapshot()
-    return rows.filter((r) => (r.worktree.repo === 'scratch' && r.worktree.isMain) || r.worktree.branch === 'me/fro-2-second').map((r) => r.worktree.path)
+    return rows.filter((r) => (r.worktree.repo === 'scratch' && r.worktree.isMain) || r.worktree.branch === 'me/abc-2-second').map((r) => r.worktree.path)
   })
   if (seedPaths.length !== 2) throw new Error(`rows to seed: ${JSON.stringify(seedPaths)}`)
   const tagged = await page.evaluate((paths) => {
@@ -1248,12 +1295,12 @@ try {
     ipcMain.removeHandler('wt:contextMenu')
     ipcMain.handle('wt:contextMenu', () => 'delete')
   })
-  await page.locator('.side-repo[data-repo="second"] .side-row', { hasText: 'fro-2-second' }).click({ button: 'right' })
+  await page.locator('.side-repo[data-repo="second"] .side-row', { hasText: 'abc-2-second' }).click({ button: 'right' })
   await page.waitForSelector('.delete-dialog', { timeout: 15_000 })
   await page.locator('.delete-dialog').getByRole('button', { name: 'delete' }).click()
   await page.waitForSelector('.notice', { timeout: 30_000 })
   if (existsSync(secondWt)) throw new Error("second's worktree folder still exists")
-  if (execFileSync('git', ['worktree', 'list'], { cwd: second, encoding: 'utf8' }).includes('fro-2-second')) throw new Error('git still lists it')
+  if (execFileSync('git', ['worktree', 'list'], { cwd: second, encoding: 'utf8' }).includes('abc-2-second')) throw new Error('git still lists it')
   step(`created in second (its folder, no setup tab), tagged ${tags.join(', ')} in the overview and in ⌘K, deleted`)
   await app.close()
   ok = true

@@ -40,7 +40,7 @@ export interface NewWorktree {
    * branch, or the PR ref for a fork); wt reports the real branch name
    */
   pr?: number
-  /** Directory name next to the main checkout, e.g. "jeancaisse.my-feature"; Worktrunk's path template when empty */
+  /** Directory name next to the main checkout, e.g. "acme.my-feature"; Worktrunk's path template when empty */
   folder?: string
 }
 

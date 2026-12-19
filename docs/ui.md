@@ -591,7 +591,9 @@ labels, the overview's area titles, the panes' eyebrows).
   "**Reviewing** · nina-m's PR · asked of you 3d ago" (`requestedAt`; "asked of <team>" through a team).
 - **Keyboard**: everything is reachable with Tab; entries and items are buttons (Enter / Space opens). A new route
   moves the focus to the pane's h1 (`.pane-heading`, `tabIndex=-1`), **except when a terminal took it while
-  opening**: opening a worktree is for typing into OpenCode at once, as in v19. Esc in the main pane (not in a
+  opening**: opening a worktree is for typing into OpenCode at once, as in v19. v76: nor when anything else took it
+  before that frame (a background window's frame can come late: it stole the focus from a switch focused meanwhile,
+  the smoke test's flaky Space). Esc in the main pane (not in a
   terminal, a text field, a dialog or the lightbox, which own their Esc) returns to the overview.
   **⌘W** (v28, the app menu's File › Close) does the same from anywhere, terminals included (the menu catches it
   before the page): it closes the worktree or review shown, and only closes the window from the overview, where it

@@ -227,12 +227,12 @@ describe('sessions and names', () => {
   it('names break after - and _, and (v47, branch names) after /', () => {
     expect(nameBreaks('Synchronizations-History-migration')).toEqual(['Synchronizations-', 'History-', 'migration'])
     expect(nameBreaks('codemap_github_action')).toEqual(['codemap_', 'github_', 'action'])
-    expect(nameBreaks('jeancaisse')).toEqual(['jeancaisse'])
-    expect(nameBreaks('me/fro-1')).toEqual(['me/', 'fro-', '1'])
+    expect(nameBreaks('acme')).toEqual(['acme'])
+    expect(nameBreaks('me/abc-1')).toEqual(['me/', 'abc-', '1'])
   })
   it('v47: a stacked PR checked out nowhere is named by its branch, without its owner', () => {
-    const off = named('top', { pr: pr({ headRefName: 'antoineando/fro-1928-params' }), offBranch: true })
-    expect(rowName(off)).toBe('fro-1928-params')
+    const off = named('top', { pr: pr({ headRefName: 'alice/abc-1928-params' }), offBranch: true })
+    expect(rowName(off)).toBe('abc-1928-params')
     expect(rowName({ ...off, offBranch: false })).toBe('top')
   })
   it('v47: keeps a worktree\'s stack entries together, bottom first, and pins them by their own key', () => {

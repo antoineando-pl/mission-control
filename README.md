@@ -1,7 +1,8 @@
 # Mission Control
 
-Local cockpit for my worktrees, across the git repos I set up in it (Settings › Repositories; jeancaisse and
-mission-control here): live OpenCode sessions, PR state (CI, reviews, threads, conflicts), git state sorted by what
+Local cockpit for my worktrees, across the git repos I set up in it (jeancaisse and mission-control here). Its
+repos are data, in `~/.mission-control/settings.json`: add one from Settings › Add repository… (⌘,), with no repo set
+up the app starts empty and points there. Per repo: live OpenCode sessions, PR state (CI, reviews, threads, conflicts), git state sorted by what
 needs me, and an embedded terminal per worktree. Each repo has its section in the sidebar; the overview, ⌘K, ⌥Tab,
 notifications and my reviews run across all of them. Terminals live in a small daemon, so they survive app restarts.
 

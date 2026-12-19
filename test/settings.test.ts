@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -16,9 +16,9 @@ import {
   withEnvOverrides,
   withRepo,
   writeSettings,
+  type RepoSettings,
   type Settings,
 } from '../server/settings.ts'
-import { legacySettings } from '../server/settings/legacy.ts'
 
 let home: string
 beforeEach(() => {
@@ -31,32 +31,40 @@ const oneRepo = (): Settings => ({
   repos: [defaultRepo('app', '/r/app', home)],
 })
 
+/** Every feature on, its reviews in the flat directory */
+const acme = (): RepoSettings => ({
+  id: 'acme',
+  path: '/r/acme',
+  prs: { enabled: true, botReviewers: ['acme-bot'] },
+  linear: { enabled: true, workspace: 'acme', ticketKeys: ['abc'] },
+  reviewApps: {
+    enabled: true,
+    bodyBlock: 'review_app',
+    deployCheck: 'deploy_review_app',
+    kube: { context: 'ra', namespace: 'review-apps' },
+    signInHint: 'sign in to the cloud',
+  },
+  newWorktrees: { setupTab: true, setupCommand: 'make setup' },
+  reviewsDir: join(home, 'reviews'),
+})
+
 describe('loadSettings', () => {
-  it('writes the seed as the first file when there is none', () => {
-    const seed = oneRepo()
-    const { settings, error } = loadSettings(home, () => seed)
+  it('starts with no repos when there is no file, and writes none', () => {
+    const { settings, error } = loadSettings(home)
     expect(error).toBeNull()
-    expect(settings).toEqual(seed)
-    expect(JSON.parse(readFileSync(settingsFile(home), 'utf8'))).toEqual(seed)
+    expect(settings).toEqual(emptySettings())
+    expect(existsSync(settingsFile(home))).toBe(false)
   })
 
-  it('starts with no repos, and writes that, without a seed', () => {
-    expect(loadSettings(home).settings.repos).toEqual([])
-    expect(JSON.parse(readFileSync(settingsFile(home), 'utf8')).repos).toEqual([])
-  })
-
-  it('reads the file back as written, without seeding again', () => {
+  it('reads the file back as written', () => {
     writeSettings(home, oneRepo())
-    const { settings } = loadSettings(home, () => {
-      throw new Error('seeded again')
-    })
-    expect(settings).toEqual(oneRepo())
+    expect(loadSettings(home).settings).toEqual(oneRepo())
   })
 
   it('never overwrites a file it cannot read', () => {
     const broken = '{ "version": 1, "repos": [ oops'
     writeFileSync(settingsFile(home), broken)
-    const { settings, error } = loadSettings(home, oneRepo)
+    const { settings, error } = loadSettings(home)
     expect(settings.repos).toEqual([])
     expect(error).toMatch(/Couldn't read .*settings\.json/)
     expect(readFileSync(settingsFile(home), 'utf8')).toBe(broken)
@@ -68,7 +76,7 @@ describe('loadSettings', () => {
       repos: [{ id: 'App', path: '/r/app' }],
     })
     writeFileSync(settingsFile(home), invalid)
-    expect(loadSettings(home, oneRepo).error).toMatch(/repos\[0\]\.id/)
+    expect(loadSettings(home).error).toMatch(/repos\[0\]\.id/)
     expect(readFileSync(settingsFile(home), 'utf8')).toBe(invalid)
   })
 })
@@ -110,24 +118,9 @@ describe('parseSettings', () => {
     expect(() => parseSettings({ version: 2, repos: [] }, home)).toThrow(/version/)
   })
 
-  it('round-trips the legacy settings', () => {
-    mkdirSync(join(home, 'checkout/.git'), { recursive: true })
-    const legacy = legacySettings(home, join(home, 'checkout'))!
-    expect(parseSettings(JSON.parse(JSON.stringify(legacy)), home)).toEqual(legacy)
-  })
-})
-
-describe('legacySettings', () => {
-  it('is the pre-settings repo, its reviews in the flat directory, when its checkout exists', () => {
-    mkdirSync(join(home, 'checkout/.git'), { recursive: true })
-    const s = legacySettings(home, join(home, 'checkout'))!
-    expect(s.legacyRepo).toBe(s.repos[0]!.id)
-    expect(s.repos[0]!.reviewsDir).toBe(join(home, 'reviews'))
-    expect(s.repos[0]!.path).toBe(join(home, 'checkout'))
-  })
-
-  it('is nothing when the checkout is not there', () => {
-    expect(legacySettings(home, join(home, 'nowhere'))).toBeNull()
+  it('round-trips a repo with every feature on', () => {
+    const full = { ...emptySettings(), repos: [acme()], legacyRepo: 'acme' }
+    expect(parseSettings(JSON.parse(JSON.stringify(full)), home)).toEqual(full)
   })
 })
 
@@ -227,12 +220,10 @@ describe('repoConfigOf', () => {
   })
 
   it('gives switched-on features their fields', () => {
-    mkdirSync(join(home, 'checkout/.git'), { recursive: true })
-    const legacy = legacySettings(home, join(home, 'checkout'))!
-    const c = repoConfigOf(legacy.repos[0]!, 'acme/app')
-    expect(c).toMatchObject({ path: join(home, 'checkout'), name: c.id, github: 'acme/app', reviewsDir: join(home, 'reviews') })
+    const c = repoConfigOf(acme(), 'acme/app')
+    expect(c).toMatchObject({ path: '/r/acme', name: 'acme', github: 'acme/app', reviewsDir: join(home, 'reviews') })
     expect(c.reviewApps?.kube).not.toBeNull()
-    expect(c.setupCommand).toBe(legacy.repos[0]!.newWorktrees.setupCommand)
+    expect(c.setupCommand).toBe('make setup')
     expect(c.linear?.pattern.test(`${c.linear.key}-1`)).toBe(true)
   })
 
@@ -257,7 +248,7 @@ describe('theRepo, githubOf', () => {
 describe('suggestRepoId, envOverrides, withRepo', () => {
   it('slugs a folder name to a free id that never starts with pr-', () => {
     expect(suggestRepoId('Mission Control', [])).toBe('mission-control')
-    expect(suggestRepoId('jeancaisse', ['jeancaisse', 'jeancaisse-2'])).toBe('jeancaisse-3')
+    expect(suggestRepoId('acme', ['acme', 'acme-2'])).toBe('acme-3')
     expect(suggestRepoId('pr-tools', [])).toBe('repo-pr-tools')
     expect(suggestRepoId('.dotfiles', [])).toBe('dotfiles')
     expect(suggestRepoId('???', [])).toBe('repo')

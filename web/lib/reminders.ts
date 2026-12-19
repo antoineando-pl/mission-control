@@ -89,7 +89,7 @@ const TO_COME = /^(?:in|within|next|this)\b|\b(?:later|from now|after)$/i
 
 /** Whether chrono's reading is a day or a time the note means, not words that look like one */
 function plausible(r: chrono.ParsedResult, text: string): boolean {
-  // Part of an identifier: "mon-123", "FRO-12/3"
+  // Part of an identifier: "mon-123", "ABC-12/3"
   if (/[\w-]/.test(text.charAt(r.index - 1)) || /[\w-]/.test(text.charAt(r.index + r.text.length))) return false
   if (NOT_A_DAY.test(r.text.trim())) return false
   if (r.tags().has('result/relativeDate') && !TO_COME.test(r.text.trim())) return false

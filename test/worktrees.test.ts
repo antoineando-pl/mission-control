@@ -25,9 +25,9 @@ describe('parseWorktreeList', () => {
 
 describe('displayName', () => {
   it('strips the "<repo>." prefix of sibling worktrees', () => {
-    expect(displayName('/r/jeancaisse.drift-pagination', '/r/jeancaisse')).toBe('drift-pagination')
-    expect(displayName('/r/jeancaisse', '/r/jeancaisse')).toBe('jeancaisse')
-    expect(displayName('/r/jeancaisse/.claude/worktrees/x', '/r/jeancaisse')).toBe('x')
+    expect(displayName('/r/acme.drift-pagination', '/r/acme')).toBe('drift-pagination')
+    expect(displayName('/r/acme', '/r/acme')).toBe('acme')
+    expect(displayName('/r/acme/.claude/worktrees/x', '/r/acme')).toBe('x')
   })
 })
 

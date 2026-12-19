@@ -5,7 +5,7 @@ import { GH_SIGNED_OUT, isGhSignedOut } from '../prerequisites.ts'
 import { FAILED, isBotAuthor, requestedReviewerNames, reviewAppLinks, type ReviewAuthor } from './github.ts'
 
 // GraphQL calls through the `gh` CLI (uses your existing gh auth, nothing else leaves the machine).
-// `gh pr list --author @me` returns 502 on jeancaisse, so open PRs come from the search API, and the
+// `gh pr list --author @me` returns 502 on large repos, so open PRs come from the search API, and the
 // latest PR of each worktree branch comes from aliased `pullRequests(headRefName:)` lookups.
 // v38: GitHub cuts a request off after ~10 s (HTTP 502/504), and each PR with its checks costs ~0.6 s, so one
 // request for everything (13 open PRs + 19 branches) no longer fit. A light search lists the open PRs first, then

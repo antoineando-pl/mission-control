@@ -7,9 +7,9 @@ const wt = (name: string, over: Partial<WorktreeRow> = {}) =>
   row({ worktree: worktree({ path: `/r/repo.${name}`, name, branch: `me/${name}` }), ...over })
 
 const main = row({ worktree: worktree({ path: '/r/repo', name: 'repo', branch: 'master', isMain: true }) })
-const billing = wt('fro-1880-billing', {
-  pr: pr({ number: 4521, title: '[FRO-1880] Billing page', headRefName: 'me/fro-1880-billing' }),
-  linear: { id: 'FRO-1880', url: 'https://linear.app/ws/issue/FRO-1880' },
+const billing = wt('abc-1880-billing', {
+  pr: pr({ number: 4521, title: '[ABC-1880] Billing page', headRefName: 'me/abc-1880-billing' }),
+  linear: { id: 'ABC-1880', url: 'https://linear.app/ws/issue/ABC-1880' },
 })
 const search = wt('search-bar', { pr: pr({ number: 4600, title: 'Search bar' }) })
 const reviewing = wt('their-pr', { reviewing: true, pr: pr({ number: 4700, title: 'Their PR', author: 'nina-m' }) })
@@ -31,7 +31,7 @@ describe('searchItems', () => {
   it('lists your work, the review worktrees, the reviews checked out nowhere, then your other PRs', () => {
     expect(keys(items)).toEqual([
       'worktree:/r/repo',
-      'worktree:/r/repo.fro-1880-billing',
+      'worktree:/r/repo.abc-1880-billing',
       'worktree:/r/repo.search-bar',
       'worktree:/r/repo.their-pr',
       'review:repo#4800',
@@ -40,9 +40,9 @@ describe('searchItems', () => {
   })
 
   it('names a stacked PR checked out nowhere by its branch, with its own key', () => {
-    const stacked = { ...billing, offBranch: true, pr: pr({ number: 4522, headRefName: 'me/fro-1881-next' }) }
+    const stacked = { ...billing, offBranch: true, pr: pr({ number: 4522, headRefName: 'me/abc-1881-next' }) }
     const [item] = searchItems({ work: [stacked], rows: [], reviews: [], orphanPrs: [] })
-    expect(item).toMatchObject({ key: 'stack:repo#4522', name: 'fro-1881-next', number: 4522 })
+    expect(item).toMatchObject({ key: 'stack:repo#4522', name: 'abc-1881-next', number: 4522 })
   })
 })
 
@@ -52,19 +52,19 @@ describe('searchResults', () => {
   })
 
   it('finds a PR by its number, with or without #, the exact one first', () => {
-    expect(find('4521')[0]).toBe('worktree:/r/repo.fro-1880-billing')
+    expect(find('4521')[0]).toBe('worktree:/r/repo.abc-1880-billing')
     expect(find('#4800')).toEqual(['review:repo#4800'])
-    expect(find('45')).toEqual(['worktree:/r/repo.fro-1880-billing', 'github:repo#45'])
+    expect(find('45')).toEqual(['worktree:/r/repo.abc-1880-billing', 'github:repo#45'])
     expect(find('4700')).toEqual(['worktree:/r/repo.their-pr'])
   })
 
   it('finds a Linear ticket by its id, without the dash, or by its number', () => {
-    for (const q of ['FRO-1880', 'fro-1880', 'fro1880', '1880']) expect(find(q)[0]).toBe('worktree:/r/repo.fro-1880-billing')
+    for (const q of ['ABC-1880', 'abc-1880', 'abc1880', '1880']) expect(find(q)[0]).toBe('worktree:/r/repo.abc-1880-billing')
   })
 
   it('finds a worktree by its name, a word of it, or its branch', () => {
     expect(find('search')[0]).toBe('worktree:/r/repo.search-bar')
-    expect(find('billing')).toEqual(['worktree:/r/repo.fro-1880-billing'])
+    expect(find('billing')).toEqual(['worktree:/r/repo.abc-1880-billing'])
     expect(find('master')).toEqual(['worktree:/r/repo'])
     expect(find('export')).toEqual(['review:repo#4800'])
   })
@@ -76,7 +76,7 @@ describe('searchResults', () => {
   })
 
   it('needs every word to match', () => {
-    expect(find('billing page')).toEqual(['worktree:/r/repo.fro-1880-billing'])
+    expect(find('billing page')).toEqual(['worktree:/r/repo.abc-1880-billing'])
     expect(find('billing export')).toEqual([])
   })
 

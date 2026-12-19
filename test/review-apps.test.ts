@@ -196,7 +196,7 @@ describe('answerOf', () => {
     expect(answerOf(200, '<h1>Waking up your review app...</h1>')).toBe('waking')
     expect(answerOf(503, '{"error":"review_app_waking_up","message":"The review app is waking up"}')).toBe('waking')
     expect(answerOf(503, 'Service Unavailable')).toBe('waking')
-    expect(answerOf(200, '<html>Pennylane</html>')).toBe('awake')
+    expect(answerOf(200, '<html>Acme</html>')).toBe('awake')
     expect(answerOf(302, '')).toBe('awake')
     expect(answerOf(401, 'sign in')).toBe('awake')
     expect(answerOf(404, 'not found')).toBe('gone')
@@ -320,12 +320,12 @@ describe('the PR list and the snapshot', () => {
   it("joins each row's open PR with its pods, kubectl's error and its wake", () => {
     const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
     const failing: SourceStatus = { updatedAt: 1, error: 'AWS session expired', running: false }
-    const open = pr({ number: 7, headRefName: 'me/fro-12-feat', reviewAppUrl: 'https://feat-pr7.example-staging.com' })
+    const open = pr({ number: 7, headRefName: 'me/abc-12-feat', reviewAppUrl: 'https://feat-pr7.example-staging.com' })
     const build = (key: 'repo#7' | 'other#7') => buildSnapshot({
       repos: [
         {
           info: repoInput({ id: 'repo', path: '/r/repo', github: 'o/repo', defaultBranch: 'main', reviewsDir: '/tmp/mc/reviews' }),
-          linear: { workspace: 'ws', pattern: /\b(fro)-(\d+)\b/i },
+          linear: { workspace: 'ws', pattern: /\b(abc)-(\d+)\b/i },
           worktrees: [worktree(), worktree({ path: '/r/repo.other', branch: 'me/other' })],
           gitStatus: new Map(),
           prs: { viewer: 'me', open: [open, pr({ number: 8, headRefName: 'me/other' })], byBranch: new Map() },
@@ -365,14 +365,12 @@ describe('review app notifications', () => {
   const snap = (w: ReviewAppWake | null) => ({
     generatedAt: T,
     repos: [repoInfo({ id: 'r', path: '/r', name: 'r', github: 'o/r', defaultBranch: 'main' })],
-    repo: { id: 'r', path: '/r', name: 'r', github: 'o/r', defaultBranch: 'main', setupCommand: null, ticketKey: null },
     settingsError: null,
     legacyRepo: null,
     prerequisites: [],
     rows: [row({ pr: pr({ number: 7, title: 'Feature' }), reviewApp: app({ wake: w }) })],
     orphanPrs: [],
     reviewRequests: [],
-    reviewsDir: '/tmp',
     otherSessions: [],
     otherTerminals: null,
     sources,

@@ -15,10 +15,10 @@ const raw = (over: object = {}) => ({
   reviewRequests: { nodes: [{ requestedReviewer: { name: 'Team' } }] },
   latestOpinionatedReviews: { nodes: [
     { state: 'APPROVED', author: { __typename: 'User', login: 'alice' } },
-    { state: 'APPROVED', author: { __typename: 'User', login: 'pl-jeanclaude' } },
+    { state: 'APPROVED', author: { __typename: 'User', login: 'acme-bot' } },
   ] },
   reviews: { totalCount: 2, nodes: [
-    { id: 'R1', state: 'COMMENTED', submittedAt: '2026-11-25T11:00:00Z', url: 'u1', author: { login: 'pl-jeanclaude' }, bodyHTML: '<p>LGTM</p>' },
+    { id: 'R1', state: 'COMMENTED', submittedAt: '2026-11-25T11:00:00Z', url: 'u1', author: { login: 'acme-bot' }, bodyHTML: '<p>LGTM</p>' },
     { id: 'R2', state: 'APPROVED', submittedAt: '2026-11-25T12:00:00Z', url: 'u2', author: { __typename: 'User', login: 'alice' }, bodyHTML: '',
       onBehalfOf: { nodes: [{ name: 'Frontend' }] } },
   ] },
@@ -51,7 +51,7 @@ describe('checkStatus', () => {
 
 describe('mapPrDetail', () => {
   const extra = [{ __typename: 'StatusContext', context: 'deploy', state: 'PENDING', targetUrl: null, isRequired: false }]
-  const d = mapPrDetail('repo', raw(), extra, ['pl-jeanclaude'], 99)
+  const d = mapPrDetail('repo', raw(), extra, ['acme-bot'], 99)
 
   it('merges paginated checks and sorts failing, then pending, first', () => {
     expect(d.checks.map((c) => `${c.status}:${c.name}`)).toEqual(['failure:tests', 'pending:deploy', 'success:lint'])
@@ -72,10 +72,10 @@ describe('mapPrDetail', () => {
   it('separates bot reviews, and keeps every submitted review with its verdict, team and bot flag', () => {
     expect(d.reviews).toEqual([
       { author: 'alice', state: 'APPROVED', isBot: false },
-      { author: 'pl-jeanclaude', state: 'APPROVED', isBot: true },
+      { author: 'acme-bot', state: 'APPROVED', isBot: true },
     ])
     expect(d.submittedReviews.map((r) => [r.id, r.author, r.state, r.isBot, r.onBehalfOf])).toEqual([
-      ['R1', 'pl-jeanclaude', 'COMMENTED', true, []],
+      ['R1', 'acme-bot', 'COMMENTED', true, []],
       ['R2', 'alice', 'APPROVED', false, ['Frontend']],
     ])
     expect(d.submittedReviews[1]!.createdAt).toBe('2026-11-25T12:00:00Z')
@@ -141,7 +141,7 @@ describe('reviewers (v21)', () => {
     latestReviews: { nodes: [
       { state: 'COMMENTED', submittedAt: '2026-11-25T12:00:00Z', author: reviewer('marie', { name: 'Marie Fontaine' }) },
       { state: 'APPROVED', submittedAt: '2026-11-25T11:00:00Z', author: { __typename: 'Bot', login: 'renovate' } },
-      { state: 'APPROVED', submittedAt: '2026-11-25T11:30:00Z', author: reviewer('pl-jeanclaude') },
+      { state: 'APPROVED', submittedAt: '2026-11-25T11:30:00Z', author: reviewer('acme-bot') },
       { state: 'PENDING', submittedAt: null, author: reviewer('me') },
     ] },
     requestEvents: { nodes: [
@@ -163,12 +163,12 @@ describe('reviewers (v21)', () => {
   })
 
   it('lists users, then teams, then bots, each with when they were last asked and their latest review', () => {
-    const pr = mapPrDetail('repo', data, [], ['pl-jeanclaude'], 0)
+    const pr = mapPrDetail('repo', data, [], ['acme-bot'], 0)
     expect(pr.reviewers).toEqual([
       { login: 'marie', name: 'Marie Fontaine', kind: 'user', requested: true, requestedAt: '2026-11-26T09:00:00Z', state: 'COMMENTED', reviewedAt: '2026-11-25T12:00:00Z' },
       { login: 'lucien', name: null, kind: 'user', requested: true, requestedAt: '2026-11-20T10:00:00Z', state: null, reviewedAt: null },
       { login: 'frontend-reviewers', name: null, kind: 'team', requested: true, requestedAt: '2026-11-20T10:00:00Z', state: null, reviewedAt: null },
-      { login: 'pl-jeanclaude', name: null, kind: 'bot', requested: false, requestedAt: null, state: 'APPROVED', reviewedAt: '2026-11-25T11:30:00Z' },
+      { login: 'acme-bot', name: null, kind: 'bot', requested: false, requestedAt: null, state: 'APPROVED', reviewedAt: '2026-11-25T11:30:00Z' },
       { login: 'renovate', name: null, kind: 'bot', requested: false, requestedAt: null, state: 'APPROVED', reviewedAt: '2026-11-25T11:00:00Z' },
     ])
     expect(pr.requiredApprovals).toBe(2)

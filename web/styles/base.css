@@ -267,7 +267,7 @@ h1 {
 .pane-heading:focus {
   outline: none;
 }
-/* What a pane header is about, above its title: "Your work · FRO-1880 · Your turn", "Reviewing · nina's PR · …" */
+/* What a pane header is about, above its title: "Your work · ABC-123 · Your turn", "Reviewing · nina's PR · …" */
 .eyebrow {
   display: flex;
   align-items: center;

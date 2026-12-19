@@ -162,8 +162,8 @@ export function RepoSettingsPage({
             <Field id="repo-workspace" label="Workspace" hint="As in linear.app/…" error={errors.workspace}>
               {text('workspace', 'e.g. acme')}
             </Field>
-            <Field id="repo-ticketKeys" label="Ticket keys" hint="In branches and PR titles, e.g. FRO-1901: by commas or spaces" error={errors.ticketKeys}>
-              {text('ticketKeys', 'e.g. FRO')}
+            <Field id="repo-ticketKeys" label="Ticket keys" hint="In branches and PR titles, e.g. ABC-123: by commas or spaces" error={errors.ticketKeys}>
+              {text('ticketKeys', 'e.g. ABC')}
             </Field>
           </FeatureCard>
 
@@ -198,7 +198,7 @@ export function RepoSettingsPage({
               {text('kubeNamespace', 'Namespace', 'Kubernetes namespace', 'repo-kubeContext')}
             </Field>
             <Field id="repo-signInHint" label="Sign-in hint" hint="Said when the cloud session has expired" error={errors.signInHint}>
-              {text('signInHint', 'Optional, e.g. run bin/awslogin')}
+              {text('signInHint', 'Optional, e.g. run bin/cloud-login')}
             </Field>
           </FeatureCard>
 

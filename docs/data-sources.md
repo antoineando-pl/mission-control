@@ -118,8 +118,8 @@ keeps its fields.
 - After creating or removing a worktree, the list is re-read with a run that starts after the change (v6): joining
   a run already in flight returned the old list.
 - **PR detail** (PR tab): loaded on demand, see [ui.md](ui.md).
-- **Review app** (v27): jeancaisse's `deploy_review_app` job writes the PR's review app in its body, between
-  `<!--- start of review_app -->` and `<!--- end of review_app -->` ("🔗 [Preview](https://pr187215.pennylane-staging.com)").
+- **Review app** (v27): a repo's deploy job (jeancaisse's `deploy_review_app`) writes the PR's review app in its body,
+  between `<!--- start of review_app -->` and `<!--- end of review_app -->` ("🔗 [Preview](https://pr187215.example-staging.com)").
   GitHub has no field for it (no deployment on the PR, no check with that URL), so the PR detail query reads `body`
   and `reviewAppLinks` takes that block's https markdown links (the repo's `reviewApps.bodyBlock`
   setting since v66). No block, no link.
@@ -301,7 +301,8 @@ keeps its fields.
   - Reviews directories stay: the legacy repo keeps the flat `reviews/pr-N` for good (its running reviews and findings
     stay linked), other repos get `reviews/<id>/pr-N` from their `reviewsDir`. ~~The snapshot's one `reviewsDir` and
     the sources' single reviews directory are step 5's (per-repo sources).~~ Done (v70): each repo's review requests
-    are matched in its own reviews directory, and `Snapshot.reviewsDir` is a deprecated alias of the first repo's.
+    are matched in its own reviews directory. ~~`Snapshot.reviewsDir`, a deprecated alias of the first repo's~~: removed
+    (v76), every reader takes the item's repo (`RepoInfo.reviewsDir`).
 
 ## Repos
 
@@ -324,8 +325,10 @@ while only one is set up.
   why its worktrees can't be read). Rows, orphan PRs and review requests stay flat lists, each item naming its repo.
   Sessions and terminals go to the deepest worktree across every repo (a repo's checkout can sit inside another's);
   outside every repo they're `otherSessions` / `otherTerminals`. The PR by branch, the review heads, stacks and the
-  default branch are per repo: the same branch name (`main`, `dev-server`) exists in several. `Snapshot.repo` and
-  `reviewsDir` stay as deprecated aliases of `repos[0]` until step 11.
+  default branch are per repo: the same branch name (`main`, `dev-server`) exists in several. ~~`Snapshot.repo` and
+  `reviewsDir` stay as deprecated aliases of `repos[0]` until step 11.~~ Superseded (v76): both are gone. What is about
+  an item reads its repo in `repos`; where no item applies (a worktree route whose path no repo lists) the window
+  names the first repo explicitly (`snapshot.repos[0]`).
 - **The aggregate** (`Snapshot.sources`, `aggregateSources`): per source name over the repos running it, every repo's
   error (prefixed by its repo's name when more than one is set up), the oldest data among those loaded (null while none
   has), running while one runs; a name no repo runs is up to date. So the footer, the banners and the notifications

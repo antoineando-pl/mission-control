@@ -1,9 +1,10 @@
 # Mission Control
 
-Antoine's local work cockpit for `pennylane-hq/jeancaisse`, meant to replace herdr as the main work tool. An Electron app
-with one row per git worktree (live OpenCode sessions, PR state: CI, reviews, unresolved threads, conflicts; git
-state), an embedded terminal per worktree to run `opencode` and shells, the files OpenCode saved there for me
-(screenshots, reports, HTML in `tmp/artifacts/<intent>/`, Files tab), plus a Reviews tab of the PRs asking for my
+Antoine's local work cockpit for my repos (jeancaisse, mission-control…), meant to replace herdr as the main work
+tool. Multi-repo: the repos are data (`~/.mission-control/settings.json`, added from Settings › Add repository…). An
+Electron app with one section per repo and one row per git worktree (live OpenCode sessions, PR state: CI, reviews,
+unresolved threads, conflicts; git state), an embedded terminal per worktree to run `opencode` and shells, the files
+OpenCode saved there for me (screenshots, reports, HTML in `tmp/artifacts/<intent>/`, Files tab), plus a Reviews tab of the PRs asking for my
 review, each opened in-app (description, threads, diff, line comments, approve / request changes / comment) and
 optionally reviewed locally by OpenCode first. macOS only. No hosting, no auth, nothing sent
 anywhere except the `gh` calls the user already makes, and (v22) the images the user pastes into a comment, uploaded
@@ -95,7 +96,7 @@ server/config.ts         What is machine-wide (intervals, opencode's service, ti
                          keep a copy.
 server/settings.ts       The repos and preferences as data (v66): `~/.mission-control/settings.json`, validated, written
                          atomically, never over a file it can't read (a banner says so); env overrides for tests.
-                         settings/legacy.ts seeds the first file with jeancaisse's former values (removed later).
+                         v76: no file, no repos, nothing written until the first save (its `legacyRepo` is data).
                          v71: the Settings view's edits (`withRepo`, `withoutRepo`, `withRepoMoved`, `withGeneral`,
                          `suggestRepoId`), pure; the shapes are in shared/types.ts.
 server/prerequisites.ts  The tools the app runs (v71: git, gh + its sign-in, wt, opencode + its service, kubectl per repo
@@ -410,14 +411,15 @@ the `.pane-head` class (room for the sidebar's show button); Esc in it goes back
 - **Match worktrees by git's paths.** Other tools can report the same directory through a symlink (`wt` says
   `/private/var/…` where git says `/var/…`); after creating a worktree, look it up by branch in the worktree list.
 - **Test actions against scratch data**: `MC_REPO_PATH=<scratch git repo>` points the whole app at another repo
-  (the smoke test creates worktrees that way), never at jeancaisse.
+  (the smoke test creates worktrees that way), never at your repos. v76: the smoke test's real-data steps run on a copy
+  of the user's first PR repo in its temp `settings.json`; the user's file is only read.
 - **`opencode --continue` is safe while another TUI shows the session** (v37): opencode's service owns it and every
   TUI is a client, so "Continue last conversation" stays offered when a session runs elsewhere (herdr, iTerm).
 - **opencode's API shapes stay in `opencode.ts` / `sessions.ts`.** Parsing must tolerate missing fields. Statuses:
   `busy` (in `/api/session/active`) or `idle`. Which session a TUI shows is inferred by directory and time
   (`linkSessions`): opencode writes no per-TUI file.
-- **jeancaisse is huge.** `git status` takes ~3 s per worktree, `wt list` ~25 s, `gh pr list --author @me` returns
-  HTTP 502 (use the search-based GraphQL query in `prs.ts`). Keep slow work in background sources.
+- **Large repos are slow** (jeancaisse: `git status` takes ~3 s per worktree, `wt list` ~25 s, `gh pr list --author
+  @me` returns HTTP 502: use the search-based GraphQL query in `prs.ts`). Keep slow work in background sources.
 - A failing source must never blank the page: `Source` keeps the last good value and the UI shows its age.
 - **Terminal rendering uses xterm.js 6.1 beta, pinned exactly** (`@xterm/xterm` and its `addon-*` in the UI): only
   the beta's WebGL renderer draws Symbols for Legacy Computing (sextants, used by TUI pixel art, e.g. Claude Code mods before v37) as

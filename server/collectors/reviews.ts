@@ -7,9 +7,9 @@ import { ghGraphql } from './prs.ts'
 // Open PRs asking for your review: one search through `gh api graphql`. `review-requested:@me` matches requests
 // to you by name and to any team you are in; `direct` tells them apart. Read-only, like every collector.
 
-/** Search results kept; jeancaisse has about a dozen at a time */
+/** Search results kept; a large repo has about a dozen at a time */
 const LIMIT = 50
-/** Latest review request events read per PR, for when you were asked (jeancaisse PRs ask 20+ users and teams) */
+/** Latest review request events read per PR, for when you were asked (a large repo's PRs can ask 20+ users and teams) */
 const REQUEST_EVENTS = 50
 
 export function buildReviewsQuery(githubRepo: string): string {

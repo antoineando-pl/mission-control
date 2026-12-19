@@ -32,7 +32,7 @@ const CHECK_CONTEXTS = `
 
 /** A requested reviewer: user, team or bot */
 const REVIEWER = '__typename ... on User { login name } ... on Team { name } ... on Bot { login }'
-/** Latest review request events read, for when each reviewer was asked (jeancaisse PRs ask 20+ users and teams) */
+/** Latest review request events read, for when each reviewer was asked (a large repo's PRs can ask 20+ users and teams) */
 const REQUEST_EVENTS = 50
 
 export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
@@ -358,7 +358,7 @@ export async function fetchPrDetail(repo: RepoConfig, number: number): Promise<P
   const data = (await ghGraphql(PR_DETAIL_QUERY, vars)) as Raw
   const pr = data.repository?.pullRequest
   if (!pr) throw new Error(`PR #${number} not found in ${github}`)
-  // jeancaisse PRs have ~140 checks: follow the pages
+  // A large repo's PRs can have ~140 checks: follow the pages
   const extra: Raw[] = []
   let page = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.pageInfo
   for (let i = 0; page?.hasNextPage && i < 5; i++) {

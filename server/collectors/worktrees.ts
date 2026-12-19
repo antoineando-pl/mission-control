@@ -33,7 +33,7 @@ export function parseWorktreeList(porcelain: string): RawWorktree[] {
   return out
 }
 
-/** "jeancaisse.drift-pagination" -> "drift-pagination"; the main checkout keeps its own name. */
+/** "acme.drift-pagination" -> "drift-pagination"; the main checkout keeps its own name. */
 export function displayName(path: string, mainPath: string): string {
   const repoName = basename(mainPath)
   const name = basename(path)

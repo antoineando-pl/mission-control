@@ -232,24 +232,13 @@ export interface LoadedSettings {
 }
 
 /**
- * Reads `<home>/settings.json`. When there is none, `seed` gives the first one (the migration from before
- * settings) and it is written. When it can't be read or is invalid, the app starts with no repos and the file is
- * left as it is, for the user to fix.
+ * Reads `<home>/settings.json`. When there is none, the app starts with no repos and writes nothing (v76): the file
+ * is first written by a save in Settings, like every write of it. When it can't be read or is invalid, the app starts
+ * with no repos and the file is left as it is, for the user to fix.
  */
-export function loadSettings(home: string, seed: () => Settings | null = () => null): LoadedSettings {
+export function loadSettings(home: string): LoadedSettings {
   const file = settingsFile(home)
-  if (!existsSync(file)) {
-    const first = seed() ?? emptySettings()
-    try {
-      writeSettings(home, first)
-    } catch (e) {
-      return {
-        settings: first,
-        error: `Couldn't write ${file}: ${e instanceof Error ? e.message : e}`,
-      }
-    }
-    return { settings: first, error: null }
-  }
+  if (!existsSync(file)) return { settings: emptySettings(), error: null }
   try {
     return {
       settings: parseSettings(JSON.parse(readFileSync(file, 'utf8')), home),
@@ -304,7 +293,7 @@ export function githubRepoOf(url: string): string | null {
   return m ? `${m[1]}/${m[2]}` : null
 }
 
-/** The pattern of the Linear ticket ids in branch names and PR titles: `fro` -> fro-1901, [FRO-1901] */
+/** The pattern of the Linear ticket ids in branch names and PR titles: `abc` -> abc-123, [ABC-123] */
 export function ticketPattern(keys: string[]): RegExp {
   const ok = keys.map((k) => k.trim()).filter((k) => /^[a-z][a-z0-9]*$/i.test(k))
   // Matches nothing when there is no key

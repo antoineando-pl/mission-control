@@ -32,7 +32,7 @@ const build = (over: {
     repos: [
       {
         info: repoInput({ id: 'repo', path: '/r/repo', github: 'o/repo', defaultBranch: 'main', reviewsDir: '/tmp/mc/reviews' }),
-        linear: over.linear === null ? null : { workspace: 'ws', pattern: /\b(fro)-(\d+)\b/i },
+        linear: over.linear === null ? null : { workspace: 'ws', pattern: /\b(abc)-(\d+)\b/i },
         worktrees: [main, { ...feat, mine: over.mine ?? 0 }, nested],
         gitStatus: new Map([['/r/repo.feat', { dirty: true, aheadOfBase: 1, behindBase: 2, unpushed: 0, checkedAt: 1 }]]),
         prs: { viewer: over.viewer === undefined ? 'me' : over.viewer, open: over.open ?? [], byBranch: over.byBranch ?? new Map() },
@@ -61,11 +61,11 @@ describe('worktreeFor', () => {
 
 describe('linearFor', () => {
   it('finds the ticket in the first text that has one', () => {
-    expect(linearFor([null, 'me/fro-1901-migrate', '[FRO-2] x'], 'ws', /\b(fro)-(\d+)\b/i)).toEqual({
-      id: 'FRO-1901',
-      url: 'https://linear.app/ws/issue/FRO-1901',
+    expect(linearFor([null, 'me/abc-1901-migrate', '[ABC-2] x'], 'ws', /\b(abc)-(\d+)\b/i)).toEqual({
+      id: 'ABC-1901',
+      url: 'https://linear.app/ws/issue/ABC-1901',
     })
-    expect(linearFor(['main'], 'ws', /\b(fro)-(\d+)\b/i)).toBeNull()
+    expect(linearFor(['main'], 'ws', /\b(abc)-(\d+)\b/i)).toBeNull()
   })
 })
 
@@ -101,7 +101,7 @@ describe('buildSnapshot', () => {
     expect(row.sessions.map((s) => s.sessionId)).toEqual(['s1'])
     expect(row.worktree.git?.dirty).toBe(true)
     expect(row.pr?.number).toBe(100)
-    expect(row.linear?.id).toBe('FRO-12')
+    expect(row.linear?.id).toBe('ABC-12')
     expect(snap.otherSessions.map((s) => s.sessionId)).toEqual(['s2'])
   })
 
@@ -119,8 +119,8 @@ describe('buildSnapshot', () => {
 
   it('reports merged PRs as closedPr only when no PR is open', () => {
     const merged = pr({ number: 90, state: 'MERGED' })
-    expect(build({ byBranch: new Map([['me/fro-12-feat', merged]]) }).rows[1]!.closedPr?.number).toBe(90)
-    const both = build({ open: [pr()], byBranch: new Map([['me/fro-12-feat', merged]]) }).rows[1]!
+    expect(build({ byBranch: new Map([['me/abc-12-feat', merged]]) }).rows[1]!.closedPr?.number).toBe(90)
+    const both = build({ open: [pr()], byBranch: new Map([['me/abc-12-feat', merged]]) }).rows[1]!
     expect(both.pr?.number).toBe(100)
     expect(both.closedPr).toBeNull()
   })
@@ -137,26 +137,26 @@ describe('buildSnapshot', () => {
     const theirs = pr({ number: 7, author: 'alice' })
     const reviewing = (snap: ReturnType<typeof build>) => snap.rows.map((r) => r.reviewing)
     // By the PR's author, open or already merged
-    expect(reviewing(build({ byBranch: new Map([['me/fro-12-feat', theirs]]) }))).toEqual([false, true, false])
+    expect(reviewing(build({ byBranch: new Map([['me/abc-12-feat', theirs]]) }))).toEqual([false, true, false])
     // Merged: only while the worktree is on its last commit (a new branch can reuse an old PR's name)
     const merged = { ...theirs, state: 'MERGED' as const }
-    expect(reviewing(build({ byBranch: new Map([['me/fro-12-feat', { ...merged, headRefOid: feat.head }]]) }))).toEqual([false, true, false])
-    expect(reviewing(build({ byBranch: new Map([['me/fro-12-feat', { ...merged, headRefOid: 'other' }]]) }))).toEqual([false, false, false])
+    expect(reviewing(build({ byBranch: new Map([['me/abc-12-feat', { ...merged, headRefOid: feat.head }]]) }))).toEqual([false, true, false])
+    expect(reviewing(build({ byBranch: new Map([['me/abc-12-feat', { ...merged, headRefOid: 'other' }]]) }))).toEqual([false, false, false])
     // Your own PR, or your login not known yet
     expect(reviewing(build({ open: [pr()] }))).toEqual([false, false, false])
-    expect(reviewing(build({ byBranch: new Map([['me/fro-12-feat', theirs]]), viewer: null }))).toEqual([false, false, false])
+    expect(reviewing(build({ byBranch: new Map([['me/abc-12-feat', theirs]]), viewer: null }))).toEqual([false, false, false])
     // By a review request's head, before the PRs are loaded; never the main checkout
-    expect(reviewing(build({ reviewRequests: [review({ headRefName: 'me/fro-12-feat' })] }))).toEqual([false, true, false])
+    expect(reviewing(build({ reviewRequests: [review({ headRefName: 'me/abc-12-feat' })] }))).toEqual([false, true, false])
     expect(reviewing(build({ reviewRequests: [review({ headRefName: 'main' })] }))).toEqual([false, false, false])
   })
 
   it('keeps a worktree on someone else\'s PR in your work once you committed to it', () => {
     const theirs = pr({ number: 7, author: 'alice' })
     const reviewing = (snap: ReturnType<typeof build>) => snap.rows.map((r) => r.reviewing)
-    expect(reviewing(build({ byBranch: new Map([['me/fro-12-feat', theirs]]), mine: 3 }))).toEqual([false, false, false])
+    expect(reviewing(build({ byBranch: new Map([['me/abc-12-feat', theirs]]), mine: 3 }))).toEqual([false, false, false])
     // Asked to review it too: still yours
-    expect(reviewing(build({ reviewRequests: [review({ headRefName: 'me/fro-12-feat' })], mine: 1 }))).toEqual([false, false, false])
-    expect(reviewing(build({ byBranch: new Map([['me/fro-12-feat', theirs]]), mine: 0 }))).toEqual([false, true, false])
+    expect(reviewing(build({ reviewRequests: [review({ headRefName: 'me/abc-12-feat' })], mine: 1 }))).toEqual([false, false, false])
+    expect(reviewing(build({ byBranch: new Map([['me/abc-12-feat', theirs]]), mine: 0 }))).toEqual([false, true, false])
   })
 
   it('lists open PRs without a worktree as orphans', () => {
@@ -165,7 +165,7 @@ describe('buildSnapshot', () => {
   })
 
   it('v47: puts the worktree on its stack, whose PRs checked out nowhere are no orphans', () => {
-    const bottom = pr({ number: 7, headRefName: 'me/bottom', baseRefName: 'main', title: '[FRO-7] Bottom' })
+    const bottom = pr({ number: 7, headRefName: 'me/bottom', baseRefName: 'main', title: '[ABC-7] Bottom' })
     const top = pr({ baseRefName: 'me/bottom' })
     const snap = build({ open: [bottom, top, pr({ number: 8, headRefName: 'me/elsewhere' })] })
     const row = snap.rows.find((r) => r.worktree.path === '/r/repo.feat')!
@@ -173,11 +173,11 @@ describe('buildSnapshot', () => {
       [7, null, '/r/repo.feat'],
       [100, '/r/repo.feat', '/r/repo.feat'],
     ])
-    expect(row.stack?.entries[0]!.linear?.id).toBe('FRO-7')
+    expect(row.stack?.entries[0]!.linear?.id).toBe('ABC-7')
     expect(snap.rows.filter((r) => r.stack).length).toBe(1)
     expect(snap.orphanPrs.map((p) => p.number)).toEqual([8])
     // Someone else's PR checked out for review is never on your stack
-    expect(build({ open: [bottom, top], reviewRequests: [review({ headRefName: 'me/fro-12-feat' })] }).rows[1]!.stack).toBeNull()
+    expect(build({ open: [bottom, top], reviewRequests: [review({ headRefName: 'me/abc-12-feat' })] }).rows[1]!.stack).toBeNull()
   })
 
   it('v47: a branch with no PR started on top of a PR joins it, and a PR to restack shows', () => {
@@ -186,7 +186,7 @@ describe('buildSnapshot', () => {
     const snap = build({ open: [bottom], stackGit: { joins: new Map([['/r/repo.feat', [7]]]), restacks: new Map([[7, merged]]) } })
     const row = snap.rows[1]!
     expect(row.pr).toBeNull()
-    expect(row.stack?.tips.map((t) => t.branch)).toEqual(['me/fro-12-feat'])
+    expect(row.stack?.tips.map((t) => t.branch)).toEqual(['me/abc-12-feat'])
     expect(row.stack?.entries[0]!.restack).toBe(merged)
     expect(snap.orphanPrs).toEqual([])
   })
@@ -303,14 +303,12 @@ describe('buildSnapshot with two repos (v70)', () => {
     expect(snap.reviewRequests.map((r) => r.opencodeReview.state)).toEqual(['none', 'reviewing'])
   })
 
-  it('lists the repos in order, the deprecated aliases being the first one', () => {
+  it('lists the repos in order', () => {
     const snap = two()
     expect(snap.repos.map((r) => [r.id, r.name, r.defaultBranch, r.reviewsDir])).toEqual([
       ['a', 'alpha', 'main', '/mc/reviews'],
       ['b', 'beta', 'trunk', '/mc/reviews/b'],
     ])
-    expect(snap.repo).toMatchObject({ id: 'a', path: '/r/a', github: 'o/a', defaultBranch: 'main' })
-    expect(snap.reviewsDir).toBe('/mc/reviews')
   })
 
   it('renders one repo while the other fails, its error on its RepoInfo and in the aggregate, prefixed by its name', () => {

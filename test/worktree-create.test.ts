@@ -4,8 +4,8 @@ import { commonPrefix, folderFor, formForRepo } from '../web/components/NewWorkt
 
 describe('wtCreateArgs', () => {
   it('creates without changing directory and asks for JSON output', () => {
-    expect(wtCreateArgs('/r/repo', { branch: ' me/fro-1-x ' })).toEqual([
-      '-C', '/r/repo', 'switch', '--create', 'me/fro-1-x', '--no-cd', '--format', 'json',
+    expect(wtCreateArgs('/r/repo', { branch: ' me/abc-1-x ' })).toEqual([
+      '-C', '/r/repo', 'switch', '--create', 'me/abc-1-x', '--no-cd', '--format', 'json',
     ])
   })
   it('passes the base and places the folder next to the main checkout', () => {
@@ -14,8 +14,8 @@ describe('wtCreateArgs', () => {
     ])
   })
   it("checks out a PR's existing branch with wt's pr: shortcut, without --create", () => {
-    expect(wtCreateArgs('/r/repo', { branch: 'me/fro-1-x', pr: 42, folder: 'repo.fro-1-x' })).toEqual([
-      '-C', '/r/repo', 'switch', 'pr:42', '--no-cd', '--format', 'json', '--path', '/r/repo.fro-1-x',
+    expect(wtCreateArgs('/r/repo', { branch: 'me/abc-1-x', pr: 42, folder: 'repo.abc-1-x' })).toEqual([
+      '-C', '/r/repo', 'switch', 'pr:42', '--no-cd', '--format', 'json', '--path', '/r/repo.abc-1-x',
     ])
   })
   it('rejects a bad PR number and a base for a PR worktree', () => {
@@ -46,23 +46,23 @@ describe('wtEnv', () => {
 
 describe('new worktree form helpers', () => {
   it('suggests a folder from the last branch segment', () => {
-    expect(folderFor('jeancaisse', 'antoineando/fro-1234-fix thing')).toBe('jeancaisse.fro-1234-fix-thing')
-    expect(folderFor('jeancaisse', 'antoineando/')).toBe('')
+    expect(folderFor('acme', 'alice/abc-1234-fix thing')).toBe('acme.abc-1234-fix-thing')
+    expect(folderFor('acme', 'alice/')).toBe('')
   })
   it('finds the most common branch prefix', () => {
-    expect(commonPrefix(['antoineando/a', 'aa/b', 'antoineando/c', null, 'main'])).toBe('antoineando/')
+    expect(commonPrefix(['alice/a', 'aa/b', 'alice/c', null, 'main'])).toBe('alice/')
     expect(commonPrefix(['main'])).toBe('')
   })
 })
 
 describe('new worktree dialog: another repo picked (v75)', () => {
-  const form = { branch: 'antoineando/', folder: '', base: '', prompt: '', setup: true, setupCommand: 'yarn install' }
-  const jc = { branchPrefix: 'antoineando/', setupCommand: 'yarn install' }
+  const form = { branch: 'alice/', folder: '', base: '', prompt: '', setup: true, setupCommand: 'yarn install' }
+  const jc = { branchPrefix: 'alice/', setupCommand: 'yarn install' }
   const mc = { branchPrefix: 'me/', setupCommand: null }
 
   it('takes its branch prefix while the branch is only the last repo’s, and its own setup tab', () => {
     expect(formForRepo(form, jc, mc)).toEqual({ ...form, branch: 'me/', setup: false, setupCommand: null })
-    expect(formForRepo({ ...form, branch: 'antoineando/fro-1-x' }, jc, mc).branch).toBe('antoineando/fro-1-x')
+    expect(formForRepo({ ...form, branch: 'alice/abc-1-x' }, jc, mc).branch).toBe('alice/abc-1-x')
     expect(formForRepo({ ...form, branch: 'me/', setup: false, setupCommand: null }, mc, jc)).toEqual(form)
   })
 })

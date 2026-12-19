@@ -12,7 +12,6 @@ import {
   type RepoSettings,
   type Settings,
 } from './settings.ts'
-import { legacySettings } from './settings/legacy.ts'
 
 const home = homedir()
 
@@ -95,7 +94,7 @@ export interface RepoConfig {
   path: string
   /** owner/name on GitHub, read from `origin` (`MC_GITHUB_REPO` overrides the first repo's); null: no PRs nor reviews */
   github: string | null
-  /** Linear links: its workspace, the ticket ids' pattern (`fro-1901`, `[FRO-1901]`) and the first key, lower case */
+  /** Linear links: its workspace, the ticket ids' pattern (`abc-123`, `[ABC-123]`) and the first key, lower case */
   linear: { workspace: string; pattern: RegExp; key: string } | null
   /** Review authors counted as bots (in addition to GitHub Bot accounts) */
   botReviewers: string[]
@@ -184,13 +183,13 @@ export async function originGithubRepo(repoPath: string): Promise<string | null>
 }
 
 /**
- * The config the app runs with: the machine's, and the repos of `<mcHome>/settings.json` (written from the
- * pre-settings values on first run), with the env overrides applied. Called at start, and again after each save
+ * The config the app runs with: the machine's, and the repos of `<mcHome>/settings.json` (none when there is no
+ * file yet), with the env overrides applied. Called at start, and again after each save
  * (`reloadConfig`), never at import
  */
 export async function loadConfig(env = process.env): Promise<Config> {
   const mc = mcHome(env)
-  const loaded = loadSettings(mc, () => legacySettings(mc))
+  const loaded = loadSettings(mc)
   const settings = withEnvOverrides(loaded.settings, env, mc)
   const repos = await Promise.all(
     settings.repos.map(async (r, i) => repoConfigOf(r, (i === 0 && env.MC_GITHUB_REPO) || (await originGithubRepo(r.path)))),

@@ -37,7 +37,7 @@ const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.
 
 /**
  * The main pane for one worktree (or another directory with terminals). Header (v20): the eyebrow "Your work ·
- * FRO-1880 · Your turn", the name and branch, GitHub / Linear / copy PR link at the right. Tabs (v23: PR first, the one a worktree opens on): PR (status,
+ * ABC-123 · Your turn", the name and branch, GitHub / Linear / copy PR link at the right. Tabs (v23: PR first, the one a worktree opens on): PR (status,
  * threads, checks, merge queue; disabled while the branch has none, absent outside the repo's worktrees), OpenCode (its
  * terminals) and Files (what OpenCode saved for the user in the worktree's artifacts directory). A worktree on someone
  * else's PR (v32, `row.reviewing`) is a review: the eyebrow says "Reviewing · alice's PR" and its PR tab ("Review #N")

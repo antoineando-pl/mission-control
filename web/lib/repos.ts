@@ -12,7 +12,7 @@ export const showsRepo = (snapshot: Pick<Snapshot, 'repos'>) => snapshot.repos.l
 
 /**
  * v75: a list's items come from more than one repo: the overview tags them with their repo (its work, and separately
- * its reviews; with every listed review from jeancaisse, 14 identical tags would be noise)
+ * its reviews; with every listed review from one repo, 14 identical tags would be noise)
  */
 export const mixesRepos = (items: { repo: RepoId }[]) => new Set(items.map((i) => i.repo)).size > 1
 

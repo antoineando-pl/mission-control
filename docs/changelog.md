@@ -310,3 +310,10 @@ One line per version; details live in the topic files.
   choice (on the open worktree's repo, else the first; the "+" too), its folder, prefix, base, setup tab and placeholder
   following it; "Create worktree…" from a PR uses its repo. "Sessions outside your repos"; a no-PRs repo's PR tab says
   why. mission-control is added to the settings. → [UI](ui.md#tags-and-choices-across-repos-v75)
+- **v76** (2026-12-19): Multi-repo sunset. The first-run seed (`server/settings/legacy.ts`) is gone: with no
+  `settings.json` the app starts with no repos, Your work pointing to Settings › Add repository…, and writes nothing
+  until the first save (`legacyRepo` stays as data). `Snapshot.repo` and `Snapshot.reviewsDir` are removed: everything
+  reads its item's repo. The smoke test copies the user's first PR repo into its temp `settings.json` (read only) and
+  picks its first worktree without a PR. The code and its comments name no company repo; settings hints use neutral
+  examples (ABC-123). Fix: a new route's focus move to the heading no longer steals the focus taken meanwhile (the smoke
+  test's flaky Space on a switch). → [Overview](overview.md#principles)

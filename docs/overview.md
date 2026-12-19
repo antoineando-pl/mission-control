@@ -4,8 +4,11 @@ What Mission Control is, why it is built this way, and the principles every chan
 
 ## What it is
 
-Antoine's local work cockpit for `pennylane-hq/jeancaisse`, meant to replace herdr as the main work tool. An Electron
-app with one row per git worktree (live OpenCode sessions, PR state: CI, human vs bot approvals, unresolved threads,
+Antoine's local work cockpit for his repos (jeancaisse, mission-control…), meant to replace herdr as the main work
+tool. Multi-repo (v66–v76): the repos are data in `~/.mission-control/settings.json`, added from Settings › Add
+repository… (a main checkout or any of its worktrees), each with its own features switched on or off (pull requests,
+Linear, review apps, a setup tab); with none set up, Your work points there. An Electron app with one section per repo
+and one row per git worktree (live OpenCode sessions, PR state: CI, human vs bot approvals, unresolved threads,
 conflicts; git state), grouped by stage (your turn, working, changed, ready to merge, waiting, clean up; v19) with
 what changed since I last looked, and embedded terminals per worktree to run `opencode` and shells. Since
 v10, a second main feature: a Reviews tab of the PRs asking for my review, which OpenCode reviews locally; since v11 the whole review
@@ -43,7 +46,7 @@ opencode's local background service ([data-sources.md](data-sources.md)).
     PATH (no gh, wt, kubectl, opencode, node), so the installed app (`app.isPackaged`) reads `$SHELL -ilc 'env -0'`
     before config.ts reads the environment, as a terminal tab would; without it, the usual tool directories are
     added. ptyd and its terminals inherit it. The first launch may ask whether the app can read Documents (a profile
-    sourcing a file there, jeancaisse itself).
+    sourcing a file there, or a repo checked out there).
   - **Same profile**: the launcher's package.json keeps `name` and `productName`, and `app.setName` makes the
     userData directory "Mission Control" in both, so `npm start` and the installed app share localStorage (seen state,
     notes, drafts). Never run both at once.
@@ -69,12 +72,17 @@ opencode's local background service ([data-sources.md](data-sources.md)).
   transcripts), internal and undocumented, parsed in `sessions.ts` / `transcript.ts`.
 - **Repos are data, not code** (v66, the start of multi-repo): the repo, its GitHub name and its features (Linear,
   review apps, bots, the setup tab) live in `~/.mission-control/settings.json` (`server/settings.ts`), not in
-  `config.ts`. The GitHub owner/name is read from the checkout's `origin` at each start. The first run writes that
-  file from the values the code held (jeancaisse), so nothing changes; a file that can't be read is never overwritten
+  `config.ts`. The GitHub owner/name is read from the checkout's `origin` at each start. ~~The first run writes that
+  file from the values the code held (jeancaisse), so nothing changes~~ (Superseded (v76): that seed,
+  `server/settings/legacy.ts`, is gone now that the user's file exists. With no file the app starts with no repos and
+  writes nothing: the file is first written by a save in Settings, like every other write of it, so no run, a test's
+  included, ever leaves a file behind on its own. Its `legacyRepo` stays as data: it says whose the bare PR numbers
+  stored before multi-repo are). A file that can't be read is never overwritten
   (the app runs with no repo and a banner names it). Env vars (`MC_REPO_PATH`, `MC_GITHUB_REPO`, `MC_EDITOR`…) still
   override it, in memory only, for tests and the smoke test. Settings are loaded once at start (`loadConfig`), never
   when a module is imported, so tests never read the user's file. Why: to reuse the app on other repos
-  (mission-control itself first) and after jeancaisse. Superseded (v66): every repo value was a constant in
+  (mission-control itself first). Superseded (v66): every repo value was a constant in
   `config.ts`.
 - **Test against scratch data**: an isolated daemon (`MC_HOME`) and a scratch repo (`MC_REPO_PATH`), never the user's
-  daemon or jeancaisse.
+  daemon or repos. v76: the smoke test's steps on real data read the user's repo through a copy of its settings in the
+  temp home (the user's `settings.json` is only read).

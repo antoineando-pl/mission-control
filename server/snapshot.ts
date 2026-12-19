@@ -249,24 +249,13 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
 
   const parts = input.repos.map((r) => repoPart(r, input, placed, sessions, terminals))
   const repos: RepoInfo[] = input.repos.map((r) => ({ ...r.info, sources: r.sources, error: r.sources.worktrees?.error ?? null }))
-  const first = repos[0]
 
   return {
     generatedAt: input.now,
     repos,
-    repo: {
-      id: first?.id ?? '',
-      path: first?.path ?? '',
-      name: first?.name ?? '',
-      github: first?.github ?? '',
-      defaultBranch: first?.defaultBranch ?? 'main',
-      setupCommand: first?.setupCommand ?? null,
-      ticketKey: first?.ticketKey ?? null,
-    },
     rows: parts.flatMap((p) => p.rows),
     orphanPrs: parts.flatMap((p) => p.orphanPrs),
     reviewRequests: parts.flatMap((p) => p.reviewRequests),
-    reviewsDir: first?.reviewsDir ?? '',
     otherSessions,
     otherTerminals: input.terminals ? otherTerminals : null,
     sources: aggregateSources(input.sources, repos, input.now),

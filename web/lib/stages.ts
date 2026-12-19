@@ -54,7 +54,7 @@ export const pinnedStage = (row: WorktreeRow, seen: SeenState, pins: Pins): Stag
 
 /**
  * What an entry is called: the worktree's name, or (v47) for a stack's PR checked out nowhere its branch, without
- * its owner's prefix ("antoineando/fro-1928-firms-list" -> "fro-1928-firms-list"; the full branch is in the tooltip)
+ * its owner's prefix ("me/abc-12-firms-list" -> "abc-12-firms-list"; the full branch is in the tooltip)
  */
 export const rowName = (row: WorktreeRow) => (row.offBranch && row.pr ? (row.pr.headRefName.split('/').pop() ?? row.pr.headRefName) : row.worktree.name)
 

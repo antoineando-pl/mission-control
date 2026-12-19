@@ -194,7 +194,7 @@ export interface PullRequest {
    * completion when failing, the newest completion when passing, null otherwise
    */
   ciAt: string | null
-  /** Failing checks among the first 100 (jeancaisse PRs have ~140): may be fewer than failingCheckCount */
+  /** Failing checks among the first 100 (a large repo's PRs can have ~140): may be fewer than failingCheckCount */
   failingChecks: FailingCheck[]
   /** Exact number of failing checks, from GitHub's per-state counts */
   failingCheckCount: number
@@ -457,18 +457,11 @@ export interface Snapshot {
   generatedAt: number
   /** v70: every repo of the settings, in their order; rows, PRs and reviews each name theirs */
   repos: RepoInfo[]
-  /**
-   * @deprecated v70, until multi-repo step 11: `repos[0]`, as before multi-repo (empty when none is set up; github
-   * empty: no PRs). Anything about one row or review reads its own repo in `repos`
-   */
-  repo: { id: RepoId; path: string; name: string; github: string; defaultBranch: string; setupCommand: string | null; ticketKey: string | null }
   rows: WorktreeRow[]
   /** Open PRs whose branch is not checked out in any worktree, nor (v47) in a stack one of them is on */
   orphanPrs: PullRequest[]
   /** Open PRs asking for your review (Reviews tab) */
   reviewRequests: ReviewRequest[]
-  /** @deprecated v70, until multi-repo step 11: `repos[0].reviewsDir` (empty when none is set up) */
-  reviewsDir: string
   /** Live sessions running outside every repo's worktrees */
   otherSessions: Session[]
   /** Terminals outside every repo's worktrees; null when terminals are unavailable (browser mode) */
@@ -511,7 +504,7 @@ export interface Prerequisite {
   found: string | null
   /** What is wrong, in a sentence ("No context ra in your kubeconfig"); null when ok */
   detail: string | null
-  /** Who needs it: "every repo", "jeancaisse (pull requests)" */
+  /** Who needs it: "every repo", "acme (pull requests)" */
   neededBy: string[]
   /** What is off while it is missing: "New worktree", "Delete worktree" */
   off: string[]
@@ -888,7 +881,7 @@ export interface RepoSettings {
   // One entry per switch on the repo's Settings page. Switched off, a feature keeps its fields
   /** Pull requests and reviews. The GitHub owner/name is read from `origin` at each start */
   prs: { enabled: boolean; botReviewers: string[] }
-  /** Linear links from ticket keys in branch names and PR titles (`fro` -> FRO-1901) */
+  /** Linear links from ticket keys in branch names and PR titles (`abc` -> ABC-123) */
   linear: { enabled: boolean; workspace: string; ticketKeys: string[] }
   /**
    * Review apps: the PR body block a CI job fills with their links, the check that deploys them, and the Kubernetes
@@ -899,7 +892,7 @@ export interface RepoSettings {
     bodyBlock: string
     deployCheck: string | null
     kube: { context: string; namespace: string } | null
-    /** Said after an expired cloud session's error, e.g. "run bin/awslogin" */
+    /** Said after an expired cloud session's error, e.g. "run bin/cloud-login" */
     signInHint: string | null
   }
   /** The tabs a new worktree opens with: the setup tab runs `setupCommand` */

@@ -16,7 +16,7 @@ import {
 
 const node = (over: object = {}) => ({
   number: 100,
-  title: '[FRO-12] Feature',
+  title: '[ABC-12] Feature',
   url: 'https://github.com/o/r/pull/100',
   headRefName: 'me/feat',
   headRefOid: 'h'.repeat(40),
@@ -31,7 +31,7 @@ const node = (over: object = {}) => ({
   latestOpinionatedReviews: {
     nodes: [
       { state: 'APPROVED', submittedAt: '2026-11-24T10:00:00Z', author: { __typename: 'User', login: 'bob' } },
-      { state: 'APPROVED', author: { __typename: 'User', login: 'pl-jeanclaude' } },
+      { state: 'APPROVED', author: { __typename: 'User', login: 'acme-bot' } },
       { state: 'APPROVED', author: { __typename: 'Bot', login: 'some-app' } },
       { state: 'CHANGES_REQUESTED', submittedAt: '2026-11-23T10:00:00Z', author: { __typename: 'User', login: 'carol' } },
     ],
@@ -101,7 +101,7 @@ describe('mapResponse', () => {
     open: { nodes: [node({ author: { login: 'me' } }), {}] }, // search can return non-PR nodes as {}
     repo: { b0: { nodes: [node({ number: 90, state: 'MERGED', headRefName: 'old' })] }, b1: { nodes: [] } },
   }
-  const result = mapResponse('repo', data, ['old', 'none'], ['pl-jeanclaude'])
+  const result = mapResponse('repo', data, ['old', 'none'], ['acme-bot'])
 
   it('maps open PRs, separating human and bot approvals', () => {
     expect(result.open).toHaveLength(1)
@@ -110,7 +110,7 @@ describe('mapResponse', () => {
     expect(p.author).toBe('me')
     expect(result.byBranch.get('old')!.author).toBeNull() // deleted account
     expect(p.humanApprovals).toEqual(['bob'])
-    expect(p.botApprovals).toEqual(['pl-jeanclaude', 'some-app'])
+    expect(p.botApprovals).toEqual(['acme-bot', 'some-app'])
     expect(p.changesRequestedBy).toEqual(['carol'])
     expect(p.requestedReviewers).toEqual(['alice', 'Team X'])
     expect(p.unresolvedThreads).toBe(2)
@@ -120,7 +120,7 @@ describe('mapResponse', () => {
   it('keeps each reviewer\'s latest review with its time, bots marked', () => {
     expect(result.open[0]!.reviews).toEqual([
       { author: 'bob', state: 'APPROVED', submittedAt: '2026-11-24T10:00:00Z', isBot: false },
-      { author: 'pl-jeanclaude', state: 'APPROVED', submittedAt: null, isBot: true },
+      { author: 'acme-bot', state: 'APPROVED', submittedAt: null, isBot: true },
       { author: 'some-app', state: 'APPROVED', submittedAt: null, isBot: true },
       { author: 'carol', state: 'CHANGES_REQUESTED', submittedAt: '2026-11-23T10:00:00Z', isBot: false },
     ])

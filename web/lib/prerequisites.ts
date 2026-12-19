@@ -45,7 +45,7 @@ export const INSTALL_URLS: Record<Exclude<PrerequisiteTool, 'editor'>, string> =
 
 const nameOf = (p: Prerequisite) => (p.tool === 'editor' ? capitalize(p.command) : NAMES[p.tool])
 
-/** The repos it is needed by, from `neededBy` ("jeancaisse (pull requests)" -> jeancaisse); none for "every repo" */
+/** The repos it is needed by, from `neededBy` ("acme (pull requests)" -> acme); none for "every repo" */
 const reposOf = (p: Prerequisite) => p.neededBy.filter((n) => !n.startsWith('every repo')).map((n) => n.replace(/\s*\(.*\)$/, ''))
 
 /** "2.107.0 · octo-dev" -> "2.107.0, signed in as octo-dev" (gh); else the parts with commas */

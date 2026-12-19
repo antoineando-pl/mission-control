@@ -239,7 +239,8 @@ export function App() {
   }, [moved])
 
   // A new route moves the focus to the main pane's heading, unless a terminal took it as it opened (opening a
-  // worktree is for typing into OpenCode). Not on the first load
+  // worktree is for typing into OpenCode), or (v76) anything took it before the next frame: a background window's
+  // frame can come late, and stole the focus from a switch focused meanwhile. Not on the first load
   const key = snapshot ? routeKey(route) : null
   const lastKey = useRef<string | null>(null)
   useEffect(() => {
@@ -247,8 +248,9 @@ export function App() {
     const before = lastKey.current
     lastKey.current = key
     if (before === null || before === key) return
+    const focused = document.activeElement
     const frame = requestAnimationFrame(() => {
-      if (document.activeElement?.closest('.terminal-view')) return
+      if (document.activeElement !== focused || document.activeElement?.closest('.terminal-view')) return
       document.querySelector<HTMLElement>('.pane .pane-heading')?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
@@ -553,6 +555,8 @@ export function App() {
       opencodeState: target.row ? opencodeTabState(target.row, base) : null,
     }
     const ownPr = target.row?.pr?.number ?? null
+    // The row's repo; a path no repo lists (a worktree just deleted) falls back to the first repo
+    const worktreeRepo = target.row ? repoInfo(target.row.worktree.repo) : (snapshot.repos[0] ?? null)
     const openStackPr = (path: string, n: number) => {
       const row = snapshot.rows.find((r) => r.worktree.path === path)
       setRoute({
@@ -587,8 +591,8 @@ export function App() {
         review={viewedReview}
         onWakeReviewApps={actions.wakeReviewApps}
         onKeepReviewAppAwake={actions.keepReviewAppAwake}
-        defaultBranch={(target.row ? repoInfo(target.row.worktree.repo)?.defaultBranch : null) ?? snapshot.repo.defaultBranch}
-        repoPath={(target.row ? repoInfo(target.row.worktree.repo)?.path : null) ?? snapshot.repo.path}
+        defaultBranch={worktreeRepo?.defaultBranch ?? 'main'}
+        repoPath={worktreeRepo?.path ?? ''}
         legacyRepo={snapshot.legacyRepo}
         noPrs={target.row ? noPrsReason(repoInfo(target.row.worktree.repo)) : null}
         stackUnseen={(n) => workRows.some((r) => r.worktree.repo === target.row?.worktree.repo && r.pr?.number === n && !!infoOf(r).changes)}

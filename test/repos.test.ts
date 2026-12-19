@@ -5,7 +5,7 @@ import type { WorktreeRow } from '../shared/types.ts'
 import { defaultRepo, mixesRepos, noPrsReason, parseRepoCollapsed, prsState, repoSections, repoTagOf, sectionRows, showsRepo, urgentStage } from '../web/lib/repos.ts'
 import { pr, repoInfo, row, worktree } from './fixtures.ts'
 
-const jc = repoInfo({ id: 'jc', name: 'jeancaisse', path: '/r/jc' })
+const jc = repoInfo({ id: 'jc', name: 'acme', path: '/r/jc' })
 const mc = repoInfo({ id: 'mc', name: 'mission-control', path: '/r/mc', github: null, features: { prs: false, linear: false, reviewApps: false, setupCommand: null } })
 const entry = (repo: string, name: string, over: Partial<WorktreeRow> = {}) =>
   row({ worktree: worktree({ repo, name, path: `/r/${repo}.${name}`, isMain: false }), ...over })
@@ -100,7 +100,7 @@ describe('"No PRs"', () => {
 describe('repo tags and choices (v75)', () => {
   it('tag a list only when its items come from more than one repo', () => {
     expect(mixesRepos([])).toBe(false)
-    // Every review from jeancaisse: no tag, even with two repos set up
+    // Every review from acme: no tag, even with two repos set up
     expect(mixesRepos([{ repo: 'jc' }, { repo: 'jc' }])).toBe(false)
     expect(mixesRepos([{ repo: 'jc' }, { repo: 'mc' }, { repo: 'jc' }])).toBe(true)
   })

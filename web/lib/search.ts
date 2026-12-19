@@ -26,7 +26,7 @@ export interface SearchItem {
   /** What it is called: the worktree's name, the PR's title */
   name: string
   number: number | null
-  /** Its Linear ticket ("FRO-1880") */
+  /** Its Linear ticket ("ABC-123") */
   ticket: string | null
   /** Also searched, ranked lower: branch, PR title */
   texts: string[]
@@ -75,7 +75,7 @@ export function searchItems(input: { work: WorktreeRow[]; rows: WorktreeRow[]; r
   ]
 }
 
-/** Starts a word: at the start, or after a separator ("fro-12-fix" has "12" and "fix" as words) */
+/** Starts a word: at the start, or after a separator ("abc-12-fix" has "12" and "fix" as words) */
 const wordStart = (text: string, token: string) => {
   for (let i = text.indexOf(token); i >= 0; i = text.indexOf(token, i + 1)) if (i === 0 || /[\s\-_/.[\]()#:]/.test(text[i - 1]!)) return true
   return false
@@ -107,7 +107,7 @@ function tokenScore(item: SearchItem, token: string): number {
 
 /**
  * The items matching `query`, best first; ties put the open repo's items first (v75), then keep the items' order. Every
- * word must match: the PR number (exact, then its start; "#" allowed), the Linear ticket ("FRO-1880", "fro1880" or
+ * word must match: the PR number (exact, then its start; "#" allowed), the Linear ticket ("ABC-123", "abc123" or
  * "1880"), the name, then the branch and the PR title. An empty query lists them all, as given. A PR number gets an
  * "open it on GitHub" result per GitHub repo none of whose items has it (v75), last: the open repo's first, then in
  * `githubRepos` order (the settings').
