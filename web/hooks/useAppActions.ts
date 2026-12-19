@@ -6,7 +6,7 @@ import { prRef } from '../../shared/prKey.ts'
 import type { PrRef, PullRequest, RepoId, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
 import type { NewWorktreeForm, PrForWorktree } from '../components/NewWorktreeDialog.tsx'
 import { errorMessage, shellQuote } from '../lib/format.ts'
-import { emptyHistory, travel, visit, type NavHistory } from '../lib/navigation.ts'
+import { emptyHistory, samePlace, travel, visit, type NavHistory } from '../lib/navigation.ts'
 import { LEGACY_ROUTE_KEYS, legacyRoute, OVERVIEW, parseRoute, type Route } from '../lib/route.ts'
 import { useLocalStorage } from './useLocalStorage.ts'
 import { forgetNotes } from './useNotes.ts'
@@ -21,7 +21,7 @@ const terminalRoute = (path: string, terminalId: string | null): Route => ({ kin
  */
 export function useAppActions(reload: () => Promise<void>) {
   // v19's open review reopens on the first run of v20 (legacyRoute); its keys go once read
-  const [route, setRoute] = useLocalStorage<Route>('mc.route', () => legacyRoute((k) => localStorage.getItem(k)), parseRoute)
+  const [route, storeRoute] = useLocalStorage<Route>('mc.route', () => legacyRoute((k) => localStorage.getItem(k)), parseRoute)
   useEffect(() => {
     for (const key of LEGACY_ROUTE_KEYS) localStorage.removeItem(key)
   }, [])
@@ -43,14 +43,31 @@ export function useAppActions(reload: () => Promise<void>) {
     else history.current = visit(history.current, from, route)
   }, [route])
 
+  // v74: what has changes not saved (a repo's Settings page, by its name): leaving it for another place asks first
+  // ("Discard changes?"), whatever leaves it (Esc, its back button, the sidebar, ⌘K, ⌥Tab, ⌘← / ⌘→, a notification)
+  const unsaved = useRef<string | null>(null)
+  const [leaving, setLeaving] = useState<{ name: string; go: () => void } | null>(null)
+  const guarded = (to: Route, go: () => void) => {
+    if (unsaved.current === null || samePlace(to, lastRoute.current)) go()
+    else setLeaving({ name: unsaved.current, go })
+  }
+  /** The route's setter, through the unsaved changes' confirm */
+  const setRoute = (to: Route | ((r: Route) => Route)) => {
+    if (unsaved.current === null) return storeRoute(to)
+    const next = typeof to === 'function' ? to(lastRoute.current) : to
+    guarded(next, () => storeRoute(next))
+  }
+
   /** ⌘← (-1) / ⌘→ (1): back or forward to the nearest place visited that `canShow` still shows */
   const travelTo = (dir: -1 | 1, canShow: (r: Route) => boolean) => {
     const to = travel(history.current, lastRoute.current, dir, canShow)
     if (!to) return
-    history.current = to.history
-    travelled.current = to.route
-    lastRoute.current = to.route
-    setRoute(to.route)
+    guarded(to.route, () => {
+      history.current = to.history
+      travelled.current = to.route
+      lastRoute.current = to.route
+      storeRoute(to.route)
+    })
   }
 
   /**
@@ -208,6 +225,19 @@ export function useAppActions(reload: () => Promise<void>) {
     route,
     setRoute,
     travelTo,
+    /** v74: the page shown has changes not saved (its name), or none (null): leaving it asks */
+    setUnsaved: (name: string | null) => {
+      unsaved.current = name
+    },
+    leaving,
+    /** "Discard": goes where the route was asked to */
+    discardAndLeave: () => {
+      if (!leaving) return
+      unsaved.current = null
+      setLeaving(null)
+      leaving.go()
+    },
+    keepEditing: () => setLeaving(null),
     actionError,
     dismissActionError: () => setActionError(null),
     wakeReviewApps,

@@ -30,11 +30,14 @@ export function SettingsView({
   prerequisites,
   now,
   onRoute,
+  onUnsaved,
 }: {
   route: Extract<Route, { kind: 'settings' }>
   prerequisites: Prerequisite[]
   now: number
   onRoute: (route: Route) => void
+  /** v74: a repo's page has changes not saved (its name), or none: leaving it asks first */
+  onUnsaved: (name: string | null) => void
 }) {
   const [data, setData] = useState<SettingsData | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -82,6 +85,7 @@ export function SettingsView({
         added={added?.repo === repo.id ? added.text : null}
         onDismissAdded={() => setAdded(null)}
         onSaved={load}
+        onUnsaved={onUnsaved}
         onRemoved={async () => {
           await load()
           onRoute(SETTINGS)

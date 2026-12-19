@@ -199,7 +199,7 @@ describe('steady line', () => {
     expect(steadyLine(main, 'waiting').text).toBe('master · No session')
     expect(steadyLine(row({ worktree: worktree({ isMain: true, branch: null }) }), 'waiting').text).toBe('Detached · No session')
     expect(steadyLine(row({ sessions: [session({ title: null })] }), 'waiting').text).toBe('Idle · No PR')
-    expect(steadyLine(row({ sessions: [session()] }), 'waiting', false).text).toBe('Feature work')
+    expect(steadyLine(row({ sessions: [session()] }), 'waiting', 'loading').text).toBe('Feature work')
   })
   it('without a PR (v57): nothing to say but "No PR" is the one-line form, a titled or busy session is not', () => {
     expect(steadyLine(row({}), 'waiting')).toMatchObject({ text: 'No session · No PR', quiet: 'No PR' })
@@ -207,8 +207,13 @@ describe('steady line', () => {
     expect(steadyLine(row({ sessions: [session()] }), 'waiting')).toMatchObject({ words: 'Feature work · No PR', quiet: null })
     expect(steadyLine(row({ sessions: [session({ title: null, status: 'busy' })] }), 'waiting').quiet).toBeNull()
     // Before PRs load, a row without one says nothing about it; the main checkout never does
-    expect(steadyLine(row({}), 'waiting', false).quiet).toBeNull()
+    expect(steadyLine(row({}), 'waiting', 'loading').quiet).toBeNull()
     expect(steadyLine(row({ worktree: worktree({ isMain: true, branch: 'master' }) }), 'waiting').quiet).toBeNull()
+  })
+  it('in a repo without PRs (v74): "No PRs", one line the same way; never on the main checkout', () => {
+    expect(steadyLine(row({}), 'waiting', 'off')).toMatchObject({ text: 'No session · No PRs', quiet: 'No PRs' })
+    expect(steadyLine(row({ sessions: [session()] }), 'waiting', 'off')).toMatchObject({ words: 'Feature work · No PRs', quiet: null })
+    expect(steadyLine(row({ worktree: worktree({ isMain: true, branch: 'main' }) }), 'waiting', 'off').text).toBe('main · No session')
   })
 })
 

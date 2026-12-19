@@ -602,6 +602,7 @@ labels, the overview's area titles, the panes' eyebrows).
   - **⌥Tab / ⌥⇧Tab**: the next / previous worktree of "Your work" as the sidebar lists it (the main checkout, then each
     group's rows in the current grouping; a folded group's only the open one; a stacked PR's entry included), opened
     as a click would (`open`). From a view that isn't one of them (overview, a review), the first / the last.
+    (v74) With more than one repo, section by section (see "Repos").
     ⌘Tab was asked for, but macOS keeps it for its app switcher: the app never receives it.
   - **⌃Tab / ⌃⇧Tab**: the next / previous tab of the worktree (PR, only while it has one to show, OpenCode, Files) or
     of the review view (Overview, Files, Submit review, OpenCode). Not the terminals of the OpenCode tab.
@@ -645,7 +646,8 @@ labels, the overview's area titles, the panes' eyebrows).
     groupings, out of the scroll (always in reach) with a hairline under it (`splitMain`, `web/lib/stages.ts`): its
     stage glyph (OpenCode's state there still matters), its name, a house icon ("Main checkout"), then its branch and
     its latest session ("master · Fixing the seed"; never "No PR"). Not counted in "N worktrees". The overview still
-    lists it by stage: OpenCode finishing there is your turn like anywhere else.
+    lists it by stage: OpenCode finishing there is your turn like anywhere else. (v74) With more than one repo, each
+    repo's section pins its own, inside the one scroll (see "Repos").
   - Inside a group, ~~the main checkout first~~ (v33: pinned above them), the **oldest worktree first** (`Worktree.createdAt`, see
     [data-sources.md](data-sources.md); unknown dates last), then by name. Nothing the user does moves a row, so no
     pins here: a row moves only when its PR does.
@@ -675,6 +677,52 @@ labels, the overview's area titles, the panes' eyebrows).
   and "Mark all seen", `AppHeader`, its `h1.page-title`, its full list of worktree rows, `WorktreeRow`, and their
   stage-coloured left edge), the split view's own sidebar with that header and the freshness row, the panel's ×, and
   the review view's "← Reviews". The sidebar is the way back; Esc too.
+
+## Repos (v74)
+
+With more than one repo set up (`showsRepo`, `web/lib/repos.ts`), **Your work holds a section per repo**, in the
+settings' order (Settings › Repositories: order there = order here). Option A of the multi-repo exploration
+(`tmp/artifacts/Multi-repo UI exploration/`): both repos stay on screen, each with today's pinned main checkout and
+groups. Turned down: a repo switcher in the card's header and a rail of repo tiles (B, C: a repo hides behind a dot or
+a tile, against "every repo's alerts get through", for no gain at two repos; C is the way to scale past ~4 repos, on
+the same data), and one merged list with a repo tag (D: a repo without PRs lands in WIP among the other's rows, and
+two main checkouts can't both be pinned).
+
+- **With one repo nothing shows**: no header, the main checkout pinned outside the scroll as before; the sidebar is
+  pixel for pixel v73's (checked against a frozen snapshot).
+- **A section** (`repoSections`, `RepoSectionView` in `Sidebar.tsx`): a header, then its main checkout pinned first
+  (tinted, an ink line under it), then its Dev or OpenCode groups (`groupByDevStatus` / `groupByStage` run on its own
+  rows). The grouping is one choice for every section, and a group's fold (`mc.collapsed`, `mc.devCollapsed`) is one
+  per group name, shared by the sections: folding Merged / closed folds it everywhere. "Wake N apps" on Waiting for QA
+  is per section, for that repo's rows. Its group headers are h3 under the repo's h2.
+- **The header**: one button (`aria-expanded`) holding a caret, a folder icon, the repo's name, its worktree count in a
+  pill (its rows minus its main checkout and a stack's PRs checked out nowhere); on the tint of the pinned rows, an ink
+  line under it and between sections. Folded, it also shows its rows' most urgent stage glyph (`urgentStage`, `STAGES`
+  order, main checkout included) and the unseen dot when one of them is new, so a folded repo still says it needs
+  you. Card header's count: the total across repos.
+- **The fold** (`mc.repoCollapsed`: `Record<RepoId, boolean>`, every repo unfolded until folded): a folded section
+  shows only the open entry, wherever it sits (its main checkout, a row of a group, folded or not), like a folded group
+  (`sectionRows`). From the keyboard: Tab to the header, Enter or Space. The overview's links to a stage unfold the
+  sections holding it.
+- **Scrolling**: with sections, the whole list scrolls inside the card (one scroll, so a long jeancaisse list never
+  hides the other repo's header for good: fold it, or move the small repo first). Each section's header sticks to
+  the list's top while its section scrolls under it, the next one pushes it away, and its group headers stick under it
+  (their hairline tucked under its ink line). A row scrolled to (⌥Tab) stops below the headers stuck over it
+  (`scroll-margin-top`). A folded section with nothing under it keeps its header's line transparent, the next
+  section's line is there, so headers keep one height.
+- **A repo whose worktrees can't be listed** (`RepoInfo.error`: its folder gone, not a git repo) keeps its section,
+  empty, with one quiet line under its header ("Can't list its worktrees: fatal: …", two lines at most, all of it in
+  the tooltip); Settings says more on its page.
+- **"No PRs"** (`prsState`, `noPrLabel`): a repo without PRs (switched off, or no GitHub remote: `features.prs` is
+  false) has no PR badges (its rows have no PR), and each row says a quiet "No PRs" where another repo's says "No PR"
+  (`steadyLine`, one line when that is all it has to say; the overview's item too). In Dev grouping its rows all land
+  in **WIP** (`devStatusOf`: no PR yet), the natural group: no new group for them, nothing to tell apart in a repo
+  that never has a PR.
+- **⌥Tab / ⌥⇧Tab** (`sidebarOrder`) follow the sections in repo order: each section's main checkout, then its groups'
+  rows as shown; a folded section gives only its open entry, so ⌥Tab skips it otherwise. ⌘K lists every section's
+  work in that order too.
+- Still to come (step 10): the overview's and ⌘K's repo tags, notifications naming the repo, the New worktree dialog's
+  repo choice (the "+" creates in the first repo until then), "Sessions outside your repos".
 
 ## Stacked PRs (v47)
 
@@ -827,7 +875,7 @@ Under Prerequisites: the repos in the sidebar's order ("2 · in the sidebar in t
   none with a single repo). Picked over drag: reachable with the keyboard and a screen reader as they are, and a list
   of two or three repos needs no drag. The new order shows at once, `moveRepo` saves it, the settings are read again,
   and the focus stays on the button pressed (on the other one when the repo reached an end). Order here = order of the
-  sidebar's sections (step 9).
+  sidebar's sections (v74, "Repos").
 - **"Add repository…"** (primary, in the card's foot, with "Pick its main checkout; the GitHub repo is read from
   origin."): the native folder picker, then `inspect`, then (`addPlan`):
   - not in a git repo (or not found, a bare repo): the reason in a banner in the card;
@@ -868,6 +916,12 @@ the left and the field on the right (one column on a narrow pane):
 - **"Remove from Mission Control"** (danger, in its own card at the end): a `<Modal>` saying it leaves the sidebar and
   that nothing on disk changes (its folder, worktrees, terminals, OpenCode reviews and stored data stay; adding it
   again finds them), then `removeRepo` and back to Settings.
+- **Leaving with changes not saved asks first** (v74): "Discard changes?" in a `<Modal>` ("Your changes to
+  jeancaisse's settings aren't saved…"), **Keep editing** (focused, also Esc and a click outside) or **Discard**
+  (danger). Whatever leaves the page goes through it: Esc, "← Settings", the sidebar (rows, the overview, the gear),
+  ⌘K, ⌥Tab, ⌘← / ⌘→, ⌘W, a notification's click. The page says it has unsaved changes (`setUnsaved`, by its name), and
+  `useAppActions`' route setter holds a route change that leaves it until the answer; ⌘← / ⌘→'s history only moves
+  once it goes. Removing the repo asks nothing. Before v74 its changes were dropped without a word.
 
 ### The General card (v73)
 

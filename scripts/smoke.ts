@@ -31,7 +31,11 @@
 //   1d. v73: Settings' Repositories card lists the seeded repo, its page has its four switches (none flipped)
 //   6. v73: relaunched without MC_REPO_PATH on a temp settings.json listing the scratch repo: its page's setup tab is
 //      switched on from the keyboard and saved (settings.json checked), a second scratch repo is added by picking its
-//      linked worktree (the folder picker answered by the main process), moved up, then removed (its folders stay)
+//      linked worktree (the folder picker answered by the main process), moved up, then removed (its folders stay);
+//      v74: leaving the page with a change not saved asks first (Esc: kept; the sidebar: discarded)
+//   7. v74: relaunched on a temp settings.json with two scratch repos and one whose folder is gone: a section each in
+//      that order, both mains pinned, "No PRs", the unreadable one says so, ⌥Tab across them, a fold from the keyboard;
+//      step 4's one-repo run (MC_REPO_PATH) shows no repo header
 // Screenshots go to the directory given as argument (default /tmp). Run `npm start` once first (builds).
 //
 // Usage: npm run smoke [-- <screenshot dir>]
@@ -902,6 +906,9 @@ try {
   await page.waitForSelector('.terminal-view .xterm', { timeout: 30_000 })
   await waitForText(page, 'Ask anything', 45_000)
   await page.waitForSelector('.side-row.selected:has-text("fro-1-smoke")', { timeout: 15_000 })
+  // v74: one repo (MC_REPO_PATH): no repo header, the main checkout pinned outside the scroll as before
+  if (await page.locator('.sidebar .side-repo-head').count()) throw new Error('a repo header shows with a single repo')
+  if ((await page.locator('.sidebar .terr-work > .side-pinned .side-row').count()) !== 1) throw new Error('the single repo’s main checkout is not pinned above the groups')
   const listed = execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' })
   if (!listed.includes('repo.fro-1-smoke')) throw new Error(`worktree not created:\n${listed}`)
   await page.screenshot({ path: join(shots, 'mc-5-new-worktree.png') })
@@ -1075,6 +1082,24 @@ try {
   const savedSetup = readSettings().repos[0]!.newWorktrees
   if (JSON.stringify(savedSetup) !== JSON.stringify({ setupTab: true, setupCommand: 'echo setup' })) throw new Error(`settings.json's setup: ${JSON.stringify(savedSetup)}`)
   await page.screenshot({ path: join(shots, 'mc-11-settings-repo-saved.png') })
+  // v74: leaving with changes not saved asks first: Esc, then the sidebar; "Keep editing" stays, "Discard" goes
+  await page.locator('#repo-name').fill('scratch renamed')
+  await page.locator('.pane .pane-heading').focus()
+  await page.keyboard.press('Escape')
+  await page.locator('.discard-dialog').waitFor({ timeout: 5_000 })
+  await page.screenshot({ path: join(shots, 'mc-11a-discard-changes.png') })
+  await page.locator('.discard-dialog').getByRole('button', { name: 'Keep editing' }).click()
+  await page.locator('.discard-dialog').waitFor({ state: 'detached' })
+  if ((await page.locator('#repo-name').inputValue()) !== 'scratch renamed') throw new Error('"Keep editing" lost the change')
+  await page.locator('.sidebar button.side-nav').click()
+  await page.locator('.discard-dialog').getByRole('button', { name: 'Discard' }).click()
+  await page.waitForSelector('.overview .pane-heading')
+  if (readSettings().repos[0]!.id !== 'scratch' || 'name' in readSettings().repos[0]!) throw new Error('discarding wrote settings.json')
+  step('leaving with changes not saved asked first (Esc, the sidebar): kept, then discarded')
+  await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('settings')?.click())
+  await page.waitForSelector('.pane-settings .pane-heading:text("Settings")')
+  await page.locator('.repo-line[data-repo="scratch"] .repo-open').click()
+  await page.waitForSelector('.pane-settings .pane-heading:text("scratch")')
   await page.locator('.settings-back').click()
   await page.waitForSelector('.pane-settings .pane-heading:text("Settings")')
   // The native folder picker can't be driven: the main process answers with the scratch repo's linked worktree
@@ -1104,6 +1129,58 @@ try {
   if (readSettings().repos.map((r) => r.id).join() !== 'scratch') throw new Error(`settings.json after removing: ${JSON.stringify(readSettings().repos)}`)
   if (!existsSync(second) || !existsSync(join(home, 'second.feat'))) throw new Error('removing the repo touched its folders')
   step('saved, added (its main checkout), moved up, removed: settings.json followed, the folders stayed')
+  await app.close()
+
+  // v74: two repos (and one whose folder is gone) in the temp settings.json: a section each, in its order
+  step('two repos: a section each with its header and its pinned main checkout, a fold, ⌥Tab across them')
+  writeFileSync(
+    settingsJson,
+    JSON.stringify(
+      {
+        ...readSettings(),
+        repos: [...readSettings().repos, { id: 'second', path: realpathSync(second) }, { id: 'gone', path: join(home, 'gone') }],
+      },
+      null,
+      2,
+    ),
+  )
+  ;({ app, page } = await launch(noOverrides))
+  await page.locator('.side-repo[data-repo="second"] .side-row', { hasText: 'feat' }).waitFor({ timeout: 30_000 })
+  const repoOrder = await page.locator('.sidebar .side-repo').evaluateAll((els) => els.map((e) => e.getAttribute('data-repo')))
+  if (repoOrder.join() !== 'scratch,second,gone') throw new Error(`repo sections: ${repoOrder.join(', ')}`)
+  for (const id of ['scratch', 'second'])
+    if ((await page.locator(`.side-repo[data-repo="${id}"] .side-pinned .side-row`).count()) !== 1) throw new Error(`${id}'s main checkout is not pinned in its section`)
+  const secondHead = page.locator('.side-repo[data-repo="second"] .repo-toggle')
+  if ((await secondHead.locator('.terr-count').innerText()).trim() !== '1') throw new Error(`second's count: ${await secondHead.innerText()}`)
+  if ((await page.locator('.sidebar .terr-work .terr-label .terr-count').innerText()).trim() !== '1') throw new Error('Your work’s count is not the total across repos')
+  const feat = page.locator('.side-repo[data-repo="second"] .side-row', { hasText: 'feat' })
+  if (!(await feat.innerText()).includes('No PRs')) throw new Error(`a row of a repo without PRs: "${await feat.innerText()}"`)
+  await page.locator('.side-repo[data-repo="gone"] .side-repo-error').waitFor({ timeout: 30_000 })
+  await page.screenshot({ path: join(shots, 'mc-12-two-repos.png') })
+  // ⌥Tab from scratch's main checkout goes to second's, then to its worktree
+  await page.locator('.side-repo[data-repo="scratch"] .side-pinned .side-row').click()
+  await page.waitForSelector('.side-repo[data-repo="scratch"] .side-row.selected')
+  await page.locator('.pane .pane-heading').focus()
+  await page.keyboard.press('Alt+Tab')
+  await page.waitForSelector('.side-repo[data-repo="second"] .side-pinned .side-row.selected', { timeout: 5_000 })
+  await page.keyboard.press('Alt+Tab')
+  await page.waitForSelector('.side-repo[data-repo="second"] .side-row.selected:has-text("feat")', { timeout: 5_000 })
+  // Folded from the keyboard: only its open entry stays, its header says it's folded; ⌥Tab then skips it
+  await secondHead.focus()
+  await page.keyboard.press('Enter')
+  if ((await secondHead.getAttribute('aria-expanded')) !== 'false') throw new Error('the repo section did not fold')
+  if ((await page.locator('.side-repo[data-repo="second"] .side-row').count()) !== 1 || !(await feat.count())) throw new Error('a folded section shows more than its open entry')
+  await page.screenshot({ path: join(shots, 'mc-12b-repo-folded.png') })
+  await page.locator('.side-repo[data-repo="scratch"] .side-pinned .side-row').click()
+  await page.waitForSelector('.side-repo[data-repo="second"] .side-row', { state: 'detached', timeout: 5_000 })
+  await page.locator('.pane .pane-heading').focus()
+  await page.keyboard.press('Alt+Tab')
+  await page.waitForSelector('.side-repo[data-repo="scratch"] .side-row.selected', { timeout: 5_000 })
+  await page.waitForTimeout(300)
+  if (await page.locator('.side-repo[data-repo="second"] .side-row').count()) throw new Error('⌥Tab went into a folded section')
+  await secondHead.click()
+  if ((await secondHead.getAttribute('aria-expanded')) !== 'true' || !(await feat.isVisible())) throw new Error('the repo section did not unfold')
+  step(`sections ${repoOrder.join(', ')}: pinned mains, "No PRs", the unreadable one said so, folded and unfolded, ⌥Tab followed them`)
   await app.close()
   ok = true
   step(`passed; screenshots in ${shots}/mc-*.png`)

@@ -15,6 +15,7 @@ export function StageGroupHeader({
   onToggle,
   compact = false,
   action,
+  level = 2,
 }: {
   label: string
   /** Its class: `sg-<stage>` for a stage group, `dg-<status>` for a dev status group */
@@ -28,7 +29,10 @@ export function StageGroupHeader({
   compact?: boolean
   /** A button for the whole group at the header's end (v46: "Wake N apps" on Waiting for QA) */
   action?: ReactNode
+  /** Its heading's level: 3 under a repo's section (v74) */
+  level?: 2 | 3
 }) {
+  const Heading = level === 3 ? 'h3' : 'h2'
   const heading = (
     <>
       <span className="group-label">{label}</span>
@@ -37,7 +41,7 @@ export function StageGroupHeader({
   )
   return (
     <div className={`stage-head ${group} ${compact ? 'compact' : ''}`}>
-      <h2 className="stage-title">
+      <Heading className="stage-title">
         {onToggle ? (
           <button type="button" className="group-toggle" aria-expanded={!collapsed} aria-controls={listId} onClick={onToggle}>
             <Icon of={CaretDownIcon} size="xs" className={`caret ${collapsed ? 'folded' : ''}`} />
@@ -46,7 +50,7 @@ export function StageGroupHeader({
         ) : (
           <span className="group-static">{heading}</span>
         )}
-      </h2>
+      </Heading>
       {action}
     </div>
   )

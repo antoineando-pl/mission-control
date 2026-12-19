@@ -1,5 +1,5 @@
 import { TrashIcon } from '@phosphor-icons/react/Trash'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { RepoSettings, RepoStatus } from '../../shared/types.ts'
 import { errorMessage, shortenHome } from '../lib/format.ts'
 import {
@@ -34,6 +34,7 @@ export function RepoSettingsPage({
   onDismissAdded,
   onSaved,
   onRemoved,
+  onUnsaved,
   header,
 }: {
   repo: RepoSettings
@@ -45,6 +46,8 @@ export function RepoSettingsPage({
   onDismissAdded: () => void
   onSaved: () => Promise<void>
   onRemoved: () => Promise<void>
+  /** v74: says whether it has changes not saved (its name) or not (null), for leaving it to ask first */
+  onUnsaved: (name: string | null) => void
   header: ReactNode
 }) {
   // What is saved: the page's own copy, updated by its saves (the view's reload comes after)
@@ -53,11 +56,18 @@ export function RepoSettingsPage({
   const [state, setState] = useState<SaveState>({ kind: 'idle' })
   const [tried, setTried] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  // Removed: its changes go with it, leaving asks nothing
+  const [removed, setRemoved] = useState(false)
   const github = status?.github ?? null
   const name = base.name || base.id
   const dirty = formChanged(base, form)
   const errors: FormErrors<RepoFormField> = tried ? checkRepoForm(form, { github: !!github }) : {}
   const count = Object.keys(errors).length
+  const unsaved = dirty && !removed ? name : null
+  useEffect(() => {
+    onUnsaved(unsaved)
+    return () => onUnsaved(null)
+  }, [unsaved, onUnsaved])
 
   const set = (patch: Partial<RepoForm>) => {
     setForm((f) => ({ ...f, ...patch }))
@@ -143,7 +153,7 @@ export function RepoSettingsPage({
             switchDisabled={!github}
             switchTitle={github ? undefined : 'No GitHub remote: its origin isn’t on GitHub'}
           >
-            <Field id="repo-botReviewers" label="Bot reviewers" hint="Their approvals count as bots’: logins, by commas or spaces" error={errors.botReviewers}>
+            <Field id="repo-botReviewers" label="Bot reviewers" hint="Their approvals count as bot approvals: logins, by commas or spaces" error={errors.botReviewers}>
               {text('botReviewers', 'e.g. review-bot, ci-bot')}
             </Field>
           </FeatureCard>
@@ -240,7 +250,18 @@ export function RepoSettingsPage({
           </div>
         </form>
       </div>
-      {confirming && <RemoveRepoDialog repo={base} name={name} onCancel={() => setConfirming(false)} onRemoved={onRemoved} />}
+      {confirming && (
+        <RemoveRepoDialog
+          repo={base}
+          name={name}
+          onCancel={() => setConfirming(false)}
+          onRemoved={() => {
+            setRemoved(true)
+            onUnsaved(null)
+            return onRemoved()
+          }}
+        />
+      )}
     </>
   )
 }

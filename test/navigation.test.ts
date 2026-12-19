@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { cycle, emptyHistory, HISTORY_SIZE, navigationKey, panelTabs, samePlace, travel, visit, type NavHistory } from '../web/lib/navigation.ts'
+import { sectionRows, sidebarOrder } from '../web/lib/repos.ts'
 import { OVERVIEW, type Route } from '../web/lib/route.ts'
+import { rowKey } from '../shared/stack.ts'
+import { row, worktree } from './fixtures.ts'
 
 const press = (key: string, mods: { meta?: boolean; ctrl?: boolean; alt?: boolean; shift?: boolean } = {}) =>
   navigationKey({ key, metaKey: !!mods.meta, ctrlKey: !!mods.ctrl, altKey: !!mods.alt, shiftKey: !!mods.shift })
@@ -52,6 +55,31 @@ describe('cycling through a list', () => {
   it("lists a worktree's PR tab only while it has a PR", () => {
     expect(panelTabs(true)).toEqual(['pr', 'opencode', 'files'])
     expect(panelTabs(false)).toEqual(['opencode', 'files'])
+  })
+})
+
+describe('⌥Tab across repo sections (v74)', () => {
+  const at = (repo: string, name: string, isMain = false) => row({ worktree: worktree({ repo, name, path: `/r/${repo}/${name}`, isMain }) })
+  const mcMain = at('mc', 'mc', true)
+  const dev = at('mc', 'dev-server')
+  const jcMain = at('jc', 'jc', true)
+  const [a, b] = [at('jc', 'a'), at('jc', 'b')]
+  const order = (jcFolded: boolean, open: string | null) =>
+    sidebarOrder([
+      { shown: sectionRows(mcMain, [{ rows: [dev], folded: false }], false, open) },
+      { shown: sectionRows(jcMain, [{ rows: [a], folded: false }, { rows: [b], folded: false }], jcFolded, open) },
+    ]).map(rowKey)
+
+  it('goes section by section in repo order: each one’s main checkout, then its groups’ rows', () => {
+    const keys = order(false, null)
+    expect(keys).toEqual(['/r/mc/mc', '/r/mc/dev-server', '/r/jc/jc', '/r/jc/a', '/r/jc/b'])
+    expect(cycle(keys, '/r/mc/dev-server', 1)).toBe('/r/jc/jc')
+    expect(cycle(keys, '/r/mc/mc', -1)).toBe('/r/jc/b')
+  })
+  it('skips a folded section but for its open entry', () => {
+    expect(order(true, null)).toEqual(['/r/mc/mc', '/r/mc/dev-server'])
+    expect(order(true, '/r/jc/a')).toEqual(['/r/mc/mc', '/r/mc/dev-server', '/r/jc/a'])
+    expect(cycle(order(true, '/r/jc/a'), '/r/jc/a', 1)).toBe('/r/mc/mc')
   })
 })
 

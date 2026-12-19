@@ -21,6 +21,7 @@ import { rowKey, stackRows } from '../shared/stack.ts'
 import { prKey, samePr } from '../shared/prKey.ts'
 import type { PrKey, PrRef, RepoId, ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
 import { AppBanners } from './components/AppBanners.tsx'
+import { DiscardChangesDialog } from './components/DiscardChangesDialog.tsx'
 import { OrphanPrs, OtherSessions, OtherTerminals } from './components/ElsewhereSections.tsx'
 import { Icon } from './components/Icon.tsx'
 import { NavigationKeys } from './components/NavigationKeys.tsx'
@@ -33,7 +34,7 @@ import { ReviewDetail, type ReviewView } from './components/ReviewDetail.tsx'
 import { ReviewsView } from './components/ReviewsView.tsx'
 import { SearchPalette } from './components/SearchPalette.tsx'
 import { SettingsView } from './components/SettingsView.tsx'
-import { Sidebar, SIDEBAR_REVIEWS } from './components/Sidebar.tsx'
+import { Sidebar, SIDEBAR_REVIEWS, type SidebarSection } from './components/Sidebar.tsx'
 import { SidebarReviewRow } from './components/SidebarReviewRow.tsx'
 import { SidebarReviewWorktreeRow } from './components/SidebarReviewWorktreeRow.tsx'
 import { SidebarRow } from './components/SidebarRow.tsx'
@@ -49,6 +50,7 @@ import { hasTerminals } from './lib/mode.ts'
 import { notesToPrune } from './lib/notes.ts'
 import { dueTexts, reminderItems } from './lib/reminderList.ts'
 import { opencodeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
+import { parseRepoCollapsed, prsState, repoSections, sectionRows, showsRepo, sidebarOrder, urgentStage, type RepoCollapsed } from './lib/repos.ts'
 import { escapeRoute, OVERVIEW, routeKey, SETTINGS, shownRoute, type Route } from './lib/route.ts'
 import { cycle, panelTabs, REVIEW_TABS, type NavKey } from './lib/navigation.ts'
 import { searchItems, type SearchTarget } from './lib/search.ts'
@@ -61,12 +63,10 @@ import {
   defaultDevCollapsed,
   groupByDevStatus,
   groupByStage,
-  splitMain,
   parseCollapsed,
   parseDevCollapsed,
   parseSortMode,
   pinnedStage,
-  shownRows,
   type ChangeLine,
   type Collapsed,
   type DevCollapsed,
@@ -101,6 +101,8 @@ export function App() {
   const [collapsed, setCollapsed] = useLocalStorage<Collapsed>('mc.collapsed', defaultCollapsed, parseCollapsed)
   const [devCollapsed, setDevCollapsed] = useLocalStorage<DevCollapsed>('mc.devCollapsed', defaultDevCollapsed, parseDevCollapsed)
   const [sidebarOpen, setSidebarOpen] = useLocalStorage<boolean>('mc.sidebar', true, (v) => v !== false)
+  // v74: folded repo sections (with more than one repo)
+  const [repoCollapsed, setRepoCollapsed] = useLocalStorage<RepoCollapsed>('mc.repoCollapsed', {}, parseRepoCollapsed)
   // PR whose OpenCode review is being started, until its terminal is in the snapshot (no second start meanwhile)
   const [startingReview, setStartingReview] = useState<PrKey | null>(null)
   // ⌘K's search (v52) is open; the focus it took, given back when it closes without opening anything
@@ -374,14 +376,33 @@ export function App() {
     setSeen((prev) => prs.reduce((s, pr) => markReviewSeen(s, pr, Date.now()), prev))
   // The overview's work, by stage: the main checkout included (OpenCode finishing there is your turn)
   const groups = groupByStage(workRows, (r) => infoOf(r).stage)
-  // The sidebar's: the main checkout pinned above the groups (v33), not in them
-  const side = splitMain(workRows)
-  const sideGroups = groupByStage(side.rest, (r) => infoOf(r).stage)
   const isCollapsed = (stage: Stage) => COLLAPSIBLE.includes(stage) && !!collapsed[stage]
   const toggle = (stage: Stage) => (COLLAPSIBLE.includes(stage) ? () => setCollapsed({ ...collapsed, [stage]: !collapsed[stage] }) : undefined)
-  const devGroups = groupByDevStatus(side.rest, devStatusOf)
   const isDevCollapsed = (status: DevStatus) => !!devCollapsed[status]
   const devToggle = (status: DevStatus) => () => setDevCollapsed({ ...devCollapsed, [status]: !devCollapsed[status] })
+  // The sidebar's, per repo (v74; one section with a single repo, shown without its header): each with its main
+  // checkout pinned above its groups (v33), not in them. Folding a section needs more than one repo
+  const multi = showsRepo(snapshot)
+  const sections: SidebarSection[] = repoSections(workRows, snapshot.repos).map((s) => {
+    const groups = groupByStage(s.rest, (r) => infoOf(r).stage)
+    const devGroups = groupByDevStatus(s.rest, devStatusOf)
+    const folded = multi && !!repoCollapsed[s.repo.id]
+    const shownGroups =
+      sort === 'dev'
+        ? devGroups.map((g) => ({ rows: g.rows, folded: isDevCollapsed(g.status) }))
+        : groups.map((g) => ({ rows: g.rows, folded: isCollapsed(g.stage) }))
+    const all = [...(s.main ? [s.main] : []), ...s.rest]
+    return {
+      ...s,
+      groups,
+      devGroups,
+      folded,
+      onFold: () => setRepoCollapsed((c) => ({ ...c, [s.repo.id]: !c[s.repo.id] })),
+      shown: sectionRows(s.main, shownGroups, folded, selectedKey),
+      urgent: urgentStage(all, (r) => infoOf(r).stage),
+      unseen: all.some((r) => !!infoOf(r).changes),
+    }
+  })
 
   // The reviews to do and the work that needs you: the same items and counts in the sidebar and the overview
   const reviewItems = listedReviews(snapshot.reviewRequests, seen, now, routeReview && prKey(routeReview))
@@ -392,13 +413,18 @@ export function App() {
   // v63: the sticky notes' reminders of the listed worktrees (the overview's list, the sidebar's bell)
   const reminders = reminderItems(notes, snapshot.rows, now)
 
-  /** Shows a stage's group in the sidebar: opens the sidebar, unfolds the group, scrolls to its header */
+  /**
+   * Shows a stage's group in the sidebar: opens the sidebar, unfolds the group (v74: and the repo sections holding
+   * it), scrolls to its first header
+   */
   const reveal = (stage: Stage) => {
     setSidebarOpen(true)
     setSort('opencode')
     if (COLLAPSIBLE.includes(stage)) setCollapsed((c) => ({ ...c, [stage]: false }))
+    const holding = sections.filter((s) => s.groups.some((g) => g.stage === stage)).map((s) => s.repo.id)
+    if (holding.length) setRepoCollapsed((c) => ({ ...c, ...Object.fromEntries(holding.map((id) => [id, false])) }))
     requestAnimationFrame(() => {
-      const group = document.getElementById(`side-group-${stage}`)
+      const group = document.querySelector(`.sidebar .side-group[data-stage="${stage}"]`)
       group?.scrollIntoView({ block: 'nearest' })
       group?.querySelector<HTMLElement>('button')?.focus()
     })
@@ -416,7 +442,7 @@ export function App() {
         changes={info.changes}
         now={now}
         dueReminders={row.offBranch ? [] : dueTexts(reminders, row.worktree.path)}
-        prsLoaded={!!loaded[row.worktree.repo]?.prs}
+        prs={prsState(repoInfo(row.worktree.repo), !!loaded[row.worktree.repo]?.prs)}
         selected={key === selectedKey}
         moved={moved.has(key)}
         onClick={() => {
@@ -453,6 +479,7 @@ export function App() {
         onLeave={() => setRowPin((p) => (p?.path === key ? null : p))}
         onOpen={hasTerminals ? () => actions.open(row) : undefined}
         onContextMenu={actions.rowContextMenu(row)}
+        noPrs={prsState(repoInfo(row.worktree.repo), true) === 'off'}
       />
     )
   }
@@ -476,13 +503,8 @@ export function App() {
   const shownPr = target ? ((routePr !== null && stack?.entries.find((e) => e.pr.number === routePr)?.pr) || target.pr || stack?.entries.at(-1)?.pr || null) : null
 
   // v51: the worktrees ⌥Tab goes through, as the sidebar lists them (the main checkout, then each group's rows; a
-  // folded group's only the open one)
-  const sideOrder = [
-    ...(side.main ? [side.main] : []),
-    ...(sort === 'dev'
-      ? devGroups.flatMap((g) => shownRows(g.rows, isDevCollapsed(g.status), selectedKey))
-      : sideGroups.flatMap((g) => shownRows(g.rows, isCollapsed(g.stage), selectedKey))),
-  ]
+  // folded group's only the open one); v74: section by section, a folded one's only the open one
+  const sideOrder = sidebarOrder(sections)
   const onNavKey = (key: NavKey) => {
     const step: 1 | -1 = key.startsWith('next') ? 1 : -1
     if (key === 'back' || key === 'forward') {
@@ -577,7 +599,7 @@ export function App() {
       </div>
     )
   } else if (route.kind === 'settings') {
-    main = <SettingsView route={route} prerequisites={snapshot.prerequisites} now={now} onRoute={setRoute} />
+    main = <SettingsView route={route} prerequisites={snapshot.prerequisites} now={now} onRoute={setRoute} onUnsaved={actions.setUnsaved} />
   } else if (route.kind === 'reviews') {
     main = (
       <>
@@ -698,9 +720,8 @@ export function App() {
                 onContextMenu={actions.rowContextMenu(row)}
               />
             )}
-            mainRow={side.main}
-            groups={sideGroups}
-            devGroups={devGroups}
+            sections={sections}
+            multi={multi}
             sort={sort}
             onSort={setSort}
             isCollapsed={isCollapsed}
@@ -737,12 +758,13 @@ export function App() {
           {main}
         </main>
         <WorktreeDialogs snapshot={snapshot} actions={actions} />
+        {actions.leaving && <DiscardChangesDialog name={actions.leaving.name} onDiscard={actions.discardAndLeave} onKeep={actions.keepEditing} />}
         {hasTerminals && <NavigationKeys onKey={onNavKey} />}
         {hasTerminals && searching && (
           <SearchPalette
             items={searchItems({
               // Your work as the sidebar lists it
-              work: [...(side.main ? [side.main] : []), ...(sort === 'dev' ? devGroups : sideGroups).flatMap((g) => g.rows)],
+              work: sections.flatMap((s) => [...(s.main ? [s.main] : []), ...(sort === 'dev' ? s.devGroups : s.groups).flatMap((g) => g.rows)]),
               rows: snapshot.rows,
               reviews: snapshot.reviewRequests,
               orphanPrs: snapshot.orphanPrs,

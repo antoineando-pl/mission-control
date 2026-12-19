@@ -165,11 +165,14 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
   components/            One component per file; Banner (⚠ errors), Toast (+ Toasts: a view's toasts, v57), Modal
                          (dialog backdrop), PrView + Pr*.tsx
                          (PrTimeline: the conversation, v41),
-                         Sidebar (+ SidebarRow, SidebarReviewRow), Overview (+ OverviewWorkItem, OverviewReviewItem),
+                         Sidebar (+ SidebarRow, SidebarReviewRow; v74: a section per repo in Your work,
+                         `SidebarSection`, its header `RepoSectionView`), Overview (+ OverviewWorkItem, OverviewReviewItem),
                          Avatar (a PR author: initials, tint, OpenCode badge), StageGlyph, ChangeLine, v72:
                          SettingsView (Settings: the Prerequisites, v73: Repositories and General cards), v73:
                          RepoSettingsPage (a repo's page: its cards, Save / Cancel, Remove), SettingsFields (a
-                         form's line, input and save status), Switch (the shared on/off switch, `.switch`).
+                         form's line, input and save status), Switch (the shared on/off switch, `.switch`), v74:
+                         DiscardChangesDialog (leaving a page with changes not saved: useAppActions' route setter
+                         holds the route until Discard / Keep editing; a page says so with `setUnsaved`).
   hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Files, PR tabs).
   hooks/useCachedQuery.ts  A fetch whose result outlives the view (lib/queryCache.ts, in memory): PR detail,
                          conflicts, diff show at once when coming back, then refetch.
@@ -197,7 +200,10 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          prerequisites (v72: Settings' prerequisite lines, the card's head, the footer's "wt missing",
                          a disabled action's tooltip; test/prerequisites-ui.test.ts); settingsForm (v73: the
                          Repositories card's chips, a repo page's form and its validation, adding a folder, the
-                         reorder, the General card's checks; test/settings-form.test.ts).
+                         reorder, the General card's checks; test/settings-form.test.ts); repos (v74: Your work's
+                         sections, `showsRepo`, `repoSections`, the fold `mc.repoCollapsed`, `sectionRows` and
+                         `sidebarOrder` (what a section shows, ⌥Tab), the folded header's `urgentStage`, `prsState`
+                         for "No PRs"; test/repos.test.ts).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported
                          in this order by main.tsx, which matters (equal-specificity rules of different areas override
                          each other).
@@ -252,7 +258,11 @@ A dev status rule (v24, the sidebar's default grouping) is `devStatusOf` in `sha
 the display order, `DEV_STATUS_LABELS` the words), its rule in `docs/ui.md` ("Your work's groupings"), a test in
 `test/devStatus.test.ts`.
 Grouping, the state line and the sidebar's short form live in `web/lib/stages.ts`, tested in
-`test/stages.test.ts`. Which group a row shows in can be pinned by the UI (`pinnedStage`: the open row, a row
+`test/stages.test.ts`. (v74) With more than one repo each repo's section runs the groupings on its own rows
+(`repoSections`, `web/lib/repos.ts`), so a new stage, dev status or group must work per section: ids made per repo
+(`Sidebar.tsx` `groupsOf`), its fold one per group name for every section, anything it does (like Waiting for QA's
+"Wake N") for that section's rows only, and its rows in `sectionRows` (⌥Tab). Which group a row shows in can be
+pinned by the UI (`pinnedStage`: the open row, a row
 just clicked, read against the seen state from before it was looked at, never a frozen stage); never by changing
 `stageOf`.
 

@@ -28,6 +28,13 @@
   font-size: 15px;
   font-weight: var(--fw-semibold);
 }
+/* v74: "Discard changes?", a short question */
+.modal.discard-dialog {
+  width: min(460px, 92vw);
+}
+.discard-dialog p {
+  margin: 0;
+}
 .modal-subtitle {
   margin: -10px 0 0;
   color: var(--text-2);

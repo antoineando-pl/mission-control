@@ -31,6 +31,7 @@ export function OverviewWorkItem({
   onLeave,
   onOpen,
   onContextMenu,
+  noPrs = false,
 }: {
   row: WorktreeRow
   stage: Stage
@@ -47,6 +48,8 @@ export function OverviewWorkItem({
   /** Opens the worktree; only in the app (browser mode has no terminals) */
   onOpen?: () => void
   onContextMenu?: (e: MouseEvent) => void
+  /** v74: its repo has no PRs (switched off, no GitHub): "No PRs" rather than "No PR" */
+  noPrs?: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
   const { worktree, pr, closedPr, linear, terminals } = row
@@ -98,6 +101,8 @@ export function OverviewWorkItem({
               </a>
             ) : worktree.isMain ? (
               'Main checkout'
+            ) : noPrs ? (
+              'No PRs'
             ) : (
               'No PR'
             )}

@@ -240,12 +240,13 @@ export const sessionState = (s: Session) =>
  * - with an open PR: its number and what holds it ("CI failed", "Conflicts", "Changes requested", "2 threads"), else
  *   "Ready to merge", "Approved" or "Needs approval";
  * - without a PR: the latest session's title (or "Idle"; "No session"), "No PR" (once PRs were loaded: before, a
- *   missing PR says nothing); the main checkout (pinned, v33) leads with its branch instead, and never says "No PR".
+ *   missing PR says nothing; v74: "No PRs" in a repo without PRs); the main checkout (pinned, v33) leads with its
+ *   branch instead, and never says "No PR".
  * v57: its parts too (`ShortLine`): stuck and a PR's state are a chip (the first blocker, "+N" for the others), a
  * working session's title plain words; "Merged" / "Closed", and "No PR" with no session or an idle untitled one, are
  * `quiet`: the sidebar shows such a row on one line.
  */
-export function steadyLine(row: WorktreeRow, stage: Stage, prsLoaded = true): ShortLine {
+export function steadyLine(row: WorktreeRow, stage: Stage, prs: PrsState = 'loaded'): ShortLine {
   const { pr, closedPr, worktree } = row
   const session = latestSession(row.sessions)
   const active = row.sessions.find(isWorking)
@@ -281,11 +282,17 @@ export function steadyLine(row: WorktreeRow, stage: Stage, prsLoaded = true): Sh
     return shortLine({ text: `${prTag} · Needs approval`, tone: 'neutral', at, tag: prTag, chip: { text: 'Needs approval', tone: 'pending' } })
   }
   const said = session ? (session.title ?? sessionState(session)) : 'No session'
-  const noPr = prsLoaded && !worktree.isMain
-  const text = joined(worktree.isMain ? (worktree.branch ?? 'Detached') : null, said, noPr ? 'No PR' : null)
+  const noPr = prs !== 'loading' && !worktree.isMain ? noPrLabel(prs) : null
+  const text = joined(worktree.isMain ? (worktree.branch ?? 'Detached') : null, said, noPr)
   const idle = !session || (session.title == null && said === 'Idle')
-  return shortLine({ text, tone: 'neutral', at: session?.statusUpdatedAt, words: text, quiet: noPr && idle ? 'No PR' : null })
+  return shortLine({ text, tone: 'neutral', at: session?.statusUpdatedAt, words: text, quiet: noPr && idle ? noPr : null })
 }
+
+/** v74: a row's repo has PRs ('loaded', or 'loading' before their first read) or not ('off': switched off, no GitHub) */
+export type PrsState = 'loading' | 'loaded' | 'off'
+
+/** What a row without a PR says: "No PR", or (v74) "No PRs" in a repo without PRs, which never has one */
+export const noPrLabel = (prs: PrsState) => (prs === 'off' ? 'No PRs' : 'No PR')
 
 /** A name split after `-`, `_` and (v47, branch names) `/`, where it may wrap ("Synchronizations-" / "History-migration") */
 export const nameBreaks = (name: string) => name.split(/(?<=[-_/])/)

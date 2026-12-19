@@ -295,3 +295,10 @@ One line per version; details live in the topic files.
   its fields, greyed), an explicit Save / Cancel bar with inline validation, and "Remove from Mission Control",
   confirmed, which leaves every file in place. Saving is off, with the reason once on top, while settings.json is
   unreadable or an env override is set. Your work with no repo points to Settings › Add repository…. → [UI](ui.md#the-repositories-card-v73), [Actions](actions.md#adding-and-removing-a-repo-from-settings-v73)
+- **v74** (2026-12-19): with more than one repo, Your work holds a section per repo in the settings' order: a sticky
+  header that folds it (folder, name, worktree count; folded, its most urgent stage glyph and the unseen dot,
+  `mc.repoCollapsed`), its own pinned main checkout and its own Dev or OpenCode groups, all in one scroll; a repo
+  whose worktrees can't be listed says so in its section. Rows of a repo without PRs say "No PRs" (they land in WIP).
+  ⌥Tab follows the sections. With one repo the sidebar is unchanged, pixel for pixel. Leaving a repo's Settings page
+  with changes not saved asks "Discard changes?" (Esc, its back button, the sidebar, ⌘K, ⌥Tab, ⌘← / ⌘→). The bot
+  reviewers hint loses its stray apostrophe. → [UI](ui.md#repos-v74)

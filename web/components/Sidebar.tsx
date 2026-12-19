@@ -1,5 +1,7 @@
+import { CaretDownIcon } from '@phosphor-icons/react/CaretDown'
 import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
 import { CrosshairIcon } from '@phosphor-icons/react/Crosshair'
+import { FolderSimpleIcon } from '@phosphor-icons/react/FolderSimple'
 import { GearSixIcon } from '@phosphor-icons/react/GearSix'
 import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/MagnifyingGlass'
@@ -15,9 +17,11 @@ import { useBlocked } from '../hooks/usePrerequisites.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { blockedTitle } from '../lib/prerequisites.ts'
 import type { ReviewItem } from '../lib/overview.ts'
+import type { RepoSection } from '../lib/repos.ts'
 import { shownRows, type DevGroup, type SortMode, type StageGroup } from '../lib/stages.ts'
 import { SyncStatus } from './Freshness.tsx'
 import { Icon } from './Icon.tsx'
+import { StageGlyph, UnseenDot } from './StageGlyph.tsx'
 import { StageGroupHeader } from './StageGroupHeader.tsx'
 import { SegmentedControl } from './SegmentedControl.tsx'
 
@@ -27,6 +31,23 @@ import { SegmentedControl } from './SegmentedControl.tsx'
  */
 export const SIDEBAR_REVIEWS = 6
 
+/** A repo's part of Your work (v74): its entries grouped both ways, and its fold */
+export interface SidebarSection extends RepoSection {
+  /** By OpenCode status (shown when `sort` is 'opencode'); without its main checkout, pinned above them */
+  groups: StageGroup[]
+  /** By dev status (shown when `sort` is 'dev') */
+  devGroups: DevGroup[]
+  /** Folded (only with more than one repo): its open entry alone shows */
+  folded: boolean
+  onFold: () => void
+  /** The entries it shows, in order (`sectionRows`) */
+  shown: WorktreeRow[]
+  /** Its most urgent stage: its header's glyph while folded */
+  urgent: Stage | null
+  /** Something in it is new since you last looked: its header's dot while folded */
+  unseen: boolean
+}
+
 /**
  * The persistent sidebar (v20): app name, search (v52), New worktree, hide; "Since you last looked" (the overview) with the count
  * of items that have a dot; "Your reviews" (violet: the reviews to do, "All N ›" for the full list, then the review
@@ -34,6 +55,8 @@ export const SIDEBAR_REVIEWS = 6
  * v24's groups: by dev status, or by OpenCode status, i.e. the stage); the sync state at the bottom. Only the work
  * groups scroll. v57: the two territories are framed cards (`.side-card`), each under a header in its colour holding
  * its name, a count and its control ("All N", the sort); "+N more to do" is the reviews card's last row.
+ * v74: with more than one repo, Your work holds a section per repo (`multi`): a sticky header that folds it (its name,
+ * its count, folded its most urgent stage), its own pinned main checkout, its own groups; every section scrolls.
  */
 export function Sidebar({
   unseen,
@@ -47,9 +70,8 @@ export function Sidebar({
   renderReview,
   reviewWorktrees,
   renderReviewWorktree,
-  mainRow,
-  groups,
-  devGroups,
+  sections,
+  multi,
   sort,
   onSort,
   isCollapsed,
@@ -82,12 +104,10 @@ export function Sidebar({
   /** Worktrees on someone else's PR that none of the reviews shown stands for */
   reviewWorktrees: WorktreeRow[]
   renderReviewWorktree: (row: WorktreeRow) => ReactNode
-  /** The main checkout, pinned above the groups (v33); not in `groups`, `devGroups` nor the count */
-  mainRow: WorktreeRow | null
-  /** By OpenCode status (shown when `sort` is 'opencode') */
-  groups: StageGroup[]
-  /** By dev status (shown when `sort` is 'dev') */
-  devGroups: DevGroup[]
+  /** Your work per repo, in the settings' order (v74); one with a single repo, shown as before v74 (no header) */
+  sections: SidebarSection[]
+  /** v74: more than one repo (`showsRepo`): each section under its header */
+  multi: boolean
   sort: SortMode
   onSort: (sort: SortMode) => void
   isCollapsed: (stage: Stage) => boolean
@@ -119,9 +139,57 @@ export function Sidebar({
   // v72: the "+" is off while wt is missing (the New worktree repo is the first one's until step 10)
   const newWorktreeBlocked = useBlocked('new-worktree')
   const shownReviews = reviews.slice(0, SIDEBAR_REVIEWS)
-  const worktrees = devGroups.reduce((n, g) => n + g.rows.filter((r) => !r.offBranch).length, 0)
+  const worktrees = sections.reduce((n, s) => n + s.count, 0)
   // A folded group still shows the open worktree
   const shownIn = (rows: WorktreeRow[], folded: boolean) => shownRows(rows, folded, selectedKey)
+  // v74: a section's groups; under a repo's header their ids carry the repo (the fold state stays one per group name)
+  const groupsOf = (s: SidebarSection) => {
+    const id = (part: string) => (multi ? `side-${s.repo.id}-${part}` : `side-${part}`)
+    const level = multi ? 3 : 2
+    return sort === 'dev'
+      ? s.devGroups.map(({ status, rows }) => (
+          <section key={status} className="side-group" id={id(`dev-${status}`)} data-dev-status={status}>
+            <StageGroupHeader
+              compact
+              level={level}
+              label={DEV_STATUS_LABELS[status]}
+              group={`dg-${status}`}
+              count={rows.length}
+              listId={id(`dev-list-${status}`)}
+              collapsed={isDevCollapsed(status)}
+              onToggle={onDevToggle(status)}
+              action={status === 'qa' ? wakeQa?.(rows) : undefined}
+            />
+            <ul id={id(`dev-list-${status}`)} className="side-list">
+              {shownIn(rows, isDevCollapsed(status)).map((row) => renderRow(row, null))}
+            </ul>
+          </section>
+        ))
+      : s.groups.map(({ stage, rows }) => (
+          <section key={stage} className="side-group" id={id(`group-${stage}`)} data-stage={stage}>
+            <StageGroupHeader
+              compact
+              level={level}
+              label={STAGE_LABELS[stage]}
+              group={`sg-${stage}`}
+              count={rows.length}
+              listId={id(stage)}
+              collapsed={isCollapsed(stage)}
+              onToggle={onToggle(stage)}
+            />
+            <ul id={id(stage)} className="side-list">
+              {shownIn(rows, isCollapsed(stage)).map((row) => renderRow(row, stage))}
+            </ul>
+          </section>
+        ))
+  }
+  const pinned = (main: WorktreeRow | null) =>
+    main && (
+      <ul className="side-list side-pinned" aria-label="Main checkout">
+        {renderRow(main, null)}
+      </ul>
+    )
+  const single = !multi ? (sections[0] ?? null) : null
   return (
     <aside className="sidebar" aria-label="Your reviews and your work">
       <div className="side-top">
@@ -250,50 +318,71 @@ export function Sidebar({
               )}
             </p>
           )}
-          {mainRow && (
-            <ul className="side-list side-pinned" aria-label="Main checkout">
-              {renderRow(mainRow, null)}
-            </ul>
+          {single && pinned(single.main)}
+          {single && <div className="side-rows">{groupsOf(single)}</div>}
+          {multi && (
+            <div className="side-rows side-repos">
+              {sections.map((s) => (
+                <RepoSectionView key={s.repo.id} section={s}>
+                  {s.folded ? (
+                    s.shown.length > 0 && <ul className="side-list side-folded">{s.shown.map((row) => renderRow(row, null))}</ul>
+                  ) : (
+                    <>
+                      {pinned(s.main)}
+                      {(s.devGroups.length > 0 || s.groups.length > 0) && <div className="side-groups">{groupsOf(s)}</div>}
+                    </>
+                  )}
+                </RepoSectionView>
+              ))}
+            </div>
           )}
-          <div className="side-rows">
-            {sort === 'dev'
-              ? devGroups.map(({ status, rows }) => (
-                  <section key={status} className="side-group" id={`side-dev-${status}`}>
-                    <StageGroupHeader
-                      compact
-                      label={DEV_STATUS_LABELS[status]}
-                      group={`dg-${status}`}
-                      count={rows.length}
-                      listId={`side-dev-list-${status}`}
-                      collapsed={isDevCollapsed(status)}
-                      onToggle={onDevToggle(status)}
-                      action={status === 'qa' ? wakeQa?.(rows) : undefined}
-                    />
-                    <ul id={`side-dev-list-${status}`} className="side-list">
-                      {shownIn(rows, isDevCollapsed(status)).map((row) => renderRow(row, null))}
-                    </ul>
-                  </section>
-                ))
-              : groups.map(({ stage, rows }) => (
-                  <section key={stage} className="side-group" id={`side-group-${stage}`}>
-                    <StageGroupHeader
-                      compact
-                      label={STAGE_LABELS[stage]}
-                      group={`sg-${stage}`}
-                      count={rows.length}
-                      listId={`side-${stage}`}
-                      collapsed={isCollapsed(stage)}
-                      onToggle={onToggle(stage)}
-                    />
-                    <ul id={`side-${stage}`} className="side-list">
-                      {shownIn(rows, isCollapsed(stage)).map((row) => renderRow(row, stage))}
-                    </ul>
-                  </section>
-                ))}
-          </div>
         </section>
       </div>
       <SyncStatus sources={sources} now={now} onRefresh={onRefresh} prerequisites={prerequisites} onSettings={onSettings} />
     </aside>
+  )
+}
+
+/**
+ * A repo's section (v74): its header, a button folding it (caret, folder, name, worktree count; folded, its most
+ * urgent stage and the unseen dot), sticking to the list's top while its section scrolls under it; then its body: why
+ * it can't be read, if so, and its entries
+ */
+function RepoSectionView({ section, children }: { section: SidebarSection; children: ReactNode }) {
+  const { repo, folded, count, urgent } = section
+  const bodyId = `side-repo-${repo.id}`
+  const counted = `${count} worktree${count === 1 ? '' : 's'}`
+  return (
+    <section className={`side-repo ${folded ? 'folded' : ''}`} aria-labelledby={`${bodyId}-name`} data-repo={repo.id}>
+      <h2 className="side-repo-head">
+        <button
+          type="button"
+          className="repo-toggle"
+          aria-expanded={!folded}
+          aria-controls={bodyId}
+          onClick={section.onFold}
+          title={`${repo.name}: ${counted}\n${repo.path}\n${folded ? 'Unfold' : 'Fold'} its worktrees`}
+        >
+          <Icon of={CaretDownIcon} size="xs" className={`caret ${folded ? 'folded' : ''}`} />
+          <Icon of={FolderSimpleIcon} size="sm" />
+          <span className="side-repo-name" id={`${bodyId}-name`}>
+            {repo.name}
+          </span>
+          <span className="terr-count" aria-label={counted}>
+            {count}
+          </span>
+          {folded && urgent && <StageGlyph stage={urgent} />}
+          {folded && section.unseen && <UnseenDot />}
+        </button>
+      </h2>
+      <div id={bodyId} className="side-repo-body">
+        {repo.error && (
+          <p className="side-empty side-repo-error" title={repo.error}>
+            <span>Can't list its worktrees: {repo.error}</span>
+          </p>
+        )}
+        {children}
+      </div>
+    </section>
   )
 }
