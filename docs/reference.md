@@ -38,7 +38,7 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 
 | Path | Written by | What |
 | --- | --- | --- |
-| `~/.mission-control/settings.json` | `server/actions/settings.ts`, on a save in Settings | The repos and preferences (v66). Never written before the first save (v76), nor over a file it couldn't read. vNEXT: ⌘K commands of kind `opencode` and the built-in `opencode-review` read as `agent` and `agent-review` (`parseCommands`); a save writes the new names. |
+| `~/.mission-control/settings.json` | `server/actions/settings.ts`, on a save in Settings | The repos and preferences (v66). Never written before the first save (v76), nor over a file it couldn't read. vNEXT: ⌘K commands of kind `opencode` and the built-in `opencode-review` read as `agent` and `agent-review` (`parseCommands`); a save writes the new names. vNEXT: `harness`, the coding agent (Settings › General: `"opencode"`, the only value yet; missing in older files: OpenCode, written by the next save; an unknown one makes the file unreadable rather than be overwritten). |
 | `~/.mission-control/ptyd.sock`, `ptyd.log` | ptyd | The daemon's socket and log. |
 | `~/.mission-control/terminals.json` | `electron/ptyd.ts` (`server/terminalLedger.ts`), while connected | v90: the daemon's terminals (folder, command, the agent session each shows) and which daemon ran them, for reopening them in the next one. vNEXT: each terminal's `agent` is the harness that ran in it (`"opencode"`) or null; v90's `opencode: boolean` is still read. |
 | `~/.mission-control/keep-awake.json` | `server/actions/keepAwake.ts` | The review apps kept awake (v48), keyed by PR key. |

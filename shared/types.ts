@@ -1,6 +1,6 @@
 // Types shared by the server (which builds the snapshot) and the web UI (which renders it).
 // Keep this file free of runtime imports so both sides can use it.
-import type { HarnessInfo } from './harness.ts'
+import type { HarnessId, HarnessInfo } from './harness.ts'
 import type { TerminalInfo } from './ptyd-protocol.ts'
 
 /** A repo's stable id, from its settings (server/settings.ts): chosen when it is added, never changed */
@@ -553,7 +553,8 @@ export interface AppUpdate {
 
 // ---- Prerequisites (v71): the tools the app runs, checked read-only (server/prerequisites.ts) ----
 
-export type PrerequisiteTool = 'git' | 'gh' | 'opencode' | 'kubectl' | 'editor'
+/** vNEXT: the coding agent's line is its harness id (only the chosen harness's is checked) */
+export type PrerequisiteTool = 'git' | 'gh' | HarnessId | 'kubectl' | 'editor'
 
 /**
  * ok; missing (not on PATH); signed-out (gh); skipped (not needed, or optional, and missing: the editor CLI); error
@@ -1027,8 +1028,13 @@ export interface Settings {
   commands: PaletteCommand[]
   /** Editor CLI for "Open in editor" (a VS Code-family CLI) */
   editor: string
-  /** Where OpenCode saves files for the user, relative to a worktree */
+  /** Where the agent saves files for the user, relative to a worktree */
   artifactsDir: string
+  /**
+   * vNEXT: the coding agent the app starts, drives and reads (Settings › General › Coding agent): only its sessions
+   * and reviews show. Missing in older files: OpenCode
+   */
+  harness: HarnessId
   /** The repo whose data from before multi-repo (keys holding a bare PR number) belongs to; null when there is none */
   legacyRepo: RepoId | null
 }

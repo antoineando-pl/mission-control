@@ -33,7 +33,8 @@
 //       link opens Files on their folder, × hides the toast
 //   5. delete it from the context menu: the dialog lists uncommitted files and processes, then everything is gone
 //   1d. v73: Settings' Repositories card lists the copied repo, its page has its four switches (none flipped)
-//   6. v73: relaunched without MC_REPO_PATH on a temp settings.json listing the scratch repo: its page's setup tab is
+//   6. v73: relaunched without MC_REPO_PATH on a temp settings.json listing the scratch repo: vNEXT: the General card's
+//      Coding agent offers OpenCode, chosen (the file names none; nothing saved); its page's setup tab is
 //      switched on from the keyboard and saved (settings.json checked), a second scratch repo is added by picking its
 //      linked worktree (the folder picker answered by the main process), moved up, then removed (its folders stay);
 //      v74: leaving the page with a change not saved asks first (Esc: kept; Home on the rail: discarded)
@@ -1201,6 +1202,13 @@ try {
   await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('settings')?.click())
   await page.locator('.repo-line[data-repo="scratch"]').waitFor({ timeout: 15_000 })
   if ((await page.locator('.settings > .banner').count()) > 0) throw new Error(`Settings is read-only: ${await page.locator('.settings > .banner').first().innerText()}`)
+  // vNEXT: the General card's Coding agent, OpenCode chosen in a file that names none (nothing saved: no change)
+  const agentChoice = page.getByRole('group', { name: 'Coding agent' })
+  const agentOptions = await agentChoice.getByRole('button').allInnerTexts()
+  const agentPicked = await agentChoice.locator('button[aria-pressed="true"]').allInnerTexts()
+  if (agentOptions.join() !== 'OpenCode' || agentPicked.join() !== 'OpenCode') throw new Error(`Coding agent: ${agentOptions.join(', ')} offered, ${agentPicked.join(', ') || 'none'} chosen`)
+  if ('harness' in readSettings()) throw new Error('opening Settings wrote the coding agent into settings.json')
+  await page.locator('section[aria-labelledby="settings-general"]').screenshot({ path: join(shots, 'mc-11-settings-general.png') })
   const scratchChips = await page.locator('.repo-line[data-repo="scratch"] .feature-chip').allInnerTexts()
   if (scratchChips.join() !== 'No PRs') throw new Error(`scratch repo's chips: ${scratchChips.join(', ')}`)
   await page.locator('.repo-line[data-repo="scratch"] .repo-open').click()

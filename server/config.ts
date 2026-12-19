@@ -1,6 +1,7 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { mcHome } from '../ptyd/paths.ts'
+import type { HarnessId } from '../shared/harness.ts'
 import { run } from './lib/exec.ts'
 import {
   envOverrides,
@@ -135,6 +136,11 @@ export type Config = MachineConfig & {
    * `<editor> <worktree> -g <file>` opens the worktree's window with the file.
    */
   editor: string
+  /**
+   * vNEXT: the coding agent the app starts, drives and reads (`Settings.harness`): `harnessAdapter(config)` picks its
+   * adapter. Read at each call, like the repos: a save changes it in place (`reloadConfig`)
+   */
+  harness: HarnessId
   /** Why settings.json couldn't be used (the app then runs with no repo), null when it could */
   settingsError: string | null
   /** v69: the repo whose data from before multi-repo (bare PR numbers in stored keys) belongs to; null: none */
@@ -208,6 +214,7 @@ export async function loadConfig(env = process.env): Promise<Config> {
     repos,
     editor: settings.editor,
     artifactsDir: settings.artifactsDir,
+    harness: settings.harness,
     settingsError: loaded.error,
     legacyRepo: settings.legacyRepo,
     settings: loaded.settings,

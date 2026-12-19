@@ -16,6 +16,7 @@ import {
   ticketPattern,
   withCommands,
   withEnvOverrides,
+  withGeneral,
   withRepo,
   writeSettings,
   type RepoSettings,
@@ -96,6 +97,23 @@ describe('parseSettings', () => {
     expect(s.legacyRepo).toBeNull()
   })
 
+  it('vNEXT: reads the coding agent, OpenCode when an older file has none; refuses one the app lacks', () => {
+    expect(parse([]).harness).toBe('opencode')
+    expect(parse([], { harness: 'opencode' }).harness).toBe('opencode')
+    expect(() => parse([], { harness: 'claude-code' })).toThrow('settings.harness must be one of opencode')
+    expect(() => parse([], { harness: 1 })).toThrow(/settings.harness/)
+  })
+
+  it('vNEXT: an older file without one loads, and is written with it only by a save', () => {
+    const old = JSON.stringify({ version: 1, repos: [{ id: 'app', path: '/r/app' }], editor: 'cursor' })
+    writeFileSync(settingsFile(home), old)
+    const loaded = loadSettings(home)
+    expect([loaded.error, loaded.settings.harness, loaded.settings.editor]).toEqual([null, 'opencode', 'cursor'])
+    expect(readFileSync(settingsFile(home), 'utf8')).toBe(old)
+    writeSettings(home, withGeneral(loaded.settings, { editor: 'cursor', artifactsDir: 'tmp/artifacts', harness: 'opencode' }))
+    expect(JSON.parse(readFileSync(settingsFile(home), 'utf8')).harness).toBe('opencode')
+  })
+
   it('keeps a switched-off feature’s fields', () => {
     const linear = { enabled: false, workspace: 'acme', ticketKeys: ['abc'] }
     expect(parse([{ id: 'app', path: '/r/app', linear }]).repos[0]!.linear).toEqual(linear)
@@ -174,7 +192,10 @@ describe('parseSettings', () => {
     expect(JSON.parse(readFileSync(settingsFile(home), 'utf8'))).toEqual(old)
     writeSettings(home, s)
     const saved = readFileSync(settingsFile(home), 'utf8')
-    expect(saved).not.toMatch(/opencode/)
+    // vNEXT: only the coding agent's own field names it (the harness id)
+    const { harness, ...rest } = JSON.parse(saved)
+    expect(JSON.stringify(rest)).not.toMatch(/opencode/)
+    expect(harness).toBe('opencode')
     expect(parseSettings(JSON.parse(saved), home)).toEqual(s)
     // The defaults use the new names
     expect(defaultCommands().find((c) => c.name === 'review')!.action).toEqual({ kind: 'builtin', builtin: 'agent-review' })

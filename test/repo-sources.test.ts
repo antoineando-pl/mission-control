@@ -8,16 +8,22 @@ import { repoConfig, worktree } from './fixtures.ts'
 
 // v70: per-repo sources. No real opencode service nor GitHub: the global collectors are mocked, the repos' paths don't
 // exist (their worktrees fail at once, without running git)
+// vNEXT: the adapter of the harness the config names, whatever its id (one session outside any worktree, named for it)
+const { adaptersMade } = vi.hoisted(() => ({ adaptersMade: [] as string[] }))
 vi.mock('../server/harness/index.ts', async () => {
   const { OPENCODE } = await import('../shared/harness.ts')
+  const { session } = await import('./fixtures.ts')
   return {
-    harnessAdapter: () => ({
-      commands: OPENCODE,
-      prerequisite: async () => ({ state: 'ok', found: null, detail: null }),
-      collectSessions: async () => [],
-      reviewSessions: async () => new Map(),
-      reviewSandbox: async () => [],
-    }),
+    harnessAdapter: ({ harness }: { harness: string }) => {
+      adaptersMade.push(harness)
+      return {
+        commands: { ...OPENCODE, id: harness, name: harness },
+        prerequisite: async () => ({ state: 'ok', found: null, detail: null }),
+        collectSessions: async () => [session({ sessionId: `${harness}-1`, cwd: '/elsewhere' })],
+        reviewSessions: async () => new Map(),
+        reviewSandbox: async () => [],
+      }
+    },
   }
 })
 // v71: nor the real tools
@@ -28,6 +34,7 @@ const config = (repos = [repoConfig({ id: 'a', path: '/nowhere/a', github: null 
   home: '/nowhere/mc',
   repos,
   artifactsDir: 'tmp/artifacts',
+  harness: 'opencode',
   editor: 'code',
   settingsError: null,
   legacyRepo: null,
@@ -104,6 +111,30 @@ describe('setRepos', () => {
     sources.setRepos([local('a'), local('b')])
     await vi.advanceTimersByTimeAsync(0)
     expect(sources.snapshot().sources.worktrees.error).toBe('a: /nowhere/a not found; b: /nowhere/b not found')
+    sources.stop()
+  })
+})
+
+describe('the coding agent', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('vNEXT: follows config.harness with no restart: its adapter made once, only its sessions shown', async () => {
+    adaptersMade.length = 0
+    const c = config()
+    const sources = await startSources(c)
+    const shown = () => sources.snapshot().otherSessions.map((s) => s.sessionId)
+    await vi.advanceTimersByTimeAsync(0)
+    expect([sources.snapshot().harness.id, shown()]).toEqual(['opencode', ['opencode-1']])
+
+    // A save changes the config in place (reloadConfig): the snapshot names the new agent at once, the old agent's
+    // sessions stop showing, and the next pass reads the new one's
+    ;(c as { harness: string }).harness = 'other'
+    expect([sources.snapshot().harness.id, shown()]).toEqual(['other', []])
+    expect(sources.harness().commands.id).toBe('other')
+    await vi.advanceTimersByTimeAsync(machineConfig.intervals.sessions)
+    expect(shown()).toEqual(['other-1'])
+    expect(adaptersMade).toEqual(['opencode', 'other'])
     sources.stop()
   })
 })

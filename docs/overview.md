@@ -101,6 +101,15 @@ opencode's local background service ([data-sources.md](data-sources.md)).
   on read (`mc.route`, `mc.sort`, `settings.json`'s commands: docs/reference.md); what is OpenCode itself
   (`server/harness/opencode/`, `OPENCODE`, `MC_OPENCODE_*`, the `opencode` prerequisite) keeps its name. The words on
   screen still say "OpenCode" until the next step.
+- **One coding agent at a time, picked in Settings** (vNEXT, step 4; Antoine's decision, report §5): a general
+  preference, `Settings.harness` (General › Coding agent; OpenCode in a file that names none), sets what the app
+  starts (Agent tabs, new worktrees, `/wt`, `npm run worktree`, Agent review), drives and reads: only that harness's
+  sessions and reviews show, and only its prerequisite is checked. Switching hides the other agent's sessions; a
+  terminal still running it is a plain terminal. No per-repo or per-worktree choice. The sources take the adapter of
+  `config.harness` at each pass (made again only when it changes), so a save takes effect with no restart; a pass read
+  under the agent picked before shows nothing. Turned down: reading every installed harness and merging their sessions
+  (the investigation's proposal): a board mixing two agents' states and words for one user who works with one.
+  OpenCode is the only harness the choice offers until Claude Code's commands exist (plan step 6).
 - **Repos are data, not code** (v66, the start of multi-repo): the repo, its GitHub name and its features (Linear,
   review apps, bots, the setup tab) live in `~/.mission-control/settings.json` (`server/settings.ts`), not in
   `config.ts`. The GitHub owner/name is read from the checkout's `origin` at each start. ~~The first run writes that

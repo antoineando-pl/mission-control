@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_HARNESS, harnessCommands, harnessInfo, isHarnessId, OPENCODE, REVIEW_CONFIG_FILE, reviewConfig } from '../shared/harness.ts'
+import { machineConfig } from '../server/config.ts'
+import { harnessAdapter } from '../server/harness/index.ts'
+import { DEFAULT_HARNESS, HARNESS_IDS, harnessCommands, harnessInfo, isHarnessId, OPENCODE, REVIEW_CONFIG_FILE, reviewConfig } from '../shared/harness.ts'
+import { blockedBy } from '../shared/prerequisites.ts'
+import type { Prerequisite } from '../shared/types.ts'
 import { reviewCommand, reviewPrompt, reviewShellCommand } from '../shared/review.ts'
 import { shellQuote } from '../shared/shell.ts'
 
@@ -94,5 +98,22 @@ describe('OpenCode commands', () => {
     expect(isHarnessId('opencode')).toBe(true)
     expect(isHarnessId('claude-code')).toBe(false)
     expect(isHarnessId('toString')).toBe(false)
+  })
+})
+
+describe('harnessAdapter', () => {
+  it('vNEXT: is the adapter of the harness the settings pick', () => {
+    expect(harnessAdapter({ ...machineConfig, harness: 'opencode' }).commands).toBe(OPENCODE)
+  })
+})
+
+describe('the agent prerequisite', () => {
+  const line = (tool: Prerequisite['tool'], state: Prerequisite['state']): Prerequisite => ({ tool, command: tool, state, found: null, detail: null, neededBy: [], off: [], repo: null, checkedAt: 0 })
+
+  it("vNEXT: is the chosen harness's line, whichever it is (only that one is checked)", () => {
+    expect(HARNESS_IDS).toEqual(['opencode'])
+    expect(blockedBy('agent', [line('git', 'ok'), line('opencode', 'missing')])).toBe('opencode missing')
+    // Its service not running doesn't stop a TUI
+    expect(blockedBy('agent', [line('opencode', 'error')])).toBeNull()
   })
 })

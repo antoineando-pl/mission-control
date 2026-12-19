@@ -141,7 +141,8 @@ server/actions/settings.ts  The settings IPC's work (v71): inspect a folder (mai
 server/harness/          vNEXT: what the server knows of the coding agent. types.ts: `HarnessAdapter` (its commands,
                          `prerequisite`, `collectSessions`, `reviewSessions(prs)`: the sessions that reviewed each PR,
                          their replies read on demand, `reviewSandbox`: the review directory's files), `ReviewedPr`;
-                         index.ts: `harnessAdapter(config)`, the one place that picks it (OpenCode). One folder per
+                         index.ts: `harnessAdapter(config)`, the one place that picks it (vNEXT: by `config.harness`,
+                         Settings › General › Coding agent; server/sources.ts takes it at each pass). One folder per
                          harness:
   opencode/api.ts        opencode's background service (v37; was server/collectors/opencode.ts): finds it
                          (~/.local/state/opencode/service.json), its read-only HTTP API (sessions, busy ones, messages)
@@ -354,7 +355,11 @@ test/opencode.test.ts, test/sessions.test.ts (fake server
 in `shared/harness.ts` (every command and keystroke typed for it, its review directory's files), its `HarnessAdapter`
 in `server/harness/<id>/` (sessions normalised to `Session`, its review sessions by PR, its prerequisite check, the
 review sandbox), registered in `server/harness/index.ts`; nothing outside these two names a harness's program, flags
-or keys. Tests: test/harness.test.ts pins each harness's strings.
+or keys. Its entry in `HARNESSES` (shared/harness.ts) is what makes it a choice in Settings › General › Coding agent
+(`HARNESS_IDS`), so it goes there only once its commands and its reader both work; its prerequisite line's name and
+install page in `web/lib/prerequisites.ts` (`NAMES`, `INSTALL_URLS`, keyed by harness id). One harness runs at a time
+(`config.harness`): never keep an adapter made at start, ask `harnessAdapter(config)` or the sources' `harness()`.
+Tests: test/harness.test.ts pins each harness's strings.
 
 **Anything keyed by PR** (v68: a map, a set, a cache entry, a React key, a lookup): by `prKey(p)` (shared/prKey.ts),
 never by the number alone, which another repo's PR can share; a lookup by branch stays within the PR's repo. A new
@@ -407,8 +412,10 @@ field of `RepoInfo` filled in `server/snapshot.ts`.
 `withGeneral` in `server/settings.ts` (plus `ENV_OVERRIDES` / `withEnvOverrides` if a test needs to override it), its
 `Config` field in `loadConfig` and `reloadConfig`, the `saveGeneral` type in `shared/bridge.ts` (forwarded by
 preload.ts and `electron/ipc/settings.ts`), `server/actions/settings.ts`, then `GeneralForm` / `checkGeneral` in
-`web/lib/settingsForm.ts` and the card in `SettingsView.tsx`; tests in test/settings.test.ts,
-test/settings-actions.test.ts and test/settings-form.test.ts.
+`web/lib/settingsForm.ts` (vNEXT: `generalFormOf`, `generalChanged`) and the card in `SettingsView.tsx`; tests in
+test/settings.test.ts, test/settings-actions.test.ts and test/settings-form.test.ts. Whatever reads it reads
+`config.<field>` at each call (a save changes it in place), never a copy taken at start: vNEXT's `harness` is the
+example (server/sources.ts).
 
 **A prerequisite** (a tool an action needs): `PrerequisiteTool` in `shared/types.ts`, its check in
 `server/prerequisites.ts` (read-only, Rules), `PrerequisiteAction` and `blockedBy` in `shared/prerequisites.ts`, its line

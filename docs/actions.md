@@ -357,8 +357,9 @@ backend of multi-repo steps 7–8. Each save runs on the user's click only, one 
   backend's: `<mcHome>/reviews/<id>` for a new repo, kept as it was on an update (running reviews stay linked).
 - **`removeRepo`** drops it from the list and stops its sources. Nothing on disk changes: its checkout, worktrees,
   terminals, reviews directory and stored data stay (adding it again finds them). `legacyRepo` stays too.
-- **`moveRepo(id, index)`** reorders (the sidebar's section order, step 9); **`saveGeneral`** sets the editor CLI and
-  the artifacts directory (a path inside the worktree).
+- **`moveRepo(id, index)`** reorders (the sidebar's section order, step 9); **`saveGeneral`** sets the editor CLI,
+  the artifacts directory (a path inside the worktree) and (vNEXT) the coding agent (`harness`, one the app has:
+  `isHarnessId`).
 - **`inspect(path)`**, read-only git: a folder in a git repo, its main checkout (the first entry of
   `git worktree list`), `origin` and its GitHub name, the default branch, and an id: the folder's name slugged to the
   settings' id pattern, suffixed `-2`, `-3`… when taken, prefixed `repo-` rather than start with `pr-` (the flat
@@ -384,7 +385,9 @@ backend of multi-repo steps 7–8. Each save runs on the user's click only, one 
   changed (`sameRepo`), its sources stop and start again with them (worktrees, git status, PRs, reviews, stacks,
   artifacts, review apps), the other repos' go on untouched; the prerequisites are checked again (a kube context added
   needs kubectl, PRs need gh). Moving a repo restarts nothing but changes the order. The General card's Save (`saveGeneral`) changes the editor and the artifacts
-  directory for every repo, checked again at once.
+  directory for every repo, checked again at once. vNEXT: a change of coding agent restarts nothing either: the
+  sessions, agent reviews, prerequisites and the snapshot's harness read `config.harness` at each pass (the
+  sessions within 3 s), and what the app types next (Agent tab, new worktree, Agent review) is the new agent's.
 - **Removing** ("Remove from Mission Control" on its page, confirmed in a dialog): `removeRepo` drops it from
   settings.json and stops its sources. Nothing on disk changes: its checkout, worktrees, their terminals (in ptyd; they
   show as terminals outside the repos), its reviews directory and what the window stored about it (`mc.seen`, notes)

@@ -1,8 +1,8 @@
 // Creates a worktree the way the New worktree dialog does, for an agent asked to work in one (v84): `git worktree add`
-// and the repo's after-create hook (v85; was `wt switch --create`), then, in the user's terminal daemon, its OpenCode
-// tab started with the prompt
-// and its setup tab when the repo has one. The worktree's own OpenCode works on it from the start and shows as its
-// OpenCode tab: nothing to start or continue by hand, and no subagent of another worktree's session.
+// and the repo's after-create hook (v85; was `wt switch --create`), then, in the user's terminal daemon, its Agent tab
+// started with the prompt (vNEXT: the coding agent the settings pick, like the app) and its setup tab when the repo has
+// one. The worktree's own agent works on it from the start and shows as its Agent tab: nothing to start or continue by
+// hand, and no subagent of another worktree's session.
 //
 //   npm run worktree -- <branch> [--repo <id>] [--base <branch>] [--folder <dir>] [--prompt <text> | --prompt-file <path>] [--no-setup]
 //
@@ -54,11 +54,13 @@ if (created.hookError) console.error(`Its after-create hook failed (the worktree
 
 const client = await PtydClient.connect().catch(() => null)
 if (!client) {
-  console.error('The terminal daemon is not running (open Mission Control): no OpenCode tab was started.')
+  console.error('The terminal daemon is not running (open Mission Control): no Agent tab was started.')
   process.exit(1)
 }
-const agent = await client.create(path, 120, 40, harnessAdapter(config).commands.start(prompt))
-console.log(`OpenCode tab started (terminal ${agent.id})${prompt ? ' with the prompt' : ''}`)
+// The agent of the settings (Settings › General › Coding agent), as the app starts it
+const harness = harnessAdapter(config).commands
+const agent = await client.create(path, 120, 40, harness.start(prompt))
+console.log(`Agent tab started: ${harness.name} (terminal ${agent.id})${prompt ? ' with the prompt' : ''}`)
 if (repo.setupCommand && !noSetup) {
   await client.create(path, 120, 40, repo.setupCommand)
   console.log(`Setup tab started: ${repo.setupCommand}`)

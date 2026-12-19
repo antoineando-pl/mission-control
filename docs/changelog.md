@@ -401,5 +401,7 @@ One line per version; details live in the topic files.
   OpenCode keeps its name where the program is meant (Settings › Prerequisites, errors naming it). Underneath, the
   coding agent sits behind one seam (`shared/harness.ts`, `server/harness/`), OpenCode its only harness, every
   command and keystroke typed for it the same as before; the snapshot tells the UI which one it drives, and reopened
-  terminals record theirs. Stored tabs, groupings, ⌘K commands and `terminals.json` carry over.
-  → [UI](ui.md#the-agent-in-words-vnext), [Overview](overview.md)
+  terminals record theirs. Stored tabs, groupings, ⌘K commands and `terminals.json` carry over. **Settings ›
+  General › Coding agent** names the agent the app starts and reads (OpenCode, the only choice yet): only its
+  sessions show, a change takes effect without a restart.
+  → [UI](ui.md#the-agent-in-words-vnext), [Settings](ui.md#the-general-card-v73), [Overview](overview.md)

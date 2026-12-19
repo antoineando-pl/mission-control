@@ -102,9 +102,16 @@ export const OPENCODE: HarnessCommands = {
   sessionOfCommand: (command) => command?.match(/^opencode\s+(?:-s|--session)(?:\s+|=)'?([\w-]+)'?/)?.[1] ?? null,
 }
 
+/** The harnesses the app can start and drive: only those whose commands and reader are both done (a choice in Settings) */
 const HARNESSES: Record<HarnessId, HarnessCommands> = { opencode: OPENCODE }
 
-/** The harness the app starts and drives: OpenCode, the only one yet. The UI's until the first snapshot names it */
+/** vNEXT: the harnesses Settings › General › Coding agent offers, in its order */
+export const HARNESS_IDS = Object.keys(HARNESSES) as HarnessId[]
+
+/**
+ * The harness when the settings name none (`Settings.harness`: older files, no file yet), and the UI's until the first
+ * snapshot names the one chosen
+ */
 export const DEFAULT_HARNESS: HarnessId = 'opencode'
 
 export const harnessCommands = (id: HarnessId): HarnessCommands => HARNESSES[id]

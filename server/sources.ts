@@ -1,3 +1,4 @@
+import type { HarnessId } from '../shared/harness.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type {
   AppUpdate,
@@ -33,7 +34,7 @@ import { basename, dirname, join } from 'node:path'
 import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from './collectors/worktrees.ts'
 import type { Config, RepoConfig } from './config.ts'
 import { harnessAdapter } from './harness/index.ts'
-import type { ReviewedPr } from './harness/types.ts'
+import type { HarnessAdapter, ReviewedPr } from './harness/types.ts'
 import { limiter, type Limiter } from './lib/exec.ts'
 import { canonical } from './lib/paths.ts'
 import { Source } from './lib/source.ts'
@@ -235,12 +236,25 @@ const sameRepo = (a: RepoConfig, b: RepoConfig) =>
  * Starts every collector on its own schedule. Used by both the Electron app and the browser server;
  * `snapshot()` only joins cached values, so it is cheap to call often. `keepAwake` (v48, the app only): keeps the
  * review apps switched on awake. v70: one `RepoSources` per repo (`setRepos`), started `repoStartStaggerMs` apart,
- * sharing one `git status` limiter; sessions, OpenCode reviews and the kept review apps are global
+ * sharing one `git status` limiter; sessions, the agent's reviews and the kept review apps are global. vNEXT: the
+ * coding agent read is the one the settings pick at each pass (`config.harness`, changed in place by a save)
  */
 export async function startSources(config: Config, options: { keepAwake?: boolean; appBuildFile?: string } = {}) {
   const gitLimit = limiter(config.gitStatusConcurrency)
-  // The coding agent whose sessions and reviews are read
-  const harness = harnessAdapter(config)
+  // vNEXT: the coding agent whose sessions and reviews are read, and whose prerequisite is checked: the one the settings
+  // pick now. Its adapter is made again only when the choice changes, so a change of agent needs no restart
+  let picked: { id: HarnessId; adapter: HarnessAdapter } = { id: config.harness, adapter: harnessAdapter(config) }
+  const harness = (): HarnessAdapter => {
+    if (picked.id !== config.harness) picked = { id: config.harness, adapter: harnessAdapter(config) }
+    return picked.adapter
+  }
+  // What a pass read, with the agent it read: only the chosen agent's shows, so a pass of the agent picked before
+  // shows nothing (until the next pass, a few seconds)
+  const ofHarness = async <T>(read: (h: HarnessAdapter) => Promise<T>) => {
+    const h = harness()
+    return { harness: h.commands.id, value: await read(h) }
+  }
+  const current = <T>(read: { harness: HarnessId; value: T }, none: T): T => (read.harness === config.harness ? read.value : none)
   let repos: RepoSources[] = []
   const repoById = (id: RepoId) => repos.find((r) => r.repo.id === id) ?? null
 
@@ -269,13 +283,18 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     const w = worktreeFor(cwd, repos.flatMap((r) => r.worktrees()))
     return w ? (repoById(w.repo)?.repo.github ?? null) : null
   }
-  const sessions = new Source<Session[]>('sessions', [], () => harness.collectSessions(githubAt), config.intervals.sessions)
+  const sessions = new Source<{ harness: HarnessId; value: Session[] }>(
+    'sessions',
+    { harness: config.harness, value: [] },
+    () => ofHarness((h) => h.collectSessions(githubAt)),
+    config.intervals.sessions,
+  )
   // Its own local source rather than part of `reviews`: that one polls GitHub every 2 min, findings must show within
-  // seconds of OpenCode writing them. Only the PRs asking for your review are looked at, in every repo
-  const agentReviews = new Source<Map<PrKey, ReviewSession>>(
+  // seconds of the agent writing them. Only the PRs asking for your review are looked at, in every repo
+  const agentReviews = new Source<{ harness: HarnessId; value: Map<PrKey, ReviewSession> }>(
     'agentReviews',
-    new Map(),
-    () => collectAgentReviews(harness, repos.flatMap((r) => r.reviewedPrs())),
+    { harness: config.harness, value: new Map() },
+    () => ofHarness((h) => collectAgentReviews(h, repos.flatMap((r) => r.reviewedPrs()))),
     config.intervals.agentReviews,
   )
   // v48: review apps kept awake (the PR tab's switch); only the Electron app requests them. One file and one timer
@@ -312,7 +331,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
   const prerequisites = new Source<Prerequisite[]>(
     'prerequisites',
     [],
-    () => checkPrerequisites({ repos: repos.map((r) => r.repo), editor: config.editor, harness }),
+    () => checkPrerequisites({ repos: repos.map((r) => r.repo), editor: config.editor, harness: harness() }),
     0,
   )
   void prerequisites.refresh()
@@ -322,8 +341,8 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     snapshot: (terminals: TerminalInfo[] | null = null): Snapshot =>
       buildSnapshot({
         repos: repos.map((r) => r.input()),
-        sessions: sessions.value,
-        agentReviews: agentReviews.value,
+        sessions: current(sessions.value, []),
+        agentReviews: current(agentReviews.value, new Map()),
         reviewAppKept: keepAwake?.keys(),
         settingsError: config.settingsError,
         legacyRepo: config.legacyRepo,
@@ -331,14 +350,14 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
         // v82: from the settings as saved, not from the repos' configs: a command edited restarts no source
         commands: { global: config.settings.commands, repos: Object.fromEntries(config.settings.repos.map((r) => [r.id, r.commands])) },
         appUpdate: appUpdate?.value ?? null,
-        harness: harness.commands,
+        harness: harness().commands,
         stuckAfterMs: config.stuckAfterMs,
         terminals,
         sources: { sessions: sessions.status, agentReviews: agentReviews.status },
         now: Date.now(),
       }),
     setRepos,
-    /** The coding agent's adapter (its review findings and review directories, for the IPC) */
+    /** The coding agent's adapter, the one the settings pick now (its review findings and review directories, for the IPC) */
     harness,
     /** The repos read, in the settings' order */
     repos: () => repos.map((r) => r.repo),

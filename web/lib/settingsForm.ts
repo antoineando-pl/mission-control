@@ -1,5 +1,6 @@
+import { HARNESS_IDS, harnessCommands, isHarnessId, type HarnessId } from '../../shared/harness.ts'
 import { actionOf, commandErrors, templateOf, type CommandField, type CommandKind } from '../../shared/commands.ts'
-import type { BuiltinCommand, PaletteCommand, RepoId, RepoInspection, RepoSettings } from '../../shared/types.ts'
+import type { BuiltinCommand, PaletteCommand, RepoId, RepoInspection, RepoSettings, Settings } from '../../shared/types.ts'
 import { hookError } from '../../shared/worktrees.ts'
 import { shortenHome } from './format.ts'
 
@@ -207,7 +208,19 @@ export function movedIds(ids: readonly RepoId[], id: RepoId, step: -1 | 1): Repo
 export interface GeneralForm {
   editor: string
   artifactsDir: string
+  /** vNEXT: the coding agent */
+  harness: HarnessId
 }
+
+/** The General card's form as the settings hold it */
+export const generalFormOf = (s: Pick<Settings, 'editor' | 'artifactsDir' | 'harness'>): GeneralForm => ({ editor: s.editor, artifactsDir: s.artifactsDir, harness: s.harness })
+
+/** Whether the form differs from what is saved, as a save would write it (trimmed, no trailing slash) */
+export const generalChanged = (form: GeneralForm, saved: GeneralForm): boolean =>
+  form.editor.trim() !== saved.editor || form.artifactsDir.trim().replace(/\/+$/, '') !== saved.artifactsDir || form.harness !== saved.harness
+
+/** vNEXT: the Coding agent line's choices, the harnesses the app can drive (only OpenCode yet), by their name */
+export const harnessOptions = (): { value: HarnessId; label: string }[] => HARNESS_IDS.map((id) => ({ value: id, label: harnessCommands(id).name }))
 
 /** As server/settings.ts' `withGeneral` checks them */
 export function checkGeneral(form: GeneralForm): FormErrors<keyof GeneralForm> {
@@ -215,6 +228,7 @@ export function checkGeneral(form: GeneralForm): FormErrors<keyof GeneralForm> {
   if (!form.editor.trim()) errors.editor = 'A command, e.g. cursor or code'
   const dir = form.artifactsDir.trim()
   if (!dir || dir.startsWith('/') || dir.split(/[\\/]/).includes('..')) errors.artifactsDir = 'A path inside the worktree, e.g. tmp/artifacts'
+  if (!isHarnessId(form.harness)) errors.harness = `One of ${harnessOptions().map((o) => o.label).join(', ')}`
   return errors
 }
 

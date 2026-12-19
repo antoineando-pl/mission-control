@@ -1328,10 +1328,20 @@ as saved (`Snapshot.commands`), so ⌘K offers them at once.
 
 ### The General card (v73)
 
-For every repo: the editor CLI ("Open in editor"), with its prerequisite's line under the field (sticker and what
-was found, "Checked once saved" while the field holds another command), and the artifacts directory (a path inside
-each worktree). Validated like the backend (`checkGeneral`), saved with `saveGeneral` (Save / Cancel in its foot, the
-same status words); the save checks the editor again. The editor-not-found message elsewhere says "see Settings".
+For every repo: vNEXT: the **Coding agent** first, then the editor CLI ("Open in editor"), with its prerequisite's
+line under the field (sticker and what was found, "Checked once saved" while the field holds another command), and the
+artifacts directory (a path inside each worktree). Validated like the backend (`checkGeneral`), saved with
+`saveGeneral` (Save / Cancel in its foot, the same status words); the save checks the editor and the agent again. The
+editor-not-found message elsewhere says "see Settings".
+
+- **Coding agent** (vNEXT): a `<SegmentedControl>` of the harnesses the app can drive (`harnessOptions`, from
+  `HARNESS_IDS`: OpenCode alone until Claude Code's commands land), the chosen one filled, its hint "What the Agent
+  tabs, new worktrees and Agent review start; only its sessions show", and under it the chosen agent's prerequisite
+  line like the editor's ("OpenCode 1.2.3, service running"; "Checked once saved" while another agent is picked).
+  The harness's own name is right here: the program is what is picked. With one option it still says which agent runs
+  rather than hiding the line; a segmented control rather than a select because the choice is two names side by side
+  once Claude Code is there, and a select with one item reads as broken. Saved like the other fields; the change
+  takes effect without a restart (overview.md, "One coding agent at a time").
 
 ## Dashboard (v7–v19)
 

@@ -86,7 +86,7 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   })
   ipcMain.handle('pr:findings', async (_, pr: unknown) => {
     const { ref, repo } = resolve(pr)
-    return findReviewFindings(sources.harness, { key: prKey(ref), dir: reviewDirOf(repo.reviewsDir, ref.number), number: ref.number })
+    return findReviewFindings(sources.harness(), { key: prKey(ref), dir: reviewDirOf(repo.reviewsDir, ref.number), number: ref.number })
   })
   // The empty directory an OpenCode review runs in, created on the user's click (in the app's own state directory),
   // with the harness's files that deny posting, writing and reading the checkout (OpenCode's opencode.json; rewritten
@@ -95,7 +95,7 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
     const { ref, repo } = resolve(pr)
     const dir = reviewDirOf(repo.reviewsDir, ref.number)
     await mkdir(dir, { recursive: true })
-    for (const file of await sources.harness.reviewSandbox(repo.path)) await writeFile(join(dir, file.path), `${JSON.stringify(file.json, null, 2)}\n`)
+    for (const file of await sources.harness().reviewSandbox(repo.path)) await writeFile(join(dir, file.path), `${JSON.stringify(file.json, null, 2)}\n`)
     return dir
   })
   // Posting, each on the user's click (a review after a confirmation); lists refreshed so cards and badges follow

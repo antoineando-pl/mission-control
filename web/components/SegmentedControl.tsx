@@ -23,6 +23,8 @@ export function SegmentedControl<V extends string>({
   label,
   size,
   className,
+  id,
+  describedBy,
 }: {
   options: readonly SegmentOption<V>[]
   value: V
@@ -31,6 +33,9 @@ export function SegmentedControl<V extends string>({
   label: string
   size?: 'mini'
   className?: string
+  id?: string
+  /** The ids of what describes the group (a Settings line's hint) */
+  describedBy?: string
 }) {
   const groupRef = useRef<HTMLDivElement>(null)
   const indicatorRef = useRef<HTMLSpanElement>(null)
@@ -74,7 +79,7 @@ export function SegmentedControl<V extends string>({
   }, [options.length])
 
   return (
-    <div ref={groupRef} className={['toggle', size, className].filter(Boolean).join(' ')} role="group" aria-label={label}>
+    <div ref={groupRef} id={id} className={['toggle', size, className].filter(Boolean).join(' ')} role="group" aria-label={label} aria-describedby={describedBy}>
       <span ref={indicatorRef} className="seg-indicator" aria-hidden="true">
         <span className="seg-mid" />
         <span className="seg-cap" />

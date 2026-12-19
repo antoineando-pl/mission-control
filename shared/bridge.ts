@@ -18,6 +18,7 @@ import type {
   RepoInspection,
   RepoSettings,
   ReviewFindings,
+  Settings,
   SettingsView,
   Snapshot,
   SubmitReview,
@@ -105,7 +106,8 @@ export interface MissionControlBridge {
     removeRepo(id: RepoId): Promise<void>
     /** Moves it to `index` in the list (the sidebar's order) */
     moveRepo(id: RepoId, index: number): Promise<void>
-    saveGeneral(general: { editor: string; artifactsDir: string }): Promise<void>
+    /** The General card's preferences (vNEXT: the coding agent too); validated like the file's */
+    saveGeneral(general: Pick<Settings, 'editor' | 'artifactsDir' | 'harness'>): Promise<void>
     /** v82: replaces the global ⌘K commands (validated: refused with the first thing wrong) */
     saveCommands(commands: PaletteCommand[]): Promise<void>
     /** The last prerequisites check, or (`recheck`) a new one; read-only commands only */
