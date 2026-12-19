@@ -51,7 +51,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { FINDINGS_TAG, reviewDirOf } from '../shared/review.ts'
 import { ocSession, reply, startFakeOpencode } from '../test/fake-opencode.ts'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
@@ -257,8 +257,9 @@ try {
   await page.waitForSelector('.overview .pane-heading')
   await gear.click()
   await page.waitForSelector('.pane-settings .pane-heading:text("Settings")')
-  // v73: the Repositories card lists the copied repo; its page shows its four switches (none is flipped here: this
-  // run's settings.json lists the user's real checkout), and Esc goes back to Settings
+  // v73: the Repositories card lists the copied repo; its page shows its five switches (the four feature cards' and,
+  // since v77, Reviews in the pull requests card; none is flipped here: this run's settings.json lists the user's real
+  // checkout), and Esc goes back to Settings
   const copiedLine = page.locator('.repo-line').first()
   await copiedLine.waitFor({ timeout: 15_000 })
   const copiedName = await copiedLine.locator('.repo-open').innerText()
@@ -266,7 +267,7 @@ try {
   await copiedLine.locator('.repo-open').click()
   await page.waitForSelector(`.pane-settings .pane-heading:text("${copiedName}")`)
   const switches = await page.locator('.feature-card [role="switch"]').count()
-  if (switches !== 4) throw new Error(`${copiedName}'s page has ${switches} switches, not 4`)
+  if (switches !== 5) throw new Error(`${copiedName}'s page has ${switches} switches, not 5`)
   step(`Repositories: ${copiedName} (${chips.join(', ')}); its page has ${switches} switches, not flipped`)
   await page.screenshot({ path: join(shots, 'mc-1d-settings-repo.png') })
   await page.locator('.pane-heading').focus()
@@ -1309,7 +1310,7 @@ try {
   await secondCard.waitFor({ timeout: 15_000 })
   const tags = await page.locator('.overview .home-card .repo-tag').allInnerTexts()
   if ((await secondCard.locator('.repo-tag').innerText()) !== 'second' || tags.includes('scratch')) throw new Error(`Home's tags: ${tags.join(', ')}`)
-  if (!(await page.locator('.overview .home-main', { hasText: 'scratch' }).count())) throw new Error("no chip for scratch's main checkout")
+  if (!(await page.locator('.overview .home-main', { hasText: basename(repo) }).count())) throw new Error("no chip for scratch's main checkout")
   await page.screenshot({ path: join(shots, 'mc-13b-overview-repo-tags.png') })
   await page.keyboard.press('Meta+k')
   await page.waitForSelector('.search-palette input:focus', { timeout: 2_000 })
