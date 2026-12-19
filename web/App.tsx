@@ -14,7 +14,8 @@ import {
 } from '../shared/attention.ts'
 import { devStatusOf, type DevStatus } from '../shared/devStatus.ts'
 import { worktreeTerminalId } from '../shared/notifications.ts'
-import { isReviewDir, isReviewOf, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
+import { DEFAULT_HARNESS, harnessCommands } from '../shared/harness.ts'
+import { isReviewDir, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
 import { fixPrompt, hasIssues, prIssues } from '../shared/fixPrompt.ts'
 import { blockedBy } from '../shared/prerequisites.ts'
 import { rowKey, stackFixPrompt, stackRows } from '../shared/stack.ts'
@@ -96,6 +97,9 @@ import {
 
 /** Where Esc never means "back to the overview": terminals, text fields, dialogs and the lightbox handle it */
 const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root, .note-when'
+
+/** The coding agent that reviews, and whose review terminals are found */
+const harness = harnessCommands(DEFAULT_HARNESS)
 
 /**
  * One layout (v20): the rail (v79: Home, Reviews, Work, Search, New, Settings, the sync status), the list column
@@ -357,14 +361,14 @@ export function App() {
   const reviewCtxOf = (pr: Pick<ReviewRequest, 'repo'>): ReviewContext => {
     const repo = repoInfo(pr.repo)
     const mainRow = snapshot.rows.find((r) => r.worktree.isMain && r.worktree.repo === repo?.id) ?? null
-    return { repoPath: mainRow?.worktree.path ?? repo?.path ?? '', githubRepo: repo?.github ?? '', reviewsDir: repo?.reviewsDir ?? '' }
+    return { repoPath: mainRow?.worktree.path ?? repo?.path ?? '', githubRepo: repo?.github ?? '', reviewsDir: repo?.reviewsDir ?? '', harness }
   }
   const terminals = [...snapshot.rows.flatMap((r) => r.terminals), ...(snapshot.otherTerminals ?? [])]
   /** The PR's live OpenCode review terminal */
-  const runningReview = (pr: Pick<ReviewRequest, 'number' | 'url'>) => terminals.find((t) => !t.exited && isReviewOf(t.command, pr)) ?? null
+  const runningReview = (pr: Pick<ReviewRequest, 'number' | 'url'>) => terminals.find((t) => !t.exited && harness.isReviewCommand(t.command, pr)) ?? null
   /** Its live review terminal, else the last one that ended (its screen stays readable) */
   const reviewTerminal = (pr: Pick<ReviewRequest, 'number' | 'url'>) =>
-    runningReview(pr) ?? terminals.filter((t) => isReviewOf(t.command, pr)).at(-1) ?? null
+    runningReview(pr) ?? terminals.filter((t) => harness.isReviewCommand(t.command, pr)).at(-1) ?? null
   const reviewState = (terminalId: string | undefined) => {
     const s = snapshot.otherSessions.find((x) => x.terminalId === terminalId)
     return s ? liveState(s) : null

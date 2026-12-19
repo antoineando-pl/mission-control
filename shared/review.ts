@@ -1,3 +1,4 @@
+import type { HarnessCommands } from './harness.ts'
 import { shellQuote } from './shell.ts'
 import type { OpenCodeFindingsSummary, OpenCodeReviewStatus, ReviewFindings, ReviewRequest, SessionStatus } from './types.ts'
 
@@ -5,8 +6,8 @@ import type { OpenCodeFindingsSummary, OpenCodeReviewStatus, ReviewFindings, Rev
 // of its own (`reviewDirOf`), not in a checkout: the main checkout is where the user works, on another branch, and a
 // worktree per review costs minutes. OpenCode reads the PR's code from the repo's objects at the PR's commit
 // (`git -C <repo> diff/show/grep`). Nothing goes to GitHub: the prompt says so, and the tools that could post,
-// change the checkout, or read its (other branch's) files are denied by the directory's own `opencode.json`
-// (`reviewConfig`).
+// change the checkout, or read its (other branch's) files are denied by the directory's own config (the harness's
+// `reviewFiles`: OpenCode's `opencode.json`, `reviewConfig` in shared/harness.ts).
 
 /** Where review sessions run, the repo, and its GitHub name */
 export interface ReviewContext {
@@ -16,6 +17,8 @@ export interface ReviewContext {
   githubRepo: string
   /** Parent of the per-PR review directories (~/.mission-control/reviews) */
   reviewsDir: string
+  /** The agent that reviews: its command, its instructions file, its review directory's files */
+  harness: HarnessCommands
 }
 
 /** The empty directory PR `number`'s review session runs in */
@@ -63,32 +66,12 @@ export function reviewDeniedRules(repoPath: string): PermissionRule[] {
   ]
 }
 
-/**
- * The review directory's `opencode.json`, written by the app when it creates the directory (and by the copied
- * command): the denied rules as `permissions`, and again as `policies`, the hard layer that also beats the user's
- * agent rules and "Allow always" approvals. A GitHub MCP server is denied too. opencode reads a directory's config
- * whatever starts the session there; an environment variable would not reach its background service.
- */
-export function reviewConfig(repoPath: string) {
-  const rules = reviewDeniedRules(repoPath)
-  return {
-    $schema: 'https://opencode.ai/config.json',
-    permissions: rules,
-    policies: [
-      ...rules.map((r) => ({ action: 'tool.use', resource: `${r.action}:${r.resource}`, effect: 'deny' })),
-      { action: 'mcp.use', resource: 'github*', effect: 'deny' },
-    ],
-  }
-}
-
-/** File name of that config in the review directory */
-export const REVIEW_CONFIG_FILE = 'opencode.json'
-
 export type ReviewTarget = Pick<ReviewRequest, 'repo' | 'number' | 'title' | 'url' | 'author' | 'baseRefName' | 'headRefName' | 'headRefOid'>
 
-export function reviewPrompt(pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo'>): string {
+export function reviewPrompt(pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo' | 'harness'>): string {
   const { number: n, baseRefName: base, headRefOid: head } = pr
   const git = `git -C ${shellQuote(ctx.repoPath)}`
+  const instructions = ctx.harness.instructionsFile
   return [
     `Review pull request #${n} "${pr.title}"${pr.author ? ` by ${pr.author}` : ''} (${pr.url}): ${pr.headRefName} into ${base}, at commit ${head}.`,
     '',
@@ -102,8 +85,8 @@ export function reviewPrompt(pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPat
     `1. Fetch the code without touching that checkout: \`${git} fetch --no-tags --no-write-fetch-head origin ${base} refs/pull/${n}/head\`. ` +
       `Then read the change with \`${git} diff origin/${base}...${head}\`, any file at the PR's version with ` +
       `\`${git} show ${head}:<path>\`, search the code with \`${git} grep -n <pattern> ${head}\` and list files with ` +
-      `\`${git} ls-tree -r --name-only ${head} <dir>\`. The repo's conventions are in \`${git} show ${head}:AGENTS.md\` ` +
-      `(and the AGENTS.md of the directories the PR touches, if any). \`gh pr view ${n} --repo ${ctx.githubRepo} --comments\` ` +
+      `\`${git} ls-tree -r --name-only ${head} <dir>\`. The repo's conventions are in \`${git} show ${head}:${instructions}\` ` +
+      `(and the ${instructions} of the directories the PR touches, if any). \`gh pr view ${n} --repo ${ctx.githubRepo} --comments\` ` +
       'gives the description and the discussion.',
     '2. Understand what the change is for, then look for correctness bugs first (logic errors, unhandled cases, ' +
       'broken callers, data or migration risks, security), then missing tests, then simpler ways to do the same thing. ' +
@@ -150,29 +133,29 @@ export function parseFindings(text: string, number: number, at: number | null = 
 }
 
 /**
- * The command typed into the new terminal, in the review directory the app created with its `opencode.json`
- * (`reviewConfig`): the TUI, sending the prompt at once.
+ * The command typed into the new terminal, in the review directory the app created with the harness's files
+ * (`reviewFiles`): the TUI, sending the prompt at once.
  */
-export function reviewCommand(pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo'>): string {
-  return `opencode --prompt ${shellQuote(reviewPrompt(pr, ctx))}`
+export function reviewCommand(pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo' | 'harness'>): string {
+  return ctx.harness.reviewCommand(reviewPrompt(pr, ctx))
 }
 
 /**
  * The same review as one command to paste in any terminal (the "copy command" fallback outside the app): creates the
- * review directory, writes its `opencode.json`, then starts the review there.
+ * review directory and the harness's files in it (OpenCode's `opencode.json`), then starts the review there.
  */
 export function reviewShellCommand(pr: ReviewTarget, ctx: ReviewContext): string {
   const dir = shellQuote(reviewDirOf(ctx.reviewsDir, pr.number))
-  const config = shellQuote(JSON.stringify(reviewConfig(ctx.repoPath)))
-  return `mkdir -p ${dir} && cd ${dir} && printf '%s\\n' ${config} > ${REVIEW_CONFIG_FILE} && ${reviewCommand(pr, ctx)}`
+  const files = ctx.harness.reviewFiles(ctx.repoPath).map((f) => `printf '%s\\n' ${shellQuote(JSON.stringify(f.json))} > ${shellQuote(f.path)} && `)
+  return `mkdir -p ${dir} && cd ${dir} && ${files.join('')}${reviewCommand(pr, ctx)}`
 }
 
 /**
- * Whether a terminal was started by `reviewCommand` for this PR (to open it again instead of starting another). By its
- * number and its URL, both in the prompt since before v68: the same number in another repo never matches
+ * Whether a review prompt, or a command holding one, is this PR's. By its number and its URL, both in the prompt since
+ * before v68: the same number in another repo never matches. The harness's `isReviewCommand` reads terminals with it
  */
-export const isReviewOf = (command: string | null | undefined, pr: Pick<ReviewRequest, 'number' | 'url'>) =>
-  !!command?.startsWith('opencode --prompt ') && command.includes(`Review pull request #${pr.number} `) && command.includes(`(${pr.url})`)
+export const namesReviewOf = (text: string, pr: Pick<ReviewRequest, 'number' | 'url'>) =>
+  text.includes(`Review pull request #${pr.number} `) && text.includes(`(${pr.url})`)
 
 // ---- OpenCode review status (v21) ----
 

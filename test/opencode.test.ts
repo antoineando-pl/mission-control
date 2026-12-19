@@ -15,7 +15,7 @@ import {
   touchedAt,
   type OcForm,
   type OcMessage,
-} from '../server/collectors/opencode.ts'
+} from '../server/harness/opencode/api.ts'
 import { idle, ocSession, prompt, reply, startFakeOpencode, type FakeOpencode } from './fake-opencode.ts'
 
 describe('findServer', () => {

@@ -12,6 +12,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Avatar } from './Avatar.tsx'
 import { OpenCodeButton } from './Buttons.tsx'
 import { hasFailedCi, STAGE_LABELS, type Stage } from '../../shared/attention.ts'
+import { DEFAULT_HARNESS, harnessCommands } from '../../shared/harness.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { prKey } from '../../shared/prKey.ts'
 import type { PrRef, PullRequest, RepoId, ReviewRequest, Session, WorktreeRow } from '../../shared/types.ts'
@@ -32,6 +33,9 @@ import { TerminalView } from './TerminalView.tsx'
 import { Toasts } from './Toast.tsx'
 
 export type PanelView = 'opencode' | 'files' | 'pr'
+
+/** The coding agent its New and Start buttons start */
+const harness = harnessCommands(DEFAULT_HARNESS)
 
 const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.command || 'shell'
 
@@ -382,7 +386,7 @@ function OpenCodeTab({
             </button>
           ))}
           {terminals.length > 0 && <span className="sep" />}
-          <OpenCodeButton onClick={() => onStart('opencode')} title="New terminal running opencode">
+          <OpenCodeButton onClick={() => onStart(harness.start())} title="New terminal running opencode">
             New OpenCode
           </OpenCodeButton>
           <button type="button" onClick={() => onStart()} title="New shell">
@@ -417,7 +421,7 @@ function OpenCodeTab({
                 </p>
               )}
               <div className="terminal-empty-actions">
-                <OpenCodeButton onClick={() => onStart('opencode')}>Start OpenCode</OpenCodeButton>
+                <OpenCodeButton onClick={() => onStart(harness.start())}>Start OpenCode</OpenCodeButton>
                 <button type="button" onClick={() => onStart()}>
                   Shell
                 </button>

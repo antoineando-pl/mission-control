@@ -1,10 +1,10 @@
 import { basename, isAbsolute, resolve } from 'node:path'
-import type { Session, SessionWaiting } from '../../shared/types.ts'
-import type { MachineConfig } from '../config.ts'
-import { run } from '../lib/exec.ts'
+import type { Session, SessionWaiting } from '../../../shared/types.ts'
+import { cwdsOf, parsePs, psOutput, type ProcessInfo } from '../../collectors/processes.ts'
+import type { MachineConfig } from '../../config.ts'
+import { canonical } from '../../lib/paths.ts'
 import {
   activeSessionIds,
-  canonical,
   findServer,
   getSession,
   listChildSessions,
@@ -18,7 +18,7 @@ import {
   touchedAt,
   type OcSession,
   type OpencodeServer,
-} from './opencode.ts'
+} from './api.ts'
 
 // Live sessions: the `opencode` TUIs running on this machine (processes, with their parent PID, which ties them to a
 // terminal, and their directory), each joined to the session it shows in opencode's service; plus the sessions the
@@ -31,14 +31,16 @@ const NOT_TUI = new Set([
   'uninstall', 'acp', 'reload', 'machine', 'pair', 'export', 'import', 'github', 'agent', 'web',
 ])
 
-export interface TuiProcess {
-  pid: number
-  ppid: number
-  /** ms since epoch */
-  startedAt: number
-  args: string[]
+export interface TuiProcess extends ProcessInfo {
   /** Directory it runs in: its cwd, or the directory given as argument; filled by `tuiProcesses` */
   dir: string
+}
+
+/** Whether a process is an `opencode` TUI, by any path to the binary: not the service, the pty helper nor the other subcommands */
+function isTui(p: ProcessInfo): boolean {
+  if (basename(p.args[0]!) !== 'opencode') return false
+  const sub = p.args.slice(1).find((a) => !a.startsWith('-'))
+  return !(sub && NOT_TUI.has(sub))
 }
 
 /**
@@ -46,31 +48,7 @@ export interface TuiProcess {
  * --continue`, `opencode --prompt …`, `opencode mini`, `opencode <dir>`, by any path to the binary. Not the service,
  * the pty helper nor the other subcommands. `dir` is left empty.
  */
-export function parseTuiProcesses(ps: string): TuiProcess[] {
-  const out: TuiProcess[] = []
-  for (const line of ps.split('\n')) {
-    const m = line.trim().match(/^(\d+)\s+(\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s+(.+)$/)
-    if (!m) continue
-    const args = m[4]!.trim().split(/\s+/)
-    if (basename(args[0]!) !== 'opencode') continue
-    const sub = args.slice(1).find((a) => !a.startsWith('-'))
-    if (sub && NOT_TUI.has(sub)) continue
-    const startedAt = Date.parse(`${m[3]!.replace(/\s+/g, ' ')} GMT`)
-    out.push({ pid: Number(m[1]), ppid: Number(m[2]), startedAt: Number.isNaN(startedAt) ? 0 : startedAt, args, dir: '' })
-  }
-  return out
-}
-
-/** pid -> cwd, from `lsof -a -d cwd -Fpn -p <pids>` output */
-export function parseLsofCwds(lsof: string): Map<number, string> {
-  const out = new Map<number, string>()
-  let pid: number | null = null
-  for (const line of lsof.split('\n')) {
-    if (line.startsWith('p')) pid = Number(line.slice(1))
-    else if (line.startsWith('n') && pid !== null) out.set(pid, line.slice(1))
-  }
-  return out
-}
+export const parseTuiProcesses = (ps: string): TuiProcess[] => parsePs(ps).filter(isTui).map((p) => ({ ...p, dir: '' }))
 
 /**
  * A positional argument that is not a subcommand: `opencode ../other` starts in that directory. `ps` loses the quoting,
@@ -90,12 +68,9 @@ export const dirArg = (args: string[]) => {
 
 /** The running TUIs with their directory (canonical, like the paths opencode stores) */
 export async function tuiProcesses(): Promise<TuiProcess[]> {
-  const ps = await run('ps', ['-axo', 'pid=,ppid=,lstart=,args='], { env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' } }).catch(() => '')
-  const tuis = parseTuiProcesses(ps)
+  const tuis = parseTuiProcesses(await psOutput())
   if (!tuis.length) return []
-  // lsof exits 1 when one of the PIDs is gone
-  const lsof = await run('lsof', ['-a', '-d', 'cwd', '-Fpn', '-p', tuis.map((t) => t.pid).join(',')]).catch((e) => String(e?.stdout ?? ''))
-  const cwds = parseLsofCwds(lsof)
+  const cwds = await cwdsOf(tuis.map((t) => t.pid))
   const out: TuiProcess[] = []
   for (const t of tuis) {
     const cwd = cwds.get(t.pid)
@@ -238,14 +213,17 @@ export async function toSession(
   }
 }
 
-export const serverOf = (config: Pick<MachineConfig, 'opencodeUrl' | 'opencodePassword' | 'opencodeStateDir'>) =>
+/** What finds opencode's service (server/config.ts) */
+export type OpencodeConfig = Pick<MachineConfig, 'opencodeUrl' | 'opencodePassword' | 'opencodeStateDir'>
+
+export const serverOf = (config: OpencodeConfig) =>
   findServer({ url: config.opencodeUrl, password: config.opencodePassword, stateDir: config.opencodeStateDir })
 
 /**
  * Every live session. `githubAt`: the GitHub repo of a directory (v70: the repo whose worktree it is in, null: none),
  * whose PR links in that session's messages are read
  */
-export async function collectSessions(config: MachineConfig, githubAt: (cwd: string) => string | null): Promise<Session[]> {
+export async function collectSessions(config: OpencodeConfig, githubAt: (cwd: string) => string | null): Promise<Session[]> {
   const [server, tuis] = await Promise.all([serverOf(config), tuiProcesses()])
   // opencode never started its service: no session anywhere (a TUI starts it)
   if (!server) return []

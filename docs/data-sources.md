@@ -14,14 +14,16 @@ review apps' body block, deploy check, kube context and sign-in hint are per-rep
 keeps its fields.
 
 - **Sessions** (v37, OpenCode): opencode runs every session in one background service (`opencode serve --service`,
-  started by the first `opencode`); a TUI in a terminal is only its client. `collectSessions` (every 3 s) reads:
+  started by the first `opencode`); a TUI in a terminal is only its client. `collectSessions` (every 3 s; vNEXT: the
+  harness adapter's, `server/harness/opencode/sessions.ts`, the processes read by `server/collectors/processes.ts`)
+  reads:
   - the **TUIs**: `ps -axo pid,ppid,lstart,args` (C locale, UTC), the processes whose program is `opencode` with no
     subcommand other than `mini` (not `serve`, `run`, `api`…, nor the `opencode-pty` helper), then their cwd
     (`lsof -a -d cwd -Fpn`; a directory argument wins), canonicalised like the paths opencode stores. v83: nothing
     after `--prompt` is a directory argument: `ps` drops the quotes, so `--prompt Read tmp/brief.md` read
     `tmp/brief.md` as the TUI's directory, and its session (in the worktree) went to another TUI there or showed in the
     background, the TUI itself "New session";
-  - the **service**, over its HTTP API (read-only GETs, `server/collectors/opencode.ts`): the URL and password are in
+  - the **service**, over its HTTP API (read-only GETs, `server/harness/opencode/api.ts`): the URL and password are in
     `~/.local/state/opencode/service.json` (`config.opencodeStateDir`, `MC_OPENCODE_STATE_DIR`; basic auth, user
     `opencode`). `GET /api/session?parentID=null` (root sessions, every directory, newest first),
     `/api/session/active` (the busy ones), `/api/info` (version), and per linked session its latest 100 messages
@@ -209,20 +211,22 @@ keeps its fields.
   syntax classes), styled in `pr.css`.
 - **OpenCode's review findings** (v11, `pr:findings`; v37 from opencode's service): the review prompt has OpenCode end
   its reply with a `mc-findings` fenced JSON block (`{pr, commit, summary, comments: [{path, line, body}]}`).
-  `reviewFindings.ts` lists the root sessions of the review's own directory (v12), reads the latest 200 messages of the
+  `reviewFindings.ts` asks the harness for the sessions that reviewed the PR (vNEXT, `reviewSessions`; OpenCode's,
+  `server/harness/opencode/reviews.ts`: the root sessions of the review's own directory, v12), reads the latest 200 messages of the
   40 most recently touched (last 30 days), OpenCode's text replies only (`assistantTexts`: no reasoning, no tool
   output, not the prompt), and keeps the latest block naming the PR. It does not depend on the review terminal still
   being open. Read-only.
   - **OpenCode review status** (v21, background source `opencodeReviews`, every 5 s, `config.intervals.opencodeReviews`):
     one root session list (500 newest) per pass; for each PR asking for my review (the `reviews` source's list, a
-    dozen), the most recently touched session of its review directory (`opencodeReviews.ts`) and the findings block
-    its messages end with, if any (count, commit, time: `OpenCodeFindingsSummary`); a session's messages are refetched
-    only when it changed. Its own source rather than part of `reviews`: that one polls GitHub every 2 min, findings
+    dozen), the most recently touched session of its review directory (`opencodeReviews.ts`, through the harness's
+    `reviewSessions`) and the findings block its messages end with, if any (count, commit, time:
+    `OpenCodeFindingsSummary`); a session's messages are refetched only when it changed (vNEXT: its findings are kept
+    by session and update time). Its own source rather than part of `reviews`: that one polls GitHub every 2 min, findings
     must show within seconds of OpenCode writing them. Hidden from the freshness footer, like `artifacts`.
     `buildSnapshot` joins it into `ReviewRequest.opencodeReview` with the sessions whose cwd is the review directory
     (as given and as opencode names it, canonically: `/private/var/…` for `/var/…`) and the terminal started for it
-    (`isReviewOf`: `opencode --prompt 'Review pull request #N …'`): `opencodeReviewStatus` (shared/review.ts) says
-    **reviewing** if a session there is busy, **findings ready** if the latest session has a block (even while its
+    (the harness's `isReviewCommand`, vNEXT, was `isReviewOf`: `opencode --prompt 'Review pull request #N …'`):
+    `opencodeReviewStatus` (shared/review.ts) says **reviewing** if a session there is busy, **findings ready** if the latest session has a block (even while its
     terminal still runs: OpenCode waits there), **reviewing** if its terminal runs without findings yet, **ended** with
     a session and nothing running, else **none**. Only the latest session counts: a new review hides the previous
     one's findings until it reports its own. The smoke test points the app at a fake opencode server
@@ -294,8 +298,8 @@ keeps its fields.
   `prKey(p)` = `<repo>#<number>` (shared/prKey.ts): the opencodeReviews, review app pods, wakes and kept-awake maps,
   the stacks' hosted PRs, the notifications' state (`decisions`, wake ids), the PR views' query cache, ⌘K's items and
   the React keys. A review worktree is looked up among its own repo's worktrees only (by PR, then by branch: branch
-  names repeat across repos), a review terminal by its command's PR number *and* URL (`isReviewOf`: the prompt held
-  the URL already, so terminals started before v68 still match). The window names a PR as a `PrRef`
+  names repeat across repos), a review terminal by its command's PR number *and* URL (`namesReviewOf`, was
+  `isReviewOf`: the prompt held the URL already, so terminals started before v68 still match). The window names a PR as a `PrRef`
   (`{ repo, number }`) in every `pr:*` call; the main process checks it (`resolvePrRef`: a repo of the settings, a
   positive integer) and works on that repo, and `wt:create` takes the repo too. ~~Stored keys are not changed yet:
   `mc.seen`, `mc.route`, `mc.reviewDraft.N`, `keep-awake.json` and `reviews/pr-N` still hold the bare number, the

@@ -3,6 +3,7 @@ import { answerOf, ReviewAppWaker } from '../server/actions/reviewApp.ts'
 import { kubeErrorMessage, parseReviewAppPods } from '../server/collectors/reviewApps.ts'
 import { mapPullRequest } from '../server/collectors/prs.ts'
 import { buildSnapshot } from '../server/snapshot.ts'
+import { OPENCODE } from '../shared/harness.ts'
 import { detectNotifications } from '../shared/notifications.ts'
 import { canWake, PODS_STALE_MS, qaWakeTargets, qaWaking, REVIEW_APP_LABELS, reviewAppState } from '../shared/reviewApp.ts'
 import type { ReviewApp, ReviewAppPods, ReviewAppWake, SourceStatus } from '../shared/types.ts'
@@ -342,6 +343,7 @@ describe('the PR list and the snapshot', () => {
       stuckAfterMs: 600_000,
       terminals: null,
       sources: { sessions: ok, opencodeReviews: ok },
+      harness: OPENCODE,
       now: T,
     })
     const snap = build('repo#7')

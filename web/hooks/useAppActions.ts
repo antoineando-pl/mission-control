@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { DEFAULT_HARNESS, harnessCommands } from '../../shared/harness.ts'
 import { worktreeTerminalId } from '../../shared/notifications.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewCommand, type ReviewContext, type ReviewTarget } from '../../shared/review.ts'
 import { prRef } from '../../shared/prKey.ts'
 import type { PrRef, PullRequest, RemovalResult, RepoId, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
 import type { NewWorktreeForm, NewWorktreeInitial, PrForWorktree } from '../components/NewWorktreeDialog.tsx'
-import { errorMessage, shellQuote } from '../lib/format.ts'
+import { errorMessage } from '../lib/format.ts'
 import { emptyHistory, samePlace, travel, visit, type NavHistory } from '../lib/navigation.ts'
 import { LEGACY_ROUTE_KEYS, legacyRoute, OVERVIEW, parseRoute, type Route } from '../lib/route.ts'
 import { useLocalStorage } from './useLocalStorage.ts'
 import { forgetNotes } from './useNotes.ts'
+
+/** The coding agent the app starts and sends prompts to */
+const harness = harnessCommands(DEFAULT_HARNESS)
 
 /** Shows a directory's terminals in the main pane (a worktree, or another directory), on its OpenCode tab */
 const terminalRoute = (path: string, terminalId: string | null): Route => ({ kind: 'worktree', path, view: 'opencode', terminalId })
@@ -141,14 +145,14 @@ export function useAppActions(reload: () => Promise<void>) {
     act(async () => {
       const mc = window.mc!
       if (!terminalId) {
-        await start(path, `opencode --prompt ${shellQuote(prompt)}`)
+        await start(path, harness.start(prompt))
         return
       }
-      // A bracketed paste, so no character is read as a shortcut ("?", "!", "/" at the start…), then Enter on
-      // its own: in the same write, OpenCode would take the Enter as part of the pasted text
-      mc.pty.input(terminalId, `\x1b[200~${prompt}\x1b[201~`)
-      await new Promise((r) => setTimeout(r, 300))
-      mc.pty.input(terminalId, '\r')
+      // As typed, then sent (OpenCode: a bracketed paste, then Enter on its own)
+      for (const w of harness.sendSequence(prompt)) {
+        mc.pty.input(terminalId, w.data)
+        if (w.delayMs) await new Promise((r) => setTimeout(r, w.delayMs))
+      }
       setRoute(terminalRoute(path, terminalId))
     })
 
@@ -158,8 +162,7 @@ export function useAppActions(reload: () => Promise<void>) {
    */
   const prefillOpenCode = (path: string, terminalId: string, text: string) =>
     act(async () => {
-      // A bracketed paste, so no character is read as a shortcut (see sendToOpenCode)
-      window.mc!.pty.input(terminalId, `\x1b[200~${text}\x1b[201~`)
+      for (const w of harness.prefillSequence(text)) window.mc!.pty.input(terminalId, w.data)
       setRoute(terminalRoute(path, terminalId))
     })
 
@@ -167,7 +170,7 @@ export function useAppActions(reload: () => Promise<void>) {
    * On the user's click (a review's "OpenCode review"): starts OpenCode reviewing the PR locally (`reviewCommand`: nothing posted), in
    * the PR's own empty review directory. No panel opens: the review view shows the terminal in its OpenCode tab.
    */
-  const startReview = (pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo'>) =>
+  const startReview = (pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo' | 'harness'>) =>
     act(async () => {
       const mc = window.mc!
       const dir = await mc.pr.reviewDir(prRef(pr))
@@ -184,7 +187,7 @@ export function useAppActions(reload: () => Promise<void>) {
     const { path, hookError } = await mc.worktree.create({ repo, branch: form.branch, base: form.base, folder: form.folder, pr: form.pr })
     setCreatingWorktree(null)
     await act(async () => {
-      const opencode = await mc.pty.create(path, 120, 40, form.prompt.trim() ? `opencode --prompt ${shellQuote(form.prompt.trim())}` : 'opencode')
+      const opencode = await mc.pty.create(path, 120, 40, harness.start(form.prompt.trim()))
       if (form.setup && form.setupCommand) await mc.pty.create(path, 120, 40, form.setupCommand)
       setRoute(terminalRoute(path, opencode.id))
       await reload()

@@ -88,10 +88,15 @@ shared/shell.ts          `shellQuote`: an argument typed into a terminal or copi
 shared/worktrees.ts      v85: a new worktree's folder (`folderFor`) and the repos' worktree hooks (`HOOK_VARIABLES`,
                          `renderHook`, `hookError`). Pure; server/actions/worktree.ts runs them.
 shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to OpenCode.
-shared/review.ts         Reviews tab's "OpenCode review": the local review prompt, the `opencode --prompt` command,
-                         the review directory's `opencode.json` (`reviewConfig`: its denied tools), `parseFindings`
+shared/review.ts         Reviews tab's "OpenCode review": the local review prompt, its command (`reviewCommand`, the
+                         copied `reviewShellCommand`), the denied tools (`reviewDeniedRules`), `parseFindings`
                          (the findings block OpenCode ends its reply with), and `opencodeReviewStatus` (none /
                          reviewing / findings ready / ended, v21).
+shared/harness.ts        vNEXT: the coding agent ("harness") the app starts and drives, pure: `HarnessCommands` (start
+                         with or without a prompt, the review command, `isReviewCommand`, the line break, the send and
+                         prefill writes, the instructions file, the review directory's files), `OPENCODE` (and its
+                         `opencode.json`, `reviewConfig`), `harnessCommands(id)`, `DEFAULT_HARNESS`. Nothing typed
+                         into a terminal for the agent is written anywhere else.
 shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`).
 shared/rerun.ts          PR tab's "Re-run failed jobs" (v53): which Actions runs of the head to re-run (`rerunPlan`).
 shared/prerequisites.ts  `blockedBy(action, prerequisites, repo?)` (v71): why an action is off for lack of its tool ("git
@@ -121,22 +126,32 @@ server/settings.ts       The repos and preferences as data (v66): `~/.mission-co
                          v76: no file, no repos, nothing written until the first save (its `legacyRepo` is data).
                          v71: the Settings view's edits (`withRepo`, `withoutRepo`, `withRepoMoved`, `withGeneral`,
                          `suggestRepoId`), pure; the shapes are in shared/types.ts.
-server/prerequisites.ts  The tools the app runs (v71: git, gh + its sign-in, opencode + its service, kubectl per repo
-                         with a kube context, the editor CLI), checked read-only; parsers pure, commands injectable.
+server/prerequisites.ts  The tools the app runs (v71: git, gh + its sign-in, the harness's own check (opencode + its
+                         service), kubectl per repo with a kube context, the editor CLI), checked read-only; parsers
+                         pure, commands injectable.
                          Run by the `prerequisites` source (no interval: at start, after a save, on demand).
 server/actions/settings.ts  The settings IPC's work (v71): inspect a folder (main checkout, origin, an id; v73: what the
                          folder picked is, `picked`), save / remove / move a repo, the general preferences; writes
                          settings.json, `reloadConfig`, `setRepos`.
+server/harness/          vNEXT: what the server knows of the coding agent. types.ts: `HarnessAdapter` (its commands,
+                         `prerequisite`, `collectSessions`, `reviewSessions(prs)`: the sessions that reviewed each PR,
+                         their replies read on demand, `reviewSandbox`: the review directory's files), `ReviewedPr`;
+                         index.ts: `harnessAdapter(config)`, the one place that picks it (OpenCode). One folder per
+                         harness:
+  opencode/api.ts        opencode's background service (v37; was server/collectors/opencode.ts): finds it
+                         (~/.local/state/opencode/service.json), its read-only HTTP API (sessions, busy ones, messages)
+                         and the message parsing (last prompt, PR links, running tool call, `lastRun`); v80: pending
+                         questions and permission requests (`listForms`, `listPermissions`, `parseWaiting`:
+                         `Session.waiting`) and whether a finished run's last reply asks you something (`asksYou`:
+                         `SessionRun.asks`)
+  opencode/sessions.ts   `opencode` TUI processes (server/collectors/processes.ts: parent PID, directory) joined to the
+                         service's sessions by directory -> live sessions; busy sessions with no TUI too. v45:
+                         subagents count for their root session (`runningSubagents`), v80: so do their questions
+                         (`waitingOf`). Stuck (`stuckSince`) is worked out in server/snapshot.ts
+  opencode/reviews.ts    each PR's review sessions: the root sessions of its review directory, named canonically
+  opencode/index.ts      `opencodeAdapter(config)`, its prerequisite (`opencodePrerequisite`: installed, service running)
 server/collectors/       One file per data source; parsing functions are exported and tested.
-  opencode.ts            opencode's background service (v37): finds it (~/.local/state/opencode/service.json), its
-                         read-only HTTP API (sessions, busy ones, messages) and the message parsing (last prompt, PR
-                         links, running tool call, `lastRun`); v80: pending questions and permission requests
-                         (`listForms`, `listPermissions`, `parseWaiting`: `Session.waiting`) and whether a finished
-                         run's last reply asks you something (`asksYou`: `SessionRun.asks`)
-  sessions.ts            `opencode` TUI processes (ps + lsof: parent PID, directory) joined to the service's sessions
-                         by directory -> live sessions; busy sessions with no TUI too. v45: subagents count for their
-                         root session (`runningSubagents`), v80: so do their questions (`waitingOf`). Stuck
-                         (`stuckSince`) is worked out in server/snapshot.ts
+  processes.ts           vNEXT: the processes (`ps`, `lsof` for their cwd), for the harnesses' readers
   worktrees.ts           git worktree list (fast, + each worktree's creation date) + git status/rev-list per
                          worktree (slow, background)
   prs.ts                 one GraphQL query via `gh api graphql`
@@ -145,9 +160,10 @@ server/collectors/       One file per data source; parsing functions are exporte
   prFetch.ts             fetch of a PR's base + head into origin (shared by conflicts.ts and prDiff.ts)
   conflicts.ts           files a conflicting PR conflicts on: fetch base + PR head, `git merge-tree` (`pr:conflicts`)
   prDiff.ts              Reviews tab diff: fetch, then `git diff origin/<base>...<head>` parsed into hunks (`pr:diff`)
-  reviewFindings.ts      OpenCode's latest findings block for a PR, from its review directory's sessions (`pr:findings`)
+  reviewFindings.ts      OpenCode's latest findings block for a PR, from the sessions that reviewed it (the harness's
+                         `reviewSessions`, `findingsInReplies`; `pr:findings`)
   opencodeReviews.ts     each review request's latest review session and its findings (source `opencodeReviews`,
-                         5 s); joined with sessions + terminals by `opencodeReviewStatus`
+                         5 s, through the harness); joined with sessions + terminals by `opencodeReviewStatus`
   github.ts              GraphQL pieces prs.ts and prDetail.ts read the same way (failed states, bot authors, the
                          PR body's review app links)
   reviewApps.ts          whether each open PR's review app is awake (source `reviewApps`, 60 s, v46): KEDA's
@@ -177,7 +193,8 @@ server/actions/          What the user's clicks run (Rules below): worktree.ts (
                          keepAwake.ts (`KeepAwake`), editor.ts, settings.ts (below).
 server/lib/              exec (`run`, `limiter`: the shared git status limit), source (Source), env (`userEnv`: strips
                          launch, npm, herdr and OpenCode variables), shellEnv (v65: the login shell's environment for
-                         the installed app), paths (`isInside`), launchAgent (login agent, v29).
+                         the installed app), paths (`isInside`, vNEXT: `canonical`, the realpath), launchAgent (login
+                         agent, v29).
 ptyd/                    Terminal daemon: index.ts (the socket server), terminal.ts (one node-pty + headless xterm
                          mirror; `terminalEnv` strips its own list of variables), paths.ts (`mcHome`, `socketPath`,
                          `MC_HOME`), client.ts (used by Electron, tests and smoke).
@@ -311,13 +328,20 @@ in `test/home.test.ts`), drawn by `HomeWorkCard.tsx` / `HomeReviewCard.tsx` (pro
 in overview.css); in the list, `SidebarRow.tsx` and the state line in `web/lib/stages.ts`.
 
 **An OpenCode session state** (v80, like "Asks for approval"): the field on `Session` / `SessionWaiting` /
-`SessionRun` (`shared/types.ts`), read from the service in `opencode.ts` (`parseWaiting`, `parseMessages`, `asksYou`),
-set in `sessions.ts` (`toSession`, `waitingOf`: subagents count for their root), Stuck in `stuckSince`
-(server/snapshot.ts), the stage in `stageOf` / `isWorking` (shared/attention.ts), its words in `web/lib/stages.ts`
-(`waitingLabel`, `runEndLabel`, `liveState`, `sessionState`, `asksYou`), `cardSession` (home.ts), `opencodeTabState`
-(since.ts), `SessionInfo.tsx` and the review's OpenCode tab (`ReviewDetail.tsx`), then `changeLabel` and
-`detectNotifications` if it changes what you're told. Tests: test/opencode.test.ts, test/sessions.test.ts (fake server
+`SessionRun` (`shared/types.ts`), read from the service in `server/harness/opencode/api.ts` (`parseWaiting`,
+`parseMessages`, `asksYou`), set in `server/harness/opencode/sessions.ts` (`toSession`, `waitingOf`: subagents count
+for their root), Stuck in `stuckSince` (server/snapshot.ts), the stage in `stageOf` / `isWorking`
+(shared/attention.ts), its words in `web/lib/stages.ts` (`waitingLabel`, `runEndLabel`, `liveState`, `sessionState`,
+`asksYou`), `cardSession` (home.ts), `opencodeTabState` (since.ts), `SessionInfo.tsx` and the review's OpenCode tab
+(`ReviewDetail.tsx`), then `changeLabel` and `detectNotifications` if it changes what you're told. Tests:
+test/opencode.test.ts, test/sessions.test.ts (fake server
 `test/fake-opencode.ts`), test/attention.test.ts, test/stages.test.ts.
+
+**A harness** (vNEXT; a coding agent the app starts and reads, like OpenCode): its `HarnessId` and `HarnessCommands`
+in `shared/harness.ts` (every command and keystroke typed for it, its review directory's files), its `HarnessAdapter`
+in `server/harness/<id>/` (sessions normalised to `Session`, its review sessions by PR, its prerequisite check, the
+review sandbox), registered in `server/harness/index.ts`; nothing outside these two names a harness's program, flags
+or keys. Tests: test/harness.test.ts pins each harness's strings.
 
 **Anything keyed by PR** (v68: a map, a set, a cache entry, a React key, a lookup): by `prKey(p)` (shared/prKey.ts),
 never by the number alone, which another repo's PR can share; a lookup by branch stays within the PR's repo. A new
@@ -494,10 +518,11 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   prompt goes as `opencode --prompt <text>`: a bare argument is a directory. The app never rebases or pushes itself.
 - **An OpenCode review never posts to GitHub, changes the main checkout, nor reads its files**: it runs outside any
   checkout and reads the PR at its commit through `git -C <repo>` (the main checkout is on the user's own branch). The
-  prompt says so, and the review directory's `opencode.json` (`reviewConfig(repo)`, written by `pr:reviewDir` and by
-  the copied command) denies `reviewDeniedRules(repo)` (gh pr comment/review/edit/merge, `gh api`, git
-  checkout/switch/reset… also as `git -C * …`, every edit, `read` of `<repo>/*`) as `permissions` and again as
-  `policies`, which approvals and agent rules can't lift. Add to that list rather than relying on the prompt alone.
+  prompt says so, and the review directory's `opencode.json` (`reviewConfig(repo)` in shared/harness.ts, the harness's
+  `reviewFiles`, written by `pr:reviewDir` through the adapter's `reviewSandbox` and by the copied command) denies
+  `reviewDeniedRules(repo)` (gh pr comment/review/edit/merge, `gh api`, git checkout/switch/reset… also as
+  `git -C * …`, every edit, `read` of `<repo>/*`) as `permissions` and again as `policies`, which approvals and agent
+  rules can't lift. Add to that list rather than relying on the prompt alone.
   A config file, not an env var: `OPENCODE_CONFIG` doesn't reach opencode's background service. Only the user posts
   (next rule): OpenCode's findings become a local draft the user edits, then submits.
 - **Posting to a PR** (v11, `server/actions/review.ts`), only on the user's click: submitting a review (confirmed in a
@@ -521,7 +546,7 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   (`rerunPlan`, `shared/rerun.ts`), never from the UI. Never click or call it on a real PR from a test:
   `test/pr-detail.test.ts` mocks `run`, the smoke test only checks where the button sits.
 - **OpenCode sessions are read, never written** (v37): the `sessions` and `opencodeReviews` sources and
-  `pr:findings` only GET from opencode's service (`server/collectors/opencode.ts`); nothing in the app prompts,
+  `pr:findings` only GET from opencode's service (`server/harness/opencode/api.ts`); nothing in the app prompts,
   aborts or deletes a session through its API. Tests use a fake server (`test/fake-opencode.ts`); the smoke test
   points the app at one (`MC_OPENCODE_URL`) holding a synthetic review, and gives the `opencode` TUIs it starts their
   own `XDG_DATA_HOME` / `XDG_STATE_HOME` and a free port in `$OPENCODE_CONFIG_DIR/service.json` (the default is the
@@ -566,7 +591,8 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   needs to be attached by hand. `opencode --continue` typed in a terminal still works (opencode's service owns the
   session, every TUI is a client: two TUIs show the same conversation). Superseded (v84): v37–v83's "Continue last
   conversation" button on an empty OpenCode tab.
-- **opencode's API shapes stay in `opencode.ts` / `sessions.ts`.** Parsing must tolerate missing fields. Statuses:
+- **opencode's API shapes stay in `server/harness/opencode/`** (vNEXT; was `server/collectors/opencode.ts` /
+  `sessions.ts`), and what is typed for it in `shared/harness.ts`. Parsing must tolerate missing fields. Statuses:
   `busy` (in `/api/session/active`) or `idle`; v80: a busy session can also be `waiting` (a pending question or
   permission request: Your turn, never Stuck), and an idle one's `lastRun` says how it ended and whether its last reply
   `asks` you something. Which session a TUI shows is inferred by directory and time

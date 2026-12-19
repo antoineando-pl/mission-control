@@ -1,11 +1,11 @@
-import { readFile, realpath } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { PendingTool, SessionRun, SessionWaiting } from '../../shared/types.ts'
+import type { PendingTool, SessionRun, SessionWaiting } from '../../../shared/types.ts'
 
 // opencode keeps every session in one background service (`opencode serve --service`, started by the first `opencode`
 // run): the TUI in a terminal is only a client of it. Its HTTP API (OpenAPI at /openapi.json) is how this app reads
 // sessions, their status and their messages. Read-only: only GET requests leave this file. All knowledge of
-// opencode's API shapes stays here and in sessions.ts; parsing tolerates missing fields.
+// opencode's API shapes stays here and in server/harness/opencode/; parsing tolerates missing fields.
 
 export interface OpencodeServer {
   url: string
@@ -147,12 +147,6 @@ export async function serverVersion(server: OpencodeServer): Promise<string> {
 /** Last time anything happened in a session: its update, its last busy/idle switch, the user opening it */
 export const touchedAt = (s: OcSession) =>
   Math.max(s.time?.updated ?? 0, s.time?.viewed ?? 0, s.time?.busy ?? 0, s.time?.idle ?? 0, s.time?.created ?? 0)
-
-/** opencode stores canonical paths (`/private/var/…` for `/var/…`): compare directories through this */
-export async function canonical(path: string): Promise<string> {
-  return realpath(path).catch(() => path)
-}
-
 
 // ---- Messages -> what the dashboard shows ----
 

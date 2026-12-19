@@ -73,10 +73,20 @@ opencode's local background service ([data-sources.md](data-sources.md)).
 - **Actions run only on an explicit click**, with a confirmation for destructive ones ([actions.md](actions.md)).
   Superseded (v4): v1 was entirely read-only so it could be trusted first.
 - **A failing source never blanks the page**: it keeps its last good value and the UI shows its age.
-- **opencode's API shapes are kept in one place** (v37): all knowledge of them is in `server/collectors/opencode.ts`
-  and `sessions.ts`, tolerant of missing fields, with tests against a fake server (`test/fake-opencode.ts`). Its API is
-  documented (`/openapi.json`) but labelled experimental. Superseded (v37): Claude Code's local files (session files,
+- **opencode's API shapes are kept in one place** (v37): all knowledge of them is in `server/harness/opencode/`
+  (vNEXT; `server/collectors/opencode.ts` and `sessions.ts` before), tolerant of missing fields, with tests against a
+  fake server (`test/fake-opencode.ts`). Its API is documented (`/openapi.json`) but labelled experimental. Superseded (v37): Claude Code's local files (session files,
   transcripts), internal and undocumented, parsed in `sessions.ts` / `transcript.ts`.
+- **The coding agent behind one seam** (vNEXT, "harness"): what the app types for the agent (its start command with or
+  without a prompt, the review command, the send and prefill writes, the line break, the review directory's files)
+  is in `shared/harness.ts`, and what reads it (sessions, review sessions, its prerequisite, the review sandbox) in a
+  `HarnessAdapter` under `server/harness/<id>/`, picked in one place (`harnessAdapter`). OpenCode is the only one, so
+  nothing changes on screen or in what is typed. Why: Claude Code is to come back as a choice next to OpenCode, and the
+  investigation found the coupling at those three seams (the readers, the strings that drive the TUI, the review
+  sandbox) while the session model, stages, notifications and the UI already read normalised fields. Each adapter
+  finds its own review sessions from the PRs (key, number, review directory), as Claude Code's will by session ID in
+  one shared folder rather than by directory. Names and stored values that say "opencode" (routes, `mc.sortMode`,
+  command kinds, `opencodeReview`, CSS tokens) stay as they are until they are renamed with migrations.
 - **Repos are data, not code** (v66, the start of multi-repo): the repo, its GitHub name and its features (Linear,
   review apps, bots, the setup tab) live in `~/.mission-control/settings.json` (`server/settings.ts`), not in
   `config.ts`. The GitHub owner/name is read from the checkout's `origin` at each start. ~~The first run writes that

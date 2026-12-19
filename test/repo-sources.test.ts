@@ -8,7 +8,18 @@ import { repoConfig, worktree } from './fixtures.ts'
 
 // v70: per-repo sources. No real opencode service nor GitHub: the global collectors are mocked, the repos' paths don't
 // exist (their worktrees fail at once, without running git)
-vi.mock('../server/collectors/sessions.ts', () => ({ collectSessions: async () => [], serverOf: async () => null }))
+vi.mock('../server/harness/index.ts', async () => {
+  const { OPENCODE } = await import('../shared/harness.ts')
+  return {
+    harnessAdapter: () => ({
+      commands: OPENCODE,
+      prerequisite: async () => ({ state: 'ok', found: null, detail: null }),
+      collectSessions: async () => [],
+      reviewSessions: async () => new Map(),
+      reviewSandbox: async () => [],
+    }),
+  }
+})
 // v71: nor the real tools
 vi.mock('../server/prerequisites.ts', async (original) => ({ ...(await original<object>()), checkPrerequisites: async () => [] }))
 

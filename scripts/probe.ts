@@ -2,14 +2,15 @@
 // `npm run probe [sessions|worktrees|prs|reviews|artifacts|opencodeReviews|reviewApps|stacks|prerequisites] [--repo <id>]`.
 // v70: over each repo of the settings (or the one named), then the global sources (sessions, OpenCode reviews).
 import { collectArtifactSummaries } from '../server/collectors/artifacts.ts'
-import { collectOpenCodeReviews, type ReviewedPr } from '../server/collectors/opencodeReviews.ts'
+import { collectOpenCodeReviews } from '../server/collectors/opencodeReviews.ts'
 import { collectPrs } from '../server/collectors/prs.ts'
 import { collectReviewAppPods } from '../server/collectors/reviewApps.ts'
 import { collectReviewRequests } from '../server/collectors/reviews.ts'
-import { collectSessions, serverOf } from '../server/collectors/sessions.ts'
 import { collectStackGit } from '../server/collectors/stacks.ts'
 import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from '../server/collectors/worktrees.ts'
 import { loadConfig, type RepoConfig } from '../server/config.ts'
+import { harnessAdapter } from '../server/harness/index.ts'
+import type { ReviewedPr } from '../server/harness/types.ts'
 import { limiter } from '../server/lib/exec.ts'
 import { checkPrerequisites } from '../server/prerequisites.ts'
 import { worktreeFor } from '../server/snapshot.ts'
@@ -26,6 +27,7 @@ const only = args.filter((_, i) => i !== repoFlag && i !== repoFlag + 1)[0]
 const repos = repoId ? config.repos.filter((r) => r.id === repoId) : config.repos
 if (repoId && !repos.length) throw new Error(`No repo "${repoId}" in the settings (${config.repos.map((r) => r.id).join(', ') || 'none'})`)
 const gitLimit = limiter(config.gitStatusConcurrency)
+const harness = harnessAdapter(config)
 const timed = async <T>(label: string, fn: () => Promise<T>): Promise<T> => {
   const t = Date.now()
   const result = await fn()
@@ -97,16 +99,16 @@ if (!only || only === 'sessions') {
     const w = worktreeFor(cwd, allWorktrees)
     return (w && config.repos.find((r) => r.id === w.repo)?.github) || null
   }
-  console.log(JSON.stringify(await timed('sessions', () => collectSessions(config, githubAt)), null, 2))
+  console.log(JSON.stringify(await timed('sessions', () => harness.collectSessions(githubAt)), null, 2))
 }
 if (!only || only === 'opencodeReviews') {
-  const found = await timed('opencodeReviews', async () => collectOpenCodeReviews(await serverOf(config), reviewed))
+  const found = await timed('opencodeReviews', () => collectOpenCodeReviews(harness, reviewed))
   // Again: what each 5 s refresh costs once the sessions' messages are cached
-  await timed('opencodeReviews (cached)', async () => collectOpenCodeReviews(await serverOf(config), reviewed))
+  await timed('opencodeReviews (cached)', () => collectOpenCodeReviews(harness, reviewed))
   console.log(JSON.stringify(Object.fromEntries(found), null, 2))
 }
 if (!only || only === 'prerequisites') {
   // v71: read-only checks of the tools (versions, gh's sign-in without refresh, kube contexts)
-  const input = { repos: config.repos, editor: config.editor, service: () => serverOf(config) }
+  const input = { repos: config.repos, editor: config.editor, harness }
   console.log(JSON.stringify(await timed('prerequisites', () => checkPrerequisites(input)), null, 2))
 }

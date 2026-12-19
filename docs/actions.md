@@ -150,7 +150,8 @@ nothing.
   (gh can't infer the repo there). The head oid is the one the card (or the view) listed, so the review covers what
   was shown.
 - **Posts nothing, changes nothing**, enforced twice (v37): the prompt says so, and the review directory holds an
-  `opencode.json` (`reviewConfig(repoPath)`, written by `pr:reviewDir` on each start, the repo named canonically)
+  `opencode.json` (`reviewConfig(repoPath)` in shared/harness.ts; vNEXT: OpenCode's `reviewFiles`, written by
+  `pr:reviewDir` through the harness adapter's `reviewSandbox` on each start, the repo named canonically)
   that denies: `gh pr comment/review/edit/merge/close/ready/reopen/checkout`, `gh issue`, `gh api` (it can send any
   mutation; reading goes through `gh pr view/diff`), the git commands that change a checkout (checkout, switch,
   restore, reset, stash, commit, merge, rebase, pull, push, apply, clean, worktree), each also as `git -C * <cmd> *`,
@@ -166,10 +167,10 @@ nothing.
   - Not covered: `OPENCODE_DISABLE_PROJECT_CONFIG` in the user's environment would make opencode skip that file.
   - Superseded (v37): v10–v36 started `claude` with `--disallowed-tools` (the same list as Claude Code rules,
     `Bash(git -C * stash *)`, `Read(//<repo>/**)`, Edit, Write, `mcp__github`) and `--name review-pr-N`.
-- **One review per PR**: while a terminal started by `reviewCommand` for the PR is open (`isReviewOf`: `opencode
-  --prompt 'Review pull request #N …'`; the TUI has no session name flag), the button reads "Open OpenCode review"
-  and shows it instead of starting another. Once it has ended, the OpenCode tab still shows its last screen, with
-  "start a new review".
+- **One review per PR**: while a terminal started by `reviewCommand` for the PR is open (the harness's
+  `isReviewCommand`, vNEXT, was `isReviewOf`: `opencode --prompt 'Review pull request #N …'`; the TUI has no session
+  name flag), the button reads "Open OpenCode review" and shows it instead of starting another. Once it has ended, the
+  OpenCode tab still shows its last screen, with "start a new review".
 - Browser mode has no terminals: the card offers "copy review command" (`reviewShellCommand`: `mkdir -p <dir> && cd
   <dir> && printf … > opencode.json && opencode --prompt …`, so a review started by hand is sandboxed too).
 - **Findings for the user to post** (v11): the prompt's last step has OpenCode end its reply with a `mc-findings` JSON

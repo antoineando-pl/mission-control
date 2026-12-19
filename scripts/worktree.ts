@@ -13,8 +13,8 @@ import { PtydClient } from '../ptyd/client.ts'
 import { createWorktree } from '../server/actions/worktree.ts'
 import { defaultBranch, gitUserEmail, listWorktrees } from '../server/collectors/worktrees.ts'
 import { loadConfig } from '../server/config.ts'
+import { harnessAdapter } from '../server/harness/index.ts'
 import { isInside } from '../server/lib/paths.ts'
-import { shellQuote } from '../shared/shell.ts'
 
 const USAGE =
   'npm run worktree -- <branch> [--repo <id>] [--base <branch>] [--folder <dir>] [--prompt <text> | --prompt-file <path>] [--no-setup]'
@@ -57,7 +57,7 @@ if (!client) {
   console.error('The terminal daemon is not running (open Mission Control): no OpenCode tab was started.')
   process.exit(1)
 }
-const opencode = await client.create(path, 120, 40, prompt ? `opencode --prompt ${shellQuote(prompt)}` : 'opencode')
+const opencode = await client.create(path, 120, 40, harnessAdapter(config).commands.start(prompt))
 console.log(`OpenCode tab started (terminal ${opencode.id})${prompt ? ' with the prompt' : ''}`)
 if (repo.setupCommand && !noSetup) {
   await client.create(path, 120, 40, repo.setupCommand)

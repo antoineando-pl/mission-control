@@ -376,3 +376,6 @@ One line per version; details live in the topic files.
 - **v86** (2026-12-19): **`npm run app` relaunches the app**: once the build is ready, a running Mission Control is
   quit and reopened on it, from the same bundle the Dock keeps, so the Dock's icon runs the new build. Its terminals
   and OpenCode sessions keep running through it. `-- --no-relaunch` leaves it as it was. → [Overview](overview.md)
+- **vNEXT** (2026-12-19): internal, nothing changes on screen: the coding agent behind one seam (`shared/harness.ts`,
+  `server/harness/`), OpenCode its only harness, every command and keystroke typed for it the same as before.
+  → [Overview](overview.md)

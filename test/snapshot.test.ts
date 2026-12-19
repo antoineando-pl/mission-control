@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { aggregateSources, buildSnapshot, linearFor, stuckSince, worktreeFor, type RepoSnapshotInput } from '../server/snapshot.ts'
 import type { StackGit } from '../server/collectors/stacks.ts'
+import { OPENCODE } from '../shared/harness.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { ReviewSession } from '../shared/review.ts'
 import type { ArtifactSummary, PrKey, PullRequest, ReviewRequest, Session, SourceStatus } from '../shared/types.ts'
@@ -47,6 +48,7 @@ const build = (over: {
     stuckAfterMs: 600_000,
     terminals: over.terminals === undefined ? null : over.terminals,
     sources: { sessions: ok, opencodeReviews: ok },
+    harness: OPENCODE,
     now: 5,
   })
 
@@ -259,6 +261,7 @@ describe('buildSnapshot with two repos (v70)', () => {
       stuckAfterMs: 600_000,
       terminals: over.terminals ?? [],
       sources: { sessions: ok, opencodeReviews: ok },
+      harness: OPENCODE,
       now: 5,
     })
   const rowAt = (snap: ReturnType<typeof two>, path: string) => snap.rows.find((r) => r.worktree.path === path)!

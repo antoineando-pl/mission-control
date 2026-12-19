@@ -8,11 +8,9 @@ import { fetchConflicts } from '../../server/collectors/conflicts.ts'
 import { fetchPrDetail } from '../../server/collectors/prDetail.ts'
 import { fetchPrDiff } from '../../server/collectors/prDiff.ts'
 import { findReviewFindings } from '../../server/collectors/reviewFindings.ts'
-import { REVIEW_CONFIG_FILE, reviewConfig, reviewDirOf } from '../../shared/review.ts'
+import { reviewDirOf } from '../../shared/review.ts'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { serverOf } from '../../server/collectors/sessions.ts'
-import { canonical } from '../../server/collectors/opencode.ts'
 import type { RepoConfig } from '../../server/config.ts'
 import { attachImage } from '../githubWeb.ts'
 import { popupMenu } from '../menu.ts'
@@ -88,17 +86,16 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   })
   ipcMain.handle('pr:findings', async (_, pr: unknown) => {
     const { ref, repo } = resolve(pr)
-    return findReviewFindings(await serverOf(config), [reviewDirOf(repo.reviewsDir, ref.number)], ref.number)
+    return findReviewFindings(sources.harness, { key: prKey(ref), dir: reviewDirOf(repo.reviewsDir, ref.number), number: ref.number })
   })
   // The empty directory an OpenCode review runs in, created on the user's click (in the app's own state directory),
-  // with the opencode.json that denies posting, writing and reading the checkout (rewritten each time: it is ours)
+  // with the harness's files that deny posting, writing and reading the checkout (OpenCode's opencode.json; rewritten
+  // each time: they are ours)
   ipcMain.handle('pr:reviewDir', async (_, pr: unknown) => {
     const { ref, repo } = resolve(pr)
     const dir = reviewDirOf(repo.reviewsDir, ref.number)
     await mkdir(dir, { recursive: true })
-    // opencode matches a read against the file's canonical path: the rule names the repo the same way
-    const checkout = await canonical(repo.path)
-    await writeFile(join(dir, REVIEW_CONFIG_FILE), `${JSON.stringify(reviewConfig(checkout), null, 2)}\n`)
+    for (const file of await sources.harness.reviewSandbox(repo.path)) await writeFile(join(dir, file.path), `${JSON.stringify(file.json, null, 2)}\n`)
     return dir
   })
   // Posting, each on the user's click (a review after a confirmation); lists refreshed so cards and badges follow

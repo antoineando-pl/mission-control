@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { dirArg, linkSessions, parseLsofCwds, parseTuiProcesses, runningSubagents, toSession, type TuiProcess } from '../server/collectors/sessions.ts'
+import { parseLsofCwds } from '../server/collectors/processes.ts'
+import { dirArg, linkSessions, parseTuiProcesses, runningSubagents, toSession, type TuiProcess } from '../server/harness/opencode/sessions.ts'
 import { ocSession, prompt, startFakeOpencode, type FakeOpencode } from './fake-opencode.ts'
 
 describe('parseTuiProcesses', () => {

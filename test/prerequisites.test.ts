@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { checkPrerequisites, ghAccountOf, kubeContextsOf, versionOf, type Exec, type PrerequisiteInput } from '../server/prerequisites.ts'
+import { opencodePrerequisite } from '../server/harness/opencode/index.ts'
+import type { OpencodeServer } from '../server/harness/opencode/api.ts'
+import { OPENCODE } from '../shared/harness.ts'
 import { blockedBy } from '../shared/prerequisites.ts'
 import type { Prerequisite } from '../shared/types.ts'
 
@@ -38,10 +41,15 @@ const repo = (over: Partial<PrerequisiteInput['repos'][number]> = {}): Prerequis
   reviewApps: { bodyBlock: 'review_app', deployCheck: null, kube: { context: 'ra', namespace: 'apps' }, signInHint: null },
   ...over,
 })
+/** OpenCode as the harness, its service found by `service` */
+const opencodeWith = (service: () => Promise<OpencodeServer | null>): PrerequisiteInput['harness'] => ({
+  commands: OPENCODE,
+  prerequisite: (x) => opencodePrerequisite(x, service),
+})
 const input = (over: Partial<PrerequisiteInput> = {}): PrerequisiteInput => ({
   repos: [repo()],
   editor: 'cursor',
-  service: async () => ({ url: 'http://127.0.0.1:4096', password: null }),
+  harness: opencodeWith(async () => ({ url: 'http://127.0.0.1:4096', password: null })),
   ...over,
 })
 const check = (answers: Record<string, string | Error>, over: Partial<PrerequisiteInput> = {}, calls?: { line: string; cwd?: string }[]) =>
@@ -120,7 +128,7 @@ describe('checkPrerequisites', () => {
   })
 
   it("opencode found without its service is an error saying so", async () => {
-    const oc = line(await check(allOk, { service: async () => null }), 'opencode')
+    const oc = line(await check(allOk, { harness: opencodeWith(async () => null) }), 'opencode')
     expect(oc).toMatchObject({ state: 'error', found: 'v2.4.4' })
     expect(oc.detail).toMatch(/service/)
   })

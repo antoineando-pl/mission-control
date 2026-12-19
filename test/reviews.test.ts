@@ -4,7 +4,10 @@ import { buildReviewsQuery, mapReviewsResponse, requestedAt } from '../server/co
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, chmodSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { isReviewDir, isReviewOf, reviewCommand, reviewConfig, reviewDeniedRules, reviewDirOf, reviewPrompt, reviewShellCommand } from '../shared/review.ts'
+import { opencodeAdapter } from '../server/harness/opencode/index.ts'
+import { assistantTexts } from '../server/harness/opencode/api.ts'
+import { OPENCODE, reviewConfig } from '../shared/harness.ts'
+import { isReviewDir, reviewCommand, reviewDeniedRules, reviewDirOf, reviewPrompt, reviewShellCommand } from '../shared/review.ts'
 import { ocSession, prompt, reply, startFakeOpencode } from './fake-opencode.ts'
 
 const node = (over: object = {}) => ({
@@ -110,7 +113,7 @@ describe('requestedAt', () => {
 describe('review command', () => {
   const pr = { repo: 'repo', number: 200, title: "Don't break `it`", url: 'https://github.com/o/r/pull/200', author: 'someone', baseRefName: 'master', headRefName: 'someone/thing', headRefOid: 'a'.repeat(40) }
 
-  const ctx = { repoPath: '/Users/me/code/repo', githubRepo: 'o/r' }
+  const ctx = { repoPath: '/Users/me/code/repo', githubRepo: 'o/r', harness: OPENCODE }
 
   it('asks for a local review of the listed commit, read through git from the repo, posting nothing', () => {
     const p = reviewPrompt(pr, ctx)
@@ -183,37 +186,37 @@ describe('review command', () => {
   })
 
   it('recognises its own terminal', () => {
-    expect(isReviewOf(reviewCommand(pr, ctx), pr)).toBe(true)
-    expect(isReviewOf(reviewCommand(pr, ctx), { ...pr, number: 20, url: 'https://github.com/o/r/pull/20' })).toBe(false)
-    expect(isReviewOf('opencode', pr)).toBe(false)
-    expect(isReviewOf(null, pr)).toBe(false)
+    expect(OPENCODE.isReviewCommand(reviewCommand(pr, ctx), pr)).toBe(true)
+    expect(OPENCODE.isReviewCommand(reviewCommand(pr, ctx), { ...pr, number: 20, url: 'https://github.com/o/r/pull/20' })).toBe(false)
+    expect(OPENCODE.isReviewCommand('opencode', pr)).toBe(false)
+    expect(OPENCODE.isReviewCommand(null, pr)).toBe(false)
   })
 
   it("never takes another repo's PR with the same number for it (v68)", () => {
     const other = { ...pr, repo: 'other', url: 'https://github.com/o/other/pull/200' }
-    expect(isReviewOf(reviewCommand(pr, ctx), other)).toBe(false)
-    expect(isReviewOf(reviewCommand(other, ctx), other)).toBe(true)
+    expect(OPENCODE.isReviewCommand(reviewCommand(pr, ctx), other)).toBe(false)
+    expect(OPENCODE.isReviewCommand(reviewCommand(other, ctx), other)).toBe(true)
   })
 
   it('still recognises a review terminal started before v68, its command as typed then', () => {
     const before =
       `opencode --prompt 'Review pull request #200 "Don'\\''t break \`it\`" by someone (https://github.com/o/r/pull/200): someone/thing into master, ` +
       `at commit ${'a'.repeat(40)}.\n\nThis review stays local: do not post anything to GitHub'`
-    expect(isReviewOf(before, pr)).toBe(true)
-    expect(isReviewOf(before, { ...pr, url: 'https://github.com/o/other/pull/200' })).toBe(false)
+    expect(OPENCODE.isReviewCommand(before, pr)).toBe(true)
+    expect(OPENCODE.isReviewCommand(before, { ...pr, url: 'https://github.com/o/other/pull/200' })).toBe(false)
   })
 })
 
 describe('OpenCode review findings', async () => {
   const { parseFindings, FINDINGS_TAG } = await import('../shared/review.ts')
-  const { findReviewFindings, findingsInMessages } = await import('../server/collectors/reviewFindings.ts')
+  const { findReviewFindings, findingsInReplies } = await import('../server/collectors/reviewFindings.ts')
 
   const block = (o: object) => `Findings below.\n\n\`\`\`${FINDINGS_TAG}\n${JSON.stringify(o, null, 2)}\n\`\`\`\n`
 
   it('asks OpenCode for the block, naming the PR and commit', () => {
     const p = reviewPrompt(
       { repo: 'repo', number: 5, title: 't', url: 'u', author: 'a', baseRefName: 'main', headRefName: 'h', headRefOid: 'c'.repeat(40) },
-      { repoPath: '/r', githubRepo: 'o/r' },
+      { repoPath: '/r', githubRepo: 'o/r', harness: OPENCODE },
     )
     expect(p).toContain(`\`${FINDINGS_TAG}\``)
     expect(p).toContain(`{"pr": 5, "commit": "${'c'.repeat(40)}"`)
@@ -245,8 +248,8 @@ describe('OpenCode review findings', async () => {
       { type: 'assistant', time: { created: 2 }, content: [{ type: 'tool', name: 'shell', state: { status: 'completed', content: [{ type: 'text', text: block({ pr: 5, summary: 'tool', comments: [] }) }] } }] },
       reply(block({ pr: 5, summary: 'reply', comments: [] }), 3),
     ]
-    expect(findingsInMessages(messages, 5)).toMatchObject({ summary: 'reply', at: 3 })
-    expect(findingsInMessages(messages.slice(0, 2), 5)).toBeNull()
+    expect(findingsInReplies(assistantTexts(messages), 5)).toMatchObject({ summary: 'reply', at: 3 })
+    expect(findingsInReplies(assistantTexts(messages.slice(0, 2)), 5)).toBeNull()
   })
 
   it("finds the latest findings of the PR among its review directory's sessions", async () => {
@@ -263,11 +266,13 @@ describe('OpenCode review findings', async () => {
       active: [],
     })
     try {
-      const server = { url: fake.url, password: null }
-      expect((await findReviewFindings(server, [dir], 5))?.summary).toBe('second')
-      expect(await findReviewFindings(server, [dir], 6)).toBeNull()
-      expect(await findReviewFindings(server, ['/nowhere'], 5)).toBeNull()
-      expect(await findReviewFindings(null, [dir], 5)).toBeNull() // opencode never started
+      const harness = opencodeAdapter({ opencodeUrl: fake.url, opencodePassword: null, opencodeStateDir: '/nowhere' })
+      const none = opencodeAdapter({ opencodeUrl: null, opencodePassword: null, opencodeStateDir: '/nowhere' })
+      const pr = (dir: string, number: number) => ({ key: `repo#${number}` as const, dir, number })
+      expect((await findReviewFindings(harness, pr(dir, 5)))?.summary).toBe('second')
+      expect(await findReviewFindings(harness, pr(dir, 6))).toBeNull()
+      expect(await findReviewFindings(harness, pr('/nowhere', 5))).toBeNull()
+      expect(await findReviewFindings(none, pr(dir, 5))).toBeNull() // opencode never started
     } finally {
       await fake.close()
     }
@@ -315,24 +320,25 @@ describe('OpenCode review status (v21)', async () => {
       active: [],
     })
     try {
-      const server = { url: fake.url, password: null }
+      const harness = opencodeAdapter({ opencodeUrl: fake.url, opencodePassword: null, opencodeStateDir: '/nowhere' })
+      const none = opencodeAdapter({ opencodeUrl: null, opencodePassword: null, opencodeStateDir: '/nowhere' })
       const prs = (...numbers: number[]) => numbers.map((n) => ({ key: `repo#${n}` as const, dir: dirOf(reviewsDir, n), number: n }))
-      const first = await collectOpenCodeReviews(server, prs(5, 6, 7))
+      const first = await collectOpenCodeReviews(harness, prs(5, 6, 7))
       expect(first.get('repo#5')).toEqual({ sessionId: 'new', updatedAt: t1, findings: { count: 1, commit: 'c1', at: t1 } })
       expect(first.get('repo#6')).toMatchObject({ sessionId: 's6', findings: null })
       expect(first.has('repo#7')).toBe(false) // never reviewed
       // Unchanged: its messages are not fetched again
       const reads = () => fake.hits.filter((h) => h === '/api/session/new/message').length
       const before = reads()
-      await collectOpenCodeReviews(server, prs(5))
+      await collectOpenCodeReviews(harness, prs(5))
       expect(reads()).toBe(before)
       // A new review of 5 without findings yet hides the previous one's
       fake.state.sessions.push(ocSession('newer', dirOf(reviewsDir, 5), t1 + 60_000))
       fake.state.messages.newer = [reply('Looking.', t1 + 60_000)]
-      expect((await collectOpenCodeReviews(server, prs(5))).get('repo#5')).toMatchObject({ sessionId: 'newer', findings: null })
-      expect(await collectOpenCodeReviews(null, prs(5))).toEqual(new Map()) // opencode never started
+      expect((await collectOpenCodeReviews(harness, prs(5))).get('repo#5')).toMatchObject({ sessionId: 'newer', findings: null })
+      expect(await collectOpenCodeReviews(none, prs(5))).toEqual(new Map()) // opencode never started
       // v68: another repo's #5 has its own review directory, which holds no session
-      const other = await collectOpenCodeReviews(server, [{ key: 'other#5', dir: dirOf(`${reviewsDir}/other`, 5), number: 5 }])
+      const other = await collectOpenCodeReviews(harness, [{ key: 'other#5', dir: dirOf(`${reviewsDir}/other`, 5), number: 5 }])
       expect(other.has('other#5')).toBe(false)
     } finally {
       await fake.close()

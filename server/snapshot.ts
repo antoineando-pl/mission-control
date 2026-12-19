@@ -24,7 +24,8 @@ import type { PrData } from './collectors/prs.ts'
 import type { StackGit } from './collectors/stacks.ts'
 import { isWorking } from '../shared/attention.ts'
 import { buildStacks, hostedStackPrs } from '../shared/stack.ts'
-import { opencodeReviewStatus, isReviewOf, reviewDirOf, type ReviewSession } from '../shared/review.ts'
+import type { HarnessCommands } from '../shared/harness.ts'
+import { opencodeReviewStatus, reviewDirOf, type ReviewSession } from '../shared/review.ts'
 import { isInside } from './lib/paths.ts'
 import { prKey } from '../shared/prKey.ts'
 
@@ -75,6 +76,8 @@ export interface SnapshotInput {
   prerequisites?: Prerequisite[]
   /** v82: the ⌘K commands of the settings; missing: none */
   commands?: Snapshot['commands']
+  /** The coding agent: which terminals run its reviews */
+  harness: Pick<HarnessCommands, 'isReviewCommand'>
   now: number
 }
 
@@ -220,7 +223,7 @@ function repoPart(
       const dirs = reviewsDirs.map((d) => reviewDirOf(d, r.number))
       // A session whose subagents still work is still reviewing
       const statuses = sessions.filter((s) => dirs.includes(s.cwd)).map((s) => (isWorking(s) ? 'busy' : s.status))
-      const running = terminals.some((t) => !t.exited && isReviewOf(t.command, r))
+      const running = terminals.some((t) => !t.exited && input.harness.isReviewCommand(t.command, r))
       return { ...r, opencodeReview: opencodeReviewStatus(input.opencodeReviews.get(prKey(r)) ?? null, statuses, running) }
     }),
   }
