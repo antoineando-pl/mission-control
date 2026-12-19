@@ -225,9 +225,12 @@ export const toolLabel = (t: PendingTool) => `${t.name}${t.detail ? `: ${t.detai
 /** "Stuck on shell: npm test", or "Stuck" when no tool call is open (a reply that doesn't come) */
 export const stuckOn = (s: Session) => (s.pendingTool ? `Stuck on ${toolLabel(s.pendingTool)}` : 'Stuck')
 
-/** v80: what a session waits for you to answer, in words: "Asks for approval", "Asks a question" ("Asks 3 questions") */
+/**
+ * v80: what a session waits for you to answer, in words: "Asks for approval", "Asks a question" ("Asks 3 questions");
+ * vNEXT: "Shows a dialog" (Claude Code's TUI holds a dialog open)
+ */
 export const waitingLabel = (w: SessionWaiting) =>
-  w.kind === 'permission' ? 'Asks for approval' : w.count > 1 ? `Asks ${w.count} questions` : 'Asks a question'
+  w.kind === 'permission' ? 'Asks for approval' : w.kind === 'dialog' ? 'Shows a dialog' : w.count > 1 ? `Asks ${w.count} questions` : 'Asks a question'
 
 /**
  * v80: how a session's latest run ended, in words: "Waiting for you" when its last reply asks you something

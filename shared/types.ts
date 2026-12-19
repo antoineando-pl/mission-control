@@ -21,25 +21,30 @@ export type PrKey = `${RepoId}#${number}`
 export type SessionStatus = 'idle' | 'busy' | (string & {})
 
 /**
- * A live OpenCode session (server/harness/opencode/sessions.ts): an `opencode` TUI running on this machine and the session
- * it shows in opencode's service, or a session the service works on with no TUI open.
+ * A live session of the coding agent, normalised by its harness's reader (server/harness/<id>/): OpenCode's
+ * (server/harness/opencode/sessions.ts: an `opencode` TUI and the session it shows in opencode's service, or a session
+ * the service works on with no TUI open), Claude Code's (vNEXT, server/harness/claude-code/: a session `claude agents
+ * --json` lists, its transcript read for the rest).
  */
 export interface Session {
   /** The TUI's process; null for a session only the service runs (no TUI shows it) */
   pid: number | null
-  /** opencode's session ID; `new-<pid>` for a TUI that shows no session yet */
+  /** The agent's session ID; `new-<pid>` for an OpenCode TUI that shows no session yet */
   sessionId: string
   name: string
   /** The TUI's directory, else the session's */
   cwd: string
-  /** busy while the service works on it, else idle */
+  /** busy while the agent works on it (or waits for your answer, `waiting`), else idle */
   status: SessionStatus
   /** ms since epoch of its last busy/idle switch */
   statusUpdatedAt: number
   startedAt: number
-  /** 'tui' or 'service' */
-  kind: string
-  /** opencode's version (its service's) */
+  /**
+   * 'tui': a TUI shows it; 'background' (vNEXT, was 'service'): it runs with no TUI (OpenCode's service, Claude Code's
+   * `--bg` sessions)
+   */
+  kind: 'tui' | 'background'
+  /** The agent's version (OpenCode: its service's; Claude Code: the session's), '' when unknown */
   version: string
   /** The session's title; null before opencode named it */
   title: string | null
@@ -75,20 +80,26 @@ export interface Session {
   lastRun: SessionRun | null
 }
 
-/** A question (opencode's form) or a permission request, pending in a session */
+/**
+ * A question (opencode's form, Claude Code's AskUserQuestion), a permission request, or (vNEXT) a dialog open in the
+ * TUI (Claude Code's `dialog open`), pending in a session
+ */
 export interface SessionWaiting {
-  kind: 'question' | 'permission'
-  /** opencode's form or permission request ID: a new one is a new question */
+  kind: 'question' | 'permission' | 'dialog'
+  /**
+   * Stable per request, so a new one is a new question: opencode's form or permission request ID; Claude Code's
+   * pending tool call ID, else one made of the session, what it waits for and since when
+   */
   id: string
   /** What it asks, on one short line: the first question, the command to approve */
   text: string
-  /** How many questions the form holds (1 for a permission) */
+  /** How many questions the form holds (1 for a permission or a dialog) */
   count: number
 }
 
 /** The end of a session's run: it finished, failed on an error, or the user interrupted it */
 export interface SessionRun {
-  /** The `idle` message's ID: a new one is a new run's end */
+  /** Stable per run end (OpenCode: its `idle` message's ID; Claude Code: the transcript entry's uuid): a new one is a new run's end */
   id: string
   outcome: 'succeeded' | 'failed' | 'interrupted' | (string & {})
   /** The error a failed run stopped on */

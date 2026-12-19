@@ -9,6 +9,7 @@ const OFF: Record<Prerequisite['tool'], string[]> = {
   git: ['Every repo', 'Adding a repository', 'New worktree', 'Delete worktree'],
   gh: ['Pull requests', 'Reviews', 'PR tab', 'Merge queue', 'Posting reviews and comments'],
   opencode: ['Agent status', 'Agent reviews', 'Start agent'],
+  'claude-code': ['Agent status', 'Agent reviews', 'Start agent'],
   kubectl: ['Review apps awake / asleep'],
   editor: ['Open in editor'],
 }

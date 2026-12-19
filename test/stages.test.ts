@@ -241,6 +241,8 @@ describe('sessions and names', () => {
     const run = { id: 'i', outcome: 'succeeded', error: null, at: 1, asks: false }
     const waiting = { kind: 'permission' as const, id: 'p', text: 'bash git push', count: 1 }
     expect(sessionState(session({ status: 'busy', waiting }))).toBe('Asks for approval')
+    // vNEXT: Claude Code's TUI holding a dialog open
+    expect(sessionState(session({ status: 'busy', waiting: { kind: 'dialog', id: 'd', text: 'A dialog is open in its terminal', count: 1 } }))).toBe('Shows a dialog')
     expect(sessionState(session({ status: 'busy' }))).toBe('Busy')
     expect(sessionState(session({ lastRun: null }))).toBe('Idle')
     expect(sessionState(session({ lastRun: run }))).toBe('Done')

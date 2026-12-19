@@ -37,7 +37,8 @@ keeps its fields.
     `--continue` touches the session it opens, so it links too. v90: a TUI started on a session (`opencode -s <id>`, how
     the app reopens a tab after a daemon restart) shows that one, before any guess (`sessionArg`); switching it to
     another session from inside the TUI isn't seen. A busy session no TUI shows (its TUI quit mid-task:
-    the service carries on; `opencode run`) is listed with `pid: null` ("In the background").
+    the service carries on; `opencode run`) is listed with `pid: null` and `kind: 'background'` (vNEXT: was
+    `'service'`) ("In the background").
   - **Session fields**: busy while in `/api/session/active`, else idle; title (opencode's); last prompt (latest user
     message); PR numbers from `github.com/<repo>/pull/N` URLs in its messages and tool outputs (replies to
     `gh pr create`); last activity (newest message, tool call or update). No away summary or branch: opencode writes
@@ -81,6 +82,62 @@ keeps its fields.
     `procStart`) and the tail of its transcript `~/.claude/projects/<cwd>/<sessionId>.jsonl` (AI title, last prompt,
     away summary, pr-link entries, `tool_use` without `tool_result`, subagent transcripts' mtimes): the app moved to
     opencode.
+- **Sessions (Claude Code)** (vNEXT, `server/harness/claude-code/`; read-only, not offered in Settings until its
+  commands are written: `npm run probe sessions -- --harness claude-code` reads it). v1–v36 read Claude Code's files
+  (above, superseded v37): the precedent this one revives, with today's fields. Each pass:
+  - **`claude agents --json`** (`agents.ts`, `config.claudeBin`, `MC_CLAUDE_BIN`; with `userEnv`, a 5 s timeout):
+    every live session, interactive TUIs and `claude --bg` ones: `pid`, `cwd`, `kind` (`interactive` / `background`),
+    `startedAt`, `sessionId`, `name`, `status` (`busy` / `waiting` / `idle`) and `waitingFor` when waiting; a background
+    one also its `state` (`working`, `blocked`, `done`, `failed`, `stopped`). Every field optional; one without an id or
+    a directory is skipped; anything but a JSON list is the source's error (`Source` keeps the last good value).
+    `CLAUDE_CONFIG_DIR` is passed only when the app reads another config directory than Claude Code would
+    (`config.claudeConfigDir`, `MC_CLAUDE_CONFIG_DIR`, default `$CLAUDE_CONFIG_DIR` or `~/.claude`). **Why it, not the
+    session files** v1–v36 read: it is documented as "the supported way to read session state from outside Claude
+    Code" (~40 ms, prints and exits; checked on 2.1.352: nothing under the config dir is written), it lists only live
+    sessions (no pid-reuse check), and it says what a session waits for.
+  - **The session's own file**, `<config dir>/sessions/<pid>.json` (undocumented), when it is there and names that
+    session: `statusUpdatedAt` and `version`. Without it, `statusUpdatedAt` is when this reader saw the status change
+    (first sight: the transcript's newest entry, else `startedAt`), `version` is ''.
+  - **Its transcript**, `<config dir>/projects/<cwd, every non-alphanumeric character as "-">/<sessionId>.jsonl`
+    (`transcript.ts`; under the cwd as listed, else its canonical path). The location is documented, the format
+    internal and changing: every field optional, an unknown entry skipped, a cut line skipped. Only its last
+    `config.transcriptTailBytes` (2 MB) are read, again only when its mtime or size changed (`TranscriptCache`); a
+    tail that cut off the title or the last prompt keeps the ones seen before. Names over 200 characters are cut and
+    hashed by Claude Code: not found, the session shows without what the transcript gives. Read from it, subagents'
+    lines (`isSidechain`) left out: the title (`custom-title`, else `ai-title`), the last prompt (`last-prompt`, else
+    the last typed user text, not a `<command-…>` tag), the newest entry's time, the PRs of the session's repo
+    (`pr-link` entries whose `prRepository` is it, and `github.com/<repo>/pull/N` URLs in its texts and tool
+    results), the model's latest round of `tool_use` without a `tool_result` (v1–v36's rule: a call left without a
+    result is dropped once the model goes on), and how the latest turn ended: a `system` `turn_duration` entry
+    (succeeded, `asks` from `asksYou` on that turn's last reply), an assistant entry `isApiErrorMessage` (failed, its
+    text as the error), a user text starting "[Request interrupted by user" (interrupted); a `turn_duration` after an
+    error or an interruption doesn't make the turn a success. Its `uuid` is `lastRun.id`, stable from pass to pass.
+  - **Mapped to `Session`** (`sessions.ts`): `status` busy for `busy` and `waiting` (OpenCode's convention: `waiting`
+    says which), idle for `idle` and any status a later release adds (never shown working by mistake); a background
+    session with no `status` by its `state`. `kind` `tui` / `background` ("In the background": only `--bg` sessions,
+    a closed TUI ends a normal one). `cwd` canonical (`server/lib/paths.ts`). `ppid` from `ps`: the TUI's parent,
+    which the snapshot matches to a terminal's shell as for OpenCode (Homebrew's `claude` is one native process; a
+    `claude` launcher running the real one as its child is skipped, `shellOf`); none for a background session. The
+    pid makes the TUI ↔ session link exact: no guess by directory and time (`linkSessions`). `name`: its `name`, else
+    the title; `title`: the transcript's, else `name`. `pendingTool` only while busy. `subagentActivityAt`: the newest
+    mtime of `<project>/<sessionId>/subagents/*.jsonl`, only while busy; `subagentsRunning` stays 0.
+  - **What it waits for** (`waiting`, `waitingOf`): `permission prompt`, `sandbox request` and `worker request` are a
+    permission, its text the newest pending tool call and its detail ("Bash git push"; not an `Agent` / `Task` call,
+    whose subagent is what asks); `input needed` (or a background session `blocked`) a question, its text the pending
+    `AskUserQuestion`'s first question and `count` its questions; `dialog open`, and any value a later release adds, a
+    `dialog` (a third `SessionWaiting` kind, vNEXT: "Shows a dialog", notified like a question). Its `id` is the
+    pending tool call's, else `<session>:<waitingFor>:<statusUpdatedAt>`. Without the words (no transcript, a format
+    change): "Permission requested", "Question", "A dialog is open in its terminal".
+  - **What degrades** against OpenCode (decision 5 of the harness report, accepted): no count of running subagents
+    (their activity only); "In the background" only for `--bg` sessions; the question or command text and how a turn
+    ended are inferred from the transcript, so a format change leaves "Asks for approval" or "Asks a question" alone,
+    and a turn's end unknown (no `lastRun`). No hooks (decision 4): only `agents --json` and the files are read.
+  - **Reviews** (`reviews.ts`, `reviewSessions`): for each PR, the transcripts in its review directory's project
+    folder (`reviewDirOf`, named as given or canonical), newest written first; their replies are the transcript's
+    assistant texts (not subagents', not API errors), oldest first, from its last 8 MB. Reviews the app will start run
+    in one shared, trusted folder told apart by the session ID it picks (decision 3): they will be found by that ID
+    (the `byId` seam).
+  - **Prerequisite**: `claude --version` ("2.1.352 (Claude Code)" -> 2.1.352); missing when it doesn't run. No service.
 - **PRs**: one GraphQL query through `gh api graphql`, using search for open PRs plus a per-branch lookup for
   merged/closed PRs. `gh pr list --author @me` returns HTTP 502 on jeancaisse. `gh` exits 1 whenever the response
   has `errors`, even next to usable data: partial data is kept (v6), so one failing branch lookup doesn't fail them all.
@@ -374,7 +431,8 @@ while only one is set up.
   ([Actions](actions.md#settings-v71)), once the config is read again in place.
   `refresh` and `refreshWorktrees` take an optional repo id (a PR action refreshes its repo, `wt:create` and
   `wt:remove` theirs). v71: `worktreeAt(path)` gives the worktree and its repo's config, which the worktree IPC uses.
-- `npm run probe [source] [--repo <id>]` runs over each repo (or the one named), then the global sources.
+- `npm run probe [source] [--repo <id>]` runs over each repo (or the one named), then the global sources. vNEXT:
+  `--harness <id>` reads another coding agent than the settings' (`claude-code`, not offered yet).
 
 ## Prerequisites
 
@@ -390,6 +448,7 @@ sources already show their own failures.
 | git | `git --version` | every repo (v85: and making and deleting worktrees) | missing |
 | gh | `gh --version`; signed in: `gh auth status --active --hostname github.com --no-refresh` exits 0, its account is shown | repos with pull requests | missing, signed-out (error when the sign-in couldn't be checked: no network); skipped when no repo needs it |
 | opencode | `opencode --version`; its service: `service.json` found (`serverOf`, or `MC_OPENCODE_URL`) | every repo | missing; error when the service isn't running |
+| claude-code (vNEXT, when it is the coding agent) | `claude --version` (`config.claudeBin`) | every repo | missing |
 | kubectl | `kubectl version --client` and `kubectl config get-contexts -o name`, both in the repo's checkout (asdf reads its `.tool-versions`) | each repo with review apps and a kube context: one line per repo | missing; error when its context isn't listed |
 | editor CLI | `<editor> --version` | optional | skipped when missing, not failed |
 

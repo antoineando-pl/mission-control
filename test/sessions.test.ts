@@ -204,7 +204,7 @@ describe('toSession', () => {
     expect(await toSession(server, { tui: null, session: fake.state.sessions[0]! }, new Set(), '', 'o/r')).toMatchObject({
       pid: null,
       ppid: null,
-      kind: 'service',
+      kind: 'background',
       cwd: '/r/a',
       status: 'idle',
       subagentActivityAt: null,

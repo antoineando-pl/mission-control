@@ -30,6 +30,7 @@ const NAMES: Record<Exclude<PrerequisiteTool, 'editor'>, string> = {
   git: 'Git',
   gh: 'GitHub CLI',
   opencode: 'OpenCode',
+  'claude-code': 'Claude Code',
   kubectl: 'kubectl',
 }
 
@@ -38,6 +39,7 @@ export const INSTALL_URLS: Record<Exclude<PrerequisiteTool, 'editor'>, string> =
   git: 'https://git-scm.com/download/mac',
   gh: 'https://cli.github.com',
   opencode: 'https://opencode.ai/docs',
+  'claude-code': 'https://code.claude.com/docs/en/setup',
   kubectl: 'https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/',
 }
 

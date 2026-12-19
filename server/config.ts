@@ -16,6 +16,9 @@ import {
 
 const home = homedir()
 
+/** Where Claude Code keeps its sessions and transcripts when nothing moves them: `$CLAUDE_CONFIG_DIR`, else `~/.claude` */
+export const defaultClaudeConfigDir = (env = process.env) => env.CLAUDE_CONFIG_DIR || join(home, '.claude')
+
 /**
  * What is the same whatever the repo: this machine's tools, timings and the app's own files. Override with env vars.
  * The repos and the user's preferences are data, in settings.json (server/settings.ts); `loadConfig` joins both.
@@ -53,6 +56,16 @@ export const machineConfig = {
    */
   opencodeUrl: process.env.MC_OPENCODE_URL || null,
   opencodePassword: process.env.MC_OPENCODE_PASSWORD || null,
+  /**
+   * vNEXT: Claude Code's config directory (`~/.claude`, moved by `CLAUDE_CONFIG_DIR`; `MC_CLAUDE_CONFIG_DIR` for tests):
+   * its live sessions' files (`sessions/<pid>.json`) and transcripts (`projects/`), read-only
+   * (server/harness/claude-code/)
+   */
+  claudeConfigDir: process.env.MC_CLAUDE_CONFIG_DIR || defaultClaudeConfigDir(),
+  /** vNEXT: the `claude` program run for `claude agents --json` and `--version` (`MC_CLAUDE_BIN`: the tests' fake) */
+  claudeBin: process.env.MC_CLAUDE_BIN || 'claude',
+  /** vNEXT: how much of the end of a Claude Code transcript is read for a live session (its latest turns) */
+  transcriptTailBytes: 2 * 1024 * 1024,
   /** Collector intervals in ms */
   intervals: {
     sessions: 3_000,

@@ -1,6 +1,7 @@
 // Prints what each collector returns, with timings. Debugging aid:
-// `npm run probe [sessions|worktrees|prs|reviews|artifacts|agentReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]`.
-// v70: over each repo of the settings (or the one named), then the global sources (sessions, the agent's reviews).
+// `npm run probe [sessions|worktrees|prs|reviews|artifacts|agentReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]
+// [--harness <id>]`. v70: over each repo of the settings (or the one named), then the global sources (sessions, the
+// agent's reviews). vNEXT: `--harness claude-code` reads another agent than the settings' (one not offered yet too).
 import { join } from 'node:path'
 import { mcHome } from '../ptyd/paths.ts'
 import { collectAppUpdate } from '../server/collectors/appUpdate.ts'
@@ -13,6 +14,7 @@ import { collectStackGit } from '../server/collectors/stacks.ts'
 import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from '../server/collectors/worktrees.ts'
 import { loadConfig, type RepoConfig } from '../server/config.ts'
 import { harnessAdapter } from '../server/harness/index.ts'
+import { KNOWN_HARNESS_IDS, type HarnessId } from '../shared/harness.ts'
 import type { ReviewedPr } from '../server/harness/types.ts'
 import { limiter } from '../server/lib/exec.ts'
 import { checkPrerequisites } from '../server/prerequisites.ts'
@@ -24,15 +26,21 @@ import { buildStacks } from '../shared/stack.ts'
 
 const config = await loadConfig()
 const args = process.argv.slice(2)
-const repoFlag = args.indexOf('--repo')
-const repoId = repoFlag >= 0 ? args[repoFlag + 1] : undefined
-const named = args.filter((_, i) => repoFlag < 0 || (i !== repoFlag && i !== repoFlag + 1))[0]
+/** A flag's value (the argument after it) */
+const flag = (name: string) => {
+  const i = args.indexOf(name)
+  return i >= 0 ? args[i + 1] : undefined
+}
+const repoId = flag('--repo')
+const harnessId = flag('--harness')
+const named = args.filter((a, i) => !['--repo', '--harness'].includes(a) && !['--repo', '--harness'].includes(args[i - 1]!))[0]
 // vNEXT: `opencodeReviews` is the old name of `agentReviews`, still accepted
 const only = named === 'opencodeReviews' ? 'agentReviews' : named
 const repos = repoId ? config.repos.filter((r) => r.id === repoId) : config.repos
 if (repoId && !repos.length) throw new Error(`No repo "${repoId}" in the settings (${config.repos.map((r) => r.id).join(', ') || 'none'})`)
 const gitLimit = limiter(config.gitStatusConcurrency)
-const harness = harnessAdapter(config)
+if (harnessId && !KNOWN_HARNESS_IDS.includes(harnessId as HarnessId)) throw new Error(`No harness "${harnessId}" (${KNOWN_HARNESS_IDS.join(', ')})`)
+const harness = harnessAdapter({ ...config, harness: (harnessId as HarnessId | undefined) ?? config.harness })
 const timed = async <T>(label: string, fn: () => Promise<T>): Promise<T> => {
   const t = Date.now()
   const result = await fn()

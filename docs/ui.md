@@ -642,7 +642,9 @@ exception for a name any more), "Agent" at a label's start, short labels without
   question", "OpenCode needs your approval" → **Agent …**; the New worktree dialog's **Agent prompt** ("What should the
   agent start working on?"); Settings' hints, ⌘K's kind ("Agent") and default commands' descriptions, the terminal
   restore toast ("9 agent sessions resumed"), the sync status's "Agent reviews", the prerequisite's "Needed for:
-  Agent status, Agent reviews, Start agent". "In the background" says "The agent runs it with no terminal open".
+  Agent status, Agent reviews, Start agent". "In the background" says "The agent runs it with no terminal open"
+  (vNEXT: a session of `kind: 'background'`, OpenCode's service or a `claude --bg` one; such a session is never
+  "External").
 - **The program keeps its name** where the program itself is meant: Settings › Prerequisites' line ("OpenCode
   v1.2.3, service running", its install link, the `opencode service start` hint), the reasons a missing tool gives
   ("opencode missing"), error messages naming the program or its service, and New agent's tooltip, which names the
@@ -1539,7 +1541,10 @@ persistent sidebar and the overview.
      only the notification told. Seen or not: it stays Your turn until answered. The state line leads with it over
      what changed ("#186012 · Asks for approval", "Asks a question", "Asks 3 questions"; the command or the question
      in the tooltip), and Home's card says it in the accent with the command or question (`cardSession`; a session
-     listed elsewhere too, `SessionInfo`).
+     listed elsewhere too, `SessionInfo`). vNEXT: a third kind, a **dialog** open in the TUI (Claude Code's `dialog
+     open`, also any wait a later release adds): "Shows a dialog", the text "A dialog is open in its terminal". It
+     follows "Asks …" in form but says what is on screen, not what it asks: Claude Code doesn't say which dialog (a
+     release-notes one was seen after a run), so the words promise no question; the terminal shows it.
   2. **Working**: a session is active (any status but idle), or (v45) one of its subagents is (`isWorking`,
      `Session.subagentsRunning`): opencode runs subagents in the background, so the session's own turn often ends
      while they work, and it wakes up when they report. Until v45 that read as Your turn, with no working arc, while
@@ -1909,7 +1914,8 @@ repo set up the subtitle names the repo first ("mission-control · dev-server", 
 
 - **What notifies**: the agent **asks a question** ("Agent has a question", the first question, "(+2 more)") or
   **asks for approval** ("Agent needs your approval", the command), once per question or request (by the agent's
-  ID); a run **finished** ("Agent finished", the session's title; v80: "Agent asks you" when its last reply
+  ID); vNEXT: **shows a dialog** ("Agent shows a dialog", "A dialog is open in its terminal": Claude Code's TUI waits
+  on it like on a question, so it is told under the same toggle, "Agent asks a question"); a run **finished** ("Agent finished", the session's title; v80: "Agent asks you" when its last reply
   asks you something) or **failed** ("Agent stopped on an error",
   its error), once per run end (`Session.lastRun`, [data-sources.md](data-sources.md)), told once the session stopped
   working (v45: while its subagents still run, the run's end waits, else "Agent finished" came while they worked);

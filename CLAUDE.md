@@ -156,6 +156,16 @@ server/harness/          vNEXT: what the server knows of the coding agent. types
                          (`waitingOf`). Stuck (`stuckSince`) is worked out in server/snapshot.ts
   opencode/reviews.ts    each PR's review sessions: the root sessions of its review directory, named canonically
   opencode/index.ts      `opencodeAdapter(config)`, its prerequisite (`opencodePrerequisite`: installed, service running)
+  claude-code/           vNEXT: Claude Code's reader, read-only, not offered in Settings yet (`CLAUDE_CODE`'s commands
+                         are stubs; `npm run probe sessions -- --harness claude-code`). agents.ts: `claude agents
+                         --json` (`parseAgents`), the session files (`statusUpdatedAt`, `version`), `claudeEnv`;
+                         transcript.ts: the transcripts' tail (`parseTranscript`: title, last prompt, PR links, pending
+                         tool calls, `lastRun`; `TranscriptCache`, `assistantTexts`, `subagentActivity`);
+                         sessions.ts: the mapping to `Session` (`statusOf`, `waitingOf`: permission / question /
+                         dialog, `shellOf`, `statusSince`); reviews.ts: sessions of a PR's review directory (the `byId`
+                         seam for the shared review folder); index.ts: `claudeCodeAdapter`, `claudePrerequisite`
+  text.ts                vNEXT: what every harness's reader uses on its agent's text: `toolDetail`, `asksYou`
+                         (moved from opencode/api.ts), `oneLine`, `prUrlPattern`
 server/collectors/       One file per data source; parsing functions are exported and tested.
   processes.ts           vNEXT: the processes (`ps`, `lsof` for their cwd), for the harnesses' readers
   worktrees.ts           git worktree list (fast, + each worktree's creation date) + git status/rev-list per
@@ -347,20 +357,22 @@ in overview.css); in the list, `SidebarRow.tsx` and the state line in `web/lib/s
 **An agent session state** (v80, like "Asks for approval"; "An OpenCode session state" until vNEXT): the field on
 `Session` / `SessionWaiting` /
 `SessionRun` (`shared/types.ts`), read from the service in `server/harness/opencode/api.ts` (`parseWaiting`,
-`parseMessages`, `asksYou`), set in `server/harness/opencode/sessions.ts` (`toSession`, `waitingOf`: subagents count
-for their root), Stuck in `stuckSince` (server/snapshot.ts), the stage in `stageOf` / `isWorking`
+`parseMessages`; `asksYou` and `toolDetail` in `server/harness/text.ts`), set in `server/harness/opencode/sessions.ts` (`toSession`, `waitingOf`: subagents count
+for their root), and (vNEXT) by Claude Code's reader (`server/harness/claude-code/sessions.ts` `toSession`,
+`waitingOf`, from `agents --json` and `transcript.ts`), Stuck in `stuckSince` (server/snapshot.ts), the stage in `stageOf` / `isWorking`
 (shared/attention.ts), its words in `web/lib/stages.ts` (`waitingLabel`, `runEndLabel`, `liveState`, `sessionState`,
 `asksYou`), `cardSession` (home.ts), `agentTabState` (since.ts), `SessionInfo.tsx` and the review's Agent tab
 (`ReviewDetail.tsx`), then `changeLabel` and `detectNotifications` if it changes what you're told. Tests:
 test/opencode.test.ts, test/sessions.test.ts (fake server
-`test/fake-opencode.ts`), test/attention.test.ts, test/stages.test.ts.
+`test/fake-opencode.ts`), test/claude-code.test.ts (fake `claude`, `test/fake-claude.ts`), test/attention.test.ts, test/stages.test.ts.
 
 **A harness** (vNEXT; a coding agent the app starts and reads, like OpenCode): its `HarnessId` and `HarnessCommands`
 in `shared/harness.ts` (every command and keystroke typed for it, its review directory's files), its `HarnessAdapter`
 in `server/harness/<id>/` (sessions normalised to `Session`, its review sessions by PR, its prerequisite check, the
 review sandbox), registered in `server/harness/index.ts`; nothing outside these two names a harness's program, flags
 or keys. Its entry in `HARNESSES` (shared/harness.ts) is what makes it a choice in Settings › General › Coding agent
-(`HARNESS_IDS`), so it goes there only once its commands and its reader both work; its prerequisite line's name and
+(`HARNESS_IDS`), so it goes there only once its commands and its reader both work (vNEXT: Claude Code's reader is
+in `ADAPTERS` and `KNOWN_HARNESS_IDS`, probe-able, its commands not yet: not in `HARNESSES`); its prerequisite line's name and
 install page in `web/lib/prerequisites.ts` (`NAMES`, `INSTALL_URLS`, keyed by harness id). One harness runs at a time
 (`config.harness`): never keep an adapter made at start, ask `harnessAdapter(config)` or the sources' `harness()`.
 Tests: test/harness.test.ts pins each harness's strings.
@@ -578,13 +590,17 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   the PR, refuses unless it is open and still at the head shown, and takes the run ids from that fresh read
   (`rerunPlan`, `shared/rerun.ts`), never from the UI. Never click or call it on a real PR from a test:
   `test/pr-detail.test.ts` mocks `run`, the smoke test only checks where the button sits.
-- **OpenCode sessions are read, never written** (v37): the `sessions` and `agentReviews` sources and
+- **Agent sessions are read, never written** (v37; "OpenCode sessions…" until vNEXT): the `sessions` and `agentReviews` sources and
   `pr:findings` only GET from opencode's service (`server/harness/opencode/api.ts`); nothing in the app prompts,
   aborts or deletes a session through its API. Tests use a fake server (`test/fake-opencode.ts`); the smoke test
   points the app at one (`MC_OPENCODE_URL`) holding a synthetic review, and gives the `opencode` TUIs it starts their
   own `XDG_DATA_HOME` / `XDG_STATE_HOME` and a free port in `$OPENCODE_CONFIG_DIR/service.json` (the default is the
   user's service's port: a second service fails to start; not `XDG_CONFIG_HOME`, it hides gh's login), stopped at the
-  end; never the user's.
+  end; never the user's. vNEXT, **Claude Code sessions too**: its reader (`server/harness/claude-code/`) only runs
+  `claude agents --json` and `claude --version` (`config.claudeBin`), and reads `<claude config dir>/sessions/` and
+  `projects/` (transcripts, subagents' mtimes); it never writes under that dir nor `~/.claude.json`, never starts a
+  session, never uses a session's messaging socket nor `claude --resume … "<prompt>"`. Tests use a fake `claude`
+  and a temp config dir (`test/fake-claude.ts`), never the user's.
 - **Actions live in `server/actions/` and run only on an explicit user click.** Today: opening a file in the editor
   (`server/actions/editor.ts`, `MC_EDITOR`), creating a worktree (v85, `server/actions/worktree.ts`, git itself:
   `git worktree add --no-track -b <branch> <path> <base>`, or for an open PR its branch fetched into `origin/<branch>`

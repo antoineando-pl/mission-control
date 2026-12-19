@@ -22,6 +22,8 @@ None of them is needed for daily use. Tests, the smoke test and visual QA set th
 | `MC_ARTIFACTS_DIR` | `server/settings.ts` | The artifacts directory, instead of `tmp/artifacts`. |
 | `MC_OPENCODE_URL`, `MC_OPENCODE_PASSWORD` | `server/config.ts` | An opencode server to read instead of the one in `service.json` (the smoke test's fake one). |
 | `MC_OPENCODE_STATE_DIR` | `server/config.ts` | Where opencode's `service.json` is (default `$XDG_STATE_HOME/opencode`). |
+| `MC_CLAUDE_CONFIG_DIR` | `server/config.ts` | vNEXT: the Claude Code config directory read (default `$CLAUDE_CONFIG_DIR`, else `~/.claude`): its `sessions/` and `projects/` (the tests' temp one). When it differs from Claude Code's own, `claude agents --json` runs with `CLAUDE_CONFIG_DIR` set to it. |
+| `MC_CLAUDE_BIN` | `server/config.ts` | vNEXT: the `claude` program run for `agents --json` and `--version` (default `claude` on the login shell's PATH; the tests' fake, `test/fake-claude.ts`). |
 | `MC_STUCK_AFTER_MS` | `server/config.ts` | When a silent busy session counts as Stuck (default 10 min), to see it sooner. |
 | `MC_FAKE_MISSING` | `server/prerequisites.ts` | v72: `gh,opencode,…` are reported as not installed (smoke test, visual QA). |
 | `MC_APP_DIR` | `scripts/app.ts` | Where `npm run app` puts the bundle (default `/Applications`, or `~/Applications` when it isn't writable). |
@@ -50,7 +52,11 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 | `<userData>/` localStorage | the window | See the next table. |
 | `<appRoot>/tmp/artifacts/Image upload debug/upload-token-lookup.json` | `electron/githubWeb.ts` | Only when an image upload's token lookup fails (debugging). |
 
-Read only: opencode's `service.json`, the repos' git data, `gh`'s and `kubectl`'s config.
+Read only: opencode's `service.json`, the repos' git data, `gh`'s and `kubectl`'s config. vNEXT, when Claude Code is
+the agent read (only through `npm run probe -- --harness claude-code` yet): `claude agents --json` and `claude
+--version` (the only `claude` commands run), `<claude config dir>/sessions/<pid>.json`,
+`<claude config dir>/projects/<cwd>/<sessionId>.jsonl` (its last 2 MB; a review's last 8 MB) and the modification
+times of `<sessionId>/subagents/*.jsonl` next to it. Nothing under the config dir, nor `~/.claude.json`, is written.
 
 ## localStorage keys (the window)
 

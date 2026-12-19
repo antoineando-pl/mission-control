@@ -8,14 +8,14 @@ import { Icon } from './Icon.tsx'
 /**
  * One live agent session: state, title, and the last prompt. A stuck one (v35) says so in amber, aged from its
  * last sign of life, and the tool call it is on (none: a reply that doesn't come). v80: one waiting for you says what
- * ("Asks for approval") in the accent, and the command or the question. One that only opencode's service
- * runs (its TUI quit mid-task) says "In the background".
+ * ("Asks for approval") in the accent, and the command or the question. One that runs with no TUI (opencode's
+ * service, a TUI quit mid-task; vNEXT: a `claude --bg` session) says "In the background".
  */
 export function SessionInfo({ session, now }: { session: Session; now: number }) {
   const context = session.lastPrompt ? `› ${session.lastPrompt}` : null
+  const background = session.kind === 'background' || session.pid === null
   // Only meaningful in the app, where terminals exist: marks sessions running in herdr/iTerm/...
-  const external = window.mc && !session.terminalId && session.pid !== null
-  const background = session.pid === null
+  const external = window.mc && !session.terminalId && !background
   const stuck = session.stuckSince ?? null
   return (
     <div className="session">
@@ -35,7 +35,7 @@ export function SessionInfo({ session, now }: { session: Session; now: number })
             </span>
           </>
         )}
-        <span className="session-title" title={`${session.name} · ${session.pid !== null ? `pid ${session.pid}` : 'no TUI'}`}>
+        <span className="session-title" title={`${session.name} · ${session.pid !== null && !background ? `pid ${session.pid}` : 'no TUI'}`}>
           {session.title ?? session.name}
         </span>
         {external && (

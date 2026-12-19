@@ -54,7 +54,7 @@ export const session = (over: Partial<Session> = {}): Session => ({
   status: 'idle',
   statusUpdatedAt: 1_000,
   startedAt: 0,
-  kind: 'interactive',
+  kind: 'tui',
   version: '2.1.0',
   title: 'Feature work',
   lastPrompt: 'go',

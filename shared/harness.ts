@@ -4,9 +4,10 @@ import type { ReviewRequest } from './types.ts'
 
 // The coding agent ("harness") the app starts and drives in its terminals: what it types to start one, to send it a
 // prompt, a line break, and what a review needs. Pure, read by the UI and the server; what reads the agent's sessions
-// is server-side (server/harness/). OpenCode is the only one yet.
+// is server-side (server/harness/). OpenCode is the only one the settings offer yet; Claude Code's reader is done
+// (vNEXT), its commands come next.
 
-export type HarnessId = 'opencode'
+export type HarnessId = 'opencode' | 'claude-code'
 
 export interface HarnessInfo {
   id: HarnessId
@@ -102,8 +103,36 @@ export const OPENCODE: HarnessCommands = {
   sessionOfCommand: (command) => command?.match(/^opencode\s+(?:-s|--session)(?:\s+|=)'?([\w-]+)'?/)?.[1] ?? null,
 }
 
+/** Not written yet: the commands that type into Claude Code's TUI come with its step 6, and never run before */
+const notYet = (what: string) => (): never => {
+  throw new Error(`Claude Code's ${what} isn't written yet: it can't be the coding agent`)
+}
+
+/**
+ * vNEXT: Claude Code, read-only so far (server/harness/claude-code/ reads its sessions): its names, program and
+ * instructions file. What it types is not written yet, so it isn't in `HARNESSES`, and nothing can start or drive it
+ */
+export const CLAUDE_CODE: HarnessCommands = {
+  id: 'claude-code',
+  name: 'Claude Code',
+  shortName: 'Claude',
+  binary: 'claude',
+  start: notYet('start command'),
+  reviewCommand: notYet('review command'),
+  isReviewCommand: () => false,
+  // Ctrl+J: the line break Claude Code reads in every terminal (checked with its commands)
+  lineBreak: '\n',
+  sendSequence: notYet('send sequence'),
+  prefillSequence: notYet('prefill sequence'),
+  instructionsFile: 'CLAUDE.md',
+  reviewFiles: notYet('review files'),
+  resume: notYet('resume command'),
+  isAgentCommand: () => false,
+  sessionOfCommand: () => null,
+}
+
 /** The harnesses the app can start and drive: only those whose commands and reader are both done (a choice in Settings) */
-const HARNESSES: Record<HarnessId, HarnessCommands> = { opencode: OPENCODE }
+const HARNESSES: Partial<Record<HarnessId, HarnessCommands>> = { opencode: OPENCODE }
 
 /** vNEXT: the harnesses Settings › General › Coding agent offers, in its order */
 export const HARNESS_IDS = Object.keys(HARNESSES) as HarnessId[]
@@ -114,9 +143,15 @@ export const HARNESS_IDS = Object.keys(HARNESSES) as HarnessId[]
  */
 export const DEFAULT_HARNESS: HarnessId = 'opencode'
 
-export const harnessCommands = (id: HarnessId): HarnessCommands => HARNESSES[id]
+/** Every harness's commands, the ones not offered yet included (their readers are probed: `npm run probe -- --harness`) */
+const ALL: Record<HarnessId, HarnessCommands> = { opencode: OPENCODE, 'claude-code': CLAUDE_CODE }
 
-/** Whether a stored value names a harness the app knows (a record written by another build) */
+/** Every harness the code knows, offered or not (`npm run probe -- --harness <id>`) */
+export const KNOWN_HARNESS_IDS = Object.keys(ALL) as HarnessId[]
+
+export const harnessCommands = (id: HarnessId): HarnessCommands => ALL[id]
+
+/** Whether a stored value names a harness the app offers (a record written by another build) */
 export const isHarnessId = (v: unknown): v is HarnessId => typeof v === 'string' && Object.hasOwn(HARNESSES, v)
 
 /** What the snapshot tells the UI of the harness (`Snapshot.harness`): its id, names and program */

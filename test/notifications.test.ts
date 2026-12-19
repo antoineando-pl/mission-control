@@ -41,9 +41,9 @@ function run(...snapshots: Snapshot[]) {
 }
 
 const ended = (id: string, outcome: string, error: string | null = null) => ({ lastRun: { id, outcome, error, at: 5, asks: false } })
-const asking = (id: string, kind: 'question' | 'permission' = 'question', count = 1) => ({
+const asking = (id: string, kind: 'question' | 'permission' | 'dialog' = 'question', count = 1) => ({
   status: 'busy',
-  waiting: { kind, id, text: kind === 'question' ? 'Which one?' : 'bash git push', count },
+  waiting: { kind, id, text: kind === 'question' ? 'Which one?' : kind === 'dialog' ? 'A dialog is open in its terminal' : 'bash git push', count },
 })
 
 describe('detectNotifications: OpenCode', () => {
@@ -62,6 +62,10 @@ describe('detectNotifications: OpenCode', () => {
     expect(run(idle, q, q)).toEqual([])
     expect(run(idle, q, snap([withSession(asking('p1', 'permission'))]))).toMatchObject([
       { kind: 'permission', title: 'Agent needs your approval', body: 'bash git push' },
+    ])
+    // vNEXT: a dialog open in Claude Code's TUI waits for you like a question, under its switch
+    expect(run(idle, snap([withSession(asking('d1', 'dialog'))]))).toMatchObject([
+      { kind: 'question', title: 'Agent shows a dialog', body: 'A dialog is open in its terminal' },
     ])
   })
 

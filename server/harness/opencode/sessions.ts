@@ -222,7 +222,7 @@ export async function toSession(
     status: busy ? 'busy' : 'idle',
     statusUpdatedAt: statusAt,
     startedAt: s?.time?.created ?? tui?.startedAt ?? 0,
-    kind: tui ? 'tui' : 'service',
+    kind: tui ? 'tui' : 'background',
     version,
     title: s?.title || null,
     lastPrompt: info?.lastPrompt ?? null,

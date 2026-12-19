@@ -159,7 +159,10 @@ export function detectNotifications(prev: NotifyState | null, snap: Snapshot): {
           out.push(
             w.kind === 'question'
               ? { kind: 'question', title: 'Agent has a question', subtitle: name, body: w.text + more(w.count), target }
-              : { kind: 'permission', title: 'Agent needs your approval', subtitle: name, body: w.text, target },
+              : w.kind === 'dialog'
+                ? // vNEXT: a dialog waits for you like a question does, under the same switch
+                  { kind: 'question', title: 'Agent shows a dialog', subtitle: name, body: w.text, target }
+                : { kind: 'permission', title: 'Agent needs your approval', subtitle: name, body: w.text, target },
           )
       }
       const run = s.lastRun
