@@ -385,7 +385,7 @@ only; not discoverable).
 - **Due on the note**: the chip turns `--amber-solid` with a ringing bell, "Due 14:00" (`dueLabel`), its bell rings
   once when it shows due (opening the tab included); Done and Snooze 1 h on the row under it, not while writing.
 - **Overview** (`components/OverviewReminders.tsx`, `lib/reminderList.ts`): a Reminders area above Your reviews (both
-  columns when wide), only while there is one: its tile and count on the notes' paper, "1 due · from your sticky
+  columns when wide; vNEXT: on Home, above the main checkouts' chips and the board), only while there is one: its tile and count on the notes' paper, "1 due · from your sticky
   notes"; due ones first (amber tile, "Due today 14:00" · the worktree, Done and Snooze 1 h always shown), then the
   upcoming ones, quieter. A click opens the worktree's PR tab (not in browser mode, where Done and Snooze still
   work). No bell swings there: the ring stays on the note.
@@ -653,8 +653,9 @@ labels, the overview's area titles, the panes' eyebrows).
     on its way to main, so it read as a WIP worktree with "No PR" forever. It sits alone above the groups, in both
     groupings, out of the scroll (always in reach) with a hairline under it (`splitMain`, `web/lib/stages.ts`): its
     stage glyph (OpenCode's state there still matters), its name, a house icon ("Main checkout"), then its branch and
-    its latest session ("master · Fixing the seed"; never "No PR"). Not counted in "N worktrees". The overview still
-    lists it by stage: OpenCode finishing there is your turn like anywhere else. (v74) With more than one repo, each
+    its latest session ("master · Fixing the seed"; never "No PR"). Not counted in "N worktrees". ~~The overview still
+    lists it by stage~~ (vNEXT: Home shows it as a chip above the board, its stage glyph included: OpenCode finishing
+    there is your turn like anywhere else). (v74) With more than one repo, each
     repo's section pins its own, inside the one scroll (see "Repos").
   - Inside a group, ~~the main checkout first~~ (v33: pinned above them), the **oldest worktree first** (`Worktree.createdAt`, see
     [data-sources.md](data-sources.md); unknown dates last), then by name. Nothing the user does moves a row, so no
@@ -673,13 +674,13 @@ labels, the overview's area titles, the panes' eyebrows).
     step (they slept overnight). (v49) A review app **kept awake** shows its state's icon (sun, spinner, moon…) in a
     solid green pill instead, whatever its state, like the PR tab's switch when on: the apps I'm testing stand out
     from the ones merely awake, and a kept app that fell asleep still shows (it is being woken).
-  - **OpenCode status** is v19's stage grouping, unchanged (most recent activity first, pins). The overview's links
-    to a stage ("N to clean up"…) switch the sidebar to OpenCode status to show that group. The overview itself is
-    unchanged.
+  - **OpenCode status** is v19's stage grouping, unchanged (most recent activity first, pins). ~~The overview's links
+    to a stage ("N to clean up"…) switch the sidebar to OpenCode status to show that group.~~ (vNEXT: gone with the
+    overview's "Not listed"; Home lists every piece of work.)
   - Why: the work is followed through the PR's life (QA, review, queue); what OpenCode is doing is on each row's glyph
     anyway. Creation order keeps a row in place for days, where activity order reshuffled the list all the time.
 - **Motion**: a worktree whose stage changes fades in where it lands (opacity, `--dur-base` 200 ms), in the sidebar and
-  the overview; nothing under reduced motion. Detected in a layout effect, so it never shows a frame at full opacity
+  on Home's board (vNEXT); nothing under reduced motion. Detected in a layout effect, so it never shows a frame at full opacity
   first.
 - Superseded (v20): the dashboard layout (its sticky header with the counts, the worktrees | reviews toggle, the sort
   and "Mark all seen", `AppHeader`, its `h1.page-title`, its full list of worktree rows, `WorktreeRow`, and their
@@ -696,8 +697,8 @@ each get the whole height, and it is how the app would grow to more repos. What 
 on screen together, only their counts on the rail.
 
 - **The rail** (`Rail`, a `nav` labelled "Places", 64 px on the sidebar's blue, an ink line on its right; always there),
-  top to bottom: the app's logo tile (the wordmark is gone); **Home** (`SquaresFour`: the overview, which step 2 turns
-  into a board named Home; its count the items with an unseen dot, as "Since you last looked" had); **Reviews** (its
+  top to bottom: the app's logo tile (the wordmark is gone); **Home** (`SquaresFour`: the overview route, which became a board named
+  Home, see "Home: the board (vNEXT)"; its count the items with an unseen dot, as "Since you last looked" had); **Reviews** (its
   count the reviews to do, in violet, the violet unseen dot when one is new) and **Work** (the worktree count of Your
   work's header, the unseen dot when any of your work is new), which pick the list; an ink separator, **Search** (⌘K)
   and **New** (New worktree, off with its tooltip while `wt` is missing); then **Settings** (the gear), the **list's
@@ -724,7 +725,7 @@ on screen together, only their counts on the rail.
   whenever the route opens something, so the open entry is always in view (`listForRoute`, `web/lib/rail.ts`): a
   worktree (a click, ⌥Tab, ⌘K, a notification, a stacked PR, ⌘← / ⌘→, a new worktree) shows Work, a review worktree
   (`reviewing`), a review or All reviews shows Reviews; Home and Settings leave it; the first load keeps the list stored.
-  Followed while rendering, so ⌥Tab's scroll to the open entry finds it. The overview's links to a stage show Work.
+  Followed while rendering, so ⌥Tab's scroll to the open entry finds it.
 - **⌘\ and the toggle** hide or show the list column only (`mc.sidebar` keeps meaning "the list is shown"); the rail
   stays and is the way back, so v20's `.side-show` button at the pane's top left and the headers' room for it are gone.
   The grid is `64px 300px 1fr`, `64px 1fr` with the list hidden.
@@ -753,8 +754,7 @@ two main checkouts can't both be pinned).
   you. Card header's count: the total across repos.
 - **The fold** (`mc.repoCollapsed`: `Record<RepoId, boolean>`, every repo unfolded until folded): a folded section
   shows only the open entry, wherever it sits (its main checkout, a row of a group, folded or not), like a folded group
-  (`sectionRows`). From the keyboard: Tab to the header, Enter or Space. The overview's links to a stage unfold the
-  sections holding it.
+  (`sectionRows`). From the keyboard: Tab to the header, Enter or Space.
 - **Scrolling**: with sections, the whole list scrolls inside the card (one scroll, so a long jeancaisse list never
   hides the other repo's header for good: fold it, or move the small repo first). Each section's header sticks to
   the list's top while its section scrolls under it, the next one pushes it away, and its group headers stick under it
@@ -766,7 +766,7 @@ two main checkouts can't both be pinned).
   the tooltip); Settings says more on its page.
 - **"No PRs"** (`prsState`, `noPrLabel`): a repo without PRs (switched off, or no GitHub remote: `features.prs` is
   false) has no PR badges (its rows have no PR), and each row says a quiet "No PRs" where another repo's says "No PR"
-  (`steadyLine`, one line when that is all it has to say; the overview's item too). In Dev grouping its rows all land
+  (`steadyLine`, one line when that is all it has to say; Home's card too, vNEXT: `cardContext`). In Dev grouping its rows all land
   in **WIP** (`devStatusOf`: no PR yet), the natural group: no new group for them, nothing to tell apart in a repo
   that never has a PR.
 - **⌥Tab / ⌥⇧Tab** (`sidebarOrder`) follow the sections in repo order: each section's main checkout, then its groups'
@@ -781,11 +781,13 @@ Everything that lists items runs across every repo; where items of several repos
 tag** (`RepoTag`, `.repo-tag`): its repo's name, mono, `--fs-xs`, a 1 px ink frame on white, no fill, quieter than a
 badge (a badge says a status; the tag only says where). With one repo set up nothing new shows anywhere.
 
-- **The overview** stays one list by urgency, "Your reviews" one card. A work item gets the tag right after its name
+- ~~**The overview** stays one list by urgency, "Your reviews" one card. A work item gets the tag right after its name
   once the work the overview lists comes from more than one repo (`mixesRepos` on the listed rows, not `showsRepo`:
   two repos set up with only jeancaisse needing you tag nothing, the sidebar's sections already say where). Reviews
   get it on the same rule, apart (`mixesRepos` on the listed reviews): today every review is jeancaisse's, and 14
-  identical tags would be noise.
+  identical tags would be noise.~~ Superseded (vNEXT): Home's board lists every piece of work, so the work always
+  mixes repos and 18 identical jeancaisse tags were noise; a card is tagged only when its repo isn't the first in the
+  settings' order (`homeRepoTag`), on its context line; reviews are never tagged (see "Home: the board").
 - **⌘K** lists every repo's items (each `SearchItem` has its `repo`), the tag on each result while more than one repo is
   set up (`repoTagOf`: there, results of a single repo still need it, a name can exist in both), in a column of its
   own right of the text, before where it opens, so names stay aligned. Ranking: on a tie the open worktree's (or
@@ -846,7 +848,68 @@ tab, and its seen state (one PR per worktree path, so the other PR read as all n
   everywhere, worktrees included (a worktree's terminals would show several times, and OpenCode's state is per
   worktree).
 
+## Home: the board (vNEXT)
+
+The `overview` route (stored `mc.route` values stay valid) is now **Home**, a board of every piece of work by dev
+status: Antoine scrolled the sidebar to see where his ~20 worktrees stood, the board shows it on the whole pane. Why
+the old overview went: it repeated the sidebar in bigger type, pushed the work below the fold on the laptop (14
+two-line review items first), and carried 6–9 badges of equal weight per item. Option H1 of `tmp/artifacts/Home and
+layout proposals/`, picked by Antoine on 2026-12-19 over H2 (a table, one line per worktree, a column per signal) and
+H3 ("next up", grouped by what to do next with each action's button). No Board / List switch: H2 can come later as
+its List side. On the laptop the sidebar stays and the columns scroll sideways (Antoine's choice, over hiding the
+sidebar while Home is open).
+
+- **Header** (`HomeBoard`, `h1.pane-heading` "Home"): "3 new since 9:12 · 20 worktrees · 14 reviews to do" (`homeSub`,
+  `web/lib/home.ts`: the unseen items and `sinceTime`, "Nothing new" else; the worktree count is the rail's Work count;
+  the reviews left out until they were read once), then **Mark all seen** while something is new. "Nothing new · 24
+  items" read as a contradiction: the counts now say what's there, not what needs you.
+- **Above the board**: the sticky notes' reminders (`OverviewReminders`, v63) while there are some; then each repo's
+  **main checkout** as a small raised chip (`HomeMainChip`, settings' order): its stage glyph, a house, its name in
+  semibold, its steady line (branch · latest session, cut with an ellipsis), the unseen dot. It opens like its sidebar
+  row and has its context menu; in browser mode a click marks it seen. Main checkouts aren't on their way to main
+  (v33), so they have no column.
+- **The board** (`.home-board`): a grid of columns 272 px wide at least, sharing the width, scrolling sideways when they
+  don't fit; it fills the pane's height and **each column scrolls on its own** (its header stays). A column is a framed
+  card (2 px ink, `--r-md`, `--shadow-2`) under a 38 px band; cards inside are split by 1 px dividers, as the
+  sidebar's lists, not boxed. Behind it, `--surface-subtle`.
+  - **Your reviews** first: the violet band (`--review`), its icon, the count of reviews to do, "All N ›" (All
+    reviews). Every review to do (`listedReviews`, the rail's list), each a card (`HomeReviewCard`): the author's
+    `<Avatar>` with OpenCode's badge, the title on two lines at most (semibold while new), the violet dot and its age;
+    "#N · author · +a −d" ("· draft"); then what changed (`reviewChangesSince`), else OpenCode's review in words
+    ("OpenCode reviewing · 6m", "OpenCode review ready · 4 findings", "OpenCode review ended"), and **nothing while
+    OpenCode hasn't started**: "OpenCode: not started" on every card was noise. "Asked 3d ago via frontend-infra" and
+    the files count are in its tooltip. One action on hover or focus (OpenCode review, Watch, Read findings; browser
+    mode: Copy review command), over the end of the "#N" line so it takes no room and leaves what changed readable.
+    A click opens the review (its worktree when checked out); its context menu as before. Loading and error lines as
+    before, "No review to do" when empty.
+  - **A column per dev status** (`homeColumns`: `devStatusOf`, `DEV_STATUSES` order, empty ones left out, never
+    folded): your work as the sidebar's Dev grouping holds it (every repo's rows, review worktrees out, a stack's PRs
+    checked out nowhere in, main checkouts out), oldest worktree first. Its band: the status, its count, and on
+    Waiting for QA "Wake N apps" (v46, the app only).
+  - **A work card** (`HomeWorkCard`): its `<StageGlyph>` (OpenCode's state; the column already says where the PR
+    stands), the name on one line (semibold while new), the unseen dot and its age; a mono context line (`cardContext`:
+    "ABC-12 · #186012 · stacked 1/2", or "No PR" / "No PRs"), led by the **repo tag only for a repo other than the
+    first** in the settings' order, with more than one set up (`homeRepoTag`: 18 identical jeancaisse tags were noise
+    in the mockup; on the context line, after the name it cut long names short); the change line (`ChangeLine`) when
+    something is new; the latest session on one line (`cardSession`: its state word and title; a stuck one leads;
+    "No session"; a PR checked out nowhere, "Opens in <worktree>"); then **only what blocks the PR** (`cardBlockers`):
+    CI failed (with the count), CI running, Conflicts, unresolved threads (outlined when new, as `PrBadges`), the
+    green "Ready". No approval pill, no Bot, no draft, no git state: branch, path, the PR's full state (`steadyLine`)
+    and the local git state (`gitWords`) are in its tooltip. It opens like its sidebar row, keeps its context menu,
+    and any click marks it seen with v19's pin (`setRowPin`), so in browser mode it doesn't jump under the pointer.
+    The name is its button (no control inside another; Enter / Space open it), the focus ring goes round the card.
+    Cards whose stage just changed fade in.
+  - **Elsewhere**, last and quieter (no shadow, a white band), only when one of open PRs without a worktree, sessions
+    outside your repos or other terminals has something (`ElsewhereSections`, each a subheading).
+  - **All caught up**: no review and no work at all (main checkouts aside): "All caught up" in the board's place.
+- Gone with the old overview: its two areas and their container query, the "Your reviews" / "Your work" headers and
+  their "Mark seen", "Not listed: 3 waiting · 2 working" and its links that revealed a stage group in the sidebar
+  (`overviewWork`, `notListedLabel`, `LISTED_STAGES`), `OverviewWorkItem`, `OverviewReviewItem`, `mixesRepos`.
+
 ## Since you last looked (the overview, v20)
+
+**Superseded (vNEXT)** by Home's board above: the list by urgency repeated the sidebar, hid the work below the fold on
+the laptop and gave every item 6–9 equal badges. Kept for the record.
 
 The main pane when nothing is selected, titled "Since you last looked", with "N new since 9:12 · M items" (N: items
 with a dot; since: the earliest last look among them, `sinceTime`: "9:12" today, "Mon 9:12" this week, else "Nov 28")
@@ -1129,9 +1192,9 @@ persistent sidebar and the overview.
      unanswered: the session stays busy). A subagent's updates and a status change count as signs of life. First, since it is the one
      state that asks you to step in. Its glyph is the amber "!", which until v35 was Changed's: Changed's badges
      already say CI failed or N threads, so the loud glyph there said nothing new. The state line and the overview's
-     session say what it is on ("Stuck on shell: npm test", aged from the last sign of life; "Stuck" alone when no
+     session (vNEXT: Home's card) say what it is on ("Stuck on shell: npm test", aged from the last sign of life; "Stuck" alone when no
      tool call is open: a reply that doesn't come), and lead over what changed in the sidebar. The
-     overview always lists it.
+     overview always listed it (vNEXT: Home lists every piece of work).
   1. **Your turn**: a session finished since seen (idle, and v45 no subagent running), or a new worktree never opened.
   2. **Working**: a session is active (any status but idle), or (v45) one of its subagents is (`isWorking`,
      `Session.subagentsRunning`): opencode runs subagents in the background, so the session's own turn often ends

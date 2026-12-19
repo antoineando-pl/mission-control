@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { emptySeen, type SeenState, type Stage } from '../shared/attention.ts'
+import { emptySeen, type SeenState } from '../shared/attention.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
-import type { WorktreeRow } from '../shared/types.ts'
 import { AVATAR_TINTS, avatarTint, initials } from '../web/lib/avatar.ts'
 import {
   askedLine,
@@ -9,8 +8,6 @@ import {
   opencodeReviewText,
   isToDo,
   listedReviews,
-  notListedLabel,
-  overviewWork,
   reviewWorktreeOf,
   unlistedReviewWorktrees,
   sinceLabel,
@@ -21,7 +18,6 @@ import { pr, review, row, worktree } from './fixtures.ts'
 const NOW = Date.parse('2026-11-26T12:00:00Z')
 const H = 3_600_000
 const named = (name: string) => row({ worktree: worktree({ path: `/r/${name}`, name }) })
-const names = (rows: WorktreeRow[]) => rows.map((r) => r.worktree.name)
 
 /** Review requests tracked since a day ago; `seenHeads` the ones opened (number -> head seen) */
 const tracked = (seenHeads: Record<number, string> = {}): SeenState => ({
@@ -94,41 +90,6 @@ describe('reviews to do', () => {
     const badge = (state: 'none' | 'reviewing' | 'findings' | 'ended') =>
       opencodeBadge(review({ opencodeReview: { state, findings: null, at: null } }))
     expect([badge('none'), badge('reviewing'), badge('findings'), badge('ended')]).toEqual([null, 'reviewing', 'findings', null])
-  })
-})
-
-describe('the overview’s work', () => {
-  const groups = (spec: [Stage, string[]][]) => spec.map(([stage, rows]) => ({ stage, rows: rows.map(named) }))
-
-  it('lists Your turn, Changed and Ready in full, and only what changed elsewhere', () => {
-    const { groups: listed, notListed } = overviewWork(
-      groups([
-        ['your-turn', ['a']],
-        ['working', ['b', 'c']],
-        ['changed', ['d']],
-        ['ready', ['e']],
-        ['waiting', ['f', 'g', 'h']],
-        ['cleanup', ['i']],
-      ]),
-      (r) => ['c', 'g'].includes(r.worktree.name),
-    )
-    expect(listed.map((g) => [g.stage, names(g.rows)])).toEqual([
-      ['your-turn', ['a']],
-      ['working', ['c']],
-      ['changed', ['d']],
-      ['ready', ['e']],
-      ['waiting', ['g']],
-    ])
-    expect(notListed).toEqual([
-      { stage: 'working', count: 1 },
-      { stage: 'waiting', count: 2 },
-      { stage: 'cleanup', count: 1 },
-    ])
-    expect(notListed.map(notListedLabel)).toEqual(['1 working', '2 waiting', '1 to clean up'])
-  })
-
-  it('lists nothing when all is quiet', () => {
-    expect(overviewWork(groups([['waiting', ['a']]]), () => false)).toEqual({ groups: [], notListed: [{ stage: 'waiting', count: 1 }] })
   })
 })
 

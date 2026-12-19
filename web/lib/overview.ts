@@ -1,13 +1,14 @@
-import { lastLookAt, reviewChangesSince, type SeenState, type Stage } from '../../shared/attention.ts'
+import { lastLookAt, reviewChangesSince, type SeenState } from '../../shared/attention.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { findingsOnOlderCommit } from '../../shared/review.ts'
 import { prKey, samePr } from '../../shared/prKey.ts'
 import type { PrKey, ReviewRequest, WorktreeRow } from '../../shared/types.ts'
 import { ago } from './format.ts'
-import { changeLine, type ChangeLine, type StageGroup } from './stages.ts'
+import { changeLine, type ChangeLine } from './stages.ts'
 
-// What the "Since you last looked" overview and the sidebar list (v20): the reviews still to do and the work that
-// needs you or changed, with the counts both show. Pure, tested in test/overview.test.ts.
+// The reviews Home, the rail and the sidebar list (v20; vNEXT: Home's board replaces the overview): the reviews still
+// to do and OpenCode's review of each in words, when "new" counts from, the review worktrees. Pure, tested in
+// test/overview.test.ts.
 
 // ---- Reviews ----
 
@@ -67,7 +68,7 @@ export const opencodeBadge = (pr: Pick<ReviewRequest, 'opencodeReview'>): 'revie
 const findingsWords = (n: number) => `${n} finding${n === 1 ? '' : 's'}`
 
 /**
- * OpenCode's review in words, for the overview's review items (v21, from the snapshot's status): "OpenCode reviewing ·
+ * OpenCode's review in words, for Home's review cards (v21, from the snapshot's status): "OpenCode reviewing ·
  * 6m" (its terminal's age), "OpenCode review ready · 4 findings", "OpenCode reviewed an older commit · 4 findings",
  * "OpenCode review ended" (without findings), "OpenCode: not started".
  */
@@ -79,36 +80,6 @@ export function opencodeReviewText(pr: Pick<ReviewRequest, 'opencodeReview' | 'h
   if (state === 'ended') return 'OpenCode review ended'
   return 'OpenCode: not started'
 }
-
-// ---- Work ----
-
-/** Stage groups the overview always lists: they need you. The others only for their rows with something new */
-export const LISTED_STAGES: readonly Stage[] = ['stuck', 'your-turn', 'changed', 'ready']
-
-export interface NotListed {
-  stage: Stage
-  count: number
-}
-
-/**
- * The overview's work: Stuck, Your turn, Changed and Ready to merge in full, then the rows of the other groups (Working,
- * Waiting, Clean up) that have something new; the rest is counted in "Not listed".
- */
-export function overviewWork(groups: StageGroup[], unseen: (row: WorktreeRow) => boolean): { groups: StageGroup[]; notListed: NotListed[] } {
-  const listed: StageGroup[] = []
-  const notListed: NotListed[] = []
-  for (const { stage, rows } of groups) {
-    const shown = LISTED_STAGES.includes(stage) ? rows : rows.filter(unseen)
-    if (shown.length) listed.push({ stage, rows: shown })
-    if (rows.length > shown.length) notListed.push({ stage, count: rows.length - shown.length })
-  }
-  return { groups: listed, notListed }
-}
-
-const NOT_LISTED_WORDS: Partial<Record<Stage, string>> = { working: 'working', waiting: 'waiting', cleanup: 'to clean up' }
-
-/** "3 waiting", "2 working", "1 to clean up" */
-export const notListedLabel = ({ stage, count }: NotListed) => `${count} ${NOT_LISTED_WORDS[stage] ?? stage}`
 
 // ---- Since when ----
 

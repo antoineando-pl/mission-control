@@ -7,14 +7,15 @@ import { hasTerminals } from '../lib/mode.ts'
 import { ClosedPr, PrBadges } from './PrBadges.tsx'
 import { SessionInfo } from './SessionInfo.tsx'
 
-// The overview's "elsewhere" sections, under your reviews and your work. Each renders nothing when empty.
+// Home's "Elsewhere" column (vNEXT; the overview's "elsewhere" sections before), after your work. Each renders nothing
+// when empty.
 
 /** Open PRs whose branch has no worktree; right-click to create one. */
 export function OrphanPrs({ prs, onContextMenu }: { prs: PullRequest[]; onContextMenu: (pr: PullRequest) => (e: MouseEvent) => void }) {
   if (prs.length === 0) return null
   return (
     <section>
-      <h2>Open PRs without a worktree</h2>
+      <h3>Open PRs without a worktree</h3>
       <ul className="simple">
         {prs.map((pr) => (
           <li
@@ -46,7 +47,7 @@ export function OtherSessions({
   if (sessions.length === 0) return null
   return (
     <section>
-      <h2>Sessions outside your repos</h2>
+      <h3>Sessions outside your repos</h3>
       <ul className="simple">
         {sessions.map((s) => (
           <li key={s.sessionId} className={hasTerminals ? 'clickable' : ''} onClick={hasTerminals ? () => onOpen(s) : undefined}>
@@ -66,7 +67,7 @@ export function OtherTerminals({ terminals, onOpen }: { terminals: TerminalInfo[
   if (!terminals?.length) return null
   return (
     <section>
-      <h2>Other terminals</h2>
+      <h3>Other terminals</h3>
       <ul className="simple">
         {terminals.map((t) => (
           <li key={t.id} className="clickable other-terminal" onClick={() => onOpen(t)}>

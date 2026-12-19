@@ -1,6 +1,6 @@
-/* The overview ("Since you last looked", v20; v19's dashboard): your reviews and your work as item lists, the
-   stage groups' headers, and the pieces every list shares (stage glyphs, the unseen dot, tones, change lines,
-   sessions, badges, avatars), also used by the sidebar, the review cards and the PR tab */
+/* Home (vNEXT; v20's overview, v19's dashboard before): its board of reviews and work, the stage groups' headers, and
+   the pieces every list shares (stage glyphs, the unseen dot, tones, change lines, sessions, badges, avatars), also
+   used by the sidebar, the review cards and the PR tab */
 .simple,
 .ov-list {
   list-style: none;
@@ -174,9 +174,6 @@
   font-size: var(--fs-sm);
   text-decoration: underline dotted;
   text-underline-offset: 2px;
-}
-.more-sessions {
-  font-size: var(--fs-sm);
 }
 
 
@@ -504,78 +501,396 @@
   font-size: var(--fs-sm);
 }
 
-/* ---- Overview ---- */
+/* ---- Home (vNEXT): the board. The pane's header, then the reminders and the main checkouts' chips, then the board:
+   framed columns under a 38 px band (Your reviews in violet, a dev status each, Elsewhere quieter), sharing the
+   width from 272 px each and scrolling sideways past that; the board fills the pane's height, each column's list
+   scrolls on its own ---- */
 .overview {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.overview > .pane-scroll {
-  container-type: inline-size;
-}
-/* Laptop: stacked, reviews first, the pane's full width */
-.ov-areas {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-8);
-  padding: var(--sp-5) var(--sp-6) 48px;
-}
-/* Wide pane: two columns, reviews the narrower; "elsewhere" goes under the reviews, which are usually shorter */
-@container (min-width: 1700px) {
-  .ov-areas {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      'reviews work'
-      'elsewhere work';
-    align-items: start;
-    gap: var(--sp-8) 40px;
-    padding: var(--sp-6) var(--sp-8) 48px;
-  }
-  .area-review,
-  .ov-empty {
-    grid-area: reviews;
-  }
-  .area-work {
-    grid-area: work;
-  }
-  .ov-elsewhere {
-    grid-area: elsewhere;
-  }
-  /* v63: the reminders across both columns, on top */
-  .ov-areas.has-reminders {
-    grid-template-rows: auto auto 1fr;
-    grid-template-areas:
-      'reminders reminders'
-      'reviews work'
-      'elsewhere work';
-  }
-  .area-reminders {
-    grid-area: reminders;
-  }
-}
-.ov-area {
+.home-body {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
+  padding-top: var(--sp-4);
+  background: var(--surface-subtle);
+}
+.home-body > .area-reminders,
+.home-mains {
+  flex-shrink: 0;
+  margin: 0 var(--sp-6);
+}
+/* A main checkout: a small raised chip, pressed into its shadow on hover like the other raised buttons */
+.home-mains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+button.home-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
+  box-shadow: var(--shadow-1);
+}
+button.home-main:hover,
+button.home-main:active {
+  transform: translate(var(--shadow-offset), var(--shadow-offset));
+  box-shadow: none;
+}
+button.home-main > .ic {
+  flex-shrink: 0;
+  margin: 0;
+}
+.home-main-name {
+  flex-shrink: 0;
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+.home-main-line {
+  min-width: 0;
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.home-board {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(272px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* Room for the columns' shadows, inside the scroll */
+  padding: 0 var(--sp-6) var(--sp-5);
+}
+.home-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 100%;
+  overflow: hidden;
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+}
+.home-col-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 6px 0 10px;
+  white-space: nowrap;
+  background: var(--surface-sidebar);
+  border-bottom: var(--bw) solid var(--border);
+}
+.home-col-head h2 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-bold);
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.home-col-review .home-col-head,
+.home-col-review .home-col-head h2 {
+  color: var(--text-on-solid);
+}
+.home-col-review .home-col-head {
+  background: var(--review);
+}
+/* Waiting for QA's "Wake N apps" (v46), as quiet as in the sidebar */
+.home-col-head .group-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.home-col-head button.group-action:hover {
+  color: var(--text);
+}
+.home-col-list {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.home-col-list > li + li {
+  border-top: 1px solid var(--divider);
+}
+.home-col-empty {
+  margin: 0;
+  padding: var(--sp-3) 10px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+/* A card: its lead (stage glyph, avatar) in the first line, the other lines under the name */
+.home-card {
+  --lead: calc(var(--icon-md) + var(--sp-2));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px 9px;
+  transition: background-color var(--dur-instant) var(--ease-out);
+}
+.home-card.home-review {
+  --lead: 28px;
+}
+.home-card:hover {
+  background: var(--hover);
+}
+/* The name is the card's button (Tab, Enter / Space open it); the ring goes round the whole card */
+.home-card:has(.home-open:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: -3px;
+}
+.home-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: 20px;
+}
+.home-review .home-card-head {
+  align-items: flex-start;
+}
+.home-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-card-head button.home-open,
+.home-card-head button.home-open:hover,
+.home-card-head button.home-open:active {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  transform: none;
+}
+.home-card-head button.home-open:focus-visible {
+  outline: none;
+}
+.home-card-head .home-name {
+  font-weight: var(--fw-regular);
+}
+.home-card.unseen .home-card-head .home-name {
+  font-weight: var(--fw-semibold);
+}
+.home-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 20px;
+}
+.home-age {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  line-height: 20px;
+  color: var(--text-3);
+}
+.home-review .unseen-dot {
+  /* On the title's first line, next to the age */
+  margin-top: 6px;
+  background: var(--review);
+}
+.home-card-ctx,
+.home-session,
+.home-opencode,
+.home-blockers,
+.home-card > .change-line {
+  padding-left: var(--lead);
+}
+.home-card-ctx {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font: var(--fw-regular) var(--fs-xs) / 16px var(--font-mono);
+  color: var(--text-3);
+}
+.home-ctx-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-review .home-card-ctx {
+  position: relative;
+  font-family: var(--font-ui);
+}
+.home-card > .change-line {
+  font-size: var(--fs-sm);
+}
+/* The card's age is the lead change's: the change line doesn't repeat it */
+.home-card .change-line .change-age {
+  display: none;
+}
+.home-session {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+}
+.home-session .state {
+  flex-shrink: 0;
+}
+.home-session-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.home-session.faint .home-session-text {
+  color: inherit;
+}
+.home-blockers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin-top: 2px;
+}
+.home-blockers .badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+}
+/* OpenCode's review in words, in OpenCode's colour while it reviews or has findings */
+.home-opencode {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+}
+.home-opencode.live {
+  color: var(--opencode-text);
+}
+.home-opencode .opencode-icon {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+/* One action per review, over the end of its "#N" line where the pointer or the focus is: it takes no room, so
+   nothing moves when it shows, and what changed stays readable under it */
+.home-action {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  visibility: hidden;
+}
+.home-card:hover .home-action,
+.home-card:focus-within .home-action {
+  visibility: visible;
+}
+.home-action button {
+  font-size: var(--fs-sm);
+  padding: 1px 8px;
+}
+/* Elsewhere: open PRs without a worktree, sessions and terminals outside your repos, in a flat column */
+.home-elsewhere {
+  box-shadow: none;
+}
+.home-elsewhere .home-col-head {
+  background: var(--surface);
+}
+.home-elsewhere .home-col-head h2 {
+  color: var(--text-2);
+}
+.home-elsewhere section + section {
+  border-top: var(--bw) solid var(--border);
+}
+.home-elsewhere h3 {
+  margin: 0;
+  padding: 8px 10px 4px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--text-2);
+}
+.home-elsewhere .simple li {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 6px 10px;
+  font-size: var(--fs-sm);
+}
+.home-elsewhere .simple li:last-child {
+  border-bottom: 0;
+}
+.home-elsewhere .simple li.clickable:hover {
+  background: var(--hover);
+}
+.home-elsewhere .orphan-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-caught-up {
+  padding: var(--sp-2) 0;
+}
+
+/* v63: the sticky notes' reminders above the board: a framed list under its heading */
+.ov-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
   min-width: 0;
 }
 .area-head {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  min-height: 32px;
+  min-height: 28px;
   margin: 0;
 }
 .area-head h2 {
   margin: 0;
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-bold);
   color: var(--text);
   text-transform: none;
-  letter-spacing: -0.005em;
+  letter-spacing: normal;
 }
 .area-ic {
   display: inline-flex;
@@ -584,8 +899,6 @@
   width: 22px;
   height: 22px;
   border-radius: var(--r-md);
-  background: var(--accent-subtle);
-  color: var(--accent-text);
 }
 .area-count {
   font-size: var(--fs-xs);
@@ -593,19 +906,8 @@
   line-height: 18px;
   padding: 0 7px;
   border-radius: var(--r-pill);
-  background: var(--accent-subtle);
-  color: var(--accent-text);
 }
-/* Reviews' violet, as accents only: the area's icon tile and count */
-.area-review .area-ic,
-.area-review .area-count {
-  background: var(--review-subtle);
-  color: var(--review-text);
-}
-.area-review .area-ic .ic {
-  color: var(--review);
-}
-/* v63: the reminders in the sticky notes' own paper, framed in ink (violet and orange keep their meanings) */
+/* The sticky notes' own paper, framed in ink (violet and orange keep their meanings) */
 .area-reminders .area-ic,
 .area-reminders .area-count {
   background: var(--note-paper);
@@ -616,24 +918,6 @@
   color: var(--text-3);
   font-size: var(--fs-sm);
 }
-.ov-group {
-  display: flex;
-  flex-direction: column;
-}
-.ov-group-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 var(--sp-2);
-  font-size: var(--fs-base);
-  font-weight: var(--fw-semibold);
-  color: var(--text);
-  text-transform: none;
-  letter-spacing: normal;
-}
-.ov-group-head .group-count {
-  margin-left: 0;
-}
 .ov-list {
   border: var(--bw) solid var(--border);
   border-radius: var(--r-lg);
@@ -641,12 +925,12 @@
   background: var(--surface);
   box-shadow: var(--shadow-2);
 }
-/* An item: its leading mark (stage glyph or avatar) in a 24 px column, so names line up across both areas */
+/* An item: its leading mark in a 24 px column */
 .ov-item {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
   column-gap: 10px;
-  padding: 10px 14px 10px 12px;
+  padding: 8px 14px 8px 12px;
   border-top: 1px solid var(--divider);
   transition: background-color var(--dur-instant) var(--ease-out);
 }
@@ -654,9 +938,9 @@
   border-top: 0;
 }
 .ov-item:hover {
-  background: var(--surface-subtle);
+  background: var(--hover);
 }
-/* The name is the item's button (Tab, Enter / Space open it); the ring goes around the whole item */
+/* The text is the item's button (Tab, Enter / Space open it); the ring goes around the whole item */
 .ov-item:has(.ov-open:focus-visible) {
   outline: var(--focus-width) solid var(--focus-ring);
   outline-offset: -2px;
@@ -666,132 +950,16 @@
   justify-content: center;
   align-items: flex-start;
 }
-.ov-review {
-  padding-top: 8px;
-  padding-bottom: 8px;
-}
-.ov-review .ov-lead {
-  padding-top: 2px;
-}
 .ov-body {
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
-.ov-review .ov-body {
-  gap: 1px;
-}
-.ov-head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-  min-height: 20px;
-}
-.ov-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: var(--fw-medium);
-}
-.ov-head button.ov-open,
-.ov-head button.ov-open:hover,
-.ov-head button.ov-open:active {
-  font: inherit;
-  font-weight: var(--fw-medium);
-  color: inherit;
-  text-align: left;
-  background: none;
-  border: none;
-  box-shadow: none;
-  padding: 0;
-}
-.ov-head button.ov-open:focus-visible {
-  outline: none;
-}
-.ov-item.unseen .ov-head .ov-name {
-  font-weight: var(--fw-semibold);
-}
-.ov-ctx {
-  flex-shrink: 0;
-  white-space: nowrap;
-  font-size: var(--fs-sm);
-  color: var(--text-3);
-}
-.ov-ctx a:hover {
-  color: var(--text);
-}
-.ov-age {
-  flex-shrink: 0;
-  white-space: nowrap;
-  font-size: var(--fs-sm);
-  color: var(--text-3);
-}
-.ov-review .unseen-dot {
-  background: var(--review);
-}
-.ov-item .session-context,
-.ov-item .session-head {
-  max-width: 76ch;
-}
-.ov-none {
-  font-size: var(--fs-sm);
-}
-.ov-foot {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-height: 22px;
-  margin-top: 3px;
-}
-/* PrBadges' own wrapper: its badges join the foot's row */
-.ov-foot > .badges {
-  display: contents;
-}
-.ov-foot .more-sessions {
-  margin: 0;
-  color: var(--text-3);
-}
-.ov-line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 2px 6px;
-  min-width: 0;
-  min-height: 24px;
-  font-size: var(--fs-sm);
-}
-.ov-line .change-line {
-  flex: 0 1 auto;
-  font-size: var(--fs-base);
-}
-.ov-line > .muted {
-  font-size: var(--fs-base);
-}
 .dotsep {
   color: var(--text-3);
 }
-/* OpenCode's own colour for what OpenCode is doing */
-.ov-opencode {
-  color: var(--opencode-text);
-}
-/* One action per review, shown where the pointer or the focus is (not a column of identical buttons) */
-.ov-action {
-  flex-shrink: 0;
-  visibility: hidden;
-}
-.ov-item:hover .ov-action,
-.ov-item:focus-within .ov-action {
-  visibility: visible;
-}
-.ov-action button {
-  font-size: var(--fs-sm);
-  padding: 1px 8px;
-}
-/* v63: a reminder: its bell's tile, the note's text (2 lines at most), when · its worktree, then Done / Snooze when due */
+/* A reminder: its bell's tile, the note's text (2 lines at most), when · its worktree, then Done / Snooze when due */
 .ov-reminder {
   grid-template-columns: 24px minmax(0, 1fr) auto;
 }
@@ -858,26 +1026,6 @@
   margin-left: var(--sp-3);
   align-self: center;
 }
-.ov-quiet {
-  margin: 0;
-  font-size: var(--fs-sm);
-}
-.ov-not-listed {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  margin: -4px 0 0 4px;
-  color: var(--text-3);
-  font-size: var(--fs-sm);
-}
-.ov-not-listed button.link,
-.ov-empty button.link {
-  margin: 0;
-  font-size: inherit;
-  color: var(--text-2);
-  text-decoration: underline dotted;
-  text-underline-offset: 2px;
-}
 .ov-empty {
   padding: var(--sp-6) 0 var(--sp-2);
 }
@@ -893,63 +1041,13 @@
   margin: 0;
   max-width: 76ch;
 }
-/* What runs elsewhere: open PRs without a worktree, sessions and terminals outside the repo, compact */
-.ov-elsewhere {
-  min-width: 0;
-}
-.ov-elsewhere section + section {
-  margin-top: var(--sp-5);
-}
-.ov-elsewhere h2 {
-  margin: 0 0 var(--sp-2);
-  font-size: var(--fs-base);
-  font-weight: var(--fw-semibold);
-  color: var(--text-2);
-  text-transform: none;
-  letter-spacing: normal;
-}
-.ov-elsewhere .simple {
-  border: var(--bw) solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  overflow: hidden;
-  box-shadow: var(--shadow-2);
-}
-.ov-elsewhere .simple li {
-  padding: 6px 12px;
-  font-size: var(--fs-sm);
-}
-.ov-elsewhere .simple li:last-child {
-  border-bottom: 0;
-}
-.ov-elsewhere .simple li:hover {
-  background: var(--surface-subtle);
-}
-.ov-elsewhere .orphan-title {
-  min-width: 0;
-  flex: 0 1 360px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ov-elsewhere .branch {
-  flex: 0 1 280px;
-}
-/* The item's age is the lead change's: the change line doesn't repeat it */
-.ov-item .change-line .change-age {
-  display: none;
-}
 
-/* OpenCode's own colour on OpenCode's states (v21): findings ready in a change line and in the review items */
+/* OpenCode's own colour on OpenCode's states (v21): findings ready in a change line */
 .tone-opencode {
   color: var(--opencode-text);
 }
-.ov-opencode .opencode-icon,
 .change-line .opencode-icon {
   width: 13px;
   height: 13px;
   vertical-align: -2px;
-}
-.ov-opencode .opencode-icon {
-  margin-right: 4px;
 }

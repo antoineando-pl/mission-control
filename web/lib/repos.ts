@@ -10,12 +10,6 @@ import { shownRows, splitMain, type PrsState } from './stages.ts'
 /** More than one repo is set up: Your work has a section per repo, ⌘K tags its items. With one, nothing about repos shows */
 export const showsRepo = (snapshot: Pick<Snapshot, 'repos'>) => snapshot.repos.length > 1
 
-/**
- * v75: a list's items come from more than one repo: the overview tags them with their repo (its work, and separately
- * its reviews; with every listed review from one repo, 14 identical tags would be noise)
- */
-export const mixesRepos = (items: { repo: RepoId }[]) => new Set(items.map((i) => i.repo)).size > 1
-
 /** v75: an item's repo tag in ⌘K: its repo's name while more than one repo is set up, else none */
 export function repoTagOf(repos: Pick<RepoInfo, 'id' | 'name'>[], id: RepoId): string | null {
   return repos.length > 1 ? (repos.find((r) => r.id === id)?.name ?? id) : null

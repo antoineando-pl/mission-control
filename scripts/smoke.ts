@@ -1,5 +1,5 @@
 // End-to-end check of the Electron app with an isolated terminal daemon (temp MC_HOME), at the laptop's 1512×945:
-//   1. the overview; vNEXT: the rail picks the list column's list (Your reviews lists every review to do); open a
+//   1. Home (vNEXT: the board); vNEXT: the rail picks the list column's list (Your reviews lists every review to do); open a
 //      worktree from the list with the keyboard, start a shell from the UI, type a command
 //   1c. v72: Settings… (the app menu's ⌘, item) and the rail's gear open Settings; its Prerequisites card has a
 //       line per tool (the checks run for real, read-only), the editor CLI's never failed; Esc goes back
@@ -8,18 +8,18 @@
 //   3. start `opencode` in a scratch folder and check its UI renders (no prompt is sent; its data and state, its
 //      background service included, are in temp dirs, stopped at the end)
 //   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
-//       all issues" is clicked; a conflicting PR does fetch origin to list its files); Esc goes back to the overview
+//       all issues" is clicked; a conflicting PR does fetch origin to list its files); Esc goes back to Home
 //   3b'. v62: a sticky note on that PR tab (this profile's localStorage only): ⌘P, its two lines, Esc cancelling an
 //       edit, dragged inside the tab, refused on the sidebar, kept after a reload, deleted with ×//   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout pinned above them, then the oldest first,
-//       they fold), then its OpenCode status groups (stages: Waiting and Clean up fold); the overview's groups and items
+//       they fold), then its OpenCode status groups (stages: Waiting and Clean up fold); Home's columns and cards
 //   3c. open "All reviews" and check every card has "Open" and "OpenCode review" (the latter not clicked: it would
 //       review a real PR); open the first PR's review view: Overview, Files (its diff, computed after a fetch of
 //       origin) and Submit, whose buttons are only checked, never clicked (they would post a real review)
 //   3k. seed an older "seen" baseline (sessions finished since, CI passing then, older heads, a review never seen):
-//       unseen dots and change lines in the overview, the sidebar and the review cards; the open row keeps its group;
-//       the list column hides and comes back (the rail stays); the overview at 2560×1440
+//       unseen dots and change lines on Home's cards, the sidebar and the review cards; the open row keeps its group;
+//       the list column hides and comes back (the rail stays); Home's board at 2560×1440
 //   3l. a synthetic OpenCode review session (on a fake opencode server, MC_OPENCODE_URL) for a PR to review: its avatar's badge, the
-//       overview's "OpenCode review ready · 2 findings" and "Read findings", which opens Submit review with them loaded
+//       Home's review card's "OpenCode review ready · 2 findings" and "Read findings", which opens Submit review with them loaded
 //       ("Add to my review" and the submit buttons are not clicked); the OpenCode tab says "Findings ready"
 //   3m. a worktree on someone else's PR (v32), if there is one: not under "Your work"; opened from ⌘K the list shows
 //       "Your reviews" (vNEXT); Home leaves it there; its entry under "Your reviews"
@@ -39,8 +39,8 @@
 //      that order, both mains pinned, "No PRs", the unreadable one says so, ⌥Tab across them, a fold from the keyboard;
 //      step 4's one-repo run (MC_REPO_PATH) shows no repo header
 //      v75: a worktree created in the second repo from the New worktree dialog's repo choice (opened on the open
-//      worktree's repo; folder and setup tab follow the choice), both repos' items tagged in the overview (seeded as
-//      never looked at) and ⌘K, then deleted; the one-repo runs show no tag (⌘K, overview) and no repo choice
+//      worktree's repo; folder and setup tab follow the choice), the second repo's card tagged on Home (the first's
+//      never; seeded as never looked at) and both in ⌘K, then deleted; the one-repo runs show no tag (⌘K, Home) and no repo choice
 // Steps 1–3m run on the user's real data: v76: the temp home's settings.json holds a copy of the user's first repo
 // with pull requests on a GitHub origin (their settings.json is only read). SMOKE_WORKTREE names step 1's worktree.
 // Screenshots go to the directory given as argument (default /tmp). Run `npm start` once first (builds).
@@ -142,7 +142,7 @@ let current: Page | null = null
 /** The laptop the mockups were drawn for (1512×945 CSS px) */
 const LAPTOP = { width: 1512, height: 945 }
 
-/** Launches the app; unless `keepRoute`, the main pane goes back to the overview (the route is remembered) */
+/** Launches the app; unless `keepRoute`, the main pane goes back to Home (the route is remembered) */
 async function launch(launchEnv = env, { keepRoute = false } = {}): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({ args: ['.'], env: launchEnv })
   app.process().stdout?.on('data', (d) => logs.push(`[main] ${d}`))
@@ -190,7 +190,7 @@ async function showAllRows(page: Page) {
   for (let i = 0; i < 10 && (await folded.count()); i++) await folded.first().click()
 }
 
-/** Back to the overview from wherever the main pane is */
+/** Back to Home from wherever the main pane is */
 async function toOverview(page: Page) {
   await page.locator('.rail .rail-home').click()
   await page.waitForSelector('.overview .pane-heading')
@@ -211,9 +211,9 @@ async function waitForText(page: Page, text: string | RegExp, timeoutMs = 15_000
 
 let ok = false
 try {
-  step('launch: the rail, the list column and the overview')
+  step('launch: the rail, the list column and Home')
   let { app, page } = await launch()
-  await page.waitForSelector('.overview .pane-heading:text("Since you last looked")')
+  await page.waitForSelector('.overview .pane-heading:text-is("Home")')
   const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
   step(`window content ${size.width}×${size.height}`)
   if (!(await page.locator('.sidebar .terr-label', { hasText: 'Your work' }).count())) throw new Error('the list column without "Your work"')
@@ -584,7 +584,7 @@ try {
     step(`#${ticketed.pr!.number} and ${ticketed.linear!.id} find ${ticketed.worktree.name}; ⌘K closes it again`)
   }
 
-  step('Esc in the main pane (outside the terminal) goes back to the overview')
+  step('Esc in the main pane (outside the terminal) goes back to Home')
   await page.locator('.view-tabs button', { hasText: 'PR #' }).focus()
   await page.keyboard.press('Escape')
   await page.waitForSelector('.overview .pane-heading', { timeout: 2_000 })
@@ -655,30 +655,35 @@ try {
   }
   for (const r of await page.locator('.sidebar .side-row').all())
     if (!(await r.locator('.glyph[aria-label], .glyph [aria-label]').count())) throw new Error('a sidebar entry has no stage glyph')
-  step('overview: your reviews, then your work in stage order; worktrees lead with a glyph, reviews with an avatar')
-  const ovHeads = (await page.locator('.overview .ov-group-head').allInnerTexts()).map((t) => t.replace(/\s*\d+$/, '').trim())
-  if (ovHeads.some((h, i) => i > 0 && order.indexOf(h) <= order.indexOf(ovHeads[i - 1]!)) || ovHeads.some((h) => !order.includes(h)))
-    throw new Error(`overview groups out of order: ${JSON.stringify(ovHeads)}`)
-  for (const item of await page.locator('.overview .area-work .ov-item').all())
-    if (!(await item.locator('.ov-lead .glyph[aria-label], .ov-lead .glyph [aria-label]').count())) throw new Error('an overview worktree has no stage glyph')
-  for (const item of await page.locator('.overview .ov-review').all())
-    if (!(await item.locator('.ov-lead .avatar').count())) throw new Error('an overview review has no avatar')
-  step(`overview: ${await page.locator('.overview .ov-review').count()} review(s), ${await page.locator('.overview .area-work .ov-item').count()} worktree(s); ${ovHeads.join(', ') || 'no group'}`)
+  step('Home: your reviews, then a column per dev status in order; work cards lead with a glyph, reviews with an avatar')
+  const colOrder = ['Your reviews', ...DEV_STATUSES.map((s) => DEV_STATUS_LABELS[s]), 'Elsewhere']
+  const cols = (await page.locator('.overview .home-col-head h2').allInnerTexts()).map((t) => t.trim())
+  if (cols.some((h, i) => i > 0 && colOrder.indexOf(h) <= colOrder.indexOf(cols[i - 1]!)) || cols.some((h) => !colOrder.includes(h)))
+    throw new Error(`Home's columns out of order: ${JSON.stringify(cols)}`)
+  for (const card of await page.locator('.overview .home-card:not(.home-review)').all())
+    if (!(await card.locator('.home-card-head .glyph[aria-label], .home-card-head .glyph [aria-label]').count())) throw new Error('a work card has no stage glyph')
+  for (const card of await page.locator('.overview .home-review').all())
+    if (!(await card.locator('.home-card-head .avatar').count())) throw new Error('a review card has no avatar')
+  if ((await page.locator('.overview .home-review').filter({ hasText: 'OpenCode: not started' }).count()) > 0) throw new Error('a review card says "OpenCode: not started"')
+  step(`Home: ${await page.locator('.overview .home-review').count()} review(s), ${await page.locator('.overview .home-card:not(.home-review)').count()} work card(s), ${await page.locator('.overview .home-main').count()} main checkout(s); ${cols.join(', ')}`)
   await page.screenshot({ path: join(shots, 'mc-3c-stages.png') })
   // The later steps (the open row pinned under "Your turn") read the stage groups: OpenCode status stays on
   if (await page.getByRole('group', { name: 'Layout' }).count()) throw new Error('the cards layout toggle is back')
 
-  step('only the lists scroll: the list column keeps its card header, the overview its bar')
+  step('only the lists scroll: the list column keeps its card header, Home its bar and each column its header')
   const navTop = await page.locator('.sidebar .terr-label').evaluate((el) => el.getBoundingClientRect().top)
   await page.locator('.sidebar .side-rows').hover()
   await page.mouse.wheel(0, 5_000)
-  await page.locator('.overview .pane-scroll').hover()
+  const colHead = page.locator('.overview .home-col-head').first()
+  const colTop = await colHead.evaluate((el) => el.getBoundingClientRect().top)
+  await page.locator('.overview .home-col-list').first().hover()
   await page.mouse.wheel(0, 5_000)
   await page.waitForTimeout(300)
   if ((await page.locator('.sidebar .terr-label').evaluate((el) => el.getBoundingClientRect().top)) !== navTop)
     throw new Error('the list column scrolled as a whole')
   const barTop = await page.locator('.overview .pane-bar').evaluate((el) => el.getBoundingClientRect().top)
-  if (Math.abs(barTop) > 1) throw new Error(`overview bar scrolled away (top = ${barTop})`)
+  if (Math.abs(barTop) > 1) throw new Error(`Home's bar scrolled away (top = ${barTop})`)
+  if ((await colHead.evaluate((el) => el.getBoundingClientRect().top)) !== colTop) throw new Error("a column's header scrolled with its cards")
   await page.screenshot({ path: join(shots, 'mc-3d-scrolled.png') })
 
   // Only the dialog is checked: creating it would check the PR out in the real repo
@@ -842,15 +847,15 @@ try {
     const text = `Done.\n\n\`\`\`${FINDINGS_TAG}\n${JSON.stringify(block)}\n\`\`\``
     fakeOpencode.state.sessions.push(ocSession('ses_smoke_review', dir, Date.now(), { title: 'Smoke test review' }))
     fakeOpencode.state.messages.ses_smoke_review = [reply(text, Date.now())]
-    const item = page.locator('.overview .ov-review', { has: page.locator(`a:text-is("#${toReview.number}")`) })
+    const item = page.locator('.overview .home-review', { hasText: `#${toReview.number} ·` })
     await item.locator('.av-badge-findings').waitFor({ timeout: 20_000 })
     if (!(await item.innerText()).includes('OpenCode review ready · 2 findings')) throw new Error(`no "OpenCode review ready": ${await item.innerText()}`)
     // New since the reviews were last seen: the change line leads with it
     if (!(await item.locator('.change-line.tone-opencode').count())) throw new Error('the findings are not a change')
+    await item.scrollIntoViewIfNeeded()
     await item.hover()
-    await page.locator('.overview .pane-scroll').evaluate((el) => el.scrollTo(0, 0))
     await page.screenshot({ path: join(shots, 'mc-10-findings-overview.png') })
-    // Its buttons show on hover: the scroll above moved an item low in the list away from the pointer
+    // Its button shows on hover, over the card's corner
     await item.hover()
     await item.getByRole('button', { name: 'Read findings' }).click()
     await page.waitForSelector('.review-tabs button.on:has-text("Submit review")', { timeout: 30_000 })
@@ -859,7 +864,7 @@ try {
     if (!(await page.locator('.review-tabs button', { hasText: 'Findings ready' }).count())) throw new Error('OpenCode tab without "Findings ready"')
     if (!(await page.locator('.review-detail-header .av-badge-findings').count())) throw new Error('review header without the OpenCode mark')
     await page.screenshot({ path: join(shots, 'mc-10b-findings-submit.png') })
-    step(`#${toReview.number}: findings shown in the overview, the sidebar${(await page.locator('.sidebar .side-review .av-badge-findings').count()) ? '' : ' (not listed)'} and Submit review`)
+    step(`#${toReview.number}: findings shown on Home, the sidebar${(await page.locator('.sidebar .side-review .av-badge-findings').count()) ? '' : ' (not listed)'} and Submit review`)
     await toOverview(page)
     await showAllRows(page)
   } else step('no review to do: the findings status is not checked')
@@ -896,29 +901,28 @@ try {
   step(`seeded ${seeded.finished} finished session(s), ${seeded.prs} PR(s), ${seeded.reviews} review(s)`)
   await page.reload()
   await showAllRows(page)
-  await page.waitForSelector('.overview .ov-item.unseen .unseen-dot', { timeout: 10_000 })
-  // One number: Home's count on the rail is the overview's "N new"
+  await page.waitForSelector('.overview :is(.home-card, .home-main).unseen .unseen-dot', { timeout: 10_000 })
+  // One number: Home's count on the rail is Home's "N new"
   const count = await page.locator('.rail .rail-home .rail-count').innerText()
   const sub = await page.locator('.overview .bar-sub').innerText()
-  if (!sub.startsWith(`${count} new`)) throw new Error(`the rail says ${count}, overview says "${sub}"`)
-  step(`${count} new ("${sub}"): ${await page.locator('.overview .ov-item.unseen').count()} unseen item(s), ${await page.locator('.overview .change-line').count()} change line(s), ${await page.locator('.sidebar .unseen-dot').count()} dot(s) in the sidebar`)
-  await page.locator('.overview .pane-scroll').evaluate((el) => el.scrollTo(0, 0))
+  if (!sub.startsWith(`${count} new`)) throw new Error(`the rail says ${count}, Home says "${sub}"`)
+  // A new card says what changed
+  for (const card of await page.locator('.overview .home-card.unseen').all())
+    if (!(await card.locator('.change-line').count())) throw new Error(`a new card without its change line: ${await card.innerText()}`)
+  step(`${count} new ("${sub}"): ${await page.locator('.overview :is(.home-card, .home-main).unseen').count()} unseen card(s) and chip(s), ${await page.locator('.overview .change-line').count()} change line(s), ${await page.locator('.sidebar .unseen-dot').count()} dot(s) in the sidebar`)
   await page.screenshot({ path: join(shots, 'mc-7-unseen-overview.png') })
-  // v33: the main checkout is pinned above the sidebar's groups, so it has no "Your turn" group to stay in
-  const mainName = await page.evaluate(async () => (await window.mc!.snapshot()).rows.find((r) => r.worktree.isMain)?.worktree.name ?? null)
-  const yourTurn = page
-    .locator('.overview .ov-group.sg-your-turn .ov-item')
-    .filter({ hasNot: page.locator('.ov-name', { hasText: new RegExp(`^${mainName ?? '\\0'}$`) }) })
+  // v33: main checkouts are chips on Home, never cards, so the card is another worktree
+  const yourTurn = page.locator('.overview .home-card.stage-your-turn:not(.home-review)')
   if (await yourTurn.count()) {
-    const name = (await yourTurn.first().locator('.ov-name').innerText()).trim()
-    await yourTurn.first().locator('.ov-name').click()
+    const name = (await yourTurn.first().locator('.home-name').innerText()).trim()
+    await yourTurn.first().locator('.home-name').click()
     const pinned = page.locator('.side-group:has(> .stage-head.sg-your-turn) .side-row.selected')
     await pinned.waitFor({ timeout: 10_000 })
     // Opening marked it seen; after the next snapshots it must still sit under "Your turn"
     await page.waitForTimeout(4_000)
     if (!(await pinned.count())) throw new Error(`the open worktree ${name} left "Your turn" once seen`)
     step(`${name} stays under "Your turn" while open`)
-    // Opened from the overview, whose click marked it seen first: the toast still compares with the look before
+    // Opened from Home, whose click marked it seen first: the toast still compares with the look before
     const strip = page.locator('.toasts .since-toast')
     if (await strip.count()) {
       step(`its toast: "${(await strip.innerText()).replace(/\s+/g, ' ').trim()}"`)
@@ -966,13 +970,17 @@ try {
   await page.screenshot({ path: join(shots, 'mc-4-opencode.png') })
   await page.getByRole('button', { name: 'Kill', exact: true }).click()
 
-  step('the overview on a 2560×1440 monitor: two columns, reviews the narrower')
+  step("Home on a 2560×1440 monitor: the board's columns share the width")
   await toOverview(page)
   // Emulated (no real window that large here); last thing before closing, since it desyncs WebGL terminals
   await page.setViewportSize({ width: 2560, height: 1440 })
   await page.waitForTimeout(300)
-  const columns = await page.locator('.ov-areas').evaluate((el) => getComputedStyle(el).gridTemplateColumns)
-  step(`wide overview columns: ${columns}`)
+  const columns = await page.locator('.home-board').evaluate((el) => ({
+    widths: [...el.querySelectorAll('.home-col')].map((c) => Math.round(c.getBoundingClientRect().width)),
+    sideways: el.scrollWidth > el.clientWidth,
+  }))
+  if (columns.widths.some((w) => w < 272)) throw new Error(`a column under 272 px: ${columns.widths.join(', ')}`)
+  step(`Home's columns: ${columns.widths.join(', ')} px${columns.sideways ? ', scrolling sideways' : ''}`)
   await page.screenshot({ path: join(shots, 'mc-9-overview-monitor.png') })
   await app.close()
 
@@ -1034,7 +1042,7 @@ try {
   if (!(await page.locator('.terminal-panel').count())) throw new Error("the lightbox's Esc also left the worktree")
   await page.locator('.view-tabs button', { hasText: 'OpenCode' }).click()
 
-  step('⌘W (File › Close) closes the worktree, not the window: back to the overview')
+  step('⌘W (File › Close) closes the worktree, not the window: back to Home')
   // The menu item ⌘W triggers (Playwright's key presses never reach the native menu)
   const closePane = () =>
     app.evaluate(({ BrowserWindow, Menu }) => {
@@ -1049,7 +1057,7 @@ try {
 
   step('reopened after an older look: the "Since …" toast and Files "3 new"')
   await toOverview(page)
-  if (await page.locator('.overview .repo-tag').count()) throw new Error('the overview tags its items with a single repo')
+  if (await page.locator('.overview .repo-tag').count()) throw new Error('Home tags its cards with a single repo')
   const seededPath = await page.evaluate(async () => {
     const snap = await window.mc!.snapshot()
     return snap.rows.find((r) => r.worktree.branch === 'me/abc-1-smoke')?.worktree.path ?? null
@@ -1273,7 +1281,7 @@ try {
 
   // v75: the "+" opens on the open worktree's repo (scratch's main checkout is open); the choice moves it to second,
   // whose prefix, folder and setup tab (none) the form takes
-  step('two repos: a worktree created in the second one from the dialog’s repo choice, tagged in the overview and ⌘K, then deleted')
+  step('two repos: a worktree created in the second one from the dialog’s repo choice, tagged on Home and in ⌘K, then deleted')
   await page.getByRole('button', { name: 'New worktree', exact: true }).click()
   const repoChoice = page.locator('.new-worktree-dialog [role="group"][aria-label="Repository"]')
   await repoChoice.waitFor({ timeout: 5_000 })
@@ -1293,29 +1301,14 @@ try {
   const secondWt = join(home, 'second.abc-2-second')
   if (!execFileSync('git', ['worktree', 'list'], { cwd: second, encoding: 'utf8' }).includes('second.abc-2-second')) throw new Error('not created in second')
   if (execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' }).includes('abc-2-second')) throw new Error('created in scratch too')
-  // In the overview, items of both repos (scratch's main and the new one, seeded as never looked at) carry their tag
+  // On Home every worktree has its card: the second repo's carries its tag, the first repo's never (scratch's main
+  // checkout is a chip, named by its folder)
   await toOverview(page)
-  const seedPaths = await page.evaluate(async () => {
-    const { rows } = await window.mc!.snapshot()
-    return rows.filter((r) => (r.worktree.repo === 'scratch' && r.worktree.isMain) || r.worktree.branch === 'me/abc-2-second').map((r) => r.worktree.path)
-  })
-  if (seedPaths.length !== 2) throw new Error(`rows to seed: ${JSON.stringify(seedPaths)}`)
-  const tagged = await page.evaluate((paths) => {
-    const seen = JSON.parse(localStorage.getItem('mc.seen') ?? 'null')
-    if (!paths.every((p) => seen?.worktrees?.[p])) return Object.keys(seen?.worktrees ?? {})
-    for (const p of paths) seen.worktrees[p] = { ...seen.worktrees[p], seenAt: null }
-    localStorage.setItem('mc.seen', JSON.stringify(seen))
-    const setItem = Storage.prototype.setItem
-    Storage.prototype.setItem = function (key: string, value: string) {
-      if (key !== 'mc.seen') setItem.call(this, key, value)
-    }
-    return true
-  }, seedPaths)
-  if (tagged !== true) throw new Error(`not in the seen state: ${JSON.stringify(tagged)}`)
-  await page.reload()
-  await page.waitForSelector('.overview .area-work .ov-item', { timeout: 15_000 })
-  const tags = await page.locator('.overview .area-work .repo-tag').allInnerTexts()
-  if (!tags.includes('scratch') || !tags.includes('second')) throw new Error(`overview tags: ${tags.join(', ')}`)
+  const secondCard = page.locator('.overview .home-card', { hasText: 'abc-2-second' })
+  await secondCard.waitFor({ timeout: 15_000 })
+  const tags = await page.locator('.overview .home-card .repo-tag').allInnerTexts()
+  if ((await secondCard.locator('.repo-tag').innerText()) !== 'second' || tags.includes('scratch')) throw new Error(`Home's tags: ${tags.join(', ')}`)
+  if (!(await page.locator('.overview .home-main', { hasText: 'scratch' }).count())) throw new Error("no chip for scratch's main checkout")
   await page.screenshot({ path: join(shots, 'mc-13b-overview-repo-tags.png') })
   await page.keyboard.press('Meta+k')
   await page.waitForSelector('.search-palette input:focus', { timeout: 2_000 })
@@ -1334,7 +1327,7 @@ try {
   await page.waitForSelector('.notice', { timeout: 30_000 })
   if (existsSync(secondWt)) throw new Error("second's worktree folder still exists")
   if (execFileSync('git', ['worktree', 'list'], { cwd: second, encoding: 'utf8' }).includes('abc-2-second')) throw new Error('git still lists it')
-  step(`created in second (its folder, no setup tab), tagged ${tags.join(', ')} in the overview and in ⌘K, deleted`)
+  step(`created in second (its folder, no setup tab), tagged ${tags.join(', ')} on Home and in ⌘K, deleted`)
   await app.close()
   ok = true
   step(`passed; screenshots in ${shots}/mc-*.png`)
