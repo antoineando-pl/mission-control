@@ -1,7 +1,8 @@
 // Installs Mission Control as a macOS app (v65): Mission Control.app in /Applications, or ~/Applications when the
 // account can't write there (not an admin), found by Spotlight, the Dock, Finder. Run it again to update the app to
 // this checkout: once built, a running app is quit and reopened on the new build (v86), the same bundle the Dock
-// keeps. Quitting only detaches its terminals: ptyd keeps them, and the OpenCode TUIs in them, running.
+// keeps. Quitting only detaches its terminals: ptyd keeps them, and the OpenCode TUIs in them, running. v89: what
+// it installed goes in build.json beside the copy, for the app to offer a rebuild when main has a newer version.
 //
 //   npm run app [-- --no-relaunch]
 //
@@ -16,6 +17,8 @@ import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { packager } from '@electron/packager'
 import { mcHome } from '../ptyd/paths.ts'
+import { changelogVersion } from '../shared/appUpdate.ts'
+import type { AppBuild } from '../shared/types.ts'
 
 const NAME = 'Mission Control'
 const BUNDLE_ID = 'com.mission-control.app'
@@ -117,6 +120,22 @@ for (const path of COPIED) {
   const del = isDir && !(isRunning && path === 'dist') ? ['--delete'] : []
   sh('rsync', ['-a', ...del, '--exclude', 'prebuilds/win32-*', `${join(root, path)}${isDir ? '/' : ''}`, isDir ? `${dest}/` : dest])
 }
+// v89: what was installed, for the app to tell when its checkout's default branch has a newer version
+// (server/collectors/appUpdate.ts) and to rebuild in the main checkout, whichever worktree this one is
+const git = (args: string[]) => {
+  try {
+    return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  } catch {
+    return null
+  }
+}
+const build: AppBuild = {
+  version: changelogVersion(readFileSync(join(root, 'docs/changelog.md'), 'utf8')) ?? 0,
+  commit: git(['rev-parse', 'HEAD']),
+  checkout: /^worktree (.+)$/m.exec(git(['worktree', 'list', '--porcelain']) ?? '')?.[1] ?? root,
+  builtAt: Date.now(),
+}
+writeFileSync(join(installDir, 'build.json'), `${JSON.stringify(build, null, 2)}\n`)
 
 if (installedId === launcherId) {
   console.log(`\n${bundle} is up to date`)

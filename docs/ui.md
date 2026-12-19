@@ -7,7 +7,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 
 | Area | Current sections | History |
 | --- | --- | --- |
-| The look, tokens, motion | [Look (v56)](#look-v56-neo-brutalism) and its subsections v57–v64, [Click again to confirm (v87)](#click-again-to-confirm-v87), [The app's alerts as toasts (v78)](#the-apps-alerts-as-toasts-v78) | Look (v17), Look (v14): superseded where they conflict |
+| The look, tokens, motion | [Look (v56)](#look-v56-neo-brutalism) and its subsections v57–v64, [Click again to confirm (v87)](#click-again-to-confirm-v87), [The app's alerts as toasts (v78)](#the-apps-alerts-as-toasts-v78), [The update toast (v89)](#the-update-toast-v89) | Look (v17), Look (v14): superseded where they conflict |
 | Window layout: rail and list column | [The rail (v79)](#the-rail-v79) (also v81: the open entry stays in view), the list's rows and groupings in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection) ("Your work's groupings (v24)" and below) | Layout (v20)'s top bar, "Since you last looked" button and footer: superseded by v79 |
 | ⌘K: search and commands | "Search (v52)" and "⌘K commands (v82)" in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection), keyboard navigation (v51) next to them | |
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
@@ -163,6 +163,36 @@ are toasts at the bottom right of the main pane, over its content, on every view
   frame keeps its height. Turned down: keeping them under the frame (v57), which resizes the terminal (and the TUI in
   it redraws) each time an alert comes or goes, which is what Antoine asked to stop.
 - In-view errors (a PR tab's failed load, a dialog's, a card's) stay `<Banner>`s: they say what failed where it did.
+
+### The update toast (v89)
+
+Antoine: when main's version is greater than the installed app's, a way to rebuild, reinstall and relaunch, as a
+button and a `/` command. The button is a toast with the app's alerts (`components/UpdateToast.tsx`, its words in
+`web/lib/appUpdate.ts` `updateNews`; the data and the rebuild in [Actions](actions.md#rebuild-and-relaunch-the-app-v89)):
+
+- **What it says**: "Mission Control v91 is on main", then "You run v88. Pulls main in the main checkout, rebuilds and
+  relaunches the app; your terminals keep running", and a primary **Rebuild and relaunch** under it. The plain
+  `toast-accent` look with the `ArrowCircleUp` icon: it is news, not a failure (no red), and not something done (no
+  green). The first toast of the stack, so the lowest.
+- **The click**: a new terminal tab in the main checkout running the rebuild, opened at once (the worktree view of
+  the mission-control repo's main checkout), so the build shows as it goes and a failure stays readable there. No
+  confirmation: nothing is lost (the terminals stay in ptyd, the window reopens where it was), and a click armed by
+  mistake is a Ctrl-C in that terminal. While it runs the toast says "Rebuilding Mission Control v91 · It quits and
+  reopens by itself once installed" and its button is **Show the rebuild** (that terminal).
+- **When it can't**: the main checkout on another branch (or detached): the same title, "The main checkout is on
+  me/x, not on main: switch it back to rebuild", no button.
+- **Closing**: its × hides it until a newer version is on main (its key is the version), from view to view, like a
+  lasting alert's.
+- **`/rebuild`** (⌘K, a default command, v89): the same rebuild at any time, the versions in its line ("v88 → v91:
+  pulls main, then builds, reinstalls and relaunches the app", or "Already v88, main's latest: … anyway"), the rebuild
+  running shown instead of a second one, off with the reason outside the installed app or with the main checkout
+  elsewhere. "Mission Control" on its right, the same `ArrowCircleUp` leading it.
+- Turned down: a rail item (always there, a tile the size of Home's for something needed once a day, and a click
+  quitting the app from the rail's corner is easy to make by mistake); a line in Settings only (found only by looking
+  for it); building in the background and asking to relaunch (a failed build would need its own error view, the
+  terminal already is one).
+
+Also (v89): a toast's × sits on its first line, with its icon, however many lines it has (it was centred).
 
 ### Stickers: the merge queue's spinner and burst (v58)
 
@@ -755,7 +785,7 @@ labels, the overview's area titles, the panes' eyebrows).
     has no value where it would run is off: `{reviewApp}` is empty without a review app, so `/review-app` can't run on
     a PR with none, and says so. Never a constant naming a repo: a repo gets `/review-app` because its settings list it.
   - **Defaults**: a settings file without commands (every file before v82) gets `defaultCommands()` (`/address`,
-    `/github`, `/linear`, `/editor`, `/terminal`, `/wt`, `/review`, `/settings`), and each repo without commands, if its
+    `/github`, `/linear`, `/editor`, `/terminal`, `/wt`, `/review`, `/settings`; v89: `/rebuild`), and each repo without commands, if its
     review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`). Once saved, the lists
     are the user's: an emptied list stays empty.
   - **What is listed**: "/" lists what can run here (ready, or waiting for something to type); "/rev" the commands

@@ -88,6 +88,8 @@ const input = (over: Partial<CommandInput> = {}): CommandInput => ({
   opencodeTerminal: (r) => (r === shopRow ? 'term-1' : null),
   branchPrefix: () => 'me/',
   blocked: () => null,
+  appUpdate: null,
+  terminals: [],
   ...over,
 })
 const inShop = input({ open: { row: shopRow, review: null } })
@@ -182,6 +184,18 @@ describe('commandResults', () => {
     expect(one(inShop, '/review')).toMatchObject({ state: 'off', detail: '#41 isn’t asking for your review' })
     expect(one(input({ open: { row: null, review: asked } }), '/review').run).toEqual({ kind: 'review', pr: asked })
     expect(one(input(), '/settings').run).toEqual({ kind: 'settings' })
+  })
+
+  it('/rebuild: off outside the installed app, else the rebuild in the main checkout, whatever is open', () => {
+    expect(one(input(), '/rebuild')).toMatchObject({ state: 'off', detail: 'Only in the app npm run app installed' })
+    expect(commandResults(input(), '/').some((r) => r.command.name === 'rebuild')).toBe(false)
+    const appUpdate = { installed: { version: 8, commit: null, checkout: '/r/mc', builtAt: 1 }, branch: 'main', checkedOut: 'main', latest: 9, checkedAt: 2 }
+    expect(one(input({ appUpdate, open: { row: shopRow, review: null } }), '/rebuild')).toMatchObject({
+      state: 'ready',
+      repo: null,
+      detail: 'v8 → v9: pulls main, then builds, reinstalls and relaunches the app',
+      run: { kind: 'rebuild', path: '/r/mc' },
+    })
   })
 
   it('an exact name first, then the others it starts', () => {

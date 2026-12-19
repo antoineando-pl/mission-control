@@ -45,6 +45,16 @@ opencode's local background service ([data-sources.md](data-sources.md)).
     and `MC_USER_DATA` go to the reopened app. `--no-relaunch` keeps v65's way: the app left running on the old build.
     Superseded (v86): v65–v85 only said "quit and reopen it", and refused to rebuild the launcher while it ran. Not a symlink to the checkout: codesign refuses links out of a bundle, and the installed app would change
     whenever an agent builds the checkout (smoke tests do).
+  - **Rebuilt from the app** (v89): `npm run app` writes `build.json` next to the copy (the changelog's last `vN`,
+    the commit, the repo's main checkout, when). The app reads the version at that checkout's default branch every
+    10 min (`appUpdate` source, after a `git fetch` of that branch) and, when it is higher, shows a toast with
+    **Rebuild and relaunch**; ⌘K's `/rebuild` does the same at any time. Both open a terminal in the main checkout
+    running `git pull --ff-only origin main && npm install && npm run app`: it is v86's relaunch, from a terminal ptyd
+    keeps through the quit, so its output is still there once the app reopens. Why a terminal and not a hidden
+    process: the build takes a minute and can fail (a pull that doesn't fast-forward, a type error), and the terminal
+    shows it where the user can fix it and run it again. Why the main checkout: it is where work lands on main (v81);
+    a feature worktree's build is still `npm run app` there by hand. Why the changelog's number: it is the app's
+    version (package.json's never moves), and a feature branch's `vNEXT` doesn't count until it lands.
   - **A copy, not the checkout**: what runs is what `npm run app` installed, so work in progress, `npm run dev` and the
     smoke test never change it. rsync renames new files over old ones, so a running ptyd started from the copy keeps
     the node-pty it loaded; while the app runs, the web build's old chunks stay until the next update.

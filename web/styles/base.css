@@ -1033,7 +1033,16 @@ button.icon-button.ghost[aria-busy='true'] {
 }
 .toast button.toast-close {
   flex-shrink: 0;
+  /* On the first line, with the icon, however many lines the toast has */
+  align-self: flex-start;
   padding: 2px 4px;
+}
+/* v89: a newer version of the app on main (components/UpdateToast.tsx): what it is, then its button under it */
+.update-detail {
+  font-size: var(--fs-sm);
+}
+.toast .update-action {
+  margin-top: var(--sp-2);
 }
 @keyframes toast-in {
   from {

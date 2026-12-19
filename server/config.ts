@@ -67,6 +67,8 @@ export const machineConfig = {
     reviewApps: 60_000,
     /** v47: local git about stacked PRs (restack needed, a branch started on a stack): a few ms per check */
     stacks: 15_000,
+    /** v89: the installed app against its checkout's default branch (one `git fetch` of that branch) */
+    appUpdate: 10 * 60_000,
   },
   /** Parallel `git status` runs (each takes seconds on a large repo), v70: over every repo together */
   gitStatusConcurrency: 3,

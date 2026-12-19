@@ -1,3 +1,4 @@
+import { ArrowCircleUpIcon } from '@phosphor-icons/react/ArrowCircleUp'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
 import { CodeIcon } from '@phosphor-icons/react/Code'
 import { GearSixIcon } from '@phosphor-icons/react/GearSix'
@@ -68,7 +69,9 @@ function CommandLead({ command }: { command: PaletteCommand }) {
             ? SunIcon
             : a.kind === 'builtin' && a.builtin === 'open-editor'
               ? CodeIcon
-              : GearSixIcon
+              : a.kind === 'builtin' && a.builtin === 'rebuild-app'
+                ? ArrowCircleUpIcon
+                : GearSixIcon
   return <Icon of={of} size="md" className="search-lead-icon" />
 }
 
@@ -78,7 +81,18 @@ function commandKind({ action: a }: PaletteCommand): string {
   if (a.kind === 'terminal') return 'Terminal'
   if (a.kind === 'worktree') return 'New worktree'
   if (a.kind === 'opencode') return 'OpenCode'
-  return a.builtin === 'wake-review-app' ? 'Review app' : a.builtin === 'open-editor' ? 'Editor' : a.builtin === 'settings' ? 'Settings' : 'OpenCode'
+  switch (a.builtin) {
+    case 'wake-review-app':
+      return 'Review app'
+    case 'open-editor':
+      return 'Editor'
+    case 'settings':
+      return 'Settings'
+    case 'rebuild-app':
+      return 'Mission Control'
+    default:
+      return 'OpenCode'
+  }
 }
 
 /**

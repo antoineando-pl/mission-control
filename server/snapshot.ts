@@ -1,4 +1,5 @@
 import type {
+  AppUpdate,
   ArtifactSummary,
   Linear,
   PrKey,
@@ -75,6 +76,8 @@ export interface SnapshotInput {
   prerequisites?: Prerequisite[]
   /** v82: the ⌘K commands of the settings; missing: none */
   commands?: Snapshot['commands']
+  /** v89: the installed app's version against its checkout's (the app only); missing: none */
+  appUpdate?: AppUpdate | null
   now: number
 }
 
@@ -267,5 +270,6 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     legacyRepo: input.legacyRepo ?? null,
     prerequisites: input.prerequisites ?? [],
     commands: input.commands ?? { global: [], repos: {} },
+    appUpdate: input.appUpdate ?? null,
   }
 }
