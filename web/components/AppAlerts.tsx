@@ -1,4 +1,5 @@
 import { CheckIcon } from '@phosphor-icons/react/Check'
+import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { useEffect, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import type { Snapshot } from '../../shared/types.ts'
@@ -6,6 +7,7 @@ import type { AppActions } from '../hooks/useAppActions.ts'
 import { ago } from '../lib/format.ts'
 import { updateNews } from '../lib/appUpdate.ts'
 import { hasTerminals } from '../lib/mode.ts'
+import { restoredNews } from '../lib/terminalRestore.ts'
 import { failingSources, SOURCE_LABELS } from './Freshness.tsx'
 import { Toast } from './Toast.tsx'
 import { UpdateToast } from './UpdateToast.tsx'
@@ -63,15 +65,30 @@ export function AppAlerts({
   useEffect(() => {
     const keys = shown.split('\n')
     setDismissed((d) => {
-      const kept = [...d].filter((k) => keys.includes(k) || k.startsWith('update:'))
+      const kept = [...d].filter((k) => keys.includes(k) || k.startsWith('update:') || k.startsWith('restored:'))
       return kept.length === d.size ? d : new Set(kept)
     })
   }, [shown, setDismissed])
   // v89: a newer version on the default branch; hidden with its × until the next version (its key stays remembered)
   const update = hasTerminals ? updateNews(snapshot.appUpdate, [...snapshot.rows.flatMap((r) => r.terminals), ...(snapshot.otherTerminals ?? [])]) : null
+  // v90: the terminals reopened in a new daemon; hidden with its × until the next restore
+  const restored = restoredNews(snapshot.terminalsRestored)
 
   return (
     <>
+      {restored && !dismissed.has(restored.key) && (
+        <Toast
+          of={TerminalWindowIcon}
+          tone="good"
+          label="Terminals reopened"
+          className="restored-toast"
+          onDismiss={() => setDismissed((d) => new Set(d).add(restored.key))}
+          dismissLabel="Close"
+        >
+          <strong>{restored.title}</strong>
+          <div className="restored-detail">{restored.detail}</div>
+        </Toast>
+      )}
       {update && !dismissed.has(update.key) && (
         <UpdateToast
           news={update}

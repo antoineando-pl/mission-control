@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { dirArg, linkSessions, parseLsofCwds, parseTuiProcesses, runningSubagents, toSession, type TuiProcess } from '../server/collectors/sessions.ts'
+import { dirArg, linkSessions, parseLsofCwds, parseTuiProcesses, runningSubagents, sessionArg, toSession, type TuiProcess } from '../server/collectors/sessions.ts'
 import { ocSession, prompt, startFakeOpencode, type FakeOpencode } from './fake-opencode.ts'
 
 describe('parseTuiProcesses', () => {
@@ -51,9 +51,34 @@ describe('parseLsofCwds', () => {
   })
 })
 
-const tui = (pid: number, dir: string, startedAt: number, ppid = 1): TuiProcess => ({ pid, ppid, startedAt, args: ['opencode'], dir })
+const tui = (pid: number, dir: string, startedAt: number, ppid = 1, args = ['opencode']): TuiProcess => ({ pid, ppid, startedAt, args, dir })
+
+describe('sessionArg (v90)', () => {
+  const args = (line: string) => line.split(' ')
+  it('reads the session a TUI was started on', () => {
+    expect(sessionArg(args('opencode -s ses_abc'))).toBe('ses_abc')
+    expect(sessionArg(args('opencode --session ses_abc'))).toBe('ses_abc')
+    expect(sessionArg(args('opencode --session=ses_abc'))).toBe('ses_abc')
+  })
+  it('none otherwise, and never from a prompt', () => {
+    expect(sessionArg(args('opencode'))).toBeNull()
+    expect(sessionArg(args('opencode --continue'))).toBeNull()
+    expect(sessionArg(args('opencode --prompt use -s ses_x'))).toBeNull()
+  })
+})
 
 describe('linkSessions', () => {
+  it('v90: a TUI started on a session shows it, whatever was touched since', () => {
+    const links = linkSessions(
+      [tui(1, '/r/a', 10_000, 1, ['opencode', '-s', 'old']), tui(2, '/r/a', 11_000)],
+      [ocSession('old', '/r/a', 1_000), ocSession('cur', '/r/a', 20_000)],
+      new Set(),
+    )
+    expect(links.map((l) => [l.tui?.pid, l.session?.id])).toEqual([
+      [2, 'cur'],
+      [1, 'old'],
+    ])
+  })
   it('gives a TUI the session of its directory touched since it started', () => {
     const links = linkSessions([tui(1, '/r/a', 10_000)], [ocSession('old', '/r/a', 9_000), ocSession('cur', '/r/a', 20_000), ocSession('b', '/r/b', 30_000)], new Set())
     expect(links.map((l) => [l.tui?.pid, l.session?.id])).toEqual([[1, 'cur']])

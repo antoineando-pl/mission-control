@@ -1038,7 +1038,8 @@ button.icon-button.ghost[aria-busy='true'] {
   padding: 2px 4px;
 }
 /* v89: a newer version of the app on main (components/UpdateToast.tsx): what it is, then its button under it */
-.update-detail {
+.update-detail,
+.restored-detail {
   font-size: var(--fs-sm);
 }
 .toast .update-action {

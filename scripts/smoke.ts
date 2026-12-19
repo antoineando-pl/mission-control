@@ -5,6 +5,7 @@
 //       line per tool (the checks run for real, read-only), the editor CLI's never failed; Esc goes back
 //   1b. open its Files tab: the artifacts grid or its empty state (nothing is written in that worktree)
 //   2. quit and relaunch the app: the remembered route reopens the worktree, its terminal and output still there
+//   2b. v90: stop the (isolated) terminal daemon: the app starts another one and reopens that shell in it, with a toast
 //   3. start `opencode` in a scratch folder and check its UI renders (no prompt is sent; its data and state, its
 //      background service included, are in temp dirs, stopped at the end)
 //   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
@@ -348,6 +349,30 @@ try {
   await page.keyboard.press('Enter')
   await waitForText(page, /still-alive-\d+/)
   await page.screenshot({ path: join(shots, 'mc-3-after-restart.png') })
+
+  step('v90: stop the terminal daemon: the app starts a new one and reopens the worktree\'s shell in it')
+  {
+    const before = await PtydClient.connect(socketPath(env))
+    const { pid: oldPid } = await before.hello()
+    before.close()
+    // The app records its terminals every few seconds: let it see this one before the daemon goes
+    await page.waitForTimeout(4_000)
+    process.kill(oldPid, 'SIGTERM')
+    await page.locator('.restored-toast', { hasText: /terminals? reopened/ }).waitFor({ timeout: 20_000 })
+    const after = await PtydClient.connect(socketPath(env))
+    const { pid: newPid } = await after.hello()
+    const cwds = (await after.list()).map((t) => [t.cwd, t.command])
+    after.close()
+    if (newPid === oldPid) throw new Error('the daemon was not replaced')
+    if (!cwds.length || cwds.some(([, command]) => command !== null)) throw new Error(`reopened terminals: ${JSON.stringify(cwds)}`)
+    await page.waitForTimeout(1_500) // login shell startup
+    await page.locator('.terminal-view').click()
+    await page.keyboard.type('echo reopened-$((6*7))')
+    await page.keyboard.press('Enter')
+    await waitForText(page, 'reopened-42')
+    await page.screenshot({ path: join(shots, 'mc-3-terminals-reopened.png') })
+    await page.locator('.restored-toast').getByRole('button', { name: 'Close' }).click()
+  }
   await killTerminal(page)
 
   step('PR tab of a worktree with an open PR')

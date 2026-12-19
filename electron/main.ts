@@ -65,6 +65,8 @@ void app.whenReady().then(async () => {
     disabled: inactive,
   })
   setAppMenu(notifier.menu())
+  // v90: the terminals and the OpenCode session each shows, recorded so a new daemon gets them back
+  setInterval(() => void ptyd.record(sources.snapshot(ptyd.snapshotTerminals())), config.intervals.sessions)
 
   createWindow()
   app.on('activate', () => {

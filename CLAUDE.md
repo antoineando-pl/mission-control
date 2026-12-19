@@ -175,6 +175,9 @@ server/snapshot.ts       Pure join of sources + terminals into rows (v70: `build
                          default branch are per repo. An OpenCode TUI belongs to a terminal when
                          its parent PID is the terminal's shell.
 server/index.ts          Browser mode HTTP server (GET /api/snapshot, POST /api/refresh, the built dist/).
+server/terminalLedger.ts v90: the record of the daemon's terminals and their OpenCode sessions (`terminals.json`,
+                         `ledgerOf`), and reopening them in a new daemon (`needsRestore`, `restorePlan`,
+                         `restoreTerminals`); written and read by electron/ptyd.ts, its toast `web/lib/terminalRestore.ts`.
 server/actions/          What the user's clicks run (Rules below): worktree.ts (`createWorktree`), removeWorktree.ts,
                          pr.ts (`enqueuePr`, `mergePr`, `markPrReady`, `rerequestReview`, `rerunFailedJobs`), review.ts
                          (submitting a review, replies, resolving, comments), imageUpload.ts, reviewApp.ts (wake),
@@ -295,7 +298,9 @@ test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): nev
 
 ## ptyd rules
 
-Restarting ptyd kills every terminal it hosts, including the user's running OpenCode TUIs. So:
+Restarting ptyd kills every terminal it hosts, including the user's running OpenCode TUIs (v90: the app then reopens
+them, OpenCode tabs on their session and the rest as shells, from its record `server/terminalLedger.ts`; scrollback and
+what the shells ran are still lost). So:
 
 - **Keep ptyd small and boring.** New features go in the app (electron/, web/, server/), not in the daemon. Only change
   `ptyd/` or `shared/ptyd-protocol.ts` when the feature cannot work otherwise, and say so in the PR.
@@ -500,7 +505,9 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   `/address` sent like "address all issues", `/wt`'s new worktree with its `opencode --prompt` tab), and (v84)
   `npm run worktree`, which an agent runs only when Antoine asked for that worktree, and (v89) the update toast's
   "Rebuild and relaunch" and `/rebuild`: a terminal in the main checkout running `rebuildCommand` (`git pull
-  --ff-only`, `npm install`, `npm run app`), only with that checkout on its default branch. Never on its own. A
+  --ff-only`, `npm install`, `npm run app`), only with that checkout on its default branch, and (v90) after the
+  terminal daemon restarted, the tabs it had, reopened with no click: an OpenCode tab as `opencode -s <id>` on its
+  session, any other as a bare shell, never a recorded command or prompt again (`restorePlan`). Never on its own. A
   prompt goes as `opencode --prompt <text>`: a bare argument is a directory. The app never rebases or pushes itself.
 - **An OpenCode review never posts to GitHub, changes the main checkout, nor reads its files**: it runs outside any
   checkout and reads the PR at its commit through `git -C <repo>` (the main checkout is on the user's own branch). The
