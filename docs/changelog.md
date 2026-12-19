@@ -385,3 +385,9 @@ One line per version; details live in the topic files.
 - **v88** (2026-12-19): **Blue scrollbars**: the scrollbars' thumb is the selection blue edged in ink rather than solid
   black (deeper blue on hover, the accent while dragged), so the scrollers no longer are the darkest marks on the
   screen. → [UI](ui.md#look-v56-neo-brutalism)
+- **v89** (2026-12-19): **Rebuild and relaunch from the app**: when main has a newer Mission Control than the one
+  running (the changelog's version, checked every 10 min after a fetch of main), a toast says so with **Rebuild and
+  relaunch**, which opens a terminal in the main checkout pulling main, installing and running `npm run app`: the app
+  quits and reopens on the new build, its terminals staying. ⌘K's `/rebuild` does the same at any time. `npm run app`
+  now records what it installed (`~/.mission-control/app/build.json`). → [UI](ui.md#the-update-toast-v89),
+  [Actions](actions.md#rebuild-and-relaunch-the-app-v89)

@@ -1,7 +1,9 @@
 import { renderTemplate, templateOf, usesArg, type CommandVariable } from '../../shared/commands.ts'
 import { prKey } from '../../shared/prKey.ts'
-import type { PaletteCommand, PrRef, PullRequest, RepoId, RepoInfo, ReviewRequest, WorktreeRow } from '../../shared/types.ts'
+import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
+import type { AppUpdate, PaletteCommand, PrRef, PullRequest, RepoId, RepoInfo, ReviewRequest, WorktreeRow } from '../../shared/types.ts'
 import { folderFor } from '../../shared/worktrees.ts'
+import { rebuildRun } from './appUpdate.ts'
 
 // v82: ⌘K's commands ("/" first in the field): which apply to what is open, what each would do there, said before
 // Enter. Pure, tested in test/commands.test.ts; the settings' side is shared/commands.ts, the palette
@@ -19,6 +21,9 @@ export type CommandRun =
   | { kind: 'editor'; path: string }
   | { kind: 'review'; pr: ReviewRequest }
   | { kind: 'settings' }
+  /** v89: the rebuild's terminal started in the main checkout (`rebuildCommand`), or the one running shown */
+  | { kind: 'rebuild'; path: string; command: string }
+  | { kind: 'show-terminal'; path: string; terminalId: string }
 
 /**
  * A command as ⌘K lists it. `ready`: Enter runs it; `needs-arg`: something has to be typed after it (Enter completes
@@ -103,6 +108,10 @@ export interface CommandInput {
   branchPrefix: (repo: RepoId) => string
   /** Why the app can't create worktrees or open the editor (a missing tool), null when it can */
   blocked: (action: 'new-worktree' | 'open-in-editor') => string | null
+  /** v89: the installed app's version against main (/rebuild); null: not the installed app */
+  appUpdate: AppUpdate | null
+  /** Every Mission Control terminal, for the rebuild running */
+  terminals: TerminalInfo[]
 }
 
 /** What a command acts on, once resolved: a worktree row, a PR checked out nowhere, or nothing */
@@ -193,7 +202,7 @@ function valuesOf(t: Target, arg: string): Partial<Record<CommandVariable, strin
 /** Whether a command needs something open (a PR, a worktree): those take a PR number when they don't take text */
 function wantsTarget(c: PaletteCommand): boolean {
   const a = c.action
-  if (a.kind === 'builtin') return a.builtin !== 'settings'
+  if (a.kind === 'builtin') return a.builtin !== 'settings' && a.builtin !== 'rebuild-app'
   if (a.kind === 'worktree') return false
   if (a.kind === 'terminal' || a.kind === 'opencode') return true
   return (templateOf(a) ?? '').replace(/\{arg\}/g, '').includes('{')
@@ -256,6 +265,10 @@ function resolve(input: CommandInput, c: PaletteCommand, t: Target, arg: string)
     switch (a.builtin) {
       case 'settings':
         return ready({ kind: 'settings' })
+      case 'rebuild-app': {
+        const r = rebuildRun(input.appUpdate, input.terminals)
+        return 'off' in r ? off(r.off) : ready(r.run, r.detail)
+      }
       case 'address-issues': {
         if (nothing) return needs(needsPr)
         const pr = t.row?.pr ?? null

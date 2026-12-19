@@ -4,9 +4,11 @@ import { useEffect, type Dispatch, type ReactNode, type SetStateAction } from 'r
 import type { Snapshot } from '../../shared/types.ts'
 import type { AppActions } from '../hooks/useAppActions.ts'
 import { ago } from '../lib/format.ts'
+import { updateNews } from '../lib/appUpdate.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { failingSources, SOURCE_LABELS } from './Freshness.tsx'
 import { Toast } from './Toast.tsx'
+import { UpdateToast } from './UpdateToast.tsx'
 
 /**
  * The app's alerts (v78, were banners under the header pushing the view down): what was just done, and everything
@@ -14,7 +16,8 @@ import { Toast } from './Toast.tsx'
  * pane, over its content, in the view's `<Toasts>` (the worktree panel's, else the pane's). Each closes with its ×: the
  * notice and the last action's error for good, a lasting failure until it changes (another source fails, or it
  * recovers and fails again), so a long outage doesn't sit over the terminal. v73: not settings.json's error in
- * Settings, whose own banner says it with what it turns off (saving).
+ * Settings, whose own banner says it with what it turns off (saving). v89: first, a newer version of the app on its
+ * checkout's default branch, with the button that rebuilds it (UpdateToast).
  */
 export function AppAlerts({
   snapshot,
@@ -60,14 +63,25 @@ export function AppAlerts({
   useEffect(() => {
     const keys = shown.split('\n')
     setDismissed((d) => {
-      const kept = [...d].filter((k) => keys.includes(k))
+      const kept = [...d].filter((k) => keys.includes(k) || k.startsWith('update:'))
       return kept.length === d.size ? d : new Set(kept)
     })
   }, [shown, setDismissed])
+  // v89: a newer version on the default branch; hidden with its × until the next version (its key stays remembered)
+  const update = hasTerminals ? updateNews(snapshot.appUpdate, [...snapshot.rows.flatMap((r) => r.terminals), ...(snapshot.otherTerminals ?? [])]) : null
 
   return (
     <>
-      {actions.notice && (
+      {update && !dismissed.has(update.key) && (
+        <UpdateToast
+          news={update}
+          onRun={async (run) => {
+            if (run.kind === 'rebuild') await actions.start(run.path, run.command)
+            else if (run.kind === 'show-terminal') actions.openTerminal(run.path, run.terminalId)
+          }}
+          onDismiss={() => setDismissed((d) => new Set(d).add(update.key))}
+        />
+      )}      {actions.notice && (
         <Toast of={CheckIcon} tone="good" label="Done" className="app-notice" onDismiss={actions.dismissNotice} dismissLabel="Close">
           {actions.notice}
         </Toast>

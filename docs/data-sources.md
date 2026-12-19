@@ -255,6 +255,14 @@ keeps its fields.
     Not in the freshness footer (its age says nothing useful); its errors still show in the banner.
   - Superseded (v16): v5's directory listings (`files:list`, `readdir` + `git check-ignore` per directory) went
     with the explorer ([ui.md](ui.md)).
+- **The installed app's version** (v89, global source `appUpdate`, every 10 min, the Electron app only:
+  `server/collectors/appUpdate.ts`): reads `<appRoot>/build.json` (`npm run app` writes it into
+  `~/.mission-control/app`; a checkout under `npm start` has none, so the value is null and nothing shows), then in
+  the main checkout it names: the default branch (`origin/HEAD`), `git fetch --no-tags --no-write-fetch-head origin
+  <branch>` (only `origin/<branch>` moves; offline, the last fetch's ref is read), the changelog's highest `**vN**` at
+  `refs/heads/<branch>` and at `refs/remotes/origin/<branch>` through `git show` (nothing checked out), the higher of
+  the two (a version committed on main and not pushed yet counts), and the branch checked out there
+  (`Snapshot.appUpdate`). Not in the sync status: its age says nothing useful. `npm run probe appUpdate` prints it.
 
 ## Joins
 

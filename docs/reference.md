@@ -43,6 +43,7 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 | `~/.mission-control/keep-awake.json` | `server/actions/keepAwake.ts` | The review apps kept awake (v48), keyed by PR key. |
 | `~/.mission-control/reviews/<repo id>/pr-N/` (the legacy repo: `reviews/pr-N/`) | `pr:reviewDir`, on "OpenCode review" | A review's empty directory, holding only its `opencode.json` (the denied tools). |
 | `~/.mission-control/app/` | `npm run app` | The installed app's copy (v65). The bundle itself goes in `MC_APP_DIR`. |
+| `~/.mission-control/app/build.json` | `npm run app` | v89: what was installed (`AppBuild`: version, commit, main checkout, when), read by the `appUpdate` source. |
 | `~/Library/LaunchAgents/…plist` | `npm run ptyd:login install` | The optional login agent (v29), one label per `MC_HOME`. |
 | `<userData>/notifications.json` | `electron/notifications.ts` | Which notification kinds are on (the Notifications menu). |
 | `<userData>/` localStorage | the window | See the next table. |

@@ -453,6 +453,10 @@ export function App() {
         return opencodeReview(run.pr)
       case 'settings':
         return setRoute(SETTINGS)
+      case 'rebuild':
+        return actions.start(run.path, run.command)
+      case 'show-terminal':
+        return actions.openTerminal(run.path, run.terminalId)
     }
   }
   // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections (every repo's)
@@ -918,6 +922,8 @@ export function App() {
                   opencodeTerminal: (row) => opencodeTarget(row.sessions, row.terminals)?.terminalId ?? null,
                   branchPrefix: (repo) => commonPrefix(snapshot.rows.filter((r) => r.worktree.repo === repo).map((r) => r.worktree.branch)),
                   blocked: (action) => blockedBy(action, snapshot.prerequisites),
+                  appUpdate: snapshot.appUpdate,
+                  terminals,
                 },
                 query,
               )

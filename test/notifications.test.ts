@@ -17,6 +17,7 @@ const snap = (rows: WorktreeRow[], over: Partial<Snapshot> = {}): Snapshot => ({
   legacyRepo: null,
   prerequisites: [],
   commands: { global: [], repos: {} },
+  appUpdate: null,
   rows,
   orphanPrs: [],
   reviewRequests: [],

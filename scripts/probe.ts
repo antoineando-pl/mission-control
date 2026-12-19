@@ -1,6 +1,9 @@
 // Prints what each collector returns, with timings. Debugging aid:
-// `npm run probe [sessions|worktrees|prs|reviews|artifacts|opencodeReviews|reviewApps|stacks|prerequisites] [--repo <id>]`.
+// `npm run probe [sessions|worktrees|prs|reviews|artifacts|opencodeReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]`.
 // v70: over each repo of the settings (or the one named), then the global sources (sessions, OpenCode reviews).
+import { join } from 'node:path'
+import { mcHome } from '../ptyd/paths.ts'
+import { collectAppUpdate } from '../server/collectors/appUpdate.ts'
 import { collectArtifactSummaries } from '../server/collectors/artifacts.ts'
 import { collectOpenCodeReviews, type ReviewedPr } from '../server/collectors/opencodeReviews.ts'
 import { collectPrs } from '../server/collectors/prs.ts'
@@ -22,7 +25,7 @@ const config = await loadConfig()
 const args = process.argv.slice(2)
 const repoFlag = args.indexOf('--repo')
 const repoId = repoFlag >= 0 ? args[repoFlag + 1] : undefined
-const only = args.filter((_, i) => i !== repoFlag && i !== repoFlag + 1)[0]
+const only = args.filter((_, i) => repoFlag < 0 || (i !== repoFlag && i !== repoFlag + 1))[0]
 const repos = repoId ? config.repos.filter((r) => r.id === repoId) : config.repos
 if (repoId && !repos.length) throw new Error(`No repo "${repoId}" in the settings (${config.repos.map((r) => r.id).join(', ') || 'none'})`)
 const gitLimit = limiter(config.gitStatusConcurrency)
@@ -90,7 +93,7 @@ async function probeRepo(repo: RepoConfig) {
   }
 }
 
-if (only !== 'prerequisites') for (const repo of repos) await probeRepo(repo)
+if (only !== 'prerequisites' && only !== 'appUpdate') for (const repo of repos) await probeRepo(repo)
 
 if (!only || only === 'sessions') {
   const githubAt = (cwd: string) => {
@@ -109,4 +112,9 @@ if (!only || only === 'prerequisites') {
   // v71: read-only checks of the tools (versions, gh's sign-in without refresh, kube contexts)
   const input = { repos: config.repos, editor: config.editor, service: () => serverOf(config) }
   console.log(JSON.stringify(await timed('prerequisites', () => checkPrerequisites(input)), null, 2))
+}
+if (!only || only === 'appUpdate') {
+  // v89: the installed app's build record against its checkout's default branch (fetches origin/<branch>)
+  const file = join(mcHome(), 'app', 'build.json')
+  console.log(JSON.stringify(await timed('appUpdate', () => collectAppUpdate(file)), null, 2))
 }
