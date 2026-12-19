@@ -18,7 +18,7 @@ import { Icon } from './Icon.tsx'
 export const SIDE_LIST_ID = 'side-list'
 
 /**
- * The rail (v78): a 64 px column at the window's left, always there. The app's logo; Home (the overview, its count
+ * The rail (v79): a 64 px column at the window's left, always there. The app's logo; Home (the overview, its count
  * the items with an unseen dot); Reviews and Work, which pick the list the column next to it shows (their counts,
  * their unseen dot); Search (⌘K) and New worktree; then Settings, the list's toggle (⌘\) and the sync status. In
  * browser mode (no terminals) there is no Search, New or Settings.

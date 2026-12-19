@@ -9,7 +9,7 @@ import type { DevGroup } from '../lib/stages.ts'
 import { Icon } from './Icon.tsx'
 
 /**
- * Home (v78; v20's "Since you last looked"), the main pane when nothing is open: a board of every piece of work.
+ * Home (v79; v20's "Since you last looked"), the main pane when nothing is open: a board of every piece of work.
  * Its header says what's new since when, the worktrees and the reviews to do, with Mark all seen while something is
  * new. Above the board, the sticky notes' reminders (v63) while there are some, then each repo's main checkout as a
  * chip. The board: Your reviews first (violet), then one column per dev status (the sidebar's Dev grouping, every

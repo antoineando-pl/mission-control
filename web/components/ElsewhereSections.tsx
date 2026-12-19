@@ -7,7 +7,7 @@ import { hasTerminals } from '../lib/mode.ts'
 import { ClosedPr, PrBadges } from './PrBadges.tsx'
 import { SessionInfo } from './SessionInfo.tsx'
 
-// Home's "Elsewhere" column (v78; the overview's "elsewhere" sections before), after your work. Each renders nothing
+// Home's "Elsewhere" column (v79; the overview's "elsewhere" sections before), after your work. Each renders nothing
 // when empty.
 
 /** Open PRs whose branch has no worktree; right-click to create one. */

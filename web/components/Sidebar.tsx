@@ -35,7 +35,7 @@ export interface SidebarSection extends RepoSection {
 }
 
 /**
- * The list column (v20's persistent sidebar; v78: next to the rail, which holds the app's places, search, New
+ * The list column (v20's persistent sidebar; v79: next to the rail, which holds the app's places, search, New
  * worktree, Settings and the sync status). It shows one territory at full height, the one picked on the rail (`list`):
  * "Your reviews" (violet: every review to do, "All N ›" for the full list, then the review worktrees no review listed
  * stands for, v32) or "Your work" (the main checkout pinned first, v33, then v24's groups: by dev status, or by
@@ -68,7 +68,7 @@ export function Sidebar({
   onSettings,
   noRepos = false,
 }: {
-  /** v78: the territory shown, picked on the rail */
+  /** v79: the territory shown, picked on the rail */
   list: SideList
   reviews: ReviewItem[]
   reviewsTotal: number

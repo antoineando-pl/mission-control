@@ -7,7 +7,7 @@ import { Icon } from './Icon.tsx'
 import { StageGlyph, UnseenDot } from './StageGlyph.tsx'
 
 /**
- * A repo's main checkout above Home's board (v78): a small raised chip with its stage glyph, a house, its name and
+ * A repo's main checkout above Home's board (v79): a small raised chip with its stage glyph, a house, its name and
  * its steady line (branch · latest session), the unseen dot while something there is new. It isn't a piece of work on
  * its way to main (v33), so it has no column. Opens like its sidebar row; in browser mode a click marks it seen.
  */

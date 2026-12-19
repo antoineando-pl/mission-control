@@ -1,7 +1,7 @@
 import type { WorktreeRow } from '../../shared/types.ts'
 import type { Route } from './route.ts'
 
-// The rail (v78, components/Rail.tsx): the list column shows one territory at a time, Your reviews or Your work,
+// The rail (v79, components/Rail.tsx): the list column shows one territory at a time, Your reviews or Your work,
 // picked on the rail and following the route. Pure, tested in test/rail.test.ts.
 
 export type SideList = 'reviews' | 'work'

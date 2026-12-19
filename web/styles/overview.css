@@ -1,4 +1,4 @@
-/* Home (v78; v20's overview, v19's dashboard before): its board of reviews and work, the stage groups' headers, and
+/* Home (v79; v20's overview, v19's dashboard before): its board of reviews and work, the stage groups' headers, and
    the pieces every list shares (stage glyphs, the unseen dot, tones, change lines, sessions, badges, avatars), also
    used by the sidebar, the review cards and the PR tab */
 .simple,
@@ -501,7 +501,7 @@
   font-size: var(--fs-sm);
 }
 
-/* ---- Home (v78): the board. The pane's header, then the reminders and the main checkouts' chips, then the board:
+/* ---- Home (v79): the board. The pane's header, then the reminders and the main checkouts' chips, then the board:
    framed columns under a 38 px band (Your reviews in violet, a dev status each, Elsewhere quieter), sharing the
    width from 272 px each and scrolling sideways past that; the board fills the pane's height, each column's list
    scrolls on its own ---- */

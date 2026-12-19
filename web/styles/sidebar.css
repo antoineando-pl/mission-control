@@ -1,4 +1,4 @@
-/* The app frame (v20; v78: the rail, then the list column, 300 px since v49, which can be hidden, then the main
+/* The app frame (v20; v79: the rail, then the list column, 300 px since v49, which can be hidden, then the main
    pane). Then the rail: logo, places, search and New, Settings, the list's toggle, the sync status. Then the list
    column: one of the two territories at full height (v57: framed cards, reviews in violet, work by stage). Glyphs,
    tones, avatars and the unseen dot come from overview.css */
@@ -31,15 +31,13 @@
   overflow: auto;
   scrollbar-gutter: stable;
 }
-.pane-banners:not(:empty) {
-  padding: var(--sp-3) var(--sp-6) 0;
-}
-.pane-banners .banner,
-.pane-banners .notice {
-  margin-bottom: var(--sp-2);
+/* v78: the app's alerts are toasts over the pane (outside the worktree panel, which has its own); its scroller leaves
+   their height under its content (the review view's is in terminal-panel.css) */
+.pane.has-toasts .pane-scroll:not(.review-pane) {
+  padding-bottom: var(--toast-room);
 }
 
-/* v78: the rail, on the sidebar's blue with an ink line on its right. Above the list column, so the sync popover
+/* v79: the rail, on the sidebar's blue with an ink line on its right. Above the list column, so the sync popover
    opens over it */
 .rail {
   position: relative;
@@ -202,7 +200,7 @@ button.rail-toggle > .ic {
   background: var(--surface-sidebar);
   overflow: hidden;
 }
-/* v57: the app's mark, a small blue tile in the style's frame and shadow (v78: atop the rail) */
+/* v57: the app's mark, a small blue tile in the style's frame and shadow (v79: atop the rail) */
 .side-logo {
   flex-shrink: 0;
   display: grid;
@@ -535,7 +533,7 @@ h2.side-repo-head {
 .side-repos .side-group .side-row {
   scroll-margin-top: calc(var(--side-repo-head) + 28px);
 }
-/* The sync status (v78: at the rail's foot): a dot and the age, or a red sticker and "Failing" */
+/* The sync status (v79: at the rail's foot): a dot and the age, or a red sticker and "Failing" */
 button.sync {
   display: inline-flex;
   align-items: center;

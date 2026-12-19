@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   changesSince,
   emptySeen,
@@ -19,7 +19,7 @@ import { isReviewDir, isReviewOf, type ReviewContext, type ReviewTarget } from '
 import { rowKey, stackRows } from '../shared/stack.ts'
 import { prKey, samePr } from '../shared/prKey.ts'
 import type { PrKey, PrRef, RepoId, ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
-import { AppBanners } from './components/AppBanners.tsx'
+import { AppAlerts } from './components/AppAlerts.tsx'
 import { DiscardChangesDialog } from './components/DiscardChangesDialog.tsx'
 import { OrphanPrs, OtherSessions, OtherTerminals } from './components/ElsewhereSections.tsx'
 import { HomeBoard } from './components/HomeBoard.tsx'
@@ -38,6 +38,7 @@ import { Sidebar, type SidebarSection } from './components/Sidebar.tsx'
 import { SidebarReviewRow } from './components/SidebarReviewRow.tsx'
 import { SidebarReviewWorktreeRow } from './components/SidebarReviewWorktreeRow.tsx'
 import { SidebarRow } from './components/SidebarRow.tsx'
+import { Toasts } from './components/Toast.tsx'
 import { TerminalPanel } from './components/TerminalPanel.tsx'
 import { WorktreeDialogs } from './components/WorktreeDialogs.tsx'
 import { useAppActions } from './hooks/useAppActions.ts'
@@ -92,9 +93,9 @@ import {
 const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root, .note-when'
 
 /**
- * One layout (v20): the rail (v78: Home, Reviews, Work, Search, New, Settings, the sync status), the list column
+ * One layout (v20): the rail (v79: Home, Reviews, Work, Search, New, Settings, the sync status), the list column
  * next to it (your reviews or your work, picked on the rail, `mc.sideList`) and the main pane, which shows the route:
- * Home (the `overview` route; v78: a board of every piece of work), a worktree's panel, a review, or every review.
+ * Home (the `overview` route; v79: a board of every piece of work), a worktree's panel, a review, or every review.
  * The route is remembered (`mc.route`, in useAppActions); the list column can be hidden (`mc.sidebar`), the rail stays.
  */
 export function App() {
@@ -115,7 +116,7 @@ export function App() {
   // Folded sidebar groups: stages (Waiting, Clean up) and dev statuses (Merged / closed by default)
   const [collapsed, setCollapsed] = useLocalStorage<Collapsed>('mc.collapsed', defaultCollapsed, parseCollapsed)
   const [devCollapsed, setDevCollapsed] = useLocalStorage<DevCollapsed>('mc.devCollapsed', defaultDevCollapsed, parseDevCollapsed)
-  // The list column is shown (`mc.sidebar`, the sidebar before v78); v78: which list it shows
+  // The list column is shown (`mc.sidebar`, the sidebar before v79); v79: which list it shows
   const [sidebarOpen, setSidebarOpen] = useLocalStorage<boolean>('mc.sidebar', true, (v) => v !== false)
   const [sideList, setSideList] = useLocalStorage<SideList>('mc.sideList', 'work', parseSideList)
   // v74: folded repo sections (with more than one repo)
@@ -125,6 +126,9 @@ export function App() {
   // ⌘K's search (v52) is open; the focus it took, given back when it closes without opening anything
   const [searching, setSearching] = useState(false)
   const focusBeforeSearch = useRef<HTMLElement | null>(null)
+  // v78: the app's alerts (components/AppAlerts.tsx) closed with their ×, and the height of the pane's toasts
+  const [dismissedAlerts, setDismissedAlerts] = useState<ReadonlySet<string>>(() => new Set())
+  const [paneToastRoom, setPaneToastRoom] = useState(0)
   const actions = useAppActions(reload)
   const notes = useAllNotes()
   const { setRoute } = actions
@@ -246,7 +250,7 @@ export function App() {
   // worktree is for typing into OpenCode), or (v76) anything took it before the next frame: a background window's
   // frame can come late, and stole the focus from a switch focused meanwhile. Not on the first load
   const key = snapshot ? routeKey(route) : null
-  // v78: a route opening something (a worktree, a review, All reviews) shows the list its entry is in, so the open
+  // v79: a route opening something (a worktree, a review, All reviews) shows the list its entry is in, so the open
   // entry is in view; not on the first load (the list stored stays). While rendering, so a scroll to the open entry
   // right after (⌥Tab) finds it
   const [followedKey, setFollowedKey] = useState<string | null>(null)
@@ -270,7 +274,7 @@ export function App() {
   }, [key])
 
   // Esc in the main pane (not in a terminal, a text field, a dialog or the lightbox) goes back to the overview;
-  // ⌘\ shows or hides the list column (v78: the rail stays); ⌘K (v52, app only) opens or closes the search, from a terminal too. Capture
+  // ⌘\ shows or hides the list column (v79: the rail stays); ⌘K (v52, app only) opens or closes the search, from a terminal too. Capture
   // phase: the lightbox and dialogs close on the same Esc, and xterm never reads ⌘K
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -475,7 +479,7 @@ export function App() {
     )
   }
 
-  // Home's cards (v78): any click marks it seen first, its stage pinned until the pointer leaves (in the app, the
+  // Home's cards (v79): any click marks it seen first, its stage pinned until the pointer leaves (in the app, the
   // open worktree's baseline then reads the seen state from before the click)
   const homeCard = (row: Row) => {
     const { stage, changes, newThreads } = infoOf(row)
@@ -540,6 +544,19 @@ export function App() {
     }
   }
 
+  // v78: at the bottom right of the main pane, over its content: in the worktree panel's toasts, else the pane's
+  const alerts = (
+    <AppAlerts
+      snapshot={snapshot}
+      error={error}
+      actions={actions}
+      inSettings={route.kind === 'settings'}
+      dismissed={dismissedAlerts}
+      setDismissed={setDismissedAlerts}
+    />
+  )
+  const inPanel = route.kind === 'worktree' && !!target
+
   let main: ReactNode
   if (route.kind === 'worktree' && target) {
     const base = baseline.path === route.path ? baseline.seen : null
@@ -592,6 +609,7 @@ export function App() {
         stackUnseen={(n) => workRows.some((r) => r.worktree.repo === target.row?.worktree.repo && r.pr?.number === n && !!infoOf(r).changes)}
         onPickStackPr={(n) => setRoute({ ...route, view: 'pr', pr: n === ownPr ? null : n })}
         onOpenWorktree={openStackPr}
+        alerts={alerts}
       />
     )
   } else if (route.kind === 'review' && routeReview) {
@@ -807,11 +825,12 @@ export function App() {
             noRepos={snapshot.repos.length === 0}
           />
         )}
-        <main className={`pane pane-${route.kind}`}>
-          <div className="pane-banners">
-            <AppBanners snapshot={snapshot} error={error} actions={actions} inSettings={route.kind === 'settings'} />
-          </div>
+        <main
+          className={`pane pane-${route.kind}${!inPanel && paneToastRoom ? ' has-toasts' : ''}`}
+          style={!inPanel ? ({ '--toast-room': `${paneToastRoom}px` } as CSSProperties) : undefined}
+        >
           {main}
+          {!inPanel && <Toasts onHeight={setPaneToastRoom}>{alerts}</Toasts>}
         </main>
         <WorktreeDialogs snapshot={snapshot} actions={actions} />
         {actions.leaving && <DiscardChangesDialog name={actions.leaving.name} onDiscard={actions.discardAndLeave} onKeep={actions.keepEditing} />}

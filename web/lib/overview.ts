@@ -6,7 +6,7 @@ import type { PrKey, ReviewRequest, WorktreeRow } from '../../shared/types.ts'
 import { ago } from './format.ts'
 import { changeLine, type ChangeLine } from './stages.ts'
 
-// The reviews Home, the rail and the sidebar list (v20; v78: Home's board replaces the overview): the reviews still
+// The reviews Home, the rail and the sidebar list (v20; v79: Home's board replaces the overview): the reviews still
 // to do and OpenCode's review of each in words, when "new" counts from, the review worktrees. Pure, tested in
 // test/overview.test.ts.
 

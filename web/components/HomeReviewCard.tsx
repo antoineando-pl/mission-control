@@ -13,7 +13,7 @@ import { Icon } from './Icon.tsx'
 import { UnseenDot } from './StageGlyph.tsx'
 
 /**
- * A review to do in Home's first column (v78; v20's overview item, made a card): the author's avatar (OpenCode's
+ * A review to do in Home's first column (v79; v20's overview item, made a card): the author's avatar (OpenCode's
  * state as its badge), the title on two lines at most, the violet unseen dot and its age; "#N · author · +a −d";
  * then what changed, else OpenCode's review in words, and nothing while OpenCode hasn't started (said on every card,
  * it was noise). One action, shown on hover or focus only, over the end of the "#N" line: OpenCode review, Watch while
