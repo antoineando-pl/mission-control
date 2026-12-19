@@ -329,4 +329,12 @@ One line per version; details live in the topic files.
   down: they're toasts at the bottom right of the main pane, over its content, with the worktree panel's own (red for a
   failure, green for done). Sources failing with the same error share one ("GitHub, Reviews failing · showing data from
   43m ago", its first 3 lines, all of it in the tooltip). Each closes with its ×; a lasting failure stays hidden until
-  it changes. On the OpenCode tab every toast now sits over the terminal, which keeps its size. → [UI](ui.md#the-apps-alerts-as-toasts-vnext)
+  it changes. On the OpenCode tab every toast now sits over the terminal, which keeps its size. → [UI](ui.md#the-apps-alerts-as-toasts-v78)
+- **v79** (2026-12-19): The rail and Home. A 64 px column at the window's left (Home, Reviews, Work, Search, New,
+  Settings, the list's toggle and the sync status) replaces the sidebar's top bar, its "Since you last looked" button
+  and its sync footer; the list column next to it shows one list at full height, Your reviews (every review to do, no
+  more "+N more to do") or Your work, picked on the rail and following what opens. ⌘\ hides the list only. "Since you
+  last looked" becomes Home, a board: the main checkouts as chips, then Your reviews and a column per dev status (every
+  repo's work, each column scrolling on its own, sideways when they don't fit), cards showing only what blocks the PR,
+  a repo tag only for a repo other than the first, no more "OpenCode: not started" nor "Not listed". →
+  [UI](ui.md#the-rail-v79), [UI](ui.md#home-the-board-v79)

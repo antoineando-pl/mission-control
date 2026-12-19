@@ -17,7 +17,7 @@ npm install        # also fixes node-pty's spawn-helper permissions (scripts/pos
 npm run app        # installs Mission Control.app (~/Applications here) to open from Spotlight; again to update (v65)
 npm start          # builds and launches the Electron app
 npm run dev        # Electron + vite hot reload for web/ (restart it for electron/ or server/ changes)
-npm run web        # sidebar + overview only, in a browser at http://127.0.0.1:4242 (no terminals)
+npm run web        # rail, list column + Home only, in a browser at http://127.0.0.1:4242 (no terminals)
 npm test           # vitest: unit tests + a ptyd integration test (real daemon in a temp dir)
 npm run typecheck  # tsc --noEmit
 npm run smoke      # end-to-end: drives the real app with Playwright, isolated daemon and Electron profile, screenshots in /tmp/mc-*.png
@@ -44,7 +44,7 @@ by esbuild (`scripts/build-electron.ts`) into `dist-electron/`.
             ┌──────────── Electron app (restart freely) ─────────────┐
             │ electron/main.ts  collectors (server/) + ptyd client   │
             │ electron/preload.ts  window.mc bridge (shared/bridge)  │
-            │ web/  React UI: sidebar, overview, worktree / review   │
+            │ web/  React UI: sidebar, Home, worktree / review       │
             └───────────────┬────────────────────────────────────────┘
                             │ Unix socket ~/.mission-control/ptyd.sock (NDJSON, shared/ptyd-protocol.ts)
             ┌───────────────┴──────── ptyd (long-lived) ─────────────┐
@@ -158,8 +158,9 @@ electron/notifications.ts  Notifications (v39): polls the snapshot, shows native
                          click (`app:open`), skips the one shown while focused (`app:shown`), Notifications menu.
 electron/githubWeb.ts    github.com signed in (v22, own `persist:github` session + sign-in window): images pasted in
                          comments, uploaded by server/actions/imageUpload.ts (`pr:uploadImage`).
-web/                     React UI (Vite). App.tsx: one layout (v20), the persistent Sidebar and the main pane, which
-                         shows the route (lib/route.ts: overview | worktree | review | all reviews | v72: settings,
+web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rail, the list column next to it, the
+                         Sidebar, showing one list, `mc.sideList`) and the main pane, which shows the route
+                         (lib/route.ts: overview (v79: Home) | worktree | review | all reviews | v72: settings,
                          v73: a repo's settings page, `mc.route`);
                          hooks/useSnapshot.ts polls the snapshot every 3 s; hooks/useAppActions.ts holds the route
                          and what the user does (open, terminals, menus, dialogs).
@@ -167,22 +168,27 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          AppAlerts, the app-wide alerts as toasts), Modal
                          (dialog backdrop), PrView + Pr*.tsx
                          (PrTimeline: the conversation, v41),
-                         Sidebar (+ SidebarRow, SidebarReviewRow; v74: a section per repo in Your work,
-                         `SidebarSection`, its header `RepoSectionView`), Overview (+ OverviewWorkItem, OverviewReviewItem),
+                         v79: Rail (the window's left column: Home, Reviews, Work, Search, New, Settings, the list's
+                         toggle, the sync status `SyncStatus` from Freshness.tsx), Sidebar (the list column: Your
+                         reviews or Your work at full height; + SidebarRow, SidebarReviewRow; v74: a section per repo
+                         in Your work, `SidebarSection`, its header `RepoSectionView`), v79: HomeBoard (Home: the
+                         board; + HomeMainChip, HomeReviewCard, HomeWorkCard, OverviewReminders, ElsewhereSections),
                          Avatar (a PR author: initials, tint, OpenCode badge), StageGlyph, ChangeLine, v72:
                          SettingsView (Settings: the Prerequisites, v73: Repositories and General cards), v73:
                          RepoSettingsPage (a repo's page: its cards, Save / Cancel, Remove), SettingsFields (a
                          form's line, input and save status), Switch (the shared on/off switch, `.switch`), v74:
                          DiscardChangesDialog (leaving a page with changes not saved: useAppActions' route setter
                          holds the route until Discard / Keep editing; a page says so with `setUnsaved`), v75: RepoTag
-                         (an item's repo where repos mix: the overview, ⌘K, a PR worktree dialog's title).
+                         (an item's repo where repos mix: Home's cards of another repo than the first, ⌘K, a PR worktree dialog's title).
   hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Files, PR tabs).
   hooks/useCachedQuery.ts  A fetch whose result outlives the view (lib/queryCache.ts, in memory): PR detail,
                          conflicts, diff show at once when coming back, then refetch.
   lib/                   format (ago, shortenHome, errorMessage…), selection (open panel), highlight (Shiki),
                          stages (stage groups, the state line, the latest session: pure, test/stages.test.ts),
-                         route (the route, its migration), overview (reviews to do, the overview's work, "since"),
-                         avatar (initials, tint): pure, test/route.test.ts and test/overview.test.ts; since (v21:
+                         route (the route, its migration), overview (reviews to do, OpenCode's review in words, "since",
+                         review worktrees), avatar (initials, tint): pure, test/route.test.ts and test/overview.test.ts;
+                         home (v79: Home's header line, its columns `homeColumns`, a card's repo tag `homeRepoTag`,
+                         context, session and blockers `cardBlockers`; test/home.test.ts); since (v21:
                          the open worktree against its baseline when opened: the "Since 9:12" toast, Files' "N new",
                          the OpenCode tab's state; test/since.test.ts); timeline (v41: the PR's conversation as one
                          timeline, reviews holding their threads, a thread's commented lines; test/timeline.test.ts);
@@ -200,14 +206,16 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          store, components/StickyNotes.tsx draws them); reminders (v63: a note's day and time read from
                          its text with chrono-node and a working day's defaults, kept while its words stay the same,
                          due, snoozed; test/reminders.test.ts; components/NoteReminder.tsx shows one on its note);
-                         prerequisites (v72: Settings' prerequisite lines, the card's head, the footer's "wt missing",
+                         prerequisites (v72: Settings' prerequisite lines, the card's head, the rail's "wt missing",
                          a disabled action's tooltip; test/prerequisites-ui.test.ts); settingsForm (v73: the
                          Repositories card's chips, a repo page's form and its validation, adding a folder, the
                          reorder, the General card's checks; test/settings-form.test.ts); repos (v74: Your work's
                          sections, `showsRepo`, `repoSections`, the fold `mc.repoCollapsed`, `sectionRows` and
                          `sidebarOrder` (what a section shows, ⌥Tab), the folded header's `urgentStage`, `prsState`
-                         for "No PRs"; v75: `mixesRepos` (when the overview tags), `repoTagOf` (⌘K's tag),
-                         `defaultRepo` (the New worktree dialog's), `noPrsReason`; test/repos.test.ts).
+                         for "No PRs"; v75: `repoTagOf` (⌘K's tag),
+                         `defaultRepo` (the New worktree dialog's), `noPrsReason`; test/repos.test.ts); rail (v79:
+                         the list shown, `mc.sideList`, and `listForRoute`, the list a route opening something shows;
+                         the rail's accessible names; test/rail.test.ts).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported
                          in this order by main.tsx, which matters (equal-specificity rules of different areas override
                          each other).
@@ -230,8 +238,8 @@ Restarting ptyd kills every terminal it hosts, including the user's running Open
 ## How to add things
 
 **A new field or column**: add it to `shared/types.ts`, fill it in the collector (or in `server/snapshot.ts` if derived
-from several sources), render it in `web/components/OverviewWorkItem.tsx` (and `SidebarRow.tsx` if it matters
-in the sidebar), add a test next to the parser.
+from several sources), render it in `web/components/HomeWorkCard.tsx` (v79; only if it blocks the PR or says what
+OpenCode does, else its tooltip) and `SidebarRow.tsx` if it matters in the sidebar, add a test next to the parser.
 
 **Anything keyed by PR** (v68: a map, a set, a cache entry, a React key, a lookup): by `prKey(p)` (shared/prKey.ts),
 never by the number alone, which another repo's PR can share; a lookup by branch stays within the PR's repo. A new
@@ -256,11 +264,11 @@ rule in `test/attention.test.ts`. A stage says where the worktree is, not whethe
 **Showing them** (v19: the old "needs me" reasons and their `.attn-*` edges are gone, stages and changes replace
 them): a new change kind also needs its icon in `CHANGE_ICONS` (`web/components/StageGlyph.tsx`; its tone's
 `.tone-<tone>` class is in `web/styles/overview.css`); a new stage its glyph in `StageGlyph`, a `.g-<stage>`
-colour (overview.css), `COLLAPSIBLE` in `web/lib/stages.ts` if it folds, and `LISTED_STAGES` in
-`web/lib/overview.ts` if the overview always lists it.
+colour (overview.css), and `COLLAPSIBLE` in `web/lib/stages.ts` if it folds (v79: Home lists every piece of
+work by dev status, so no `LISTED_STAGES` any more).
 A dev status rule (v24, the sidebar's default grouping) is `devStatusOf` in `shared/devStatus.ts` (`DEV_STATUSES` is
 the display order, `DEV_STATUS_LABELS` the words), its rule in `docs/ui.md` ("Your work's groupings"), a test in
-`test/devStatus.test.ts`.
+`test/devStatus.test.ts`; (v79) Home's board gets its column by itself (`homeColumns`).
 Grouping, the state line and the sidebar's short form live in `web/lib/stages.ts`, tested in
 `test/stages.test.ts`. (v74) With more than one repo each repo's section runs the groupings on its own rows
 (`repoSections`, `web/lib/repos.ts`), so a new stage, dev status or group must work per section: ids made per repo
@@ -277,7 +285,7 @@ needs, `Pick<RepoConfig, 'path'>`), never the whole `Config`. Never a constant n
 the code.
 
 **A new data source**: `server/collectors/<name>.ts` with a pure parser + `collect<Name>(config)`, a `Source` in
-`server/sources.ts` with an interval in `config.intervals`, its name in `SourceName` (shows in the freshness footer and
+`server/sources.ts` with an interval in `config.intervals`, its name in `SourceName` (shows in the rail's sync status and
 error banner), join it in `buildSnapshot`. v70: decide whether it is **per repo** or **global**. Per repo (it reads one
 repo: git, its GitHub PRs), it goes in `repoSources`, takes that repo's `RepoConfig`, its name in `RepoSourceName` and
 `REPO_SOURCES` (server/snapshot.ts, so `RepoInfo.sources` and the aggregate carry it), its value in `RepoSnapshotInput`;
@@ -315,7 +323,7 @@ spinner icon; no text glyphs or emoji as icons. Violet (`--review*`) only
 means reviews, orange (`--opencode*`) only OpenCode. A review leads with its author's `<Avatar>`, a worktree with its
 `<StageGlyph>`. A new main pane view is a `Route` kind (`web/lib/route.ts`, `parseRoute` and `shownRoute`
 included) whose header has an `h1.pane-heading` with `tabIndex={-1}` (the focus lands there on a route change) and
-the `.pane-head` class (room for the sidebar's show button); Esc in it goes back to the overview.
+the `.pane-head` class; Esc in it goes back to Home (the `overview` route).
 
 ## Rules
 
@@ -442,7 +450,7 @@ Decisions and their reasons live in [docs/](docs/README.md), one file per topic:
 | `docs/data-sources.md`  | `server/collectors/`, joins, limits                         |
 | `docs/terminals.md`     | `ptyd/`, protocol, terminal rendering                       |
 | `docs/actions.md`       | `server/actions/`: worktree create/delete, merge queue      |
-| `docs/ui.md`            | `web/`: sidebar, overview, stages, worktree / review views, notifications |
+| `docs/ui.md`            | `web/`: rail, sidebar, Home, stages, worktree / review views, notifications |
 | `docs/changelog.md`     | one line per version                                       |
 
 **A change is not done until its docs are, in the same commit:**

@@ -1,4 +1,3 @@
-import { SidebarSimpleIcon } from '@phosphor-icons/react/SidebarSimple'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   changesSince,
@@ -23,18 +22,19 @@ import type { PrKey, PrRef, RepoId, ReviewRequest, WorktreeRow as Row } from '..
 import { AppAlerts } from './components/AppAlerts.tsx'
 import { DiscardChangesDialog } from './components/DiscardChangesDialog.tsx'
 import { OrphanPrs, OtherSessions, OtherTerminals } from './components/ElsewhereSections.tsx'
-import { Icon } from './components/Icon.tsx'
+import { HomeBoard } from './components/HomeBoard.tsx'
+import { HomeMainChip } from './components/HomeMainChip.tsx'
+import { HomeReviewCard } from './components/HomeReviewCard.tsx'
+import { HomeWorkCard } from './components/HomeWorkCard.tsx'
 import { NavigationKeys } from './components/NavigationKeys.tsx'
-import { Overview } from './components/Overview.tsx'
 import { OverviewReminders } from './components/OverviewReminders.tsx'
-import { OverviewReviewItem } from './components/OverviewReviewItem.tsx'
-import { OverviewWorkItem } from './components/OverviewWorkItem.tsx'
 import { WakeQaButton } from './components/ReviewAppPower.tsx'
 import { ReviewDetail, type ReviewView } from './components/ReviewDetail.tsx'
 import { ReviewsView } from './components/ReviewsView.tsx'
 import { SearchPalette } from './components/SearchPalette.tsx'
 import { SettingsView } from './components/SettingsView.tsx'
-import { Sidebar, SIDEBAR_REVIEWS, type SidebarSection } from './components/Sidebar.tsx'
+import { Rail } from './components/Rail.tsx'
+import { Sidebar, type SidebarSection } from './components/Sidebar.tsx'
 import { SidebarReviewRow } from './components/SidebarReviewRow.tsx'
 import { SidebarReviewWorktreeRow } from './components/SidebarReviewWorktreeRow.tsx'
 import { SidebarRow } from './components/SidebarRow.tsx'
@@ -49,11 +49,12 @@ import { useReminderAlerts } from './hooks/useReminderAlerts.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
 import { hasTerminals } from './lib/mode.ts'
 import { notesToPrune } from './lib/notes.ts'
+import { homeColumns, homeRepoTag, homeSub } from './lib/home.ts'
+import { listForRoute, parseSideList, type SideList } from './lib/rail.ts'
 import { dueTexts, reminderItems } from './lib/reminderList.ts'
-import { opencodeBadge, listedReviews, overviewWork, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
+import { opencodeBadge, listedReviews, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
 import {
   defaultRepo,
-  mixesRepos,
   noPrsReason,
   parseRepoCollapsed,
   prsState,
@@ -92,9 +93,10 @@ import {
 const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root, .note-when'
 
 /**
- * One layout (v20): the persistent sidebar (your reviews, your work by stage) and the main pane, which shows the
- * route: "Since you last looked" (the overview), a worktree's panel, a review, or every review. The route is
- * remembered (`mc.route`, in useAppActions); the sidebar can be hidden (`mc.sidebar`).
+ * One layout (v20): the rail (v79: Home, Reviews, Work, Search, New, Settings, the sync status), the list column
+ * next to it (your reviews or your work, picked on the rail, `mc.sideList`) and the main pane, which shows the route:
+ * Home (the `overview` route; v79: a board of every piece of work), a worktree's panel, a review, or every review.
+ * The route is remembered (`mc.route`, in useAppActions); the list column can be hidden (`mc.sidebar`), the rail stays.
  */
 export function App() {
   const { snapshot, error, refresh, reload } = useSnapshot()
@@ -114,7 +116,9 @@ export function App() {
   // Folded sidebar groups: stages (Waiting, Clean up) and dev statuses (Merged / closed by default)
   const [collapsed, setCollapsed] = useLocalStorage<Collapsed>('mc.collapsed', defaultCollapsed, parseCollapsed)
   const [devCollapsed, setDevCollapsed] = useLocalStorage<DevCollapsed>('mc.devCollapsed', defaultDevCollapsed, parseDevCollapsed)
+  // The list column is shown (`mc.sidebar`, the sidebar before v79); v79: which list it shows
   const [sidebarOpen, setSidebarOpen] = useLocalStorage<boolean>('mc.sidebar', true, (v) => v !== false)
+  const [sideList, setSideList] = useLocalStorage<SideList>('mc.sideList', 'work', parseSideList)
   // v74: folded repo sections (with more than one repo)
   const [repoCollapsed, setRepoCollapsed] = useLocalStorage<RepoCollapsed>('mc.repoCollapsed', {}, parseRepoCollapsed)
   // PR whose OpenCode review is being started, until its terminal is in the snapshot (no second start meanwhile)
@@ -246,6 +250,15 @@ export function App() {
   // worktree is for typing into OpenCode), or (v76) anything took it before the next frame: a background window's
   // frame can come late, and stole the focus from a switch focused meanwhile. Not on the first load
   const key = snapshot ? routeKey(route) : null
+  // v79: a route opening something (a worktree, a review, All reviews) shows the list its entry is in, so the open
+  // entry is in view; not on the first load (the list stored stays). While rendering, so a scroll to the open entry
+  // right after (⌥Tab) finds it
+  const [followedKey, setFollowedKey] = useState<string | null>(null)
+  if (snapshot && key !== followedKey) {
+    setFollowedKey(key)
+    const to = followedKey !== null ? listForRoute(route, snapshot.rows) : null
+    if (to && to !== sideList) setSideList(to)
+  }
   const lastKey = useRef<string | null>(null)
   useEffect(() => {
     if (key === null) return
@@ -261,7 +274,7 @@ export function App() {
   }, [key])
 
   // Esc in the main pane (not in a terminal, a text field, a dialog or the lightbox) goes back to the overview;
-  // ⌘\ shows or hides the sidebar; ⌘K (v52, app only) opens or closes the search, from a terminal too. Capture
+  // ⌘\ shows or hides the list column (v79: the rail stays); ⌘K (v52, app only) opens or closes the search, from a terminal too. Capture
   // phase: the lightbox and dialogs close on the same Esc, and xterm never reads ⌘K
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -395,8 +408,6 @@ export function App() {
   const markSeen = (rows: Row[]) => setSeen((prev) => markRowsSeen(prev, rows, Date.now(), loaded))
   const markReviewsSeen = (prs: ReviewRequest[]) =>
     setSeen((prev) => prs.reduce((s, pr) => markReviewSeen(s, pr, Date.now()), prev))
-  // The overview's work, by stage: the main checkout included (OpenCode finishing there is your turn)
-  const groups = groupByStage(workRows, (r) => infoOf(r).stage)
   const isCollapsed = (stage: Stage) => COLLAPSIBLE.includes(stage) && !!collapsed[stage]
   const toggle = (stage: Stage) => (COLLAPSIBLE.includes(stage) ? () => setCollapsed({ ...collapsed, [stage]: !collapsed[stage] }) : undefined)
   const isDevCollapsed = (status: DevStatus) => !!devCollapsed[status]
@@ -425,35 +436,22 @@ export function App() {
     }
   })
 
-  // The reviews to do and the work that needs you: the same items and counts in the sidebar and the overview
+  // The reviews to do and the work that needs you: the same items and counts in the sidebar, the rail and Home
   const reviewItems = listedReviews(snapshot.reviewRequests, seen, now, routeReview && prKey(routeReview))
   const unseenRows = workRows.filter((r) => infoOf(r).changes)
   const unseenReviews = reviewItems.filter((i) => i.changes).map((i) => i.pr)
   const unseen = unseenRows.length + unseenReviews.length
-  const work = overviewWork(groups, (r) => !!infoOf(r).changes)
-  // v75: the overview tags its work, and apart its reviews, with their repo while that list mixes repos
-  const workTagged = mixesRepos(work.groups.flatMap((g) => g.rows).map((r) => r.worktree))
-  const reviewsTagged = mixesRepos(reviewItems.map((i) => i.pr))
-  const repoTag = (id: RepoId, tagged: boolean) => (tagged ? (repoInfo(id)?.name ?? id) : null)
-  // v63: the sticky notes' reminders of the listed worktrees (the overview's list, the sidebar's bell)
+  // The rail's Work count and Home's "N worktrees": neither main checkouts nor a stack's PRs checked out nowhere
+  const worktreeCount = sections.reduce((n, s) => n + s.count, 0)
+  // v63: the sticky notes' reminders of the listed worktrees (Home's list, the sidebar's bell)
   const reminders = reminderItems(notes, snapshot.rows, now)
 
-  /**
-   * Shows a stage's group in the sidebar: opens the sidebar, unfolds the group (v74: and the repo sections holding
-   * it), scrolls to its first header
-   */
-  const reveal = (stage: Stage) => {
-    setSidebarOpen(true)
-    setSort('opencode')
-    if (COLLAPSIBLE.includes(stage)) setCollapsed((c) => ({ ...c, [stage]: false }))
-    const holding = sections.filter((s) => s.groups.some((g) => g.stage === stage)).map((s) => s.repo.id)
-    if (holding.length) setRepoCollapsed((c) => ({ ...c, ...Object.fromEntries(holding.map((id) => [id, false])) }))
-    requestAnimationFrame(() => {
-      const group = document.querySelector(`.sidebar .side-group[data-stage="${stage}"]`)
-      group?.scrollIntoView({ block: 'nearest' })
-      group?.querySelector<HTMLElement>('button')?.focus()
-    })
+  /** A click marking an entry seen (browser mode's rows and chips, Home's cards): its group kept until the pointer leaves */
+  const clickSeen = (row: Row) => {
+    setRowPin({ path: rowKey(row), seen, at: Date.now() })
+    markSeen([row])
   }
+  const leaveRow = (row: Row) => setRowPin((p) => (p?.path === rowKey(row) ? null : p))
 
   const sidebarRow = (row: Row, stage: Stage | null) => {
     const info = infoOf(row)
@@ -473,23 +471,21 @@ export function App() {
         onClick={() => {
           if (hasTerminals) {
             if (key !== selectedKey) actions.open(row)
-          } else {
-            // Browser mode has no panel: a click marks it seen, its group kept until the pointer leaves
-            setRowPin({ path: key, seen, at: Date.now() })
-            markSeen([row])
-          }
+          } else clickSeen(row)
         }}
-        onLeave={() => setRowPin((p) => (p?.path === key ? null : p))}
+        onLeave={() => leaveRow(row)}
         onContextMenu={actions.rowContextMenu(row)}
       />
     )
   }
 
-  const overviewRow = (row: Row, stage: Stage) => {
-    const { changes, newThreads } = infoOf(row)
+  // Home's cards (v79): any click marks it seen first, its stage pinned until the pointer leaves (in the app, the
+  // open worktree's baseline then reads the seen state from before the click)
+  const homeCard = (row: Row) => {
+    const { stage, changes, newThreads } = infoOf(row)
     const key = rowKey(row)
     return (
-      <OverviewWorkItem
+      <HomeWorkCard
         key={key}
         row={row}
         stage={stage}
@@ -497,20 +493,18 @@ export function App() {
         newThreads={newThreads}
         now={now}
         moved={moved.has(key)}
-        onSeen={() => {
-          setRowPin({ path: key, seen, at: Date.now() })
-          markSeen([row])
-        }}
-        onLeave={() => setRowPin((p) => (p?.path === key ? null : p))}
+        prs={prsState(repoInfo(row.worktree.repo), !!loaded[row.worktree.repo]?.prs)}
+        repoTag={homeRepoTag(snapshot.repos, row.worktree.repo)}
+        onSeen={() => clickSeen(row)}
+        onLeave={() => leaveRow(row)}
         onOpen={hasTerminals ? () => actions.open(row) : undefined}
         onContextMenu={actions.rowContextMenu(row)}
-        noPrs={prsState(repoInfo(row.worktree.repo), true) === 'off'}
-        repoTag={repoTag(row.worktree.repo, workTagged)}
       />
     )
   }
 
-  const elsewhere = (
+  const hasElsewhere = snapshot.orphanPrs.length > 0 || otherSessions.length > 0 || (otherTerminals?.length ?? 0) > 0
+  const elsewhere = hasElsewhere && (
     <>
       <OrphanPrs prs={snapshot.orphanPrs} onContextMenu={actions.prContextMenu} />
       <OtherSessions
@@ -674,40 +668,19 @@ export function App() {
     )
   } else {
     main = (
-      <Overview
-        now={now}
+      <HomeBoard
+        sub={homeSub({
+          unseen,
+          sinceAt: sinceTime(unseenRows, unseenReviews, seen),
+          now,
+          worktrees: worktreeCount,
+          reviewsToDo: snapshot.sources.reviews.updatedAt ? reviewItems.length : null,
+        })}
         unseen={unseen}
-        sinceAt={sinceTime(unseenRows, unseenReviews, seen)}
-        reviews={reviewItems}
-        reviewsSource={snapshot.sources.reviews}
-        renderReview={(item) => (
-          <OverviewReviewItem
-            key={prKey(item.pr)}
-            item={item}
-            now={now}
-            terminal={reviewTerminal(item.pr)}
-            reviewCtx={reviewCtxOf(item.pr)}
-            starting={startingReview === prKey(item.pr)}
-            onOpen={() => openReview(item.pr)}
-            onOpenCodeReview={() => opencodeReview(item.pr)}
-            onWatch={() => openReview(item.pr, 'opencode')}
-            onReadFindings={() => openReview(item.pr, 'submit')}
-            onContextMenu={actions.reviewContextMenu(item.pr)}
-            repoTag={repoTag(item.pr.repo, reviewsTagged)}
-          />
-        )}
-        work={work.groups}
-        renderWork={overviewRow}
-        notListed={work.notListed}
-        doneReviews={snapshot.reviewRequests.length - reviewItems.length}
         onMarkAllSeen={() => {
           markSeen([...snapshot.rows, ...offBranchRows])
           markReviewsSeen(snapshot.reviewRequests)
         }}
-        onMarkReviewsSeen={unseenReviews.length ? () => markReviewsSeen(unseenReviews) : undefined}
-        onMarkWorkSeen={unseenRows.length ? () => markSeen(work.groups.flatMap((g) => g.rows)) : undefined}
-        onReveal={reveal}
-        elsewhere={elsewhere}
         reminders={
           reminders.length > 0 && (
             <OverviewReminders
@@ -721,6 +694,44 @@ export function App() {
             />
           )
         }
+        mains={sections.flatMap(({ main: row }) =>
+          row
+            ? [
+                <HomeMainChip
+                  key={row.worktree.path}
+                  row={row}
+                  stage={infoOf(row).stage}
+                  changes={infoOf(row).changes}
+                  onClick={() => (hasTerminals ? actions.open(row) : clickSeen(row))}
+                  onLeave={() => leaveRow(row)}
+                  onContextMenu={actions.rowContextMenu(row)}
+                />,
+              ]
+            : [],
+        )}
+        reviews={reviewItems}
+        reviewsTotal={snapshot.reviewRequests.length}
+        reviewsSource={snapshot.sources.reviews}
+        onAllReviews={() => setRoute({ kind: 'reviews' })}
+        renderReview={(item) => (
+          <HomeReviewCard
+            key={prKey(item.pr)}
+            item={item}
+            now={now}
+            terminal={reviewTerminal(item.pr)}
+            reviewCtx={reviewCtxOf(item.pr)}
+            starting={startingReview === prKey(item.pr)}
+            onOpen={() => openReview(item.pr)}
+            onOpenCodeReview={() => opencodeReview(item.pr)}
+            onWatch={() => openReview(item.pr, 'opencode')}
+            onReadFindings={() => openReview(item.pr, 'submit')}
+            onContextMenu={actions.reviewContextMenu(item.pr)}
+          />
+        )}
+        columns={homeColumns(workRows)}
+        renderWork={homeCard}
+        wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
+        elsewhere={elsewhere}
       />
     )
   }
@@ -728,11 +739,47 @@ export function App() {
   return (
     <Prerequisites.Provider value={snapshot.prerequisites}>
       <div className={`app ${sidebarOpen ? '' : 'side-hidden'}`}>
+        <Rail
+          unseen={unseen}
+          homeSelected={route.kind === 'overview'}
+          onHome={() => setRoute(OVERVIEW)}
+          reviewsToDo={snapshot.sources.reviews.updatedAt ? reviewItems.length : null}
+          reviewsUnseen={unseenReviews.length}
+          worktrees={worktreeCount}
+          workUnseen={unseenRows.length}
+          list={sidebarOpen ? sideList : null}
+          onList={(l) => {
+            setSideList(l)
+            setSidebarOpen(true)
+          }}
+          listOpen={sidebarOpen}
+          onToggleList={() => setSidebarOpen((open) => !open)}
+          onSearch={
+            hasTerminals
+              ? () => {
+                  focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+                  setSearching(true)
+                }
+              : undefined
+          }
+          onNewWorktree={
+            hasTerminals
+              ? () => {
+                  const repo = defaultRepo(snapshot.repos, openRepo)
+                  if (repo) actions.newWorktree(repo)
+                }
+              : undefined
+          }
+          settingsSelected={route.kind === 'settings'}
+          onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
+          sources={snapshot.sources}
+          now={now}
+          onRefresh={() => void refresh()}
+          prerequisites={snapshot.prerequisites}
+        />
         {sidebarOpen && (
           <Sidebar
-            unseen={unseen}
-            overviewSelected={route.kind === 'overview'}
-            onOverview={() => setRoute(OVERVIEW)}
+            list={sideList}
             reviews={reviewItems}
             reviewsTotal={snapshot.reviewRequests.length}
             reviewsSource={snapshot.sources.reviews}
@@ -753,7 +800,7 @@ export function App() {
                 onContextMenu={actions.reviewContextMenu(item.pr)}
               />
             )}
-            reviewWorktrees={unlistedReviewWorktrees(snapshot.rows, reviewItems.slice(0, SIDEBAR_REVIEWS).map((i) => i.pr))}
+            reviewWorktrees={unlistedReviewWorktrees(snapshot.rows, reviewItems.map((i) => i.pr))}
             renderReviewWorktree={(row) => (
               <SidebarReviewWorktreeRow
                 key={row.worktree.path}
@@ -773,21 +820,7 @@ export function App() {
             onDevToggle={devToggle}
             selectedKey={selectedKey}
             renderRow={sidebarRow}
-            sources={snapshot.sources}
-            now={now}
-            onRefresh={() => void refresh()}
-            onNewWorktree={() => {
-              const repo = defaultRepo(snapshot.repos, openRepo)
-              if (repo) actions.newWorktree(repo)
-            }}
-            onSearch={() => {
-              focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-              setSearching(true)
-            }}
-            onHide={() => setSidebarOpen(false)}
             wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
-            prerequisites={snapshot.prerequisites}
-            settingsSelected={route.kind === 'settings'}
             onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
             noRepos={snapshot.repos.length === 0}
           />
@@ -796,11 +829,6 @@ export function App() {
           className={`pane pane-${route.kind}${!inPanel && paneToastRoom ? ' has-toasts' : ''}`}
           style={!inPanel ? ({ '--toast-room': `${paneToastRoom}px` } as CSSProperties) : undefined}
         >
-          {!sidebarOpen && (
-            <button type="button" className="icon-button ghost side-show" onClick={() => setSidebarOpen(true)} title="Show the sidebar (⌘\)" aria-label="Show sidebar">
-              <Icon of={SidebarSimpleIcon} size="md" />
-            </button>
-          )}
           {main}
           {!inPanel && <Toasts onHeight={setPaneToastRoom}>{alerts}</Toasts>}
         </main>

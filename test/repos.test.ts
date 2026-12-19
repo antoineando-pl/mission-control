@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Stage } from '../shared/attention.ts'
 import { rowKey } from '../shared/stack.ts'
 import type { WorktreeRow } from '../shared/types.ts'
-import { defaultRepo, mixesRepos, noPrsReason, parseRepoCollapsed, prsState, repoSections, repoTagOf, sectionRows, showsRepo, urgentStage } from '../web/lib/repos.ts'
+import { defaultRepo, noPrsReason, parseRepoCollapsed, prsState, repoSections, repoTagOf, sectionRows, showsRepo, urgentStage } from '../web/lib/repos.ts'
 import { pr, repoInfo, row, worktree } from './fixtures.ts'
 
 const jc = repoInfo({ id: 'jc', name: 'acme', path: '/r/jc' })
@@ -98,13 +98,6 @@ describe('"No PRs"', () => {
 })
 
 describe('repo tags and choices (v75)', () => {
-  it('tag a list only when its items come from more than one repo', () => {
-    expect(mixesRepos([])).toBe(false)
-    // Every review from acme: no tag, even with two repos set up
-    expect(mixesRepos([{ repo: 'jc' }, { repo: 'jc' }])).toBe(false)
-    expect(mixesRepos([{ repo: 'jc' }, { repo: 'mc' }, { repo: 'jc' }])).toBe(true)
-  })
-
   it('tag ⌘K’s items with their repo’s name while more than one repo is set up', () => {
     expect(repoTagOf([jc], 'jc')).toBeNull()
     expect(repoTagOf([jc, mc], 'mc')).toBe('mission-control')
