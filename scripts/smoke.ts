@@ -10,7 +10,8 @@
 //   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
 //       all issues" is clicked; a conflicting PR does fetch origin to list its files); Esc goes back to Home
 //   3b'. v62: a sticky note on that PR tab (this profile's localStorage only): ⌘P, its two lines, Esc cancelling an
-//       edit, dragged inside the tab, refused on the sidebar, kept after a reload, deleted with ×//   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout pinned above them, then the oldest first,
+//       edit, dragged inside the tab, refused on the sidebar, kept after a reload, deleted with ×
+//   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout pinned above them, then the oldest first,
 //       they fold), then its OpenCode status groups (stages: Waiting and Clean up fold); Home's columns and cards
 //   3c. open "All reviews" and check every card has "Open" and "OpenCode review" (the latter not clicked: it would
 //       review a real PR); open the first PR's review view: Overview, Files (its diff, computed after a fetch of

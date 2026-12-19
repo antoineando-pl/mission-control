@@ -20,16 +20,25 @@ npm run dev        # Electron + vite hot reload for web/ (restart it for electro
 npm run web        # rail, list column + Home only, in a browser at http://127.0.0.1:4242 (no terminals)
 npm test           # vitest: unit tests + a ptyd integration test (real daemon in a temp dir)
 npm run typecheck  # tsc --noEmit
-npm run smoke      # end-to-end: drives the real app with Playwright, isolated daemon and Electron profile, screenshots in /tmp/mc-*.png
-                   # its window never takes the focus (MC_INACTIVE, v30); SMOKE_FOREGROUND=1 to watch it
-npm run probe [sessions|worktrees|prs|reviews|artifacts|reviewApps|prerequisites]   # raw collector output with timings: start here when data looks wrong
+npm run smoke [-- <screenshot dir>]   # end-to-end: drives the real app with Playwright, isolated daemon, Electron
+                   # profile and settings.json; screenshots mc-*.png in the dir given (default /tmp: pass
+                   # tmp/artifacts/<intent>/ instead). Its window never takes the focus (MC_INACTIVE, v30);
+                   # SMOKE_FOREGROUND=1 to watch it, SMOKE_WORKTREE=<name> picks step 1's worktree. Needs a
+                   # ~/.mission-control/settings.json with a repo with PRs on and a GitHub origin (only read)
+npm run probe [sessions|worktrees|prs|reviews|artifacts|opencodeReviews|reviewApps|stacks|prerequisites] [--repo <id>]
+                   # raw collector output with timings: start here when data looks wrong
 npm run ptyd       # runs the terminal daemon in the foreground (debugging)
 npm run ptyd:login [install|uninstall]  # optional launchd agent starting ptyd at login (v29); no argument: status
+node scripts/app-icon.ts                # redraws assets/icon.icns from assets/icon.svg
 ```
+
+The environment variables (test isolation, overrides, debugging), the files the app keeps on disk and its
+localStorage keys are listed in [docs/reference.md](docs/reference.md).
 
 **Any change the user sees or does in the app** (web/, its CSS, labels, icons, layout, motion, loading / empty /
 error states), whatever the request says: load the `mission-control-design` skill first and follow it (a short UX
-pass, then build without waiting for approval unless options or a mockup were asked for).
+pass, then build without waiting for approval unless options or a mockup were asked for). It is tracked in the repo
+(`.claude/skills/mission-control-design/SKILL.md`): update it when a look or component rule changes.
 
 Check UI changes in the real app before calling them done: `npm run smoke` (builds are needed first: `npm start` or
 `node scripts/build-electron.ts && npx vite build`), or `npm run web` + `curl -s 127.0.0.1:4242/api/snapshot | jq`.
@@ -44,7 +53,8 @@ by esbuild (`scripts/build-electron.ts`) into `dist-electron/`.
             ┌──────────── Electron app (restart freely) ─────────────┐
             │ electron/main.ts  collectors (server/) + ptyd client   │
             │ electron/preload.ts  window.mc bridge (shared/bridge)  │
-            │ web/  React UI: sidebar, Home, worktree / review       │
+            │ web/  React UI: rail, list column, Home, worktree /    │
+            │       review views, Settings                           │
             └───────────────┬────────────────────────────────────────┘
                             │ Unix socket ~/.mission-control/ptyd.sock (NDJSON, shared/ptyd-protocol.ts)
             ┌───────────────┴──────── ptyd (long-lived) ─────────────┐
@@ -63,11 +73,14 @@ shared/prKey.ts          PR keys (v68): a PR number is unique only within a repo
                          `prKey(p)` (`<repo>#<number>`), and the `pr:*` calls take a `PrRef` ({ repo, number }),
                          checked by the main process (`resolvePrRef`). Worktrees, PRs, reviews and PR details carry
                          `repo`.
-shared/attention.ts      Seen state (v2, `mc.seen`), what changed since you looked (`changesSince`), stages
-                         (`stageOf`). Pure, unit-tested.
+shared/attention.ts      Seen state (v3 since v69, `mc.seen`), what changed since you looked (`changesSince`), stages
+                         (`stageOf`, `isWorking`). Pure, unit-tested.
 shared/approval.ts       Approval state (complete / changes requested / needs approval), shown apart from other badges.
-shared/devStatus.ts      Dev status (v24: WIP / QA / review / approved / queue / merged, `devStatusOf`): the sidebar's
-                         default grouping, from the PR alone. Pure, unit-tested.
+shared/devStatus.ts      Dev status (v24: WIP / QA / review / approved / v77: to merge / queue / merged, `devStatusOf`):
+                         the list's default grouping and Home's columns, from the PR alone. Pure, unit-tested.
+shared/merge.ts          What stops a PR from being queued or merged (`queueBlockers`, v77: `mergesDirectly`,
+                         `mergeBlockers`): read by the UI and again by the backend before it sends anything.
+shared/shell.ts          `shellQuote`: an argument typed into a terminal or copied as a command.
 shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to OpenCode.
 shared/review.ts         Reviews tab's "OpenCode review": the local review prompt, the `opencode --prompt` command,
                          the review directory's `opencode.json` (`reviewConfig`: its denied tools), `parseFindings`
@@ -98,7 +111,7 @@ server/config.ts         What is machine-wide (intervals, opencode's service, ti
                          `reloadConfig` reads it again in place after a save: read `config.repos` at each call, never
                          keep a copy.
 server/settings.ts       The repos and preferences as data (v66): `~/.mission-control/settings.json`, validated, written
-                         atomically, never over a file it can't read (a banner says so); env overrides for tests.
+                         atomically, never over a file it can't read (v78: an app alert toast says so, a Banner in Settings); env overrides for tests.
                          v76: no file, no repos, nothing written until the first save (its `legacyRepo` is data).
                          v71: the Settings view's edits (`withRepo`, `withoutRepo`, `withRepoMoved`, `withGeneral`,
                          `suggestRepoId`), pure; the shapes are in shared/types.ts.
@@ -111,9 +124,13 @@ server/actions/settings.ts  The settings IPC's work (v71): inspect a folder (mai
 server/collectors/       One file per data source; parsing functions are exported and tested.
   opencode.ts            opencode's background service (v37): finds it (~/.local/state/opencode/service.json), its
                          read-only HTTP API (sessions, busy ones, messages) and the message parsing (last prompt, PR
-                         links, running tool call)
+                         links, running tool call, `lastRun`); v80: pending questions and permission requests
+                         (`listForms`, `listPermissions`, `parseWaiting`: `Session.waiting`) and whether a finished
+                         run's last reply asks you something (`asksYou`: `SessionRun.asks`)
   sessions.ts            `opencode` TUI processes (ps + lsof: parent PID, directory) joined to the service's sessions
-                         by directory -> live sessions; busy sessions with no TUI too
+                         by directory -> live sessions; busy sessions with no TUI too. v45: subagents count for their
+                         root session (`runningSubagents`), v80: so do their questions (`waitingOf`). Stuck
+                         (`stuckSince`) is worked out in server/snapshot.ts
   worktrees.ts           git worktree list (fast, + each worktree's creation date) + git status/rev-list per
                          worktree (slow, background)
   prs.ts                 one GraphQL query via `gh api graphql`
@@ -147,20 +164,37 @@ server/snapshot.ts       Pure join of sources + terminals into rows (v70: `build
                          and terminals go to the deepest worktree across every repo; PR by branch, review heads and the
                          default branch are per repo. An OpenCode TUI belongs to a terminal when
                          its parent PID is the terminal's shell.
-server/index.ts          Browser mode HTTP server (GET /api/snapshot).
-server/lib/              exec (`run`), Source, userEnv, paths (`isInside`), launchAgent (login agent, v29).
-ptyd/                    Terminal daemon + its client (client.ts, used by Electron, tests and smoke).
-electron/main.ts         Window and startup; ptyd.ts keeps the daemon connection (reconnects, terminal list).
+server/index.ts          Browser mode HTTP server (GET /api/snapshot, POST /api/refresh, the built dist/).
+server/actions/          What the user's clicks run (Rules below): worktree.ts (`createWorktree`), removeWorktree.ts,
+                         pr.ts (`enqueuePr`, `mergePr`, `markPrReady`, `rerequestReview`, `rerunFailedJobs`), review.ts
+                         (submitting a review, replies, resolving, comments), imageUpload.ts, reviewApp.ts (wake),
+                         keepAwake.ts (`KeepAwake`), editor.ts, settings.ts (below).
+server/lib/              exec (`run`, `limiter`: the shared git status limit), source (Source), env (`userEnv`: strips
+                         launch, npm, herdr and OpenCode variables), shellEnv (v65: the login shell's environment for
+                         the installed app), paths (`isInside`), launchAgent (login agent, v29).
+ptyd/                    Terminal daemon: index.ts (the socket server), terminal.ts (one node-pty + headless xterm
+                         mirror; `terminalEnv` strips its own list of variables), paths.ts (`mcHome`, `socketPath`,
+                         `MC_HOME`), client.ts (used by Electron, tests and smoke).
+electron/main.ts         Window and startup; ptyd.ts (`PtydConnection`) keeps the daemon connection (reconnects,
+                         terminal list).
 electron/appEnv.ts       Imported first (v65): the login shell's environment in the installed app, `appRoot` (where
                          dist/ and ptyd/ are). scripts/app.ts builds and installs the app (launcher bundle + copy).
-electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings), registered in ipc/index.ts.
+electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings), each a `register<Area>Handlers(ctx:
+                         IpcContext)` (ipc/context.ts: config, sources, ptyd) registered in ipc/index.ts (which also
+                         answers `mc:snapshot` and `mc:refresh`). The `app:*` channels live with what they drive:
+                         appMenu.ts (`app:close`, `app:closeWindow`), notifications.ts (`app:shown`, `app:open`,
+                         `app:remind`).
 electron/menu.ts         popupMenu: native context menus that resolve with the item picked (or null).
 electron/appMenu.ts      The application menu: ⌘W (`app:close`), v72: the app menu spelt out with Settings… ⌘,
                          (`app:openSettings`, the page routes to Settings), Notifications.
 electron/notifications.ts  Notifications (v39): polls the snapshot, shows native notifications, opens the worktree on
                          click (`app:open`), skips the one shown while focused (`app:shown`), Notifications menu.
 electron/githubWeb.ts    github.com signed in (v22, own `persist:github` session + sign-in window): images pasted in
-                         comments, uploaded by server/actions/imageUpload.ts (`pr:uploadImage`).
+                         comments, uploaded by server/actions/imageUpload.ts (`pr:uploadImage`). When its upload token
+                         lookup fails it writes `<appRoot>/tmp/artifacts/Image upload debug/upload-token-lookup.json`.
+scripts/                 build-electron.ts (esbuild), dev.ts (`npm run dev`: vite + Electron with `MC_DEV_URL`), app.ts
+                         (`npm run app`), app-icon.ts, postinstall.ts, probe.ts, smoke.ts (its steps are listed at its
+                         top), ptyd-login.ts; fixtures/sextants.mjs prints sextants to check glyph rendering by eye.
 web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rail, the list column next to it, the
                          Sidebar, showing one list, `mc.sideList`) and the main pane, which shows the route
                          (lib/route.ts: overview (v79: Home) | worktree | review | all reviews | v72: settings,
@@ -183,7 +217,21 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          DiscardChangesDialog (leaving a page with changes not saved: useAppActions' route setter
                          holds the route until Discard / Keep editing; a page says so with `setUnsaved`), v75: RepoTag
                          (an item's repo where repos mix: Home's cards of another repo than the first, ⌘K, a PR worktree dialog's title).
+                         The worktree view: TerminalPanel (its header, tabs and terminals; TerminalView one xterm),
+                         PrView (the PR tab: PrSummary with its merge / queue / ready buttons, PrBadges,
+                         UnresolvedBadges, ApprovalPill, PrChecks, RerunFailedJobs, PrReviewers, PrStack, PrSections,
+                         PrComments, PrSkeleton, StickyNotes), FilesView (Files: ArtifactTile, ArtifactLightbox,
+                         FileViewer), SinceToast, SessionInfo (OpenCode's state in words, v80), GitState. The review
+                         view: ReviewDetail (its tabs), DiffView (the diff, line comments), ReviewSubmit (the draft and
+                         its confirmation); ReviewsView is All reviews. Review apps: ReviewAppPower (`ReviewAppStrip`,
+                         `WakeQaButton`, `ReviewAppGlyph`), ReviewAppLinks. Dialogs on `Modal`: NewWorktreeDialog,
+                         DeleteWorktreeDialog (opened by WorktreeDialogs), DiscardChangesDialog, SearchPalette.
+                         Shared pieces: Buttons, SegmentedControl, Switch, Icon, StatusSticker, Stickers, CopyButton,
+                         MarkdownTextarea (comment boxes, image paste), StageGroupHeader, ErrorBoundary (one per tab).
   hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Files, PR tabs).
+  hooks/useLocalStorage.ts  `useState` kept under a localStorage key, read through a `parse` that migrates or rejects old
+                         values: the `mc.*` keys but `mc.notes` (useNotes' own store) and review drafts
+                         (lib/reviewDraft.ts); docs/reference.md lists them.
   hooks/useCachedQuery.ts  A fetch whose result outlives the view (lib/queryCache.ts, in memory): PR detail,
                          conflicts, diff show at once when coming back, then refetch.
   lib/                   format (ago, shortenHome, errorMessage…), selection (open panel), highlight (Shiki),
@@ -222,10 +270,15 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          its open entry, `hooks/useRevealSelected.ts` listens; test/reveal.test.ts); commands
                          (v82: ⌘K's "/" commands, what each would do here or why not, `commandResults`, the branch
                          `/wt` makes, `branchFromPrompt`; run by App.tsx `runCommand`; edited by
-                         components/CommandsEditor.tsx, its form in settingsForm; test/commands.test.ts).
+                         components/CommandsEditor.tsx, its form in settingsForm; test/commands.test.ts). Also: mode
+                         (`hasTerminals`: Electron or browser mode), statusSticker (v64: `checkSticker`,
+                         `reviewSticker`), reminderList (v63: Home's reminders, the list's bell), reviewApp (v46: the
+                         glyphs, `reviewAppWhy`), reviewDraft (a review's draft: `draftKey`, `mergeFindings`,
+                         `commentableLines`), imagePaste (v22: upload placeholders in a comment box).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported
                          in this order by main.tsx, which matters (equal-specificity rules of different areas override
-                         each other).
+                         each other). Where things are: the rail in sidebar.css, Home in overview.css, toasts and
+                         status stickers in base.css, sticky notes in pr.css, the diff in reviews.css.
 test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): never commit real company data.
 ```
 
@@ -244,9 +297,20 @@ Restarting ptyd kills every terminal it hosts, including the user's running Open
 
 ## How to add things
 
-**A new field or column**: add it to `shared/types.ts`, fill it in the collector (or in `server/snapshot.ts` if derived
-from several sources), render it in `web/components/HomeWorkCard.tsx` (v79; only if it blocks the PR or says what
-OpenCode does, else its tooltip) and `SidebarRow.tsx` if it matters in the sidebar, add a test next to the parser.
+**A new field**: add it to `shared/types.ts`, fill it in the collector (or in `server/snapshot.ts` if derived
+from several sources), add a test next to the parser. To show it on Home (v79; only if it blocks the PR or says what
+OpenCode does, else in a tooltip): its words in `web/lib/home.ts` (`cardContext`, `cardSession`, `cardBlockers`, tested
+in `test/home.test.ts`), drawn by `HomeWorkCard.tsx` / `HomeReviewCard.tsx` (props passed in `App.tsx`, `.home-card*`
+in overview.css); in the list, `SidebarRow.tsx` and the state line in `web/lib/stages.ts`.
+
+**An OpenCode session state** (v80, like "Asks for approval"): the field on `Session` / `SessionWaiting` /
+`SessionRun` (`shared/types.ts`), read from the service in `opencode.ts` (`parseWaiting`, `parseMessages`, `asksYou`),
+set in `sessions.ts` (`toSession`, `waitingOf`: subagents count for their root), Stuck in `stuckSince`
+(server/snapshot.ts), the stage in `stageOf` / `isWorking` (shared/attention.ts), its words in `web/lib/stages.ts`
+(`waitingLabel`, `runEndLabel`, `liveState`, `sessionState`, `asksYou`), `cardSession` (home.ts), `opencodeTabState`
+(since.ts), `SessionInfo.tsx` and the review's OpenCode tab (`ReviewDetail.tsx`), then `changeLabel` and
+`detectNotifications` if it changes what you're told. Tests: test/opencode.test.ts, test/sessions.test.ts (fake server
+`test/fake-opencode.ts`), test/attention.test.ts, test/stages.test.ts.
 
 **Anything keyed by PR** (v68: a map, a set, a cache entry, a React key, a lookup): by `prKey(p)` (shared/prKey.ts),
 never by the number alone, which another repo's PR can share; a lookup by branch stays within the PR's repo. A new
@@ -271,8 +335,9 @@ rule in `test/attention.test.ts`. A stage says where the worktree is, not whethe
 **Showing them** (v19: the old "needs me" reasons and their `.attn-*` edges are gone, stages and changes replace
 them): a new change kind also needs its icon in `CHANGE_ICONS` (`web/components/StageGlyph.tsx`; its tone's
 `.tone-<tone>` class is in `web/styles/overview.css`); a new stage its glyph in `StageGlyph`, a `.g-<stage>`
-colour (overview.css), and `COLLAPSIBLE` in `web/lib/stages.ts` if it folds (v79: Home lists every piece of
-work by dev status, so no `LISTED_STAGES` any more).
+colour (overview.css), a group header class (`sg-<stage>`, a dev status `dg-<status>`: set in `Sidebar.tsx`, styled
+in overview.css and sidebar.css, Home's columns reuse `dg-`), and `COLLAPSIBLE` in `web/lib/stages.ts` if it folds
+(v79: Home lists every piece of work by dev status, so no `LISTED_STAGES` any more).
 A dev status rule (v24, the sidebar's default grouping) is `devStatusOf` in `shared/devStatus.ts` (`DEV_STATUSES` is
 the display order, `DEV_STATUS_LABELS` the words), its rule in `docs/ui.md` ("Your work's groupings"), a test in
 `test/devStatus.test.ts`; (v79) Home's board gets its column by itself (`homeColumns`).
@@ -285,15 +350,31 @@ pinned by the UI (`pinnedStage`: the open row, a row
 just clicked, read against the seen state from before it was looked at, never a frozen stage); never by changing
 `stageOf`.
 
-**A repo-specific value** (v66): a field of `RepoSettings` (`server/settings.ts`: parsed with a default, so older
-files still load), mapped to what collectors and actions get in `repoConfigOf` (`server/config.ts`, v67: a switched-off
-feature is null), tested in `test/settings.test.ts`. A collector or action takes the `RepoConfig` (or the part it
-needs, `Pick<RepoConfig, 'path'>`), never the whole `Config`. Never a constant naming a repo, a company or a person in
-the code.
+**A repo-specific value** (v66): a field of `RepoSettings` (its shape in `shared/types.ts`, parsed with a default in
+`server/settings.ts`, so older files still load), mapped to what collectors and actions get in `repoConfigOf`
+(`server/config.ts`, v67: a switched-off feature is null), tested in `test/settings.test.ts`. A collector or action
+takes the `RepoConfig` (or the part it needs, `Pick<RepoConfig, 'path'>`), never the whole `Config`. Never a constant
+naming a repo, a company or a person in the code. Editable in the app: its field in `web/lib/settingsForm.ts`
+(`RepoForm`, `repoFormOf`, `checkRepoForm`, `repoFromForm`, `REPO_FIELDS`, `featureChips` for the Repositories card's
+chip), drawn in `RepoSettingsPage.tsx`, tested in `test/settings-form.test.ts`; if the UI needs it outside Settings, a
+field of `RepoInfo` filled in `server/snapshot.ts`.
+
+**A general preference** (the General card, like the editor): `Settings` in `shared/types.ts`, `parseSettings` and
+`withGeneral` in `server/settings.ts` (plus `ENV_OVERRIDES` / `withEnvOverrides` if a test needs to override it), its
+`Config` field in `loadConfig` and `reloadConfig`, the `saveGeneral` type in `shared/bridge.ts` (forwarded by
+preload.ts and `electron/ipc/settings.ts`), `server/actions/settings.ts`, then `GeneralForm` / `checkGeneral` in
+`web/lib/settingsForm.ts` and the card in `SettingsView.tsx`; tests in test/settings.test.ts,
+test/settings-actions.test.ts and test/settings-form.test.ts.
+
+**A prerequisite** (a tool an action needs): `PrerequisiteTool` in `shared/types.ts`, its check in
+`server/prerequisites.ts` (read-only, Rules), `PrerequisiteAction` and `blockedBy` in `shared/prerequisites.ts`, its line
+(`prerequisiteLine`, `INSTALL_URLS`) in `web/lib/prerequisites.ts`, and at the button `useBlocked` + its tooltip.
 
 **A new data source**: `server/collectors/<name>.ts` with a pure parser + `collect<Name>(config)`, a `Source` in
-`server/sources.ts` with an interval in `config.intervals`, its name in `SourceName` (shows in the rail's sync status and
-error banner), join it in `buildSnapshot`. v70: decide whether it is **per repo** or **global**. Per repo (it reads one
+`server/sources.ts` with an interval in `machineConfig.intervals` (server/config.ts), its name in `SourceName` and its
+words in `SOURCE_LABELS` (`web/components/Freshness.tsx`: the rail's sync status and, v78, the failing sources' toast;
+`HIDDEN_IN_SYNC` / `HIDDEN_IN_BANNER` there if it is secondary), a line in `scripts/probe.ts`, join it in
+`buildSnapshot`. v70: decide whether it is **per repo** or **global**. Per repo (it reads one
 repo: git, its GitHub PRs), it goes in `repoSources`, takes that repo's `RepoConfig`, its name in `RepoSourceName` and
 `REPO_SOURCES` (server/snapshot.ts, so `RepoInfo.sources` and the aggregate carry it), its value in `RepoSnapshotInput`;
 one that needs GitHub is only created when the repo has a GitHub name. Global (one for the machine: opencode's service),
@@ -315,7 +396,31 @@ commands get it). Nothing irreversible or confirmed elsewhere (merge, delete, su
 
 **A new terminal action (or any IPC call)**: add it to `shared/bridge.ts`, forward it in `electron/preload.ts`, handle
 it in `electron/ipc/<area>.ts` (a native menu: `popupMenu` from `electron/menu.ts`). Only touch the daemon protocol if
-ptyd lacks the primitive (see ptyd rules).
+ptyd lacks the primitive (see ptyd rules). A new area is a `register<Area>Handlers(ctx: IpcContext)` registered in
+`ipc/index.ts`, with its section in the bridge.
+
+**A rail item** (v79): a `RailItem` in `components/Rail.tsx`, its accessible name in `railNames` (`web/lib/rail.ts`,
+test/rail.test.ts), its props from `App.tsx` (undefined hides it in browser mode, like New), `.rail-*` in sidebar.css.
+
+**A ⌘K item** (v52): a `SearchTarget` kind, `searchItems` and its ranking in `searchResults` (`web/lib/search.ts`,
+test/search.test.ts), its line in `SearchPalette.tsx`, what opening it does in `pickSearch` (`App.tsx`). A "/" command
+is not an item: see "A ⌘K command" above.
+
+**An alert** (v78): a lasting one (a failure while it lasts) is a `lasting.push({ key, label, body })` in
+`components/AppAlerts.tsx` (the key is what its × remembers: dismissed until the body changes); a one-off is
+useAppActions' `notice` (done) or `actionError` (failed); a view's own news is a `<Toast>` in its `<Toasts>`. Tested in
+test/alerts.test.ts; `.toast*` in base.css.
+
+**A list row kind**: it sets `aria-current="page"` while it is the open entry: `useRevealSelected` (v81) finds the
+entry to scroll back to by that, and ⌥Tab's order is `sidebarOrder` / `sectionRows` (`web/lib/repos.ts`).
+
+**Something remembered in the window** (a localStorage key): `useLocalStorage('mc.<name>', initial, parse)` with a pure
+`parse<Name>` in `web/lib/` that rejects or migrates what older builds stored, and its test; anything about a PR keyed by
+`prKey`. Add it to the key table in [docs/reference.md](docs/reference.md).
+
+**A smoke test step**: add it to the step list at the top of `scripts/smoke.ts`, screenshots as
+`join(shots, 'mc-<step>-….png')`. It runs on the fake opencode server and an isolated home; it never clicks what posts,
+merges, queues, wakes or deletes outside its scratch repos (Rules).
 
 **UI pieces**: labels in sentence case, an action button is the shared `<Button variant… busy busyLabel>`
 (`components/Buttons.tsx`, v59): a button whose action runs passes `busy` and its "-ing…" `busyLabel` (pressed in,
@@ -336,9 +441,11 @@ hex in area CSS; add a token there instead). The look is neo-brutalism (v56, `do
 a disc in the status fill, an ink ring, an ink mark), never a coloured line icon; working is the asterisk, never a
 spinner icon; no text glyphs or emoji as icons. Violet (`--review*`) only
 means reviews, orange (`--opencode*`) only OpenCode. A review leads with its author's `<Avatar>`, a worktree with its
-`<StageGlyph>`. A new main pane view is a `Route` kind (`web/lib/route.ts`, `parseRoute` and `shownRoute`
-included) whose header has an `h1.pane-heading` with `tabIndex={-1}` (the focus lands there on a route change) and
-the `.pane-head` class; Esc in it goes back to Home (the `overview` route).
+`<StageGlyph>`. A new main pane view is a `Route` kind (`web/lib/route.ts`: `parseRoute`, `shownRoute`, `routeKey`
+(a change of key moves the focus to the heading) and `escapeRoute` (where Esc goes) included; `samePlace` in
+`web/lib/navigation.ts` for ⌘← ⌘→, `listForRoute` in `web/lib/rail.ts` for the list it shows) drawn in App.tsx's main
+pane with a `pane-<kind>` class, whose header has an `h1.pane-heading` with `tabIndex={-1}` and the `.pane-head` class;
+Esc in it goes back to Home (the `overview` route), from a repo's Settings page to Settings.
 
 ## Rules
 
@@ -444,8 +551,11 @@ the `.pane-head` class; Esc in it goes back to Home (the `overview` route).
 - **`opencode --continue` is safe while another TUI shows the session** (v37): opencode's service owns it and every
   TUI is a client, so "Continue last conversation" stays offered when a session runs elsewhere (herdr, iTerm).
 - **opencode's API shapes stay in `opencode.ts` / `sessions.ts`.** Parsing must tolerate missing fields. Statuses:
-  `busy` (in `/api/session/active`) or `idle`. Which session a TUI shows is inferred by directory and time
-  (`linkSessions`): opencode writes no per-TUI file.
+  `busy` (in `/api/session/active`) or `idle`; v80: a busy session can also be `waiting` (a pending question or
+  permission request: Your turn, never Stuck), and an idle one's `lastRun` says how it ended and whether its last reply
+  `asks` you something. Which session a TUI shows is inferred by directory and time
+  (`linkSessions`): opencode writes no per-TUI file. A subagent is a child session (`parentID`): it counts for its
+  root session's worktree, whatever directory it works in.
 - **Large repos are slow** (jeancaisse: `git status` takes ~3 s per worktree, `wt list` ~25 s, `gh pr list --author
   @me` returns HTTP 502: use the search-based GraphQL query in `prs.ts`). Keep slow work in background sources.
 - A failing source must never blank the page: `Source` keeps the last good value and the UI shows its age.
@@ -464,10 +574,11 @@ Decisions and their reasons live in [docs/](docs/README.md), one file per topic:
 | File                    | For                                                        |
 | ----------------------- | ---------------------------------------------------------- |
 | `docs/overview.md`      | goal, stack, Electron vs browser, principles               |
-| `docs/data-sources.md`  | `server/collectors/`, joins, limits                         |
+| `docs/data-sources.md`  | `server/collectors/`, joins, repos, prerequisites, limits   |
 | `docs/terminals.md`     | `ptyd/`, protocol, terminal rendering                       |
-| `docs/actions.md`       | `server/actions/`: worktree create/delete, merge queue      |
-| `docs/ui.md`            | `web/`: rail, sidebar, Home, stages, worktree / review views, notifications |
+| `docs/actions.md`       | `server/actions/`: every action a click runs, settings writes |
+| `docs/ui.md`            | `web/`: look, rail, list, Home, stages, worktree / review views, Settings, notifications (its top says which sections are current) |
+| `docs/reference.md`     | env variables, files on disk, localStorage keys, IPC channels |
 | `docs/changelog.md`     | one line per version                                       |
 
 **A change is not done until its docs are, in the same commit:**

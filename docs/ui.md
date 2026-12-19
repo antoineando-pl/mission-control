@@ -2,6 +2,25 @@
 
 Layout and behaviour of the screens.
 
+This file grew by version, so sections that are current and sections kept as history sit side by side. Struck-out
+text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look for what's on screen today:
+
+| Area | Current sections | History |
+| --- | --- | --- |
+| The look, tokens, motion | [Look (v56)](#look-v56-neo-brutalism) and its subsections v57–v64, [The app's alerts as toasts (v78)](#the-apps-alerts-as-toasts-v78) | Look (v17), Look (v14): superseded where they conflict |
+| Window layout: rail and list column | [The rail (v79)](#the-rail-v79) (also v81: the open entry stays in view), the list's rows and groupings in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection) ("Your work's groupings (v24)" and below) | Layout (v20)'s top bar, "Since you last looked" button and footer: superseded by v79 |
+| ⌘K: search and commands | "Search (v52)" and "⌘K commands (v82)" in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection), keyboard navigation (v51) next to them | |
+| Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
+| Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
+| Stages, "what changed", OpenCode's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
+| A worktree: PR, OpenCode and Files tabs | [Open worktree](#open-worktree), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
+| Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
+| Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Commands cards (v82)](#the-commands-cards-v82) | |
+| Notifications | [Notifications (v39)](#notifications-v39) | |
+
+Put a new decision under its area's section (a subsection per version is fine), not at the end of the file, and add
+it to this table if it starts a new area.
+
 ## Look (v56): neo-brutalism
 
 The look of [neobrutalism.dev](https://neobrutalism.dev) (ekmas/neobrutalism-components, MIT; its default blue

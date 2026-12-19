@@ -387,9 +387,11 @@ sources' error says what to do rather than gh's raw output.
 
 ## Limits
 
-- opencode's API says busy or idle, not "waiting for permission" (`/api/permission/request` lists pending requests:
-  not read yet, in the issue list). Which session a TUI shows is inferred (above): two TUIs in one directory switching
-  sessions can swap them until one is touched again.
+- ~~opencode's API says busy or idle, not "waiting for permission" (`/api/permission/request` lists pending requests:
+  not read yet, in the issue list).~~ Superseded (v80): pending questions and permission requests are read (Sources,
+  above). Which session a TUI shows is inferred (above): two TUIs in one directory switching
+  sessions can swap them until one is touched again. A subagent counts for its root session's worktree, not for the
+  directory it works in: one started from the main checkout to work in another worktree shows on the main checkout.
 - The dashboard's PR query reads the names of the first 100 checks only (jeancaisse PRs have ~140). The failing
   count is exact anyway, from GitHub's per-state counts (v6); unnamed failures send the badge to the checks tab. The
   PR tab paginates all of them.

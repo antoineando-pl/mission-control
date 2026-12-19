@@ -6,7 +6,7 @@ import type { RepoId } from '../../shared/types.ts'
 // its worktrees | reviews tab (`mc.tab`) and the open review (`mc.openReview`). Pure, tested in test/route.test.ts.
 
 export type Route =
-  /** "Since you last looked": what changed in your reviews and your work */
+  /** Home (v79; v20's "Since you last looked"): the board of your reviews and your work */
   | { kind: 'overview' }
   /**
    * A worktree (or another directory with terminals): its tab and the selected terminal; (v47) the stacked PR its PR

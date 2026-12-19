@@ -4,7 +4,7 @@ import { Icon } from './Icon.tsx'
 
 /**
  * A sidebar group's header (a stage, or a dev status): its name and count ("Your turn 3"), a fold toggle on the
- * groups that fold (a button with `aria-expanded`). In the sidebar (compact); the overview's groups have plain subheadings and "Mark seen" is per area (v20).
+ * groups that fold (a button with `aria-expanded`). In the list column (compact).
  */
 export function StageGroupHeader({
   label,

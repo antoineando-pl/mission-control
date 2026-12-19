@@ -7,11 +7,15 @@ the app is in [CLAUDE.md](../CLAUDE.md); not-yet-built work and ideas are in the
 | File                                 | Read it when                                                                  |
 | ------------------------------------ | ----------------------------------------------------------------------------- |
 | [overview.md](overview.md)           | you need the big picture: goal, stack, Electron vs browser, principles       |
-| [data-sources.md](data-sources.md)   | touching `server/collectors/`: OpenCode sessions, PRs, worktrees, files      |
+| [data-sources.md](data-sources.md)   | touching `server/collectors/`: OpenCode sessions, PRs, worktrees, files, repos, prerequisites |
 | [terminals.md](terminals.md)         | touching `ptyd/`, `shared/ptyd-protocol.ts` or terminal rendering             |
-| [actions.md](actions.md)             | touching `server/actions/`: worktree create/delete, merge queue              |
-| [ui.md](ui.md)                       | touching `web/`: dashboard, stages, OpenCode / Files / PR tabs, notifications |
+| [actions.md](actions.md)             | touching `server/actions/`: everything a click runs (worktrees, merge queue and merge, posting to a PR, review apps, settings writes) |
+| [ui.md](ui.md)                       | touching `web/`: look, rail and list, Home, stages, worktree and review views, Settings, notifications. Its top says which sections are current |
+| [reference.md](reference.md)         | you need a lookup: env variables, files on disk, localStorage keys, IPC channels, features whose decisions span several files |
 | [changelog.md](changelog.md)         | you want what shipped when (one line per version)                             |
+
+Features and their status, done or not, are listed in the Notion issue list too: a row per feature, with the commit or
+PR that built it.
 
 ## Keeping them up to date
 

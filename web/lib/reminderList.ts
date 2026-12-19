@@ -2,7 +2,7 @@ import type { WorktreeRow } from '../../shared/types.ts'
 import type { NotesStore } from './notes.ts'
 import { activeReminders, isDue, whenLabel, type ReminderEntry } from './reminders.ts'
 
-// v63: the sticky notes' reminders where you look first: the overview's "Reminders" list and the sidebar's amber bell.
+// v63: the sticky notes' reminders where you look first: Home's "Reminders" list (v79) and the list's amber bell.
 // Pure, tested in test/reminderList.test.ts.
 
 /** A reminder listed in the overview: its note, its worktree's row, whether it is due */

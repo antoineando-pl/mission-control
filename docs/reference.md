@@ -1,0 +1,97 @@
+# Reference
+
+Lookup tables for work on the code: the environment variables, the files the app keeps, what the window stores,
+where the IPC channels are handled. The reasons behind them are in the topic files; how to add things is in
+[CLAUDE.md](../CLAUDE.md). Keep these tables up to date when you add one.
+
+## Environment variables
+
+None of them is needed for daily use. Tests, the smoke test and visual QA set them.
+
+| Variable | Read by | What it does |
+| --- | --- | --- |
+| `MC_HOME` | `ptyd/paths.ts`, `server/config.ts`, scripts | The app's own directory (default `~/.mission-control`): an isolated daemon, settings and app data. Tests and the smoke test always set it. |
+| `MC_USER_DATA` | `electron/main.ts` | Electron's profile (localStorage, `notifications.json`): the smoke test's own, so the user's is never read. |
+| `MC_INACTIVE` | `electron/main.ts` | v30: the window never takes the focus, no Dock icon, no notifications (smoke test). |
+| `MC_DEV_URL` | `electron/main.ts` | Loads the UI from vite (`npm run dev` sets it). |
+| `MC_NODE` | `electron/ptyd.ts` | The `node` that starts ptyd. |
+| `MC_REPO_PATH` | `server/settings.ts` (`ENV_OVERRIDES`) | Points the first repo at another checkout (a scratch repo). Like every override below, it's applied in memory only, and settings can't be saved while it is set. |
+| `MC_GITHUB_REPO` | `server/config.ts` | The first repo's `owner/name`, instead of the one read from `origin`. |
+| `MC_REVIEW_APP_KUBE_CONTEXT` | `server/settings.ts` | The first repo's kube context (empty: none). |
+| `MC_EDITOR` | `server/settings.ts` | The editor CLI, instead of the settings'. |
+| `MC_ARTIFACTS_DIR` | `server/settings.ts` | The artifacts directory, instead of `tmp/artifacts`. |
+| `MC_OPENCODE_URL`, `MC_OPENCODE_PASSWORD` | `server/config.ts` | An opencode server to read instead of the one in `service.json` (the smoke test's fake one). |
+| `MC_OPENCODE_STATE_DIR` | `server/config.ts` | Where opencode's `service.json` is (default `$XDG_STATE_HOME/opencode`). |
+| `MC_STUCK_AFTER_MS` | `server/config.ts` | When a silent busy session counts as Stuck (default 10 min), to see it sooner. |
+| `MC_FAKE_MISSING` | `server/prerequisites.ts` | v72: `wt,gh,…` are reported as not installed (smoke test, visual QA). |
+| `MC_APP_DIR` | `scripts/app.ts` | Where `npm run app` puts the bundle (default `/Applications`, or `~/Applications` when it isn't writable). |
+| `PORT` | `server/config.ts` | Browser mode's port (default 4242). |
+| `SMOKE_FOREGROUND`, `SMOKE_WORKTREE` | `scripts/smoke.ts` | Watch the smoke test run; pick step 1's worktree. |
+| `MC_TERMINAL_ID` | set by `ptyd/terminal.ts` | Set in every terminal ptyd starts. |
+
+Terminals and `wt` run without the launch's variables: `userEnv` (`server/lib/env.ts`) and `terminalEnv`
+(`ptyd/terminal.ts`, its own list) strip Electron's, npm's, herdr's and OpenCode's.
+
+## Files on disk
+
+What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
+
+| Path | Written by | What |
+| --- | --- | --- |
+| `~/.mission-control/settings.json` | `server/actions/settings.ts`, on a save in Settings | The repos and preferences (v66). Never written before the first save (v76), nor over a file it couldn't read. |
+| `~/.mission-control/ptyd.sock`, `ptyd.log` | ptyd | The daemon's socket and log. |
+| `~/.mission-control/keep-awake.json` | `server/actions/keepAwake.ts` | The review apps kept awake (v48), keyed by PR key. |
+| `~/.mission-control/reviews/<repo id>/pr-N/` (the legacy repo: `reviews/pr-N/`) | `pr:reviewDir`, on "OpenCode review" | A review's empty directory, holding only its `opencode.json` (the denied tools). |
+| `~/.mission-control/app/` | `npm run app` | The installed app's copy (v65). The bundle itself goes in `MC_APP_DIR`. |
+| `~/Library/LaunchAgents/…plist` | `npm run ptyd:login install` | The optional login agent (v29), one label per `MC_HOME`. |
+| `<userData>/notifications.json` | `electron/notifications.ts` | Which notification kinds are on (the Notifications menu). |
+| `<userData>/` localStorage | the window | See the next table. |
+| `<appRoot>/tmp/artifacts/Image upload debug/upload-token-lookup.json` | `electron/githubWeb.ts` | Only when an image upload's token lookup fails (debugging). |
+
+Read only: opencode's `service.json`, the repos' git data, `gh`'s and `kubectl`'s config.
+
+## localStorage keys (the window)
+
+Stored through `useLocalStorage` (`web/hooks/useLocalStorage.ts`) with a `parse` that rejects or migrates what an
+older build stored, unless the table says otherwise. A key about a PR uses its `prKey` (`<repo>#<number>`); a bare
+number stored before v69 belongs to the settings' `legacyRepo`.
+
+| Key | Defined in | Holds |
+| --- | --- | --- |
+| `mc.seen` | `App.tsx` (`migrateSeen`, `upgradeSeen`) | What you last saw per worktree and PR (v3 since v69). |
+| `mc.route` | `hooks/useAppActions.ts` (`parseRoute`, `legacyRoute`) | The place open, and its tab. |
+| `mc.sort` | `App.tsx` (`parseSortMode`) | Your work's grouping: Dev or OpenCode status. |
+| `mc.collapsed`, `mc.devCollapsed` | `App.tsx` | The folded stage and dev-status groups. |
+| `mc.repoCollapsed` | `App.tsx` (`parseRepoCollapsed`) | v74: the folded repo sections. |
+| `mc.sidebar` | `App.tsx` | Whether the list column shows (⌘\). |
+| `mc.sideList` | `App.tsx` (`parseSideList`) | v79: the list shown, Your reviews or Your work. |
+| `mc.reviewFilters` | `ReviewsView.tsx` | All reviews' filters and sort (no parse function yet). |
+| `mc.reviewDraft.<prKey>` | `web/lib/reviewDraft.ts` (`draftKey`, `storedDraft`) | A review's draft, until it is submitted. Read directly, not through `useLocalStorage`. The legacy `.<N>` key is moved. |
+| `mc.notes` | `hooks/useNotes.ts` (`parseNotes`) | v62: the sticky notes and their reminders, per worktree. It has its own store, shared by every view. |
+| `mc.openReview`, `mc.tab`, `mc.layout` | `LEGACY_ROUTE_KEYS` (`web/lib/route.ts`) | From before `mc.route`: read once into it, then removed. |
+
+## IPC channels
+
+The preload forwards `window.mc` (`shared/bridge.ts`) to the main process; the `app:*` messages go both ways.
+
+| Channels | Handled (or sent) in |
+| --- | --- |
+| `mc:snapshot`, `mc:refresh` | `electron/ipc/index.ts` |
+| `pr:*` (detail, conflicts, diff, findings, review dir, submit, threads, comments, queue, merge, ready, re-request, re-run, wake, keep awake, images, context menus) | `electron/ipc/pr.ts`. A PR is passed as a `PrRef`, resolved with `resolvePrRef`. |
+| `wt:*` (create, removal plan, remove, context menu, v82: open in editor) | `electron/ipc/worktree.ts` |
+| `files:*` (artifacts, read, thumbnails, Quick Look, open in editor, context menu) | `electron/ipc/files.ts` |
+| `pty:*` (terminals) | `electron/ipc/pty.ts` |
+| `settings:*` (v82: `saveCommands` too) | `electron/ipc/settings.ts` |
+| `app:closeWindow` (window to main); `app:close`, `app:openSettings` (main to window) | `electron/appMenu.ts` |
+| `app:shown`, `app:remind` (window to main); `app:open` (main to window) | `electron/notifications.ts` |
+
+Every handler receives an `IpcContext` (`electron/ipc/context.ts`: the config, the sources, the ptyd connection).
+
+## Where decisions about one feature live
+
+Most features are in one topic file. These span several:
+
+- **Settings and repos**: the UI is in [ui.md](ui.md#settings-v72) (Settings, the Repositories card, a repo's page, General, Repos (v74)), what saving does in [actions.md](actions.md#settings-v71), and how repos are read in [data-sources.md](data-sources.md#repos).
+- **Prerequisites**: the checks are in [data-sources.md](data-sources.md#prerequisites) and [actions.md](actions.md#prerequisites-v71), their lines in [ui.md](ui.md#settings-v72).
+- **Review apps**: the state is in [data-sources.md](data-sources.md), wake and keep awake in [actions.md](actions.md#wake-a-review-app-v46), the strip in [ui.md](ui.md#open-worktree).
+- **OpenCode's states**: how they're read is in [data-sources.md](data-sources.md#sources), the stages and words in [ui.md](ui.md#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19), the notifications in [ui.md](ui.md#notifications-v39).

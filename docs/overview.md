@@ -26,8 +26,8 @@ opencode's local background service ([data-sources.md](data-sources.md)).
   reached by any web page open in the browser, whereas Electron talks to its window over IPC and opens no port. The
   browser also keeps Cmd+W/T/L for itself. Electron had been deferred in v1 because it adds packaging and slows agent
   iteration; the collectors are plain Node modules, so wrapping them was cheap.
-- **Browser mode** (`npm run web`, Hono on 127.0.0.1:4242) remains as a read-only view without terminals: the same
-  sidebar and overview (v20), no worktree panel, reviews open on GitHub.
+- **Browser mode** (`npm run web`, Hono on 127.0.0.1:4242) remains as a read-only view without terminals: ~~the same
+  sidebar and overview (v20)~~ (v79: the rail, the list column and Home), no worktree panel, reviews open on GitHub.
 - **Installed app** (v65, `npm run app`): `Mission Control.app` in /Applications, or ~/Applications when the account
   can't write there (Antoine's isn't an admin), so Spotlight and the Dock open it without a terminal.
   - **The bundle is a launcher; the app is a copy beside it.** The bundle (@electron/packager, ad-hoc signed: unsigned,
@@ -50,7 +50,8 @@ opencode's local background service ([data-sources.md](data-sources.md)).
   - **Same profile**: the launcher's package.json keeps `name` and `productName`, and `app.setName` makes the
     userData directory "Mission Control" in both, so `npm start` and the installed app share localStorage (seen state,
     notes, drafts). Never run both at once.
-  - The icon is the sidebar's logo (`assets/icon.svg`, drawn into `assets/icon.icns` by `scripts/app-icon.ts`).
+  - The icon is the app's logo (on the rail since v79; `assets/icon.svg`, drawn into `assets/icon.icns` by
+    `scripts/app-icon.ts`).
 - **Not built on herdr**: herdr exposes what's needed (`terminal session observe`, `agent list` with blocked/done
   states, `events.subscribe`), but the app is meant to replace it, and its protocol (v22) is private. herdr stayed an
   investigation.
@@ -78,7 +79,7 @@ opencode's local background service ([data-sources.md](data-sources.md)).
   writes nothing: the file is first written by a save in Settings, like every other write of it, so no run, a test's
   included, ever leaves a file behind on its own. Its `legacyRepo` stays as data: it says whose the bare PR numbers
   stored before multi-repo are). A file that can't be read is never overwritten
-  (the app runs with no repo and a banner names it). Env vars (`MC_REPO_PATH`, `MC_GITHUB_REPO`, `MC_EDITOR`…) still
+  (the app runs with no repo and a banner names it; v78: an app alert toast). Env vars (`MC_REPO_PATH`, `MC_GITHUB_REPO`, `MC_EDITOR`…) still
   override it, in memory only, for tests and the smoke test. Settings are loaded once at start (`loadConfig`), never
   when a module is imported, so tests never read the user's file. Why: to reuse the app on other repos
   (mission-control itself first). Superseded (v66): every repo value was a constant in

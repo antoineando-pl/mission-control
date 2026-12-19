@@ -1,5 +1,5 @@
 // Images pasted into a comment (v22), the text side: like github.com, a placeholder goes in at the cursor while the
-// image uploads, then becomes its markdown. Pure, test/imagePaste.test.ts.
+// image uploads, then becomes its markdown. Pure, test/image-upload.test.ts.
 
 let uploads = 0
 

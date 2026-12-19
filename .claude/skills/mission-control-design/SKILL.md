@@ -35,7 +35,7 @@ holds the rules. The details and reasons are in `docs/ui.md` ("Look (v56): neo-b
      - Start it with `npx vite --config tmp/harness/vite.config.ts`, then open http://127.0.0.1:4310.
      - Flags: `?view=pr|opencode|files`, `&toast`, `&long`, `&reviewing`, `&queue`, `&slow=ms` (slow PR fetches,
        with reviewers and checks).
-   - `npm run web` shows the sidebar and overview on real data, read-only.
+   - `npm run web` shows the rail, the list column and Home on real data, read-only.
    - Screenshot with the repo's Playwright from a node script (`import { chromium } from 'playwright'`); the
      Playwright MCP can't reach localhost.
    - `npm run smoke` runs the real app. Ask Antoine before running it.
@@ -143,14 +143,15 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
 - **Segmented controls** (a few options, one chosen) are `<SegmentedControl>` (`components/SegmentedControl.tsx`):
   options, value, onChange, a group label, `size="mini"`; its fill slides to the option picked. Never a hand-built
   `.toggle`.
-- **Errors** go in `<Banner>`, with a recovery action (Retry) when there is one.
+- **Errors** inside a view go in `<Banner>`, with a recovery action (Retry) when there is one. App-wide alerts (the
+  backend, settings, the last action, the daemon, failing sources) are toasts (v78, `AppAlerts`).
 - **A view's news** goes in a `<Toast>` inside its `<Toasts>`: bottom right, closed only by its ×, no timer.
 - **Dialogs** use `<Modal>`.
 - **Polling** goes through `usePolling`, and cached fetches through `useCachedQuery`.
 - **On screen:** paths through `shortenHome`. A review leads with its author's `<Avatar>`, a worktree with its
   `<StageGlyph>`.
 - **A new main-pane view** is a `Route` kind with an `h1.pane-heading` (`tabIndex={-1}`) and `.pane-head`. Esc goes back
-  to the overview.
+  to Home (the `overview` route).
 - **CSS** goes in its area's file (`web/styles/<area>.css`). `base.css` is for shared pieces only. The import order in
   `main.tsx` matters.
 - **React:** no `useMemo` / `useCallback` / `React.memo`, since the React Compiler handles them. No `'use no memo'`:
