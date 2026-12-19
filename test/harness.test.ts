@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_HARNESS, harnessCommands, OPENCODE, REVIEW_CONFIG_FILE, reviewConfig } from '../shared/harness.ts'
+import { DEFAULT_HARNESS, harnessCommands, harnessInfo, isHarnessId, OPENCODE, REVIEW_CONFIG_FILE, reviewConfig } from '../shared/harness.ts'
 import { reviewCommand, reviewPrompt, reviewShellCommand } from '../shared/review.ts'
 import { shellQuote } from '../shared/shell.ts'
 
@@ -67,5 +67,32 @@ describe('OpenCode commands', () => {
     for (const p of [pr, other, { ...pr, number: 20, url: 'https://github.com/o/r/pull/20' }])
       for (const c of commands) expect(OPENCODE.isReviewCommand(c, p), `${c} / #${p.number} ${p.url}`).toBe(before(c, p))
     expect(OPENCODE.isReviewCommand(reviewCommand(pr, ctx), pr)).toBe(true)
+  })
+
+  it('resumes a session, and tells its own commands, like the terminal ledger did (v90)', () => {
+    // v90's terminalLedger.ts, before the seam
+    const isOpencodeCommand = (command: string | null) => !!command && /^opencode(\s|$)/.test(command)
+    const sessionOfCommand = (command: string | null) => {
+      const m = command?.match(/^opencode\s+(?:-s|--session)(?:\s+|=)'?([\w-]+)'?/)
+      return m ? m[1]! : null
+    }
+    expect(OPENCODE.resume('ses_1')).toBe('opencode -s ses_1')
+    expect(OPENCODE.resume('a b')).toBe(`opencode -s ${shellQuote('a b')}`)
+    expect(OPENCODE.resume("it's")).toBe(`opencode -s 'it'\\''s'`)
+    const commands = ['opencode', 'opencode -s ses_1', "opencode -s 'ses-2'", 'opencode --session ses_3', 'opencode --session=ses_4', "opencode --prompt 'x'", 'opencoder', ' opencode', 'zsh', '', null]
+    for (const c of commands) {
+      expect(OPENCODE.isAgentCommand(c), String(c)).toBe(isOpencodeCommand(c))
+      expect(OPENCODE.sessionOfCommand(c), String(c)).toBe(sessionOfCommand(c))
+    }
+    expect(OPENCODE.sessionOfCommand(OPENCODE.resume('ses_9'))).toBe('ses_9')
+    expect(OPENCODE.isAgentCommand(OPENCODE.start('Fix it'))).toBe(true)
+    expect(OPENCODE.isAgentCommand(undefined)).toBe(false)
+  })
+
+  it('tells the UI its id, names and program (Snapshot.harness)', () => {
+    expect(harnessInfo(OPENCODE)).toEqual({ id: 'opencode', name: 'OpenCode', shortName: 'OpenCode', binary: 'opencode' })
+    expect(isHarnessId('opencode')).toBe(true)
+    expect(isHarnessId('claude-code')).toBe(false)
+    expect(isHarnessId('toString')).toBe(false)
   })
 })

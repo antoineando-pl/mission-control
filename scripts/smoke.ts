@@ -13,16 +13,16 @@
 //   3b'. v62: a sticky note on that PR tab (this profile's localStorage only): ⌘P, its two lines, Esc cancelling an
 //       edit, dragged inside the tab, refused on the sidebar, kept after a reload, deleted with ×
 //   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout pinned above them, then the oldest first,
-//       they fold), then its OpenCode status groups (stages: Waiting and Clean up fold); Home's columns and cards
-//   3c. open "All reviews" and check every card has "Open" and "OpenCode review" (the latter not clicked: it would
+//       they fold), then its agent status groups (stages: Waiting and Clean up fold); Home's columns and cards
+//   3c. open "All reviews" and check every card has "Open" and "Agent review" (the latter not clicked: it would
 //       review a real PR); open the first PR's review view: Overview, Files (its diff, computed after a fetch of
 //       origin) and Submit, whose buttons are only checked, never clicked (they would post a real review)
 //   3k. seed an older "seen" baseline (sessions finished since, CI passing then, older heads, a review never seen):
 //       unseen dots and change lines on Home's cards, the sidebar and the review cards; the open row keeps its group;
 //       the list column hides and comes back (the rail stays); Home's board at 2560×1440
 //   3l. a synthetic OpenCode review session (on a fake opencode server, MC_OPENCODE_URL) for a PR to review: its avatar's badge, the
-//       Home's review card's "OpenCode review ready · 2 findings" and "Read findings", which opens Submit review with them loaded
-//       ("Add to my review" and the submit buttons are not clicked); the OpenCode tab says "Findings ready"
+//       Home's review card's "Agent review ready · 2 findings" and "Read findings", which opens Submit review with them loaded
+//       ("Add to my review" and the submit buttons are not clicked); the Agent tab says "Findings ready"
 //   3m. a worktree on someone else's PR (v32), if there is one: not under "Your work"; opened from ⌘K the list shows
 //       "Your reviews" (v79); Home leaves it there; its entry under "Your reviews"
 //       opens it, "Reviewing" eyebrow, its "Review #N" tab is the review (Overview | Changes | Submit review; the
@@ -306,11 +306,11 @@ try {
   // The eyebrow says whose this is; the focus moved to the pane's heading (or a terminal took it)
   await page.waitForSelector('.panel-header .eyebrow.eb-work:has-text("Your work")')
   await page.waitForFunction(() => !!document.activeElement?.closest('.pane-heading, .terminal-view'), undefined, { timeout: 2_000 })
-  // v23: PR | OpenCode | Files; without a PR the PR tab is there but disabled, and the worktree opens on OpenCode
+  // v23: PR | Agent | Files; without a PR the PR tab is there but disabled, and the worktree opens on Agent
   const tabs = (await page.locator('.view-tabs button').allInnerTexts()).map((t) => t.trim().split(/\s/)[0])
-  if (tabs.join(' ') !== 'PR OpenCode Files') throw new Error(`worktree tabs: ${JSON.stringify(tabs)}`)
+  if (tabs.join(' ') !== 'PR Agent Files') throw new Error(`worktree tabs: ${JSON.stringify(tabs)}`)
   if (!(await page.locator('.view-tabs button').first().isDisabled())) throw new Error('PR tab enabled without a PR')
-  await page.waitForSelector('.view-tabs button.on:has-text("OpenCode")', { timeout: 2_000 })
+  await page.waitForSelector('.view-tabs button.on:has-text("Agent")', { timeout: 2_000 })
   await page.getByRole('button', { name: 'Shell', exact: true }).click()
   await page.waitForSelector('.terminal-view .xterm')
   await page.waitForTimeout(1_500) // login shell startup
@@ -336,7 +336,7 @@ try {
   await page.locator('.view-tabs button', { hasText: 'Files' }).click()
   await page.waitForSelector('.files-view :is(.files-empty, .artifact-grid)', { timeout: 10_000 })
   await page.screenshot({ path: join(shots, 'mc-2b-files.png') })
-  await page.locator('.view-tabs button', { hasText: 'OpenCode' }).click()
+  await page.locator('.view-tabs button', { hasText: 'Agent' }).click()
 
   step('quit and relaunch the app')
   await app.close()
@@ -389,7 +389,7 @@ try {
     if (!withPr) await page.waitForTimeout(1_000)
   }
   if (!withPr) throw new Error('no worktree with a PR')
-  // The UI polls every 3 s: wait until its entry shows the PR ("#185931 · …"), else it would open on OpenCode
+  // The UI polls every 3 s: wait until its entry shows the PR ("#185931 · …"), else it would open on Agent
   const prRow = page.locator('.side-row', { hasText: withPr }).filter({ hasText: /#\d+/ }).first()
   await prRow.waitFor({ timeout: 10_000 })
   await prRow.click()
@@ -522,7 +522,9 @@ try {
   step('back to the PR tab after another tab: shown from the cache at once, refetched in the background')
   await page.locator('.view-tabs button', { hasText: /^Files/ }).click()
   await page.locator('.view-tabs button', { hasText: 'PR #' }).click()
-  await page.waitForSelector('.pr-summary', { timeout: 500 })
+  // 1.5 s (was 500 ms, which the Files tab's teardown on this machine overran even when the cache shows the tab): the
+  // check that counts is the next line, no skeleton, since a fetch from scratch takes seconds
+  await page.waitForSelector('.pr-summary', { timeout: 1500 })
   if (await page.locator('.pr-skeleton').count()) throw new Error('PR tab loading again')
   // v50: while it refetches, the previous values stay, each status badge's icon a spinner; none once it is done
   // v59: the spinners are ink asterisks, and the headings keep their height (a "Refreshing…" note made them 2 px taller);
@@ -549,7 +551,7 @@ try {
   const onTab = (name: string | RegExp) => page.waitForSelector(`.view-tabs button.on:has-text("${name}")`, { timeout: 2_000 })
   const selectedName = async () => (await page.locator('.sidebar .side-row.selected .side-name').textContent()) ?? ''
   await page.keyboard.press('Control+Tab')
-  await onTab('OpenCode')
+  await onTab('Agent')
   await page.keyboard.press('Control+Tab')
   await onTab('Files')
   await page.keyboard.press('Control+Tab')
@@ -670,9 +672,9 @@ try {
     await page.waitForSelector('.overview .pane-heading', { timeout: 2_000 })
   }
 
-  step('OpenCode status: sidebar stage groups in STAGES order; Waiting and Clean up fold, remembered')
-  await sortGroup.getByRole('button', { name: 'By OpenCode status' }).click()
-  await page.waitForSelector('.sidebar .toggle.mini button.on:has-text("OpenCode")')
+  step('Agent status: sidebar stage groups in STAGES order; Waiting and Clean up fold, remembered')
+  await sortGroup.getByRole('button', { name: 'By agent status' }).click()
+  await page.waitForSelector('.sidebar .toggle.mini button.on:has-text("Agent")')
   await showAllRows(page)
   const order = ['Your turn', 'Working', 'Changed', 'Ready to merge', 'Waiting', 'Clean up']
   const heads = (await page.locator('.sidebar .stage-head .group-label').allTextContents()).map((t) => t.trim())
@@ -698,10 +700,10 @@ try {
     if (!(await card.locator('.home-card-head .glyph[aria-label], .home-card-head .glyph [aria-label]').count())) throw new Error('a work card has no stage glyph')
   for (const card of await page.locator('.overview .home-review').all())
     if (!(await card.locator('.home-card-head .avatar').count())) throw new Error('a review card has no avatar')
-  if ((await page.locator('.overview .home-review').filter({ hasText: 'OpenCode: not started' }).count()) > 0) throw new Error('a review card says "OpenCode: not started"')
+  if ((await page.locator('.overview .home-review').filter({ hasText: 'Agent: not started' }).count()) > 0) throw new Error('a review card says "Agent: not started"')
   step(`Home: ${await page.locator('.overview .home-review').count()} review(s), ${await page.locator('.overview .home-card:not(.home-review)').count()} work card(s), ${await page.locator('.overview .home-main').count()} main checkout(s); ${cols.join(', ')}`)
   await page.screenshot({ path: join(shots, 'mc-3c-stages.png') })
-  // The later steps (the open row pinned under "Your turn") read the stage groups: OpenCode status stays on
+  // The later steps (the open row pinned under "Your turn") read the stage groups: agent status stays on
   if (await page.getByRole('group', { name: 'Layout' }).count()) throw new Error('the cards layout toggle is back')
 
   step('only the lists scroll: the list column keeps its card header, Home its bar and each column its header')
@@ -737,8 +739,8 @@ try {
   } else step('no open PR without a worktree: its context menu is not checked')
   await page.mouse.wheel(0, -5_000)
 
-  // Read-only: "OpenCode review" is not clicked (it would start a real OpenCode review of a real PR)
-  step('all reviews: PRs asking for my review, each card with an avatar, "Open" and "OpenCode review"')
+  // Read-only: "Agent review" is not clicked (it would start a real agent review of a real PR)
+  step('all reviews: PRs asking for my review, each card with an avatar, "Open" and "Agent review"')
   await showList(page, 'reviews')
   await page.locator('.sidebar .terr-link').waitFor({ timeout: 60_000 }).catch(() => undefined)
   const allReviews = page.locator('.sidebar .terr-link')
@@ -748,9 +750,9 @@ try {
   }
   const cards = await page.locator('.review-card').count()
   if ((await page.locator('.review-card .review-title .avatar').count()) !== cards) throw new Error('a review card has no avatar')
-  const buttons = await page.locator('.review-card .review-actions button', { hasText: /^(Open OpenCode review|OpenCode review)$/ }).count()
+  const buttons = await page.locator('.review-card .review-actions button', { hasText: /^(Open agent review|Agent review)$/ }).count()
   const opens = await page.locator('.review-card .review-actions button', { hasText: /^Open$/ }).count()
-  if (buttons !== cards || opens !== cards) throw new Error(`${cards} review cards but ${buttons} OpenCode review and ${opens} Open buttons`)
+  if (buttons !== cards || opens !== cards) throw new Error(`${cards} review cards but ${buttons} Agent review and ${opens} Open buttons`)
   step(`${cards} review card(s)`)
   await page.screenshot({ path: join(shots, 'mc-3f-reviews.png') })
   if (cards > 0) {
@@ -811,8 +813,8 @@ try {
       if (!(await page.locator('.review-buttons button', { hasText: new RegExp(`^${name}$`) }).count())) throw new Error(`no ${name} button`)
     await page.screenshot({ path: join(shots, 'mc-3i-review-submit.png') })
     // The isolated daemon runs no review: the tab offers to start one (not clicked: it would review a real PR)
-    await page.locator('.review-tabs button', { hasText: /^OpenCode/ }).click()
-    await page.getByRole('button', { name: 'start OpenCode review' }).waitFor({ timeout: 10_000 })
+    await page.locator('.review-tabs button', { hasText: /^Agent/ }).click()
+    await page.getByRole('button', { name: 'start agent review' }).waitFor({ timeout: 10_000 })
     await page.screenshot({ path: join(shots, 'mc-3j-review-agent-tab.png') })
     await allReviews.click()
     await page.waitForSelector('.review-card')
@@ -863,7 +865,7 @@ try {
   await toOverview(page)
   await showAllRows(page)
 
-  step('a synthetic OpenCode review with findings: its mark, "OpenCode review ready", "Read findings"')
+  step('a synthetic agent review with findings: its mark, "Agent review ready", "Read findings"')
   const toReview = await page.evaluate(async () => {
     const snap = await window.mc!.snapshot()
     const pr = snap.reviewRequests.find((r) => !r.yourLastReview || r.yourLastReview.commitOid !== r.headRefOid)
@@ -883,7 +885,7 @@ try {
     fakeOpencode.state.messages.ses_smoke_review = [reply(text, Date.now())]
     const item = page.locator('.overview .home-review', { hasText: `#${toReview.number} ·` })
     await item.locator('.av-badge-findings').waitFor({ timeout: 20_000 })
-    if (!(await item.innerText()).includes('OpenCode review ready · 2 findings')) throw new Error(`no "OpenCode review ready": ${await item.innerText()}`)
+    if (!(await item.innerText()).includes('Agent review ready · 2 findings')) throw new Error(`no "Agent review ready": ${await item.innerText()}`)
     // New since the reviews were last seen: the change line leads with it
     if (!(await item.locator('.change-line.tone-agent').count())) throw new Error('the findings are not a change')
     await item.scrollIntoViewIfNeeded()
@@ -895,8 +897,8 @@ try {
     await page.waitForSelector('.review-tabs button.on:has-text("Submit review")', { timeout: 30_000 })
     // They load on their own (pr:findings reads the same fake server); "Add to my review" is not clicked
     await page.waitForSelector('.review-submit .findings:has-text("2 findings")', { timeout: 15_000 })
-    if (!(await page.locator('.review-tabs button', { hasText: 'Findings ready' }).count())) throw new Error('OpenCode tab without "Findings ready"')
-    if (!(await page.locator('.review-detail-header .av-badge-findings').count())) throw new Error('review header without the OpenCode mark')
+    if (!(await page.locator('.review-tabs button', { hasText: 'Findings ready' }).count())) throw new Error('Agent tab without "Findings ready"')
+    if (!(await page.locator('.review-detail-header .av-badge-findings').count())) throw new Error("review header without the agent's mark")
     await page.screenshot({ path: join(shots, 'mc-10b-findings-submit.png') })
     step(`#${toReview.number}: findings shown on Home, the sidebar${(await page.locator('.sidebar .side-review .av-badge-findings').count()) ? '' : ' (not listed)'} and Submit review`)
     await toOverview(page)
@@ -997,6 +999,9 @@ try {
   step('start opencode in a scratch folder')
   await page.evaluate((cwd) => window.mc!.pty.create(cwd, 120, 40, 'opencode'), scratch)
   await page.waitForSelector('li.other-terminal', { timeout: 10_000 })
+  // v90's "terminals reopened" toast is back since the reload (its × is remembered in memory only): it would cover the entry
+  const restoredToast = page.locator('.restored-toast')
+  if (await restoredToast.count()) await restoredToast.getByRole('button', { name: 'Close' }).click()
   await page.locator('li.other-terminal').first().click()
   // Its prompt box: the TUI runs, its private background service started (an error there prints a stack instead)
   await waitForText(page, 'Ask anything', 45_000)
@@ -1062,8 +1067,8 @@ try {
   await page.locator('.artifact-tile', { hasText: 'new-worktree.png' }).click()
   await page.waitForSelector('.artifact-slide .file-viewer-image img', { timeout: 10_000 })
   await page.waitForTimeout(400) // fade-in
-  const send = page.locator('.artifact-slide').getByRole('button', { name: 'Send to OpenCode' })
-  step(`"Send to OpenCode" is ${(await send.isEnabled()) ? 'enabled' : 'disabled (no OpenCode session detected yet)'}; not clicked`)
+  const send = page.locator('.artifact-slide').getByRole('button', { name: 'Send to agent' })
+  step(`"Send to agent" is ${(await send.isEnabled()) ? 'enabled' : 'disabled (no agent session detected yet)'}; not clicked`)
   await page.screenshot({ path: join(shots, 'mc-5c-lightbox.png') })
   await page.keyboard.press('ArrowLeft')
   await page.waitForSelector('.artifact-slide .file-viewer .code .line', { timeout: 10_000 })
@@ -1074,7 +1079,7 @@ try {
   await page.waitForSelector('.artifact-slide', { state: 'detached', timeout: 5_000 })
   // That Esc was the lightbox's: the worktree stays open
   if (!(await page.locator('.terminal-panel').count())) throw new Error("the lightbox's Esc also left the worktree")
-  await page.locator('.view-tabs button', { hasText: 'OpenCode' }).click()
+  await page.locator('.view-tabs button', { hasText: 'Agent' }).click()
 
   step('⌘W (File › Close) closes the worktree, not the window: back to Home')
   // The menu item ⌘W triggers (Playwright's key presses never reach the native menu)
@@ -1149,7 +1154,7 @@ try {
   if (!(await sinceStrip.count())) throw new Error('the toast went away while the worktree is open')
   await sinceStrip.getByRole('button', { name: 'Hide what changed' }).click()
   await sinceStrip.waitFor({ state: 'detached', timeout: 2_000 })
-  await page.locator('.view-tabs button', { hasText: 'OpenCode' }).click()
+  await page.locator('.view-tabs button', { hasText: 'Agent' }).click()
 
   step('delete it from the context menu')
   writeFileSync(join(wtPath, 'notes.md'), 'unsaved work\n')

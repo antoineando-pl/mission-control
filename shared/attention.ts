@@ -499,9 +499,9 @@ export function changeLabel(c: Change): string {
   const n = c.count ?? 1
   switch (c.kind) {
     case 'session-finished':
-      return n > 1 ? `${n} sessions finished` : c.failed ? 'OpenCode failed' : c.asks ? 'OpenCode asks you' : 'OpenCode finished'
+      return n > 1 ? `${n} sessions finished` : c.failed ? 'Agent failed' : c.asks ? 'Agent asks you' : 'Agent finished'
     case 'agent-findings':
-      return c.older ? 'OpenCode reviewed an older commit' : `OpenCode review ready · ${plural(n, 'finding')}`
+      return c.older ? 'Agent reviewed an older commit' : `Agent review ready · ${plural(n, 'finding')}`
     case 'new-worktree':
       return 'New worktree'
     case 'review-requested':

@@ -77,13 +77,13 @@ describe('reviews to do', () => {
     })
     const status = (state: 'none' | 'reviewing' | 'findings' | 'ended', commit: string | null = 'r1') =>
       review({ agentReview: { state, findings: state === 'findings' ? { count: 4, commit, at: NOW } : null, at: NOW } })
-    expect(agentReviewText(status('none'), null, NOW)).toBe('OpenCode: not started')
-    expect(agentReviewText(status('reviewing'), term(), NOW)).toBe('OpenCode reviewing · 6m')
+    expect(agentReviewText(status('none'), null, NOW)).toBe('Agent: not started')
+    expect(agentReviewText(status('reviewing'), term(), NOW)).toBe('Agent reviewing · 6m')
     // Busy in a terminal the app didn't start (a copied command run in iTerm)
-    expect(agentReviewText(status('reviewing'), null, NOW)).toBe('OpenCode reviewing')
-    expect(agentReviewText(status('ended'), term({ exited: true }), NOW)).toBe('OpenCode review ended')
-    expect(agentReviewText(status('findings'), term(), NOW)).toBe('OpenCode review ready · 4 findings')
-    expect(agentReviewText(status('findings', 'r0'), null, NOW)).toBe('OpenCode reviewed an older commit · 4 findings')
+    expect(agentReviewText(status('reviewing'), null, NOW)).toBe('Agent reviewing')
+    expect(agentReviewText(status('ended'), term({ exited: true }), NOW)).toBe('Agent review ended')
+    expect(agentReviewText(status('findings'), term(), NOW)).toBe('Agent review ready · 4 findings')
+    expect(agentReviewText(status('findings', 'r0'), null, NOW)).toBe('Agent reviewed an older commit · 4 findings')
   })
 
   it("badges the author's avatar with OpenCode's state", () => {

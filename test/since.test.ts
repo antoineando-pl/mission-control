@@ -21,7 +21,7 @@ describe('the "Since 9:12" strip, against the baseline captured when the worktre
     const strip = sinceStrip(after, baseline, NOW)!
     expect(strip.at).toBe(OPENED - 30_000)
     expect(strip.parts.map((p) => p.text)).toEqual([
-      'OpenCode finished 12m ago',
+      'Agent finished 12m ago',
       'new thread',
       'new commit a3f91c2, CI running',
       '3 files saved in QA 2nd round',
@@ -80,6 +80,6 @@ describe('the "Since 9:12" strip, against the baseline captured when the worktre
   it('says OpenCode asked you when its last reply did', () => {
     const run = { id: 'i1', outcome: 'succeeded', error: null, at: NOW - 12 * 60_000, asks: true }
     const asked = row({ ...after, sessions: [session({ status: 'idle', statusUpdatedAt: NOW - 12 * 60_000, lastRun: run })] })
-    expect(sinceStrip(asked, baseline, NOW)!.parts[0]!.text).toBe('OpenCode asked you 12m ago')
+    expect(sinceStrip(asked, baseline, NOW)!.parts[0]!.text).toBe('Agent asked you 12m ago')
   })
 })

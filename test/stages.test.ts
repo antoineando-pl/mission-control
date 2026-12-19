@@ -125,7 +125,7 @@ describe('state line', () => {
   it('short form: the PR number before a PR change, "+N" for the rest', () => {
     const r = row({ pr: pr({ number: 185931 }) })
     expect(shortChange(changeLine([ci, thread], NOW)!, r)).toMatchObject({ text: '#185931 · CI failed · 3 checks +1', tone: 'bad', at: NOW - 2 * H })
-    expect(shortChange(changeLine([{ kind: 'session-finished', at: 5 }], NOW)!, r).text).toBe('OpenCode finished')
+    expect(shortChange(changeLine([{ kind: 'session-finished', at: 5 }], NOW)!, r).text).toBe('Agent finished')
   })
 
   it('short form (v57): the PR tag, the lead change as a chip with its kind, the count of the others', () => {

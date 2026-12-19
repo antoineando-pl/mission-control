@@ -23,7 +23,7 @@ import { SegmentedControl } from './SegmentedControl.tsx'
 
 // "All reviews" (v20: the main pane, from the sidebar's "All N ›"; v10–v19's Reviews tab): open PRs asking for your
 // review, as cards, filtered and sorted. A card opens the PR's review
-// view (ReviewDetail); "OpenCode review" starts a local OpenCode review in the PR's own empty directory
+// view (ReviewDetail); "Agent review" starts a local agent review in the PR's own empty directory
 // (shared/review.ts) and opens the view on it; nothing is posted to the PR. Right-click: worktree, GitHub, copying.
 
 const since = (iso: string, now: number) => ago(Date.parse(iso), now)
@@ -180,18 +180,18 @@ function ReviewCard({
               onClick={onReview}
               title={
                 running
-                  ? 'Open the OpenCode review already running for this PR'
-                  : 'Start OpenCode reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub.'
+                  ? 'Open the agent review already running for this PR'
+                  : 'Start an agent review of this PR locally, in a directory of its own. Nothing is posted to GitHub.'
               }
             >
-              {running ? 'Open OpenCode review' : 'OpenCode review'}
+              {running ? 'Open agent review' : 'Agent review'}
             </AgentButton>
           </>
         ) : (
           <CopyButton
             label="Copy review command"
             text={reviewShellCommand(pr, reviewCtx)}
-            title="Copy a command that starts OpenCode reviewing this PR locally (nothing is posted)"
+            title="Copy a command that starts an agent review of this PR locally (nothing is posted)"
           />
         )}
       </div>

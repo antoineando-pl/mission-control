@@ -396,7 +396,7 @@ function RepositoriesCard({
       ) : (
         data && (
           <p className="settings-empty">
-            No repository yet. Add one: its worktrees, OpenCode sessions and pull requests then show in the sidebar.
+            No repository yet. Add one: its worktrees, agent sessions and pull requests then show in the sidebar.
           </p>
         )
       )}
@@ -425,7 +425,7 @@ function RepositoriesCard({
   )
 }
 
-/** For every repo: the editor CLI ("Open in editor", with its check next to it) and where OpenCode saves files */
+/** For every repo: the editor CLI ("Open in editor", with its check next to it) and where the agent saves files */
 function GeneralCard({
   data,
   locked,
@@ -504,7 +504,7 @@ function GeneralCard({
           >
             <FieldInput id="general-editor" value={shown?.editor ?? ''} error={errors.editor} onChange={(v) => edit({ editor: v })} placeholder="cursor" />
           </Field>
-          <Field id="general-artifacts" label="Artifacts directory" hint="Where OpenCode saves files for you, in each worktree (the Files tab)" error={errors.artifactsDir}>
+          <Field id="general-artifacts" label="Artifacts directory" hint="Where the agent saves files for you, in each worktree (the Files tab)" error={errors.artifactsDir}>
             <FieldInput id="general-artifacts" value={shown?.artifactsDir ?? ''} error={errors.artifactsDir} onChange={(v) => edit({ artifactsDir: v })} placeholder="tmp/artifacts" />
           </Field>
         </fieldset>

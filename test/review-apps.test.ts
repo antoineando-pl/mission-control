@@ -9,7 +9,7 @@ import { canWake, PODS_STALE_MS, qaWakeTargets, qaWaking, REVIEW_APP_LABELS, rev
 import type { ReviewApp, ReviewAppPods, ReviewAppWake, SourceStatus } from '../shared/types.ts'
 import { REVIEW_APP_GLYPHS, reviewAppWhy } from '../web/lib/reviewApp.ts'
 import { GLYPH_SHAPES } from '../web/lib/stickers.ts'
-import { pr, repoInfo, repoInput, row, worktree } from './fixtures.ts'
+import { harness, pr, repoInfo, repoInput, row, worktree } from './fixtures.ts'
 
 const T = Date.parse('2026-12-08T09:00:00Z')
 const HOUR = 3_600_000
@@ -372,6 +372,7 @@ describe('review app notifications', () => {
     prerequisites: [],
     commands: { global: [], repos: {} },
     appUpdate: null,
+    harness,
     rows: [row({ pr: pr({ number: 7, title: 'Feature' }), reviewApp: app({ wake: w }) })],
     orphanPrs: [],
     reviewRequests: [],

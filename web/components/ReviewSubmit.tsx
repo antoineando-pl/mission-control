@@ -131,18 +131,18 @@ export function ReviewSubmit({
       )}
 
       <section className="pr-section">
-        <h3>OpenCode's review</h3>
+        <h3>Agent review</h3>
         <p className="muted">
-          Start from what OpenCode's local review found: its summary goes to the body, its findings become line comments
+          Start from what the agent's local review found: its summary goes to the body, its findings become line comments
           you can edit or delete before submitting.
         </p>
         <Button busy={findings.loading} busyLabel="Looking…" onClick={() => void loadFindings()}>
-          {findings.result ? 'Look again' : "Look for OpenCode's findings"}
+          {findings.result ? 'Look again' : 'Look for findings'}
         </Button>
         {findings.error && <div className="bad">{findings.error}</div>}
         {findings.result === null && (
           <p className="faint">
-            No findings from an OpenCode review of #{pr.number} yet. Start one with "OpenCode review" and let it finish: it ends
+            No findings from an agent review of #{pr.number} yet. Start one with "Agent review" and let it finish: it ends
             its reply with them.
           </p>
         )}

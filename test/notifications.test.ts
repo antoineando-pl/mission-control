@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { detectNotifications, notifySubtitle, parseReminderNotice, reminderNotification, type NotifyState } from '../shared/notifications.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { Session, Snapshot, SourceStatus, WorktreeRow } from '../shared/types.ts'
-import { pr, repoInfo, row, session } from './fixtures.ts'
+import { harness, pr, repoInfo, row, session } from './fixtures.ts'
 
 const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
 const never: SourceStatus = { updatedAt: null, error: null, running: false }
@@ -18,6 +18,7 @@ const snap = (rows: WorktreeRow[], over: Partial<Snapshot> = {}): Snapshot => ({
   prerequisites: [],
   commands: { global: [], repos: {} },
   appUpdate: null,
+  harness,
   rows,
   orphanPrs: [],
   reviewRequests: [],
@@ -52,7 +53,7 @@ describe('detectNotifications: OpenCode', () => {
     expect(run(idle, q)).toEqual([
       {
         kind: 'question',
-        title: 'OpenCode has a question',
+        title: 'Agent has a question',
         subtitle: 'feat',
         body: 'Which one? (+2 more)',
         target: { kind: 'worktree', path: '/r/repo.feat', view: 'agent', terminalId: 't1' },
@@ -60,18 +61,18 @@ describe('detectNotifications: OpenCode', () => {
     ])
     expect(run(idle, q, q)).toEqual([])
     expect(run(idle, q, snap([withSession(asking('p1', 'permission'))]))).toMatchObject([
-      { kind: 'permission', title: 'OpenCode needs your approval', body: 'bash git push' },
+      { kind: 'permission', title: 'Agent needs your approval', body: 'bash git push' },
     ])
   })
 
   it('notifies when a run ends: finished, or failed on an error; not when interrupted', () => {
     const busy = snap([withSession({ status: 'busy', ...ended('i1', 'succeeded') })])
-    expect(run(busy, snap([withSession(ended('i2', 'succeeded'))]))).toMatchObject([{ kind: 'done', title: 'OpenCode finished', body: 'Fix the spec' }])
+    expect(run(busy, snap([withSession(ended('i2', 'succeeded'))]))).toMatchObject([{ kind: 'done', title: 'Agent finished', body: 'Fix the spec' }])
     // v80: its last reply asks you something
     const asks = { lastRun: { ...ended('i2', 'succeeded').lastRun, asks: true } }
-    expect(run(busy, snap([withSession(asks)]))).toMatchObject([{ kind: 'done', title: 'OpenCode asks you' }])
+    expect(run(busy, snap([withSession(asks)]))).toMatchObject([{ kind: 'done', title: 'Agent asks you' }])
     expect(run(busy, snap([withSession(ended('i2', 'failed', 'AWS token expired'))]))).toMatchObject([
-      { kind: 'error', title: 'OpenCode stopped on an error', body: 'AWS token expired' },
+      { kind: 'error', title: 'Agent stopped on an error', body: 'AWS token expired' },
     ])
     expect(run(busy, snap([withSession(ended('i2', 'interrupted'))]))).toEqual([])
     // A session's first run end

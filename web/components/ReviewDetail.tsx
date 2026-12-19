@@ -68,31 +68,31 @@ function AgentTab({
     return (
       <div className="review-agent-empty">
         {starting ? (
-          <p className="muted">Starting OpenCode…</p>
+          <p className="muted">Starting the agent…</p>
         ) : (
           <>
             <p>
-              OpenCode reviews this PR locally, from an empty directory of its own: it reads the PR's code at its commit through
+              The agent reviews this PR locally, from an empty directory of its own: it reads the PR's code at its commit through
               git, never your checkout's files, and can't post to GitHub. When it's done, its findings can go into your
               review from Submit review.
             </p>
-            <AgentButton onClick={onStart}>Start OpenCode review</AgentButton>
+            <AgentButton onClick={onStart}>Start agent review</AgentButton>
           </>
         )}
       </div>
     )
   return (
-    <section className="term-frame review-terminal" aria-label="OpenCode review terminal">
+    <section className="term-frame review-terminal" aria-label="Agent review terminal">
       <div className="term-bar">
         <span className={`term-status ${live ? '' : 'ended'}`}>
-          {live ? `OpenCode · ${state ?? 'Running'}` : 'This review ended; its last screen:'}
+          {live ? `Agent · ${state ?? 'Running'}` : 'This review ended; its last screen:'}
         </span>
         <div className="spacer" />
         {live ? (
           <Button
             variant="danger"
             icon={<Icon of={StopCircleIcon} />}
-            confirm={{ label: 'Confirm: stop this OpenCode review', resetKey: live.id }}
+            confirm={{ label: 'Confirm: stop this agent review', resetKey: live.id }}
             onClick={() => void window.mc!.pty.kill(live.id)}
             title="Stop this review's terminal"
           >
@@ -293,11 +293,11 @@ export function ReviewDetail({
               onClick={reviewWithAgent}
               title={
                 liveReview
-                  ? 'Show the OpenCode review running for this PR'
-                  : 'Start OpenCode reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub.'
+                  ? 'Show the agent review running for this PR'
+                  : 'Start an agent review of this PR locally, in a directory of its own. Nothing is posted to GitHub.'
               }
             >
-              {liveReview ? 'Open OpenCode review' : 'OpenCode review'}
+              {liveReview ? 'Open agent review' : 'Agent review'}
             </AgentButton>
           )}
           <ReviewAppLinks links={pr.reviewApp} status={pr.reviewAppStatus} />
@@ -366,7 +366,7 @@ export function ReviewDetail({
           {tab('overview', 'Overview')}
           {tab('files', `${embedded ? 'Changes' : 'Files'} ${pr.changedFiles}`)}
           {tab('submit', drafted ? `Submit review · ${draft.comments.length} comment${draft.comments.length === 1 ? '' : 's'}` : 'Submit review')}
-          {!embedded && tab('agent', 'OpenCode', reviewAgentTabState(request?.agentReview ?? null, !!liveReview, agentState))}
+          {!embedded && tab('agent', 'Agent', reviewAgentTabState(request?.agentReview ?? null, !!liveReview, agentState))}
         </nav>
 
         {view === 'overview' && (

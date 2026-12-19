@@ -172,8 +172,8 @@ export function PrSummary({
             onClick={fixAll}
             title={
               fixBlocked
-                ? 'OpenCode runs in this worktree outside Mission Control (herdr, iTerm): ask it there'
-                : 'Ask OpenCode to address the review threads, resolve the conflicts and investigate the failing checks'
+                ? 'The agent runs in this worktree outside Mission Control (herdr, iTerm): ask it there'
+                : 'Ask the agent to address the review threads, resolve the conflicts and investigate the failing checks'
             }
           >
             Address all issues

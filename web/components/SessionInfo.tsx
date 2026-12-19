@@ -6,7 +6,7 @@ import { asksYou, sessionState, toolLabel } from '../lib/stages.ts'
 import { Icon } from './Icon.tsx'
 
 /**
- * One live OpenCode session: state, title, and the last prompt. A stuck one (v35) says so in amber, aged from its
+ * One live agent session: state, title, and the last prompt. A stuck one (v35) says so in amber, aged from its
  * last sign of life, and the tool call it is on (none: a reply that doesn't come). v80: one waiting for you says what
  * ("Asks for approval") in the accent, and the command or the question. One that only opencode's service
  * runs (its TUI quit mid-task) says "In the background".
@@ -45,7 +45,7 @@ export function SessionInfo({ session, now }: { session: Session; now: number })
           </span>
         )}
         {background && (
-          <span className="faint" title="opencode's service works on it with no window open">
+          <span className="faint" title="The agent runs it with no terminal open">
             In the background
           </span>
         )}

@@ -51,7 +51,7 @@ a glance and never tire the eye.
 - **The structure is loud so the content can be quiet.** Ink frames and hard shadows say what's a card, what's a
   button and what's raised. Inside them, text is plain black on white, with generous space and few weights.
 - **Colour is information, never decoration.** Most of the screen is black, white and the canvas's light blue. A fill
-  or a tone always means something: a status, an action, a territory (violet = reviews, orange = OpenCode). If you
+  or a tone always means something: a status, an action, a territory (violet = reviews, orange = the agent). If you
   can't say what a colour means, it shouldn't be there.
 - **Play is a reward, and rare.** Stickers, bursts and pops mark a step the user finished (the merge queue). Everyday
   states (loading, refreshing, idle) are calm: one small thing moving at most.
@@ -116,6 +116,9 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
   - DM Sans, bundled and never fetched: weight 500 for text, 700–800 for headings.
   - Monospace for code, branches and paths.
   - Labels in sentence case.
+  - The coding agent is **"Agent"** on screen (vNEXT, `docs/ui.md` "The agent in words"): "Agent" tab, "New agent",
+    "Agent review", "Send to agent", lower case mid-sentence. The harness's own name (OpenCode) only where the
+    program is meant (Settings › Prerequisites, errors naming it).
 - **Corners:** 5 px on frames, 4 px on the smallest pieces.
 - **Graph paper** (40 px grey grid) behind the PR tab only.
 - **Icons** (v64, `docs/ui.md` "Icons in the new look"):

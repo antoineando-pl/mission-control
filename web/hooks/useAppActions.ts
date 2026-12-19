@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { DEFAULT_HARNESS, harnessCommands } from '../../shared/harness.ts'
+import type { HarnessCommands } from '../../shared/harness.ts'
 import { worktreeTerminalId } from '../../shared/notifications.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewCommand, type ReviewContext, type ReviewTarget } from '../../shared/review.ts'
@@ -12,18 +12,16 @@ import { LEGACY_ROUTE_KEYS, legacyRoute, OVERVIEW, parseRoute, type Route } from
 import { useLocalStorage } from './useLocalStorage.ts'
 import { forgetNotes } from './useNotes.ts'
 
-/** The coding agent the app starts and sends prompts to */
-const harness = harnessCommands(DEFAULT_HARNESS)
-
 /** Shows a directory's terminals in the main pane (a worktree, or another directory), on its OpenCode tab */
 const terminalRoute = (path: string, terminalId: string | null): Route => ({ kind: 'worktree', path, view: 'agent', terminalId })
 
 /**
  * What the user does from the sidebar and the main pane: where the main pane is (the route, remembered in
  * `mc.route`), opening a worktree, starting and killing terminals, the native context menus and the dialogs they
- * lead to. `reload` re-reads the snapshot after an action so the UI follows at once.
+ * lead to. `reload` re-reads the snapshot after an action so the UI follows at once. `harness`: the coding agent the app
+ * starts and sends prompts to (the snapshot's)
  */
-export function useAppActions(reload: () => Promise<void>) {
+export function useAppActions(reload: () => Promise<void>, harness: HarnessCommands) {
   // v19's open review reopens on the first run of v20 (legacyRoute); its keys go once read
   const [route, storeRoute] = useLocalStorage<Route>('mc.route', () => legacyRoute((k) => localStorage.getItem(k)), parseRoute)
   useEffect(() => {

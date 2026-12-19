@@ -3,7 +3,7 @@ import { prKey } from './prKey.ts'
 import { stackRows } from './stack.ts'
 import type { PullRequest, RepoId, RepoInfo, Session, Snapshot, WorktreeRow } from './types.ts'
 
-// macOS notifications (v39): what needs you right now. OpenCode asking a question or for an approval, finishing its
+// macOS notifications (v39): what needs you right now. The agent asking a question or for an approval, finishing its
 // work or stopping on an error (only sessions in Mission Control's terminals), your PR becoming approved, and (v46) a
 // review app you woke being up. Pure: the Electron main process keeps the state between snapshots (in memory, nothing
 // stored) and shows the result. v63: a sticky note's reminder coming due is the one kind not read from the snapshot:
@@ -14,10 +14,10 @@ export type NotifyKind = (typeof NOTIFY_KINDS)[number]
 
 /** The app menu's toggles (Notifications ▸ …) */
 export const NOTIFY_LABELS: Record<NotifyKind, string> = {
-  question: 'OpenCode asks a question',
-  permission: 'OpenCode asks for approval',
-  done: 'OpenCode finished',
-  error: 'OpenCode error',
+  question: 'Agent asks a question',
+  permission: 'Agent asks for approval',
+  done: 'Agent finished',
+  error: 'Agent error',
   approved: 'PR approved',
   reviewApp: 'Review app woke up',
   reminder: 'Note reminders',
@@ -158,8 +158,8 @@ export function detectNotifications(prev: NotifyState | null, snap: Snapshot): {
         if (!first)
           out.push(
             w.kind === 'question'
-              ? { kind: 'question', title: 'OpenCode has a question', subtitle: name, body: w.text + more(w.count), target }
-              : { kind: 'permission', title: 'OpenCode needs your approval', subtitle: name, body: w.text, target },
+              ? { kind: 'question', title: 'Agent has a question', subtitle: name, body: w.text + more(w.count), target }
+              : { kind: 'permission', title: 'Agent needs your approval', subtitle: name, body: w.text, target },
           )
       }
       const run = s.lastRun
@@ -171,9 +171,9 @@ export function detectNotifications(prev: NotifyState | null, snap: Snapshot): {
       if (first || seen === undefined || !run || run.id === seen) continue
       // v80: a last reply asking you something says so
       if (run.outcome === 'succeeded')
-        out.push({ kind: 'done', title: run.asks ? 'OpenCode asks you' : 'OpenCode finished', subtitle: name, body: sessionLabel(s), target })
+        out.push({ kind: 'done', title: run.asks ? 'Agent asks you' : 'Agent finished', subtitle: name, body: sessionLabel(s), target })
       else if (run.outcome === 'failed')
-        out.push({ kind: 'error', title: 'OpenCode stopped on an error', subtitle: name, body: run.error ?? sessionLabel(s), target })
+        out.push({ kind: 'error', title: 'Agent stopped on an error', subtitle: name, body: run.error ?? sessionLabel(s), target })
     }
     state.runs = runs
     state.asked = [...asked].slice(-ASKED_KEPT)

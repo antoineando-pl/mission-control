@@ -46,6 +46,7 @@ import { commonPrefix } from './components/NewWorktreeDialog.tsx'
 import { WorktreeDialogs } from './components/WorktreeDialogs.tsx'
 import { useAppActions } from './hooks/useAppActions.ts'
 import { useLocalStorage } from './hooks/useLocalStorage.ts'
+import { Harness } from './hooks/useHarness.ts'
 import { Prerequisites } from './hooks/usePrerequisites.ts'
 import { pruneNotes, useAllNotes } from './hooks/useNotes.ts'
 import { useReminderAlerts } from './hooks/useReminderAlerts.ts'
@@ -99,9 +100,6 @@ import {
 // v87: `[data-armed]`, a button waiting for its second click: Esc disarms it, and only that
 const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root, .note-when, [data-armed]'
 
-/** The coding agent that reviews, and whose review terminals are found */
-const harness = harnessCommands(DEFAULT_HARNESS)
-
 /**
  * One layout (v20): the rail (v79: Home, Reviews, Work, Search, New, Settings, the sync status), the list column
  * next to it (your reviews or your work, picked on the rail, `mc.sideList`) and the main pane, which shows the route:
@@ -139,7 +137,11 @@ export function App() {
   // v78: the app's alerts (components/AppAlerts.tsx) closed with their ×, and the height of the pane's toasts
   const [dismissedAlerts, setDismissedAlerts] = useState<ReadonlySet<string>>(() => new Set())
   const [paneToastRoom, setPaneToastRoom] = useState(0)
-  const actions = useAppActions(reload)
+  // vNEXT: the coding agent the app drives, from the snapshot (OpenCode until the first one): it reviews, and its
+  // review terminals are found by its command
+  const harnessId = snapshot?.harness.id ?? DEFAULT_HARNESS
+  const harness = harnessCommands(harnessId)
+  const actions = useAppActions(reload, harness)
   const notes = useAllNotes()
   const { setRoute } = actions
   // What the pane can show of the stored route (browser mode, a deleted worktree: see shownRoute)
@@ -802,144 +804,146 @@ export function App() {
 
   return (
     <Prerequisites.Provider value={snapshot.prerequisites}>
-      <div className={`app ${sidebarOpen ? '' : 'side-hidden'}`}>
-        <Rail
-          unseen={unseen}
-          homeSelected={route.kind === 'overview'}
-          onHome={() => setRoute(OVERVIEW)}
-          reviewsToDo={snapshot.sources.reviews.updatedAt ? reviewItems.length : null}
-          reviewsUnseen={unseenReviews.length}
-          worktrees={worktreeCount}
-          workUnseen={unseenRows.length}
-          list={sidebarOpen ? sideList : null}
-          onList={(l) => {
-            setSideList(l)
-            setSidebarOpen(true)
-          }}
-          listOpen={sidebarOpen}
-          onToggleList={() => setSidebarOpen((open) => !open)}
-          onSearch={
-            hasTerminals
-              ? () => {
-                  focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-                  setSearching(true)
-                }
-              : undefined
-          }
-          onNewWorktree={
-            hasTerminals
-              ? () => {
-                  const repo = defaultRepo(snapshot.repos, openRepo)
-                  if (repo) actions.newWorktree(repo)
-                }
-              : undefined
-          }
-          settingsSelected={route.kind === 'settings'}
-          onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
-          sources={snapshot.sources}
-          now={now}
-          onRefresh={() => void refresh()}
-          prerequisites={snapshot.prerequisites}
-        />
-        {sidebarOpen && (
-          <Sidebar
-            list={sideList}
-            reviews={reviewItems}
-            reviewsTotal={snapshot.reviewRequests.length}
-            reviewsSource={snapshot.sources.reviews}
-            allReviewsSelected={route.kind === 'reviews'}
-            onAllReviews={() => setRoute({ kind: 'reviews' })}
-            renderReview={(item) => (
-              <SidebarReviewRow
-                key={prKey(item.pr)}
-                item={item}
-                now={now}
-                badge={agentBadge(item.pr)}
-                worktree={worktreeOf(item.pr)?.worktree.name ?? null}
-                selected={
-                  samePr(routeReview, item.pr) ||
-                  (!!selectedPath && worktreeOf(item.pr)?.worktree.path === selectedPath)
-                }
-                onClick={() => openReview(item.pr)}
-                onContextMenu={actions.reviewContextMenu(item.pr)}
-              />
-            )}
-            reviewWorktrees={unlistedReviewWorktrees(snapshot.rows, reviewItems.map((i) => i.pr))}
-            renderReviewWorktree={(row) => (
-              <SidebarReviewWorktreeRow
-                key={row.worktree.path}
-                row={row}
-                selected={row.worktree.path === selectedPath}
-                onClick={() => row.worktree.path !== selectedPath && actions.open(row)}
-                onContextMenu={actions.rowContextMenu(row)}
-              />
-            )}
-            sections={sections}
-            multi={multi}
-            sort={sort}
-            onSort={setSort}
-            isCollapsed={isCollapsed}
-            onToggle={toggle}
-            isDevCollapsed={isDevCollapsed}
-            onDevToggle={devToggle}
-            selectedKey={selectedKey}
-            renderRow={sidebarRow}
-            wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
-            onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
-            noRepos={snapshot.repos.length === 0}
-          />
-        )}
-        <main
-          className={`pane pane-${route.kind}${!inPanel && paneToastRoom ? ' has-toasts' : ''}`}
-          style={!inPanel ? ({ '--toast-room': `${paneToastRoom}px` } as CSSProperties) : undefined}
-        >
-          {main}
-          {!inPanel && <Toasts onHeight={setPaneToastRoom}>{alerts}</Toasts>}
-        </main>
-        <WorktreeDialogs snapshot={snapshot} actions={actions} />
-        {actions.leaving && <DiscardChangesDialog name={actions.leaving.name} onDiscard={actions.discardAndLeave} onKeep={actions.keepEditing} />}
-        {hasTerminals && <NavigationKeys onKey={onNavKey} />}
-        {hasTerminals && searching && (
-          <SearchPalette
-            items={searchItems({
-              // Your work as the sidebar lists it
-              work: sections.flatMap((s) => [...(s.main ? [s.main] : []), ...(sort === 'dev' ? s.devGroups : s.groups).flatMap((g) => g.rows)]),
-              rows: snapshot.rows,
-              reviews: snapshot.reviewRequests,
-              orphanPrs: snapshot.orphanPrs,
-            })}
-            githubRepos={snapshot.repos.flatMap((r) => (r.github ? [{ id: r.id, github: r.github }] : []))}
-            openRepo={openRepo}
-            repoName={(id) => repoTagOf(snapshot.repos, id)}
-            stageOf={(row) => infoOf(row).stage}
-            onPick={pickSearch}
-            commands={(query) =>
-              commandResults(
-                {
-                  global: snapshot.commands.global,
-                  repoCommands: snapshot.commands.repos,
-                  repos: snapshot.repos,
-                  rows: [...workRows, ...snapshot.rows.filter((r) => r.reviewing)],
-                  reviews: snapshot.reviewRequests,
-                  orphanPrs: snapshot.orphanPrs,
-                  open: { row: shownOffBranch ?? openRow, review: openRow ? null : viewedReview },
-                  agentTerminal: (row) => agentTarget(row.sessions, row.terminals)?.terminalId ?? null,
-                  branchPrefix: (repo) => commonPrefix(snapshot.rows.filter((r) => r.worktree.repo === repo).map((r) => r.worktree.branch)),
-                  blocked: (action) => blockedBy(action, snapshot.prerequisites),
-                  appUpdate: snapshot.appUpdate,
-                  terminals,
-                },
-                query,
-              )
-            }
-            onRun={runCommand}
-            onCancel={() => {
-              setSearching(false)
-              focusBeforeSearch.current?.focus({ preventScroll: true })
+      <Harness.Provider value={harnessId}>
+        <div className={`app ${sidebarOpen ? '' : 'side-hidden'}`}>
+          <Rail
+            unseen={unseen}
+            homeSelected={route.kind === 'overview'}
+            onHome={() => setRoute(OVERVIEW)}
+            reviewsToDo={snapshot.sources.reviews.updatedAt ? reviewItems.length : null}
+            reviewsUnseen={unseenReviews.length}
+            worktrees={worktreeCount}
+            workUnseen={unseenRows.length}
+            list={sidebarOpen ? sideList : null}
+            onList={(l) => {
+              setSideList(l)
+              setSidebarOpen(true)
             }}
+            listOpen={sidebarOpen}
+            onToggleList={() => setSidebarOpen((open) => !open)}
+            onSearch={
+              hasTerminals
+                ? () => {
+                    focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+                    setSearching(true)
+                  }
+                : undefined
+            }
+            onNewWorktree={
+              hasTerminals
+                ? () => {
+                    const repo = defaultRepo(snapshot.repos, openRepo)
+                    if (repo) actions.newWorktree(repo)
+                  }
+                : undefined
+            }
+            settingsSelected={route.kind === 'settings'}
+            onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
+            sources={snapshot.sources}
+            now={now}
+            onRefresh={() => void refresh()}
+            prerequisites={snapshot.prerequisites}
           />
-        )}
-      </div>
+          {sidebarOpen && (
+            <Sidebar
+              list={sideList}
+              reviews={reviewItems}
+              reviewsTotal={snapshot.reviewRequests.length}
+              reviewsSource={snapshot.sources.reviews}
+              allReviewsSelected={route.kind === 'reviews'}
+              onAllReviews={() => setRoute({ kind: 'reviews' })}
+              renderReview={(item) => (
+                <SidebarReviewRow
+                  key={prKey(item.pr)}
+                  item={item}
+                  now={now}
+                  badge={agentBadge(item.pr)}
+                  worktree={worktreeOf(item.pr)?.worktree.name ?? null}
+                  selected={
+                    samePr(routeReview, item.pr) ||
+                    (!!selectedPath && worktreeOf(item.pr)?.worktree.path === selectedPath)
+                  }
+                  onClick={() => openReview(item.pr)}
+                  onContextMenu={actions.reviewContextMenu(item.pr)}
+                />
+              )}
+              reviewWorktrees={unlistedReviewWorktrees(snapshot.rows, reviewItems.map((i) => i.pr))}
+              renderReviewWorktree={(row) => (
+                <SidebarReviewWorktreeRow
+                  key={row.worktree.path}
+                  row={row}
+                  selected={row.worktree.path === selectedPath}
+                  onClick={() => row.worktree.path !== selectedPath && actions.open(row)}
+                  onContextMenu={actions.rowContextMenu(row)}
+                />
+              )}
+              sections={sections}
+              multi={multi}
+              sort={sort}
+              onSort={setSort}
+              isCollapsed={isCollapsed}
+              onToggle={toggle}
+              isDevCollapsed={isDevCollapsed}
+              onDevToggle={devToggle}
+              selectedKey={selectedKey}
+              renderRow={sidebarRow}
+              wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
+              onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
+              noRepos={snapshot.repos.length === 0}
+            />
+          )}
+          <main
+            className={`pane pane-${route.kind}${!inPanel && paneToastRoom ? ' has-toasts' : ''}`}
+            style={!inPanel ? ({ '--toast-room': `${paneToastRoom}px` } as CSSProperties) : undefined}
+          >
+            {main}
+            {!inPanel && <Toasts onHeight={setPaneToastRoom}>{alerts}</Toasts>}
+          </main>
+          <WorktreeDialogs snapshot={snapshot} actions={actions} />
+          {actions.leaving && <DiscardChangesDialog name={actions.leaving.name} onDiscard={actions.discardAndLeave} onKeep={actions.keepEditing} />}
+          {hasTerminals && <NavigationKeys onKey={onNavKey} />}
+          {hasTerminals && searching && (
+            <SearchPalette
+              items={searchItems({
+                // Your work as the sidebar lists it
+                work: sections.flatMap((s) => [...(s.main ? [s.main] : []), ...(sort === 'dev' ? s.devGroups : s.groups).flatMap((g) => g.rows)]),
+                rows: snapshot.rows,
+                reviews: snapshot.reviewRequests,
+                orphanPrs: snapshot.orphanPrs,
+              })}
+              githubRepos={snapshot.repos.flatMap((r) => (r.github ? [{ id: r.id, github: r.github }] : []))}
+              openRepo={openRepo}
+              repoName={(id) => repoTagOf(snapshot.repos, id)}
+              stageOf={(row) => infoOf(row).stage}
+              onPick={pickSearch}
+              commands={(query) =>
+                commandResults(
+                  {
+                    global: snapshot.commands.global,
+                    repoCommands: snapshot.commands.repos,
+                    repos: snapshot.repos,
+                    rows: [...workRows, ...snapshot.rows.filter((r) => r.reviewing)],
+                    reviews: snapshot.reviewRequests,
+                    orphanPrs: snapshot.orphanPrs,
+                    open: { row: shownOffBranch ?? openRow, review: openRow ? null : viewedReview },
+                    agentTerminal: (row) => agentTarget(row.sessions, row.terminals)?.terminalId ?? null,
+                    branchPrefix: (repo) => commonPrefix(snapshot.rows.filter((r) => r.worktree.repo === repo).map((r) => r.worktree.branch)),
+                    blocked: (action) => blockedBy(action, snapshot.prerequisites),
+                    appUpdate: snapshot.appUpdate,
+                    terminals,
+                  },
+                  query,
+                )
+              }
+              onRun={runCommand}
+              onCancel={() => {
+                setSearching(false)
+                focusBeforeSearch.current?.focus({ preventScroll: true })
+              }}
+            />
+          )}
+        </div>
+      </Harness.Provider>
     </Prerequisites.Provider>
   )
 }

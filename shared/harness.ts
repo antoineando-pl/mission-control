@@ -47,6 +47,12 @@ export interface HarnessCommands extends HarnessInfo {
   instructionsFile: string
   /** The files a review directory holds before the review starts (the denied tools), for the repo at `repoPath` */
   reviewFiles(repoPath: string): ReviewFile[]
+  /** The command that reopens the TUI on session `sessionId` (a tab reopened after the terminal daemon restarted) */
+  resume(sessionId: string): string
+  /** Whether a terminal's command starts the TUI (any of the commands above) */
+  isAgentCommand(command: string | null | undefined): boolean
+  /** The session a `resume` command names, else null */
+  sessionOfCommand(command: string | null | undefined): string | null
 }
 
 /** A bracketed paste: no character of `text` is read as a shortcut ("?", "!", "/" at the start…) */
@@ -90,11 +96,21 @@ export const OPENCODE: HarnessCommands = {
   prefillSequence: (text) => [{ data: paste(text) }],
   instructionsFile: 'AGENTS.md',
   reviewFiles: (repoPath) => [{ path: REVIEW_CONFIG_FILE, json: reviewConfig(repoPath) }],
+  resume: (sessionId) => `opencode -s ${shellQuote(sessionId)}`,
+  isAgentCommand: (command) => !!command && /^opencode(\s|$)/.test(command),
+  // `opencode -s <id>` / `--session <id>` (or `=<id>`), the id quoted or not
+  sessionOfCommand: (command) => command?.match(/^opencode\s+(?:-s|--session)(?:\s+|=)'?([\w-]+)'?/)?.[1] ?? null,
 }
 
 const HARNESSES: Record<HarnessId, HarnessCommands> = { opencode: OPENCODE }
 
-/** The harness the app starts and drives: OpenCode, the only one yet */
+/** The harness the app starts and drives: OpenCode, the only one yet. The UI's until the first snapshot names it */
 export const DEFAULT_HARNESS: HarnessId = 'opencode'
 
 export const harnessCommands = (id: HarnessId): HarnessCommands => HARNESSES[id]
+
+/** Whether a stored value names a harness the app knows (a record written by another build) */
+export const isHarnessId = (v: unknown): v is HarnessId => typeof v === 'string' && Object.hasOwn(HARNESSES, v)
+
+/** What the snapshot tells the UI of the harness (`Snapshot.harness`): its id, names and program */
+export const harnessInfo = ({ id, name, shortName, binary }: HarnessInfo): HarnessInfo => ({ id, name, shortName, binary })

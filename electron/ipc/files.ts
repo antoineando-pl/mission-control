@@ -100,7 +100,7 @@ export function registerFilesHandlers({ sources, ptyd, config }: IpcContext): vo
         enabled: !editorBlocked,
         click: pick('open-in-editor'),
       },
-      ...(canSendToAgent ? [{ label: 'Send path to OpenCode', click: pick('send-to-agent') }] : []),
+      ...(canSendToAgent ? [{ label: 'Send path to agent', click: pick('send-to-agent') }] : []),
       { type: 'separator' },
       { label: 'Reveal in Finder', click: () => shell.showItemInFolder(abs) },
       { label: 'Copy path', click: () => clipboard.writeText(abs) },

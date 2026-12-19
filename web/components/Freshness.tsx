@@ -14,7 +14,7 @@ export const SOURCE_LABELS: Record<SourceName, string> = {
   prs: 'GitHub',
   reviews: 'Reviews',
   artifacts: 'Files',
-  agentReviews: 'OpenCode reviews',
+  agentReviews: 'Agent reviews',
   reviewApps: 'Review apps',
   stacks: 'Stacked PRs',
 }

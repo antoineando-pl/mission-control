@@ -40,7 +40,7 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 | --- | --- | --- |
 | `~/.mission-control/settings.json` | `server/actions/settings.ts`, on a save in Settings | The repos and preferences (v66). Never written before the first save (v76), nor over a file it couldn't read. vNEXT: ⌘K commands of kind `opencode` and the built-in `opencode-review` read as `agent` and `agent-review` (`parseCommands`); a save writes the new names. |
 | `~/.mission-control/ptyd.sock`, `ptyd.log` | ptyd | The daemon's socket and log. |
-| `~/.mission-control/terminals.json` | `electron/ptyd.ts` (`server/terminalLedger.ts`), while connected | v90: the daemon's terminals (folder, command, the OpenCode session each shows) and which daemon ran them, for reopening them in the next one. |
+| `~/.mission-control/terminals.json` | `electron/ptyd.ts` (`server/terminalLedger.ts`), while connected | v90: the daemon's terminals (folder, command, the agent session each shows) and which daemon ran them, for reopening them in the next one. vNEXT: each terminal's `agent` is the harness that ran in it (`"opencode"`) or null; v90's `opencode: boolean` is still read. |
 | `~/.mission-control/keep-awake.json` | `server/actions/keepAwake.ts` | The review apps kept awake (v48), keyed by PR key. |
 | `~/.mission-control/reviews/<repo id>/pr-N/` (the legacy repo: `reviews/pr-N/`) | `pr:reviewDir`, on "OpenCode review" | A review's empty directory, holding only its `opencode.json` (the denied tools). |
 | `~/.mission-control/app/` | `npm run app` | The installed app's copy (v65). The bundle itself goes in `MC_APP_DIR`. |

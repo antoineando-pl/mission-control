@@ -1,5 +1,6 @@
 // Types shared by the server (which builds the snapshot) and the web UI (which renders it).
 // Keep this file free of runtime imports so both sides can use it.
+import type { HarnessInfo } from './harness.ts'
 import type { TerminalInfo } from './ptyd-protocol.ts'
 
 /** A repo's stable id, from its settings (server/settings.ts): chosen when it is added, never changed */
@@ -501,6 +502,8 @@ export interface Snapshot {
    * record yet, or not read yet
    */
   appUpdate: AppUpdate | null
+  /** vNEXT: the coding agent the app starts and drives, and whose sessions it reads (server/harness/) */
+  harness: HarnessInfo
   /**
    * v90: the terminals the app reopened when the terminal daemon it connected to was a new one (server/terminalLedger.ts);
    * set by the Electron app only (electron/ipc/index.ts), absent until it has reopened any
@@ -512,10 +515,10 @@ export interface Snapshot {
 export interface TerminalsRestored {
   /** When, ms since epoch: what the window's toast is remembered by */
   at: number
-  /** OpenCode tabs reopened on the session they showed (`opencode -s <id>`) */
+  /** Agent tabs reopened on the session they showed (the harness's `resume`: `opencode -s <id>`) */
   resumed: number
-  /** OpenCode tabs that showed no session yet, reopened as a new one */
-  opencode: number
+  /** Agent tabs that showed no session yet, reopened as a new one (vNEXT: was `opencode`) */
+  started: number
   /** Every other tab, reopened as a shell in its folder (its command not run again) */
   shells: number
   /** Tabs whose folder is gone (a worktree deleted since) */

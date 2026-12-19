@@ -25,7 +25,7 @@ import type { PrData } from './collectors/prs.ts'
 import type { StackGit } from './collectors/stacks.ts'
 import { isWorking } from '../shared/attention.ts'
 import { buildStacks, hostedStackPrs } from '../shared/stack.ts'
-import type { HarnessCommands } from '../shared/harness.ts'
+import { harnessInfo, type HarnessCommands, type HarnessInfo } from '../shared/harness.ts'
 import { agentReviewStatus, reviewDirOf, type ReviewSession } from '../shared/review.ts'
 import { isInside } from './lib/paths.ts'
 import { prKey } from '../shared/prKey.ts'
@@ -79,8 +79,8 @@ export interface SnapshotInput {
   commands?: Snapshot['commands']
   /** v89: the installed app's version against its checkout's (the app only); missing: none */
   appUpdate?: AppUpdate | null
-  /** The coding agent: which terminals run its reviews */
-  harness: Pick<HarnessCommands, 'isReviewCommand'>
+  /** The coding agent: which terminals run its reviews, and (vNEXT) what the UI is told of it */
+  harness: HarnessInfo & Pick<HarnessCommands, 'isReviewCommand'>
   now: number
 }
 
@@ -274,5 +274,6 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     prerequisites: input.prerequisites ?? [],
     commands: input.commands ?? { global: [], repos: {} },
     appUpdate: input.appUpdate ?? null,
+    harness: harnessInfo(input.harness),
   }
 }

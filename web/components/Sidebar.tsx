@@ -19,7 +19,7 @@ import { SegmentedControl } from './SegmentedControl.tsx'
 
 /** A repo's part of Your work (v74): its entries grouped both ways, and its fold */
 export interface SidebarSection extends RepoSection {
-  /** By OpenCode status (shown when `sort` is 'agent'); without its main checkout, pinned above them */
+  /** By agent status (shown when `sort` is 'agent'); without its main checkout, pinned above them */
   groups: StageGroup[]
   /** By dev status (shown when `sort` is 'dev') */
   devGroups: DevGroup[]
@@ -39,7 +39,7 @@ export interface SidebarSection extends RepoSection {
  * worktree, Settings and the sync status). It shows one territory at full height, the one picked on the rail (`list`):
  * "Your reviews" (violet: every review to do, "All N ›" for the full list, then the review worktrees no review listed
  * stands for, v32) or "Your work" (the main checkout pinned first, v33, then v24's groups: by dev status, or by
- * OpenCode status, i.e. the stage). v57: each is a framed card (`.side-card`) under a header in its colour holding its
+ * agent status, i.e. the stage). v57: each is a framed card (`.side-card`) under a header in its colour holding its
  * name, a count and its control ("All N", the sort); only its rows scroll.
  * v74: with more than one repo, Your work holds a section per repo (`multi`): a sticky header that folds it (its name,
  * its count, folded its most urgent stage), its own pinned main checkout, its own groups; every section scrolls.
@@ -204,7 +204,7 @@ export function Sidebar({
                 options={(
                   [
                     ['dev', 'Dev', 'By dev status', 'Grouped by where the PR stands: WIP, QA, review, approved, to merge, queue, merged; oldest worktree first'],
-                    ['agent', 'OpenCode', 'By OpenCode status', 'Grouped by stage: stuck, your turn, working, changed…; latest activity first'],
+                    ['agent', 'Agent', 'By agent status', 'Grouped by stage: stuck, your turn, working, changed…; latest activity first'],
                   ] as const
                 ).map(([v, text, name, title]) => ({ value: v, label: text, ariaLabel: name, title }))}
               />

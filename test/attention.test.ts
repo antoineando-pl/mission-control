@@ -334,10 +334,10 @@ describe('changeLabel', () => {
       'agent-older': changeLabel({ kind: 'agent-findings', count: 4, older: true }),
     }
     expect(labels).toEqual({
-      'session-finished': 'OpenCode finished',
+      'session-finished': 'Agent finished',
       'sessions-finished': '2 sessions finished',
-      'session-asks': 'OpenCode asks you',
-      'session-failed': 'OpenCode failed',
+      'session-asks': 'Agent asks you',
+      'session-failed': 'Agent failed',
       'new-worktree': 'New worktree',
       'review-requested': 'Review requested',
       'ci-failed': 'CI failed · 3 checks',
@@ -357,9 +357,9 @@ describe('changeLabel', () => {
       'review-new-commits': 'New commits since you looked',
       'new-files': '3 new files in QA 2nd round',
       'new-file': '1 new file',
-      'agent-findings': 'OpenCode review ready · 4 findings',
-      'agent-finding': 'OpenCode review ready · 1 finding',
-      'agent-older': 'OpenCode reviewed an older commit',
+      'agent-findings': 'Agent review ready · 4 findings',
+      'agent-finding': 'Agent review ready · 1 finding',
+      'agent-older': 'Agent reviewed an older commit',
     })
     expect(CHANGE_TONES['agent-findings']).toBe('agent')
     for (const kind of CHANGE_KINDS) expect(changeLabel({ kind })).toMatch(/^[A-Z0-9]/)

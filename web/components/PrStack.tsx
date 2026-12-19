@@ -17,7 +17,7 @@ const whereOf = (e: StackEntry, here: string) =>
  * The PR tab's stack (v47): the worktree's PRs stacked on each other, the bottom (based on the default branch)
  * first, each with its dev status, CI, and where its branch is checked out. A click shows that PR here, or opens the
  * worktree that has it checked out. A PR whose base was squash-merged says it needs a restack, and "Restack" hands it
- * to OpenCode (typed only on the click).
+ * to the agent (typed only on the click).
  */
 export function PrStack({
   stack,
@@ -41,7 +41,7 @@ export function PrStack({
   onPick: (number: number) => void
   onOpenWorktree: (path: string, number: number) => void
   onRestack: (entry: StackEntry) => void
-  /** Why Restack can't be sent from here (OpenCode runs outside Mission Control), null when it can */
+  /** Why Restack can't be sent from here (the agent runs outside Mission Control), null when it can */
   restackBlocked: string | null
 }) {
   const n = stack.entries.length
@@ -89,7 +89,7 @@ export function PrStack({
                   <AgentButton
                     disabled={!!restackBlocked}
                     onClick={() => onRestack(e)}
-                    title={restackBlocked ?? `Ask OpenCode to rebase ${pr.headRefName} and the branches stacked on it onto ${defaultBranch}, then push them`}
+                    title={restackBlocked ?? `Ask the agent to rebase ${pr.headRefName} and the branches stacked on it onto ${defaultBranch}, then push them`}
                   >
                     Restack
                   </AgentButton>

@@ -54,7 +54,7 @@ function detail(item: SearchItem): string {
 const isAgent = ({ action: a }: PaletteCommand) =>
   a.kind === 'agent' || (a.kind === 'builtin' && (a.builtin === 'address-issues' || a.builtin === 'agent-review'))
 
-/** v82: a command's leading mark, by what it does (OpenCode's own mark for what OpenCode does) */
+/** v82: a command's leading mark, by what it does (the agent's mark for what the agent does) */
 function CommandLead({ command }: { command: PaletteCommand }) {
   const a = command.action
   if (isAgent(command)) return <AgentIcon />
@@ -80,7 +80,7 @@ function commandKind({ action: a }: PaletteCommand): string {
   if (a.kind === 'url') return 'Opens a link'
   if (a.kind === 'terminal') return 'Terminal'
   if (a.kind === 'worktree') return 'New worktree'
-  if (a.kind === 'agent') return 'OpenCode'
+  if (a.kind === 'agent') return 'Agent'
   switch (a.builtin) {
     case 'wake-review-app':
       return 'Review app'
@@ -91,7 +91,7 @@ function commandKind({ action: a }: PaletteCommand): string {
     case 'rebuild-app':
       return 'Mission Control'
     default:
-      return 'OpenCode'
+      return 'Agent'
   }
 }
 
@@ -288,7 +288,7 @@ export function SearchPalette({
         {!parsed && !results.length && <p className="search-empty">No worktree, review or PR matches “{query.trim()}”</p>}
         {running ? (
           <footer className="search-hints" role="status">
-            <span>{activeCommand?.run?.kind === 'worktree' ? 'Creating the worktree, then opening OpenCode in it…' : 'Running…'}</span>
+            <span>{activeCommand?.run?.kind === 'worktree' ? 'Creating the worktree, then starting the agent in it…' : 'Running…'}</span>
           </footer>
         ) : parsed ? (
           <footer className="search-hints" aria-hidden="true">

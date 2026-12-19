@@ -72,6 +72,11 @@ describe('linearFor', () => {
 })
 
 describe('buildSnapshot', () => {
+  it("tells the UI the harness's id, names and program, none of its commands (vNEXT)", () => {
+    expect(build({}).harness).toEqual({ id: 'opencode', name: 'OpenCode', shortName: 'OpenCode', binary: 'opencode' })
+    expect(JSON.parse(JSON.stringify(build({}))).harness).toEqual(build({}).harness)
+  })
+
   it("joins each review request's OpenCode review: its transcript, its sessions and terminal", () => {
     const term = (over: Partial<TerminalInfo>): TerminalInfo => ({
       id: 't', pid: 50, cwd: '/tmp/mc/reviews/pr-1', command: "opencode --prompt 'Review pull request #1 \"x\" by a (https://github.com/o/r/pull/1): a into b'", title: '',

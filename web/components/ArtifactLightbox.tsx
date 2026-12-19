@@ -16,8 +16,8 @@ declare module 'yet-another-react-lightbox' {
 
 /**
  * The Files tab's lightbox: one artifact at a time over the app, in the existing FileViewer, with ←/→ through
- * every file in grid order and Esc (or a click beside it) to close. "Send to OpenCode" types its path into the
- * prompt of the worktree's OpenCode, without sending it.
+ * every file in grid order and Esc (or a click beside it) to close. "Send to agent" types its path into the
+ * prompt of the worktree's agent, without sending it.
  */
 export function ArtifactLightbox({
   root,
@@ -79,11 +79,11 @@ export function ArtifactLightbox({
                       disabled={!canSendToAgent}
                       title={
                         canSendToAgent
-                          ? "Types this file's path into OpenCode's prompt, for you to finish the message"
-                          : 'No OpenCode runs in this worktree’s terminals'
+                          ? "Types this file's path into the agent's prompt, for you to finish the message"
+                          : 'No agent runs in this worktree’s terminals'
                       }
                     >
-                      Send to OpenCode
+                      Send to agent
                     </button>
                     <button type="button" onClick={() => onQuickLook(file)} title="Opens it in macOS Quick Look (PDF, video…)">
                       Quick Look

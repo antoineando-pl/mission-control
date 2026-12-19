@@ -2,20 +2,20 @@ import { avatarTint, initials } from '../lib/avatar.ts'
 import { AgentIcon } from './Buttons.tsx'
 
 /**
- * OpenCode's review of the PR, as a badge on its author's avatar: none, a turning arc while reviewing, or its mark
+ * The agent's review of the PR, as a badge on its author's avatar: none, a turning arc while reviewing, or its mark
  * once findings are ready (v21, `agentBadge`). Ended reviews show no badge.
  */
 export type AvatarBadge = 'reviewing' | 'findings' | null
 
 const BADGE_LABELS: Record<NonNullable<AvatarBadge>, string> = {
-  reviewing: 'OpenCode is reviewing',
-  findings: 'OpenCode review ready',
+  reviewing: 'Agent reviewing',
+  findings: 'Agent review ready',
 }
 
 /**
  * A review's leading mark (v20): its author's initials in a circle, tinted from the login (`--avatar-N`), so reviews
  * read apart from worktrees (which lead with their stage glyph) even in greyscale. Decorative: the author is in the
- * text or the tooltip next to it; the badge is named, since it carries OpenCode's state on its own.
+ * text or the tooltip next to it; the badge is named, since it carries the agent's state on its own.
  */
 export function Avatar({
   login,

@@ -32,7 +32,7 @@ npm run ptyd       # runs the terminal daemon in the foreground (debugging)
 npm run ptyd:login [install|uninstall]  # optional launchd agent starting ptyd at login (v29); no argument: status
 node scripts/app-icon.ts                # redraws assets/icon.icns from assets/icon.svg
 npm run worktree -- <branch> [--repo <id>] [--base <b>] [--prompt <text> | --prompt-file <path>] [--no-setup]
-                   # v84: a worktree as the New worktree dialog makes it, its OpenCode tab started (with the prompt)
+                   # v84: a worktree as the New worktree dialog makes it, its Agent tab started (with the prompt)
                    # in the user's daemon, and its setup tab: how an agent creates one (below)
 ```
 
@@ -88,15 +88,18 @@ shared/shell.ts          `shellQuote`: an argument typed into a terminal or copi
 shared/worktrees.ts      v85: a new worktree's folder (`folderFor`) and the repos' worktree hooks (`HOOK_VARIABLES`,
                          `renderHook`, `hookError`). Pure; server/actions/worktree.ts runs them.
 shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to OpenCode.
-shared/review.ts         Reviews tab's "OpenCode review": the local review prompt, its command (`reviewCommand`, the
+shared/review.ts         Reviews tab's "Agent review": the local review prompt, its command (`reviewCommand`, the
                          copied `reviewShellCommand`), the denied tools (`reviewDeniedRules`), `parseFindings`
                          (the findings block OpenCode ends its reply with), and `agentReviewStatus` (none /
                          reviewing / findings ready / ended, v21).
 shared/harness.ts        vNEXT: the coding agent ("harness") the app starts and drives, pure: `HarnessCommands` (start
                          with or without a prompt, the review command, `isReviewCommand`, the line break, the send and
-                         prefill writes, the instructions file, the review directory's files), `OPENCODE` (and its
-                         `opencode.json`, `reviewConfig`), `harnessCommands(id)`, `DEFAULT_HARNESS`. Nothing typed
-                         into a terminal for the agent is written anywhere else.
+                         prefill writes, the instructions file, the review directory's files, `resume` a session and tell
+                         its commands: the terminal ledger), `OPENCODE` (and its `opencode.json`, `reviewConfig`),
+                         `harnessCommands(id)`, `harnessInfo` (`Snapshot.harness`, what the UI is told; web/hooks/
+                         useHarness.ts provides it), `DEFAULT_HARNESS` (the UI's before the first snapshot). Nothing
+                         typed into a terminal for the agent is written anywhere else. The UI says "Agent" for it
+                         (vNEXT, docs/ui.md "The agent in words"), its own name only where the program is meant.
 shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`).
 shared/rerun.ts          PR tab's "Re-run failed jobs" (v53): which Actions runs of the head to re-run (`rerunPlan`).
 shared/appUpdate.ts      v89: the installed app's version against main (`changelogVersion`, `parseAppBuild`,
@@ -191,7 +194,7 @@ server/snapshot.ts       Pure join of sources + terminals into rows (v70: `build
                          default branch are per repo. An OpenCode TUI belongs to a terminal when
                          its parent PID is the terminal's shell.
 server/index.ts          Browser mode HTTP server (GET /api/snapshot, POST /api/refresh, the built dist/).
-server/terminalLedger.ts v90: the record of the daemon's terminals and their OpenCode sessions (`terminals.json`,
+server/terminalLedger.ts v90: the record of the daemon's terminals and their agent sessions (`terminals.json`,
                          `ledgerOf`), and reopening them in a new daemon (`needsRestore`, `restorePlan`,
                          `restoreTerminals`); written and read by electron/ptyd.ts, its toast `web/lib/terminalRestore.ts`.
 server/actions/          What the user's clicks run (Rules below): worktree.ts (`createWorktree`), removeWorktree.ts,
@@ -272,7 +275,7 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          home (v79: Home's header line, its columns `homeColumns`, a card's repo tag `homeRepoTag`,
                          context, session and blockers `cardBlockers`; test/home.test.ts); since (v21:
                          the open worktree against its baseline when opened: the "Since 9:12" toast, Files' "N new",
-                         the OpenCode tab's state; test/since.test.ts); timeline (v41: the PR's conversation as one
+                         the Agent tab's state; test/since.test.ts); timeline (v41: the PR's conversation as one
                          timeline, reviews holding their threads, a thread's commented lines; test/timeline.test.ts);
                          navigation (v51: the ⌥Tab / ⌃Tab / ⌘← ⌘→ keys, cycling, the history of places visited;
                          test/navigation.test.ts; the keys are caught by components/NavigationKeys.tsx); search (v52:
@@ -316,7 +319,7 @@ test/                    Vitest. Synthetic fixtures only (test/fixtures.ts): nev
 ## ptyd rules
 
 Restarting ptyd kills every terminal it hosts, including the user's running OpenCode TUIs (v90: the app then reopens
-them, OpenCode tabs on their session and the rest as shells, from its record `server/terminalLedger.ts`; scrollback and
+them, agent tabs on their session and the rest as shells, from its record `server/terminalLedger.ts`; scrollback and
 what the shells ran are still lost). So:
 
 - **Keep ptyd small and boring.** New features go in the app (electron/, web/, server/), not in the daemon. Only change
@@ -342,7 +345,7 @@ in overview.css); in the list, `SidebarRow.tsx` and the state line in `web/lib/s
 `parseMessages`, `asksYou`), set in `server/harness/opencode/sessions.ts` (`toSession`, `waitingOf`: subagents count
 for their root), Stuck in `stuckSince` (server/snapshot.ts), the stage in `stageOf` / `isWorking`
 (shared/attention.ts), its words in `web/lib/stages.ts` (`waitingLabel`, `runEndLabel`, `liveState`, `sessionState`,
-`asksYou`), `cardSession` (home.ts), `agentTabState` (since.ts), `SessionInfo.tsx` and the review's OpenCode tab
+`asksYou`), `cardSession` (home.ts), `agentTabState` (since.ts), `SessionInfo.tsx` and the review's Agent tab
 (`ReviewDetail.tsx`), then `changeLabel` and `detectNotifications` if it changes what you're told. Tests:
 test/opencode.test.ts, test/sessions.test.ts (fake server
 `test/fake-opencode.ts`), test/attention.test.ts, test/stages.test.ts.
@@ -522,17 +525,17 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   smoke test never clicks a wake button nor the switch.
 - **The app types into a terminal only on an explicit user click**: the command picked when starting it (e.g.
   `opencode`), and the PR tab's "address all issues" prompt, pasted into the worktree's running OpenCode (queued if
-  it is busy), with no confirmation, and (v10) the Reviews tab's "OpenCode review", which starts an `opencode --prompt`
+  it is busy), with no confirmation, and (v10) the Reviews tab's "Agent review" (vNEXT: was "OpenCode review"), which starts an `opencode --prompt`
   terminal with a local review prompt (`shared/review.ts`) in the PR's own empty directory (v12,
-  `~/.mission-control/reviews/pr-N`), shown in the review view's OpenCode tab, and (v16) the Files tab's "Send to
-  OpenCode", which types an artifact's path into the worktree's running OpenCode **without Enter**, for the user to
+  `~/.mission-control/reviews/pr-N`), shown in the review view's Agent tab, and (v16) the Files tab's "Send to
+  agent", which types an artifact's path into the worktree's running OpenCode **without Enter**, for the user to
   finish the message, and (v47) the PR tab's stack "Restack", sent like "address all issues", and (v82) a ⌘K
   command on Enter or a click on it (`/terminal` and the user's terminal commands in a new tab, OpenCode commands and
   `/address` sent like "address all issues", `/wt`'s new worktree with its `opencode --prompt` tab), and (v84)
   `npm run worktree`, which an agent runs only when Antoine asked for that worktree, and (v89) the update toast's
   "Rebuild and relaunch" and `/rebuild`: a terminal in the main checkout running `rebuildCommand` (`git pull
   --ff-only`, `npm install`, `npm run app`), only with that checkout on its default branch, and (v90) after the
-  terminal daemon restarted, the tabs it had, reopened with no click: an OpenCode tab as `opencode -s <id>` on its
+  terminal daemon restarted, the tabs it had, reopened with no click: an agent tab with its harness's `resume` (`opencode -s <id>`) on its
   session, any other as a bare shell, never a recorded command or prompt again (`restorePlan`). Never on its own. A
   prompt goes as `opencode --prompt <text>`: a bare argument is a directory. The app never rebases or pushes itself.
 - **An OpenCode review never posts to GitHub, changes the main checkout, nor reads its files**: it runs outside any
@@ -605,7 +608,7 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   (the smoke test creates worktrees that way), never at your repos. v76: the smoke test's real-data steps run on a copy
   of the user's first PR repo in its temp `settings.json`; the user's file is only read.
 - **OpenCode starts in the worktree's own terminal** (v84): the New worktree dialog, "Create worktree…" on a PR and
-  `/wt` open it with its OpenCode tab, and an agent creates one with `npm run worktree` (same tabs, its prompt), so a
+  `/wt` open it with its Agent tab, and an agent creates one with `npm run worktree` (same tabs, its prompt), so a
   worktree's work is its own session from the start. There is no "Continue last conversation" any more: nothing
   needs to be attached by hand. `opencode --continue` typed in a terminal still works (opencode's service owns the
   session, every TUI is a client: two TUIs show the same conversation). Superseded (v84): v37–v83's "Continue last

@@ -11,7 +11,7 @@ export type CommandKind = (typeof COMMAND_KINDS)[number]
 export const COMMAND_KIND_LABELS: Record<CommandKind, string> = {
   url: 'Open a link',
   terminal: 'Run in a terminal',
-  agent: 'Send to OpenCode',
+  agent: 'Send to agent',
   worktree: 'New worktree',
   builtin: 'Mission Control action',
 }
@@ -22,7 +22,7 @@ export const BUILTIN_LABELS: Record<BuiltinCommand, string> = {
   'address-issues': 'Address all issues (the PR tab’s button)',
   'wake-review-app': 'Wake the PR’s review app',
   'open-editor': 'Open the worktree in the editor',
-  'agent-review': 'OpenCode review of a PR asking for yours',
+  'agent-review': 'Agent review of a PR asking for yours',
   settings: 'Open Settings',
   'rebuild-app': 'Rebuild Mission Control from main, reinstall and relaunch it',
 }
@@ -141,13 +141,13 @@ const builtin = (b: BuiltinCommand): CommandAction => ({ kind: 'builtin', builti
 
 /** The global commands a settings file without any starts with (the user changes, adds or removes them in Settings) */
 export const defaultCommands = (): PaletteCommand[] => [
-  { name: 'address', description: 'Address all issues: OpenCode fixes the PR’s threads, conflicts and failing checks', action: builtin('address-issues') },
+  { name: 'address', description: 'Address all issues: the agent fixes the PR’s threads, conflicts and failing checks', action: builtin('address-issues') },
   { name: 'github', description: 'Open the PR on GitHub', action: url('{prUrl}') },
   { name: 'linear', description: 'Open the Linear ticket', action: url('{ticketUrl}') },
   { name: 'editor', description: 'Open the worktree in the editor', action: builtin('open-editor') },
   { name: 'terminal', description: 'New terminal tab, running what you type after it', action: { kind: 'terminal', command: '{arg}' } },
-  { name: 'wt', description: 'New worktree from the default branch, OpenCode starting on the prompt', action: { kind: 'worktree', prompt: '{arg}' } },
-  { name: 'review', description: 'Start an OpenCode review of a PR asking for yours', action: builtin('agent-review') },
+  { name: 'wt', description: 'New worktree from the default branch, the agent starting on the prompt', action: { kind: 'worktree', prompt: '{arg}' } },
+  { name: 'review', description: 'Start an agent review of a PR asking for yours', action: builtin('agent-review') },
   { name: 'settings', description: 'Open Settings', action: builtin('settings') },
   { name: 'rebuild', description: 'Rebuild Mission Control from main, reinstall and relaunch it', action: builtin('rebuild-app') },
 ]

@@ -71,11 +71,16 @@ The terminal daemon and everything about embedded terminals.
     PID), and the daemon's `hello` pid and start time. A terminal younger than 5 s keeps what was recorded or its
     command's guess, so a tab just opened doesn't read as a shell before the sessions source sees its TUI.
   - **On connecting**, a daemon other than the recorded one gets the recorded terminals, oldest first (the tabs'
-    order), before anything is recorded for it (a restore cut short is done again next launch). An OpenCode tab comes
-    back as `opencode -s <id>` on the session it showed (one with no session yet as `opencode`), every other tab as a
-    shell in its folder: **a recorded command is never run again** (a `--prompt` would send its prompt twice, a setup
+    order), before anything is recorded for it (a restore cut short is done again next launch). An agent tab comes
+    back with its harness's `resume` on the session it showed (OpenCode: `opencode -s <id>`; one with no session yet
+    with its `start`, `opencode`), every other tab as a shell in its folder: **a recorded command is never run again** (a `--prompt` would send its prompt twice, a setup
     or a dev server would run unasked). A folder gone since is skipped. Works whenever the app connects: after a kill
     while it runs (it reconnects in 1 s), or at its next launch after a reboot.
+  - **Each tab names its harness** (vNEXT): the record's `agent` is the harness whose TUI ran in it (`'opencode'`), or
+    null for a shell, so a tab is reopened with the commands of the agent that ran there, whatever the app drives by
+    then. v90 stored `opencode: true | false`, read as `'opencode'` / null; a harness this build doesn't know is
+    reopened as a shell. What the ledger types and reads in a command (`resume`, `isAgentCommand`,
+    `sessionOfCommand`) comes from `HarnessCommands` (`shared/harness.ts`), pinned in `test/harness.test.ts`.
   - **The link holds**: a TUI started with `-s <id>` shows that session (`sessionArg`, [data-sources.md](data-sources.md)),
     so the record stays right across several restarts.
   - Lost anyway: shell scrollback and whatever a shell ran (a dev server stopped with the daemon).

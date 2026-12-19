@@ -4,7 +4,7 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { useEffect, useRef } from 'react'
-import { DEFAULT_HARNESS, harnessCommands } from '../../shared/harness.ts'
+import { useHarness } from '../hooks/useHarness.ts'
 
 // One Dark's ANSI colours (OpenCode's dark theme expects a dark terminal). Background and text come from the
 // --term-bg / --term-text tokens (base.css), so the terminal and the frame around it can't drift apart.
@@ -45,6 +45,12 @@ export type TerminalElement = HTMLDivElement & { mcText?: () => string }
  */
 export function TerminalView({ terminalId }: { terminalId: string }) {
   const ref = useRef<TerminalElement>(null)
+  // The line break of the harness the app drives, read when typed: a change of harness doesn't restart the terminal
+  const harness = useHarness()
+  const lineBreak = useRef(harness.lineBreak)
+  useEffect(() => {
+    lineBreak.current = harness.lineBreak
+  }, [harness])
 
   useEffect(() => {
     const mc = window.mc
@@ -98,7 +104,7 @@ export function TerminalView({ terminalId }: { terminalId: string }) {
       if (ev.key !== 'Enter' || ev.altKey || !(ev.shiftKey || ev.ctrlKey || ev.metaKey)) return true
       if (ev.type === 'keydown') {
         ev.preventDefault()
-        mc.pty.input(terminalId, harnessCommands(DEFAULT_HARNESS).lineBreak)
+        mc.pty.input(terminalId, lineBreak.current)
       }
       return false
     })

@@ -12,10 +12,10 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Avatar } from './Avatar.tsx'
 import { Button, AgentButton } from './Buttons.tsx'
 import { hasFailedCi, STAGE_LABELS, type Stage } from '../../shared/attention.ts'
-import { DEFAULT_HARNESS, harnessCommands } from '../../shared/harness.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { prKey } from '../../shared/prKey.ts'
 import type { PrRef, PullRequest, RepoId, ReviewRequest, Session, WorktreeRow } from '../../shared/types.ts'
+import { useHarness } from '../hooks/useHarness.ts'
 import { shortenHome } from '../lib/format.ts'
 import type { AgentTarget } from '../lib/selection.ts'
 import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
@@ -33,9 +33,6 @@ import { TerminalView } from './TerminalView.tsx'
 import { Toasts } from './Toast.tsx'
 
 export type PanelView = 'agent' | 'files' | 'pr'
-
-/** The coding agent its New and Start buttons start */
-const harness = harnessCommands(DEFAULT_HARNESS)
 
 const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.command || 'shell'
 
@@ -167,7 +164,7 @@ export function TerminalPanel({
       onPick={onPickStackPr}
       onOpenWorktree={onOpenWorktree}
       onRestack={(e) => onSendToAgent(restackPrompt(stack, e, defaultBranch, path))}
-      restackBlocked={agentOutside ? 'OpenCode runs in this worktree outside Mission Control (herdr, iTerm): ask it there' : null}
+      restackBlocked={agentOutside ? 'The agent runs in this worktree outside Mission Control (herdr, iTerm): ask it there' : null}
     />
   ) : undefined
   return (
@@ -253,7 +250,7 @@ export function TerminalPanel({
           )}
           <button type="button" {...tab('agent')}>
             <Icon of={TerminalWindowIcon} weight={weight('agent')} />
-            OpenCode{live > 1 ? <span className="faint"> {live}</span> : null}
+            Agent{live > 1 ? <span className="faint"> {live}</span> : null}
             {since.agentState && (
               <span className={`tab-state ${since.agentState.accent ? 'accent-state' : ''}`}>{since.agentState.text}</span>
             )}
@@ -351,7 +348,7 @@ function EmbeddedReview({
   )
 }
 
-/** OpenCode tab: one tab per terminal, + opencode / + shell / kill, then the selected terminal or the empty state. */
+/** Agent tab: one tab per terminal, + agent / + shell / kill, then the selected terminal or the empty state. */
 function AgentTab({
   name,
   terminals,
@@ -369,6 +366,8 @@ function AgentTab({
   onStart: (command?: string) => void
   onKill: (terminalId: string) => void
 }) {
+  // The coding agent its New and Start buttons start
+  const harness = useHarness()
   return (
     <div className="agent-body">
       <section className="term-frame" aria-label="Terminals">
@@ -386,8 +385,8 @@ function AgentTab({
             </button>
           ))}
           {terminals.length > 0 && <span className="sep" />}
-          <AgentButton onClick={() => onStart(harness.start())} title="New terminal running opencode">
-            New OpenCode
+          <AgentButton onClick={() => onStart(harness.start())} title={`New terminal running ${harness.binary}`}>
+            New agent
           </AgentButton>
           <button type="button" onClick={() => onStart()} title="New shell">
             <Icon of={PlusIcon} />
@@ -414,13 +413,13 @@ function AgentTab({
               <p>No Mission Control terminal in {name} yet.</p>
               {externalSessions.length > 0 && (
                 <p className="muted">
-                  {externalSessions.length === 1 ? 'An OpenCode session runs' : `${externalSessions.length} OpenCode sessions run`}{' '}
-                  here from somewhere else (herdr, iTerm, a terminal opened in another directory, or opencode's service
+                  {externalSessions.length === 1 ? 'An agent session runs' : `${externalSessions.length} agent sessions run`}{' '}
+                  here from somewhere else (herdr, iTerm, a terminal opened in another directory, or in the background
                   with no window open), so it can't be shown here.
                 </p>
               )}
               <div className="terminal-empty-actions">
-                <AgentButton onClick={() => onStart(harness.start())}>Start OpenCode</AgentButton>
+                <AgentButton onClick={() => onStart(harness.start())}>Start agent</AgentButton>
                 <button type="button" onClick={() => onStart()}>
                   Shell
                 </button>

@@ -51,7 +51,7 @@ export function HomeReviewCard({
   const state = pr.agentReview.state
   // Watch needs the app's own terminal (a review started from a copied command runs elsewhere)
   const watching = !!terminal && !terminal.exited
-  const agentText = starting ? 'OpenCode starting…' : state === 'none' ? null : agentReviewText(pr, terminal, now)
+  const agentText = starting ? 'Agent starting…' : state === 'none' ? null : agentReviewText(pr, terminal, now)
   return (
     <li
       className={`home-card home-review clickable ${changes ? 'unseen' : ''}`}
@@ -80,14 +80,14 @@ export function HomeReviewCard({
             <CopyButton
               label="Copy review command"
               text={reviewShellCommand(pr, reviewCtx)}
-              title="Copy a command that starts OpenCode reviewing this PR locally (nothing is posted)"
+              title="Copy a command that starts an agent review of this PR locally (nothing is posted)"
             />
           ) : state === 'findings' ? (
-            <button type="button" onClick={onReadFindings} title="Open the review on Submit review, with OpenCode's findings">
+            <button type="button" onClick={onReadFindings} title="Open the review on Submit review, with the agent's findings">
               Read findings
             </button>
           ) : watching ? (
-            <button type="button" onClick={onWatch} title="Open the review on its OpenCode tab">
+            <button type="button" onClick={onWatch} title="Open the review on its Agent tab">
               <Icon of={TerminalWindowIcon} />
               Watch
             </button>
@@ -95,9 +95,9 @@ export function HomeReviewCard({
             <AgentButton
               onClick={onAgentReview}
               disabled={starting}
-              title="Start OpenCode reviewing this PR locally, in a directory of its own. Nothing is posted to GitHub."
+              title="Start an agent review of this PR locally, in a directory of its own. Nothing is posted to GitHub."
             >
-              OpenCode review
+              Agent review
             </AgentButton>
           )}
         </span>

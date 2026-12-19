@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { OPENCODE } from '../shared/harness.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import { connectOrStart } from '../ptyd/client.ts'
 import {
@@ -13,7 +14,6 @@ import {
   readLedger,
   restorePlan,
   restoreTerminals,
-  sessionOfCommand,
   writeLedger,
   type TerminalLedger,
 } from '../server/terminalLedger.ts'
@@ -37,41 +37,42 @@ const term = (id: string, over: Partial<TerminalInfo> = {}): TerminalInfo => ({
 const settled = 60_000
 
 describe('ledgerOf', () => {
-  it('records the OpenCode session each terminal shows, and the shells', () => {
-    const l = ledgerOf(null, daemon, [term('t1', { command: 'opencode' }), term('t2')], [session({ terminalId: 't1', sessionId: 'ses_1' })], settled)
-    expect(l.terminals.map((t) => [t.id, t.opencode, t.sessionId])).toEqual([
-      ['t1', true, 'ses_1'],
-      ['t2', false, null],
+  it('records the agent session each terminal shows, and the shells', () => {
+    const l = ledgerOf(null, daemon, [term('t1', { command: 'opencode' }), term('t2')], [session({ terminalId: 't1', sessionId: 'ses_1' })], settled, OPENCODE)
+    expect(l.terminals.map((t) => [t.id, t.agent, t.sessionId])).toEqual([
+      ['t1', 'opencode', 'ses_1'],
+      ['t2', null, null],
     ])
   })
-  it('a tab where OpenCode was quit is a shell; one where it was typed is OpenCode', () => {
-    const l = ledgerOf(null, daemon, [term('t1', { command: 'opencode' }), term('t2')], [session({ terminalId: 't2', sessionId: 'ses_2' })], settled)
-    expect(l.terminals.map((t) => [t.opencode, t.sessionId])).toEqual([
-      [false, null],
-      [true, 'ses_2'],
+  it('a tab where the agent was quit is a shell; one where it was typed is an agent tab', () => {
+    const l = ledgerOf(null, daemon, [term('t1', { command: 'opencode' }), term('t2')], [session({ terminalId: 't2', sessionId: 'ses_2' })], settled, OPENCODE)
+    expect(l.terminals.map((t) => [t.agent, t.sessionId])).toEqual([
+      [null, null],
+      ['opencode', 'ses_2'],
     ])
   })
   it('a terminal too new for the sessions source keeps what was recorded, or guesses from its command', () => {
-    const prev: TerminalLedger = { daemon, terminals: [{ id: 't1', cwd: '/r/a', command: null, createdAt: 10_000, opencode: true, sessionId: 'ses_1' }] }
-    const l = ledgerOf(prev, daemon, [term('t1'), term('t2', { command: "opencode --prompt 'do it'" })], [], 12_000)
-    expect(l.terminals.map((t) => [t.opencode, t.sessionId])).toEqual([
-      [true, 'ses_1'],
-      [true, null],
+    const prev: TerminalLedger = { daemon, terminals: [{ id: 't1', cwd: '/r/a', command: null, createdAt: 10_000, agent: 'opencode', sessionId: 'ses_1' }] }
+    const l = ledgerOf(prev, daemon, [term('t1'), term('t2', { command: "opencode --prompt 'do it'" }), term('t3', { command: 'opencoder' })], [], 12_000, OPENCODE)
+    expect(l.terminals.map((t) => [t.agent, t.sessionId])).toEqual([
+      ['opencode', 'ses_1'],
+      ['opencode', null],
+      [null, null],
     ])
   })
   it('a TUI with no session yet keeps the one recorded (a reopened tab) or the one its command names', () => {
-    const l = ledgerOf(null, daemon, [term('t1', { command: 'opencode -s ses_9' })], [session({ terminalId: 't1', sessionId: 'new-42' })], settled)
-    expect(l.terminals[0]).toMatchObject({ opencode: true, sessionId: 'ses_9' })
+    const l = ledgerOf(null, daemon, [term('t1', { command: 'opencode -s ses_9' })], [session({ terminalId: 't1', sessionId: 'new-42' })], settled, OPENCODE)
+    expect(l.terminals[0]).toMatchObject({ agent: 'opencode', sessionId: 'ses_9' })
   })
   it("leaves exited terminals out, and forgets another daemon's record", () => {
-    const prev: TerminalLedger = { daemon: { pid: 9, startedAt: 1 }, terminals: [{ id: 't1', cwd: '/r/a', command: null, createdAt: 10_000, opencode: true, sessionId: 'ses_old' }] }
-    const l = ledgerOf(prev, daemon, [term('t1'), term('t2', { exited: true })], [], null)
-    expect(l.terminals).toEqual([{ id: 't1', cwd: '/r/a', command: null, createdAt: 10_000, opencode: false, sessionId: null }])
+    const prev: TerminalLedger = { daemon: { pid: 9, startedAt: 1 }, terminals: [{ id: 't1', cwd: '/r/a', command: null, createdAt: 10_000, agent: 'opencode', sessionId: 'ses_old' }] }
+    const l = ledgerOf(prev, daemon, [term('t1'), term('t2', { exited: true })], [], null, OPENCODE)
+    expect(l.terminals).toEqual([{ id: 't1', cwd: '/r/a', command: null, createdAt: 10_000, agent: null, sessionId: null }])
   })
 })
 
 describe('needsRestore', () => {
-  const ledger: TerminalLedger = { daemon, terminals: [{ id: 't1', cwd: '/r/a', command: null, createdAt: 1, opencode: false, sessionId: null }] }
+  const ledger: TerminalLedger = { daemon, terminals: [{ id: 't1', cwd: '/r/a', command: null, createdAt: 1, agent: null, sessionId: null }] }
   it('only for another daemon than the recorded one, with terminals to reopen', () => {
     expect(needsRestore(ledger, daemon)).toBe(false)
     expect(needsRestore(ledger, { pid: 11, startedAt: 1_000 })).toBe(true)
@@ -82,26 +83,24 @@ describe('needsRestore', () => {
 })
 
 describe('restorePlan', () => {
-  it('resumes OpenCode tabs on their session, never runs a recorded command again, keeps the order', () => {
+  it('resumes agent tabs on their session with their harness, never runs a recorded command again, keeps the order', () => {
     const plan = restorePlan({
       daemon,
       terminals: [
-        { id: 'b', cwd: '/r/b', command: 'bin/setup', createdAt: 3, opencode: false, sessionId: null },
-        { id: 'a', cwd: '/r/a', command: "opencode --prompt 'fix it'", createdAt: 1, opencode: true, sessionId: 'ses_1' },
-        { id: 'c', cwd: '/r/a', command: "opencode --prompt 'new'", createdAt: 2, opencode: true, sessionId: null },
+        { id: 'b', cwd: '/r/b', command: 'bin/setup', createdAt: 3, agent: null, sessionId: null },
+        { id: 'a', cwd: '/r/a', command: "opencode --prompt 'fix it'", createdAt: 1, agent: 'opencode', sessionId: 'ses_1' },
+        { id: 'c', cwd: '/r/a', command: "opencode --prompt 'new'", createdAt: 2, agent: 'opencode', sessionId: null },
       ],
     })
     expect(plan).toEqual([
       { cwd: '/r/a', command: 'opencode -s ses_1', kind: 'resumed' },
-      { cwd: '/r/a', command: 'opencode', kind: 'opencode' },
+      { cwd: '/r/a', command: 'opencode', kind: 'started' },
       { cwd: '/r/b', command: undefined, kind: 'shell' },
     ])
   })
-  it("quotes a session id that isn't a plain word, and reads it back", () => {
-    const [step] = restorePlan({ daemon, terminals: [{ id: 'a', cwd: '/r', command: null, createdAt: 1, opencode: true, sessionId: 'a b' }] })
+  it("quotes a session id that isn't a plain word", () => {
+    const [step] = restorePlan({ daemon, terminals: [{ id: 'a', cwd: '/r', command: null, createdAt: 1, agent: 'opencode', sessionId: 'a b' }] })
     expect(step!.command).toBe("opencode -s 'a b'")
-    expect(sessionOfCommand('opencode -s ses_1')).toBe('ses_1')
-    expect(sessionOfCommand("opencode --prompt 'x'")).toBeNull()
   })
 })
 
@@ -109,19 +108,41 @@ describe('parseLedger', () => {
   it('rejects what is not a record, drops broken entries', () => {
     expect(parseLedger('nope')).toBeNull()
     expect(parseLedger('{"terminals":[]}')).toBeNull()
-    const text = JSON.stringify({ daemon, terminals: [{ id: 'a', cwd: '/r', command: null, createdAt: 1, opencode: false, sessionId: null }, { id: 3 }] })
+    const text = JSON.stringify({ daemon, terminals: [{ id: 'a', cwd: '/r', command: null, createdAt: 1, agent: null, sessionId: null }, { id: 3 }, { id: 'b', cwd: '/r', command: null, createdAt: 1, sessionId: null }] })
     expect(parseLedger(text)?.terminals.map((t) => t.id)).toEqual(['a'])
+  })
+  it("reads v90's `opencode` field as the OpenCode harness, or none", () => {
+    const text = JSON.stringify({
+      daemon,
+      terminals: [
+        { id: 'a', cwd: '/r', command: 'opencode', createdAt: 1, opencode: true, sessionId: 'ses_1' },
+        { id: 'b', cwd: '/r', command: null, createdAt: 2, opencode: false, sessionId: null },
+      ],
+    })
+    expect(parseLedger(text)?.terminals.map((t) => [t.id, t.agent, t.sessionId])).toEqual([
+      ['a', 'opencode', 'ses_1'],
+      ['b', null, null],
+    ])
+    expect(restorePlan(parseLedger(text)!).map((s) => s.command)).toEqual(['opencode -s ses_1', undefined])
+  })
+  it("reopens a harness this build doesn't know as a shell, never with another harness's command", () => {
+    const text = JSON.stringify({ daemon, terminals: [{ id: 'a', cwd: '/r', command: 'other', createdAt: 1, agent: 'other-agent', sessionId: 'x' }] })
+    expect(parseLedger(text)?.terminals).toEqual([{ id: 'a', cwd: '/r', command: 'other', createdAt: 1, agent: null, sessionId: null }])
+  })
+  it('writes what it reads back', () => {
+    const ledger: TerminalLedger = { daemon, terminals: [{ id: 'a', cwd: '/r', command: 'opencode', createdAt: 1, agent: 'opencode', sessionId: 'ses_1' }] }
+    expect(parseLedger(JSON.stringify(ledger))).toEqual(ledger)
   })
 })
 
 describe('restoredNews', () => {
   it('says what was reopened, and that commands were not run again', () => {
-    const news = restoredNews({ at: 5, resumed: 2, opencode: 0, shells: 1, skipped: 1, failed: 0 })
-    expect(news).toMatchObject({ key: 'restored:5', title: '3 terminals reopened' })
-    expect(news!.detail).toContain('2 OpenCode sessions resumed, 1 shell reopened, 1 tab left out (folder gone)')
+    const news = restoredNews({ at: 5, resumed: 2, started: 1, shells: 1, skipped: 1, failed: 0 })
+    expect(news).toMatchObject({ key: 'restored:5', title: '4 terminals reopened' })
+    expect(news!.detail).toContain('2 agent sessions resumed, 1 new agent tab, 1 shell reopened, 1 tab left out (folder gone)')
     expect(news!.detail).toContain('not run again')
     expect(restoredNews(undefined)).toBeNull()
-    expect(restoredNews({ at: 5, resumed: 0, opencode: 0, shells: 0, skipped: 0, failed: 0 })).toBeNull()
+    expect(restoredNews({ at: 5, resumed: 0, started: 0, shells: 0, skipped: 0, failed: 0 })).toBeNull()
   })
 })
 
@@ -146,7 +167,7 @@ describe('restoring into a new daemon', () => {
     const a = await first.create(home, 80, 24)
     const b = await first.create(tmpdir(), 80, 24, 'echo setup')
     const path = join(home, 'terminals.json')
-    const ledger = ledgerOf(null, { pid: hello.pid, startedAt: hello.startedAt }, [a, b, term('gone', { cwd: join(home, 'deleted'), createdAt: Date.now() })], [], null)
+    const ledger = ledgerOf(null, { pid: hello.pid, startedAt: hello.startedAt }, [a, b, term('gone', { cwd: join(home, 'deleted'), createdAt: Date.now() })], [], null, OPENCODE)
     await writeLedger(ledger, path)
     first.close()
     process.kill(hello.pid, 'SIGTERM')
@@ -158,7 +179,7 @@ describe('restoring into a new daemon', () => {
     const stored = await readLedger(path)
     expect(needsRestore(stored, hello2)).toBe(true)
     const done = await restoreTerminals(stored!, (cwd, cols, rows, command) => second.create(cwd, cols, rows, command))
-    expect(done).toMatchObject({ resumed: 0, opencode: 0, shells: 2, skipped: 1, failed: 0 })
+    expect(done).toMatchObject({ resumed: 0, started: 0, shells: 2, skipped: 1, failed: 0 })
     const list = await second.list()
     expect(list.map((t) => [t.cwd, t.command])).toEqual([
       [home, null],
