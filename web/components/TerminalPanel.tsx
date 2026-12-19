@@ -10,7 +10,7 @@ import { ImageSquareIcon } from '@phosphor-icons/react/ImageSquare'
 import { LinkSimpleIcon } from '@phosphor-icons/react/LinkSimple'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Avatar } from './Avatar.tsx'
-import { OpenCodeButton } from './Buttons.tsx'
+import { Button, OpenCodeButton } from './Buttons.tsx'
 import { hasFailedCi, STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { prKey } from '../../shared/prKey.ts'
@@ -391,17 +391,16 @@ function OpenCodeTab({
           </button>
           <div className="spacer" />
           {selected && (
-            <button
-              type="button"
-              className="danger"
-              onClick={() => {
-                if (selected.exited || confirm(`Kill "${label(selected)}"? Its processes will be stopped.`)) onKill(selected.id)
-              }}
-              title="Stop this terminal and its processes"
+            // v87: asks by itself (click again to confirm); an exited terminal closes in one click
+            <Button
+              variant="danger"
+              icon={<Icon of={StopCircleIcon} />}
+              confirm={selected.exited ? undefined : { label: `Confirm: kill "${label(selected)}"`, resetKey: selected.id }}
+              onClick={() => onKill(selected.id)}
+              title={selected.exited ? 'Close this terminal' : `Stops "${label(selected)}" and its processes`}
             >
-              <Icon of={StopCircleIcon} />
               Kill
-            </button>
+            </Button>
           )}
         </div>
           {selected ? (

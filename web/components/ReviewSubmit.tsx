@@ -231,9 +231,9 @@ export function ReviewSubmit({
           })}
           <div className="spacer" />
           {(draft.body || draft.comments.length > 0) && (
-            <button type="button" className="danger" onClick={() => confirm('Discard this draft review?') && onDraft(() => emptyDraft)}>
+            <Button variant="danger" confirm={{ label: 'Confirm: discard this draft review' }} onClick={() => onDraft(() => emptyDraft)}>
               Discard draft
-            </button>
+            </Button>
           )}
         </div>
       </section>

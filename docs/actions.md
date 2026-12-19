@@ -228,7 +228,9 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
 ## Merge queue (v3)
 
 - For repos on GitHub's merge queue (jeancaisse: squash into master). "Add to merge queue" is user-confirmed and sends
-  `expectedHeadOid` = the commit shown in the PR tab.
+  `expectedHeadOid` = the commit shown in the PR tab. v87: confirmed by clicking it again, not `window.confirm()`;
+  a new head disarms it ([UI](ui.md#click-again-to-confirm-v87)). The same for Remove from queue, Squash and merge
+  and Ready for review below.
 - The backend re-reads the PR and refuses if the branch moved or the PR isn't queueable (draft, conflicts, approval
   missing, required checks failing: `queueBlockers` in `shared/merge.ts`), so neither a stale screen nor a new push
   can queue unseen code.

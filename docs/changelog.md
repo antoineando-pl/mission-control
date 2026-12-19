@@ -376,3 +376,9 @@ One line per version; details live in the topic files.
 - **v86** (2026-12-19): **`npm run app` relaunches the app**: once the build is ready, a running Mission Control is
   quit and reopened on it, from the same bundle the Dock keeps, so the Dock's icon runs the new build. Its terminals
   and OpenCode sessions keep running through it. `-- --no-relaunch` leaves it as it was. → [Overview](overview.md)
+- **v87** (2026-12-19): **Click again to confirm**: the seven buttons that asked through the native alert (Add to
+  merge queue, Remove from queue, Ready for review, Squash and merge, Kill on the terminal bars, Stop the OpenCode
+  review, Discard draft) now ask by themselves. The first click turns the label into "Confirm?" and the button's own
+  colour drains away over 4 s as its timer; a second click runs it. A double-click only arms it, and it disarms on
+  Esc, when the focus leaves, or when the PR gets a new head. The window no longer freezes while it asks. →
+  [UI](ui.md#click-again-to-confirm-v87)

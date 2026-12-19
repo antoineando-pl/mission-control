@@ -140,6 +140,10 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
   - Use the shared button with its variants (primary, merge/approve, danger, ghost, small, icon) and its busy state:
     pressed in, colour kept, amber asterisk, label width held.
   - `<OpenCodeButton>` for anything OpenCode performs, `<RefreshButton>` for refresh.
+  - **An action that needs a confirmation asks by itself: click again to confirm** (v87, `docs/ui.md`):
+    `<Button confirm={{ label, resetKey }}>` (`hooks/useConfirmArm.ts`, rules in `web/lib/confirmArm.ts`). `label` is
+    its accessible name while armed ("Confirm: add #12 to the merge queue"); a PR button's `resetKey` is the head
+    commit. Never `window.confirm()`, and never a dialog unless it lists what's lost (Delete worktree).
 - **Segmented controls** (a few options, one chosen) are `<SegmentedControl>` (`components/SegmentedControl.tsx`):
   options, value, onChange, a group label, `size="mini"`; its fill slides to the option picked. Never a hand-built
   `.toggle`.
@@ -169,14 +173,18 @@ Motion explains something. It is never decoration.
   real frames). It appears only after `--skeleton-delay`, then the content fades in.
 - **No flashing:** delay indicators for waits that are usually fast (~150–200 ms).
 - **Never let layout jump:** a spinner takes an icon's place, and a label swap keeps both labels in one grid cell.
+- **Waiting for a second click:** an armed button's label rolls to "Confirm?" (`--dur-fast`, clipped by the button),
+  and its own fill drains as the timer: anchored on the left, its right edge moves left over `--dur-arm` (4 s),
+  uncovering the colour's light tint (no stripes, no ink edge; text 4.5:1 over both). Armed from the keyboard it stays
+  full; reduced motion steps it down once a second.
 - **Success on a final step the user took** (queue a PR; later maybe approve, ready for review): a sticker burst plus a
   `pop-in` (`web/lib/stickers.ts`, `components/Stickers.tsx`; the prototype, if this checkout has it, is in
   `tmp/artifacts/Merge queue animations/`).
   - Never on refreshes, nor on what the app sees happen by itself. Rare by design.
   - Sticker colours are status fills plus `--sticker-pink`, never violet nor orange.
   - A "Queued!"-style stamp is kept in reserve for a bigger moment (a PR merging).
-- **Durations and easing** are tokens: `--dur-instant/fast/base/slow`, `--ease-out`, `--ease-pop`, `--spin-busy`,
-  `--spin-live`.
+- **Durations and easing** are tokens: `--dur-instant/fast/base/slow`, `--dur-arm`, `--ease-out`, `--ease-pop`,
+  `--spin-busy`, `--spin-live`.
 - **Reduced motion:** the global CSS rule stops CSS animations and transitions. Anything played with the Web
   Animations API must check `matchMedia('(prefers-reduced-motion: reduce)')` itself.
 - **No animation library.** Use CSS, or the Web Animations API for paths CSS can't draw.

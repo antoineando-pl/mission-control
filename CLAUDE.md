@@ -431,7 +431,10 @@ merges, queues, wakes or deletes outside its scratch repos (Rules).
 
 **UI pieces**: labels in sentence case, an action button is the shared `<Button variant… busy busyLabel>`
 (`components/Buttons.tsx`, v59): a button whose action runs passes `busy` and its "-ing…" `busyLabel` (pressed in,
-colour kept, amber asterisk, width held) rather than swapping its own label; an action OpenCode performs is an
+colour kept, amber asterisk, width held) rather than swapping its own label; an action that needs a confirmation
+asks by itself, click again to confirm (v87: `<Button confirm={{ label, resetKey }}>`, `hooks/useConfirmArm.ts`,
+rules in `web/lib/confirmArm.ts`; the PR buttons' `resetKey` is the head commit), never `window.confirm()` and never a
+dialog unless it lists what's lost (Delete worktree); an action OpenCode performs is an
 `<OpenCodeButton>` and refresh a
 `<RefreshButton>` (both built on it), a segmented control (a few options, one chosen) is a `<SegmentedControl>`
 (`components/SegmentedControl.tsx`, v60: its fill slides to the option picked), errors go in `<Banner>` (v78: the app-wide alerts, `AppAlerts`, are toasts), what a view tells you on top of its content

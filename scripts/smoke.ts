@@ -153,7 +153,6 @@ async function launch(launchEnv = env, { keepRoute = false } = {}): Promise<{ ap
   page.on('console', (m) => logs.push(`[ui ${m.type()}] ${m.text()}`))
   page.on('pageerror', (e) => logs.push(`[ui error] ${e.message}`))
   // No setViewportSize: its emulation desynchronizes the WebGL canvas from the real window's pixel ratio
-  page.on('dialog', (d) => void d.accept()) // "Kill …?" confirmations
   // Reduced motion turns transitions off (base.css): a window in the background doesn't advance them, so
   // screenshots would catch a toggle or a selected row half-way
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -189,6 +188,14 @@ async function showAllRows(page: Page) {
   // One at a time: the locator filters on aria-expanded, so each click shifts the ones after it
   const folded = page.locator('.sidebar .group-toggle[aria-expanded="false"]')
   for (let i = 0; i < 10 && (await folded.count()); i++) await folded.first().click()
+}
+
+/** v87: Kill asks by itself (click again to confirm): the first click arms it, the second, past its double-click
+ * guard, kills */
+async function killTerminal(page: Page) {
+  await page.getByRole('button', { name: 'Kill', exact: true }).click()
+  await page.waitForTimeout(500)
+  await page.getByRole('button', { name: /^Confirm: kill/ }).click()
 }
 
 /** Back to Home from wherever the main pane is */
@@ -341,7 +348,7 @@ try {
   await page.keyboard.press('Enter')
   await waitForText(page, /still-alive-\d+/)
   await page.screenshot({ path: join(shots, 'mc-3-after-restart.png') })
-  await page.getByRole('button', { name: 'Kill', exact: true }).click()
+  await killTerminal(page)
 
   step('PR tab of a worktree with an open PR')
   // Wait for the PR list (first GitHub query takes ~10 s)
@@ -969,7 +976,7 @@ try {
   await waitForText(page, 'Ask anything', 45_000)
   await page.waitForTimeout(1_000)
   await page.screenshot({ path: join(shots, 'mc-4-opencode.png') })
-  await page.getByRole('button', { name: 'Kill', exact: true }).click()
+  await killTerminal(page)
 
   step("Home on a 2560×1440 monitor: the board's columns share the width")
   await toOverview(page)
