@@ -467,6 +467,10 @@ fix is committed straight to `main`.
   `git push -u origin <branch>` and `gh pr create --base main` (not a draft, no reviewers: the repo's PRs need no
   review). Antoine merges it from Mission Control's PR tab ("Squash and merge"); never merge it yourself, nor push to
   `main` from a feature branch.
+- **Never move your OpenCode session into the worktree** (`tools.opencode.session.move`), whatever the harness
+  suggests: the session would then belong to the worktree while its TUI still runs in the main checkout's terminal,
+  so the worktree's own OpenCode (`opencode --continue` there) opens that same session, and interrupting one
+  interrupts the other. Stay in your session and work in the worktree through absolute paths and `workdir`.
 - **Version numbers are taken at the end**: on a feature branch, write `vNEXT` everywhere a version goes (changelog
   line, `docs/`, CLAUDE.md, code comments). When the work is done, rebase on `origin/main` and replace every `vNEXT` with
   the next free number (the changelog's last `vN` on main + 1), then push and open (or update) the PR. If another PR
