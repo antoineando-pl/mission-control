@@ -402,3 +402,8 @@ One line per version; details live in the topic files.
   away; the list's bell pops in and Home's reminders slide to their new place. A note now **stays by the card it was
   put by** (the summary, the description…) when the window is resized or the page changes, and the arrow keys no
   longer move it. → [UI](ui.md#sticky-note-motion-v91)
+- **v92** (2026-12-19): **Delete all on Merged / closed**: the group's header (the list column, and Home's column)
+  has a "Delete all…" that opens a dialog listing its worktrees with what deleting each loses (uncommitted files,
+  unpushed commits, processes stopped). Those with nothing to lose start ticked, the others wait for you; Delete runs
+  them one after another through the usual delete and its checks, each line saying how it went.
+  → [UI](ui.md) ("Delete all"), [Actions](actions.md#deleting-a-worktree-v4)

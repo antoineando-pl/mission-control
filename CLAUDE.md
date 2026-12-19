@@ -567,7 +567,10 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   runs the repo's before-delete hook (v85), rescans, closes the worktree's ptyd terminals, SIGTERMs then SIGKILLs those
   processes (never this app or ptyd), and only then runs `git worktree remove --force <path>` (removes the files even if
   dirty) and `git branch -D <branch>` (even if unmerged; never the default branch). If a process survives, nothing is
-  removed. The main checkout can't be deleted. Test it only in a scratch repo (`npm run smoke` does).
+  removed. The main checkout can't be deleted. Test it only in a scratch repo (`npm run smoke` does). (v92) "Delete
+  all…" on Merged / closed (`DeleteMergedDialog`, `web/lib/bulkDelete.ts`) is only this same action run per worktree,
+  each with its own plan shown in the dialog; one holding uncommitted files or unpushed commits starts unticked. Never
+  a bulk path that skips a worktree's plan or recheck.
 - **Merge queue** (`server/actions/pr.ts`): adding a PR always passes `expectedHeadOid` = the commit shown in the
   PR tab, and the backend re-reads the PR and checks `queueBlockers` (`shared/merge.ts`) before sending the
   mutation, so neither a moved branch nor stale UI state can queue something the user didn't see. Never use `jump`.

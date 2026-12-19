@@ -149,6 +149,70 @@
   margin: 10px 0 6px;
 }
 
+/* Delete all (v92): one line per worktree, its tick and name, then what deleting it loses or how it went */
+.bulk-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+}
+.bulk-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--sp-2);
+  padding: 6px 10px;
+}
+.bulk-item + .bulk-item {
+  border-top: 1px solid var(--divider);
+}
+.modal label.bulk-name {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--sp-2);
+  color: var(--text);
+  cursor: pointer;
+}
+.bulk-worktree {
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+.bulk-state {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 10px;
+  font-size: var(--fs-sm);
+  text-align: right;
+}
+.bulk-state > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+/* A reason is a sentence: under the name, on the line's full width */
+.bulk-error .bulk-state,
+.bulk-failed .bulk-state {
+  grid-column: 2 / -1;
+  justify-content: flex-start;
+  text-align: left;
+}
+.bulk-deleted .bulk-name {
+  color: var(--text-3);
+}
+.bulk-details {
+  grid-column: 2 / -1;
+}
+.bulk-details summary {
+  margin: 4px 0;
+  font-size: var(--fs-sm);
+}
+
 /* ⌘K search (v52): a field, its results, the keys */
 .modal.search-palette {
   width: min(620px, 92vw);

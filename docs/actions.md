@@ -91,6 +91,10 @@ Right-click a row → Delete worktree…
   --foreground`, and its `--reap` was never used (it spared processes attached to a terminal: the OpenCode TUIs).
   (Their sessions live in opencode's service and survive: killing a TUI only closes a client.)
 - **Limits**: the main checkout can't be deleted. Tested only in a scratch repo.
+- **Delete all** (v92, the Merged / closed group's header): a dialog lists the group's worktrees with what each
+  loses (their plans, as above), and deletes the ticked ones one after another, each through this same action
+  (`wt:remove` with its own confirmed plan: hook, kill, recheck, refusal). No new backend: one failing stops none of
+  the others, and nothing is deleted that its line didn't show. [UI](ui.md) ("Delete all").
 
 ## Address all issues (v8)
 

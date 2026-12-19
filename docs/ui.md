@@ -917,6 +917,22 @@ labels, the overview's area titles, the panes' eyebrows).
     step (they slept overnight). (v49) A review app **kept awake** shows its state's icon (sun, spinner, moon…) in a
     solid green pill instead, whatever its state, like the PR tab's switch when on: the apps I'm testing stand out
     from the ones merely awake, and a kept app that fell asleep still shows (it is being woken).
+  - **Delete all** (v92): **Merged / closed**'s header ends with **Delete all…** (a trash can, as quiet as Wake N
+    apps; also on Home's Merged / closed column, which holds every repo's), the app only, off while git is missing.
+    It opens a dialog listing the group's worktrees (a repo's section's own, under several repos), each with its
+    branch, its PR (#N merged / closed) and what deleting it loses, read as the single Delete worktree dialog reads it
+    (`removalPlan`, three at a time): **Nothing to lose**, or, in red, *N uncommitted files lost* (the files behind
+    "Show the uncommitted files") and *N unpushed commits lost*, in amber *N processes stopped* (their commands in the
+    tooltip). Commits on no remote don't count as lost when HEAD is the closed PR's head ("Its commits stay on GitHub,
+    in #N"): a branch deleted on merge, then pruned, leaves them on no remote, yet GitHub keeps them as the PR's. Those
+    with nothing to lose start ticked; one holding work only it has starts unticked, for you to tick; one whose plan
+    can't be read can't be ticked (its error shows). Delete (off while a plan is still being read) runs the ticked ones **one after
+    another** through the single delete (`worktree.remove`, its hook and its recheck after the kill included), each
+    line saying Deleting…, Deleted or why not. All deleted, the dialog closes with a notice ("Deleted 4 worktrees,
+    stopped 2 processes"); anything failed, it stays open on the reasons, with Close. Why a dialog rather than click
+    again to confirm: it lists what's lost (v87's rule). Why ticks: one worktree with uncommitted work shouldn't block
+    deleting the rest, nor go with them unseen. Not a ⌘K command: deleting is confirmed here (v82's rule).
+    `web/lib/bulkDelete.ts`, `components/DeleteMergedDialog.tsx`, `DeleteMergedButton.tsx`.
   - **OpenCode status** is v19's stage grouping, unchanged (most recent activity first, pins). ~~The overview's links
     to a stage ("N to clean up"…) switch the sidebar to OpenCode status to show that group.~~ (v79: gone with the
     overview's "Not listed"; Home lists every piece of work.)

@@ -30,6 +30,7 @@ export function HomeBoard({
   columns,
   renderWork,
   wakeQa,
+  deleteMerged,
   elsewhere,
 }: {
   /** The header's line (`homeSub`) */
@@ -51,6 +52,8 @@ export function HomeBoard({
   renderWork: (row: WorktreeRow) => ReactNode
   /** v46: Waiting for QA's "Wake N apps" for its rows; undefined in browser mode */
   wakeQa?: (rows: WorktreeRow[]) => ReactNode
+  /** v92: Merged / closed's "Delete all…" for its rows; undefined in browser mode */
+  deleteMerged?: (rows: WorktreeRow[]) => ReactNode
   /** Open PRs without a worktree, sessions and terminals outside your repos; null when none has anything */
   elsewhere: ReactNode
 }) {
@@ -122,6 +125,7 @@ export function HomeBoard({
                     </span>
                     <span className="spacer" />
                     {status === 'qa' && wakeQa?.(rows)}
+                    {status === 'merged' && deleteMerged?.(rows)}
                   </header>
                   <ul className="home-col-list">{rows.map(renderWork)}</ul>
                 </section>

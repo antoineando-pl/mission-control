@@ -29,6 +29,8 @@ export function useAppActions(reload: () => Promise<void>) {
   // The "new worktree" dialog: closed (null), blank, or for an open PR without a worktree; in that repo
   const [creatingWorktree, setCreatingWorktree] = useState<{ repo: RepoId; pr?: PrForWorktree; initial?: NewWorktreeInitial } | null>(null)
   const [deleting, setDeleting] = useState<Row | null>(null)
+  // v92: the Delete all dialog's worktrees (a Merged / closed group's, as they were when it opened); null: closed
+  const [deletingMerged, setDeletingMerged] = useState<Row[] | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   // v51: every route change is a place visited (worktree, tab, terminal…), for ⌘← / ⌘→. Kept in memory: a restart
@@ -193,10 +195,15 @@ export function useAppActions(reload: () => Promise<void>) {
     })
   }
 
-  /** After the delete dialog removed `row`: closes it (and its panel if open) and says what was stopped. */
-  const deleted = (row: Row, { killed, branchKept }: Pick<RemovalResult, 'killed' | 'branchKept'>) => {
+  /** A deleted worktree: its notes go, its panel closes if open */
+  const forget = (row: Row) => {
     forgetNotes(row.worktree.path)
     setRoute((r) => (r.kind === 'worktree' && r.path === row.worktree.path ? OVERVIEW : r))
+  }
+
+  /** After the delete dialog removed `row`: closes it (and its panel if open) and says what was stopped. */
+  const deleted = (row: Row, { killed, branchKept }: Pick<RemovalResult, 'killed' | 'branchKept'>) => {
+    forget(row)
     setDeleting(null)
     setNotice(
       `Deleted ${row.worktree.name}${killed ? `, stopped ${killed} process${killed > 1 ? 'es' : ''}` : ''}${branchKept ? `. Its branch stayed: ${branchKept}` : ''}`,
@@ -253,6 +260,19 @@ export function useAppActions(reload: () => Promise<void>) {
     cancelNewWorktree: () => setCreatingWorktree(null),
     deleting,
     cancelDelete: () => setDeleting(null),
+    /** v92: opens the Delete all dialog on a Merged / closed group's worktrees */
+    deleteMerged: (rows: Row[]) => setDeletingMerged(rows),
+    deletingMerged,
+    /** One of the Delete all dialog's worktrees is gone */
+    deletedOne: (row: Row) => {
+      forget(row)
+      void reload()
+    },
+    /** The Delete all dialog closes, with what to say about its run (null: nothing ran) */
+    closeDeleteMerged: (said: string | null) => {
+      setDeletingMerged(null)
+      if (said) setNotice(said)
+    },
     notice,
     dismissNotice: () => setNotice(null),
     open,

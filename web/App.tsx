@@ -21,6 +21,7 @@ import { rowKey, stackFixPrompt, stackRows } from '../shared/stack.ts'
 import { prKey, samePr } from '../shared/prKey.ts'
 import type { PrKey, PrRef, RepoId, ReviewRequest, WorktreeRow as Row } from '../shared/types.ts'
 import { AppAlerts } from './components/AppAlerts.tsx'
+import { DeleteMergedButton } from './components/DeleteMergedButton.tsx'
 import { DiscardChangesDialog } from './components/DiscardChangesDialog.tsx'
 import { OrphanPrs, OtherSessions, OtherTerminals } from './components/ElsewhereSections.tsx'
 import { HomeBoard } from './components/HomeBoard.tsx'
@@ -792,6 +793,7 @@ export function App() {
         columns={homeColumns(workRows)}
         renderWork={homeCard}
         wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
+        deleteMerged={hasTerminals ? (rows) => <DeleteMergedButton rows={rows} onDelete={actions.deleteMerged} /> : undefined}
         elsewhere={elsewhere}
       />
     )
@@ -882,6 +884,7 @@ export function App() {
             selectedKey={selectedKey}
             renderRow={sidebarRow}
             wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
+            deleteMerged={hasTerminals ? (rows) => <DeleteMergedButton rows={rows} onDelete={actions.deleteMerged} /> : undefined}
             onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
             noRepos={snapshot.repos.length === 0}
           />
