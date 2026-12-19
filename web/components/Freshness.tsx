@@ -19,12 +19,12 @@ export const SOURCE_LABELS: Record<SourceName, string> = {
   stacks: 'Stacked PRs',
 }
 
-/** Sources whose age isn't worth a footer entry: cheap local scans (their errors still show in SourceErrors), review apps */
+/** Sources whose age isn't worth a footer entry: cheap local scans (their errors still show in the alerts), review apps */
 const HIDDEN_IN_FOOTER: SourceName[] = ['artifacts', 'opencodeReviews', 'reviewApps', 'stacks']
 
 /**
  * v46: kubectl fails each time the AWS session expires, which says nothing about the rest of the app: its error shows
- * where review apps do (the PR tab, the "Wake" button's tooltip), not in a banner on every view
+ * where review apps do (the PR tab, the "Wake" button's tooltip), not in an alert on every view
  */
 const HIDDEN_IN_BANNER: SourceName[] = ['reviewApps']
 
@@ -35,7 +35,7 @@ const sourceLine = (name: SourceName, s: SourceStatus, now: number) =>
 /**
  * The sidebar's footer (v20, replaces v19's row of source ages): "Synced 3s ago" (the latest refresh), or which
  * sources fail, in words; every source's age in the tooltip and, on click, in a list above it. Refresh beside it.
- * Errors still get their banner (SourceErrors). v72: a tool missing ("wt missing", "2 tools missing") shows next to
+ * Errors still get their alert (v78: a toast, `failingSources`). v72: a tool missing ("wt missing", "2 tools missing") shows next to
  * it, opening Settings (just the words in browser mode, which has none).
  */
 export function SyncStatus({
@@ -100,21 +100,21 @@ export function SyncStatus({
   )
 }
 
-/** Banner per failing source, saying how old the data on screen is. */
-export function SourceErrors({ sources, now }: { sources: Record<SourceName, SourceStatus>; now: number }) {
-  const failing = (Object.keys(SOURCE_LABELS) as SourceName[]).filter((n) => sources[n].error && !HIDDEN_IN_BANNER.includes(n))
-  if (failing.length === 0) return null
-  return (
-    <div className="banner">
-      {failing.map((n) => (
-        <div key={n}>
-          <Icon of={WarningIcon} className="lead-ic" />
-          {SOURCE_LABELS[n]}: {sources[n].error}{' '}
-          <span className="muted">
-            — {sources[n].updatedAt ? `showing data from ${ago(sources[n].updatedAt, now)} ago` : 'no data yet'}
-          </span>
-        </div>
-      ))}
-    </div>
-  )
+/**
+ * The failing sources (v78: for their alert toast), those failing with the same error together ("GitHub, Reviews"),
+ * each group with the age of its oldest data (null: no data yet)
+ */
+export function failingSources(sources: Record<SourceName, SourceStatus>): { names: SourceName[]; error: string; since: number | null }[] {
+  const groups: { names: SourceName[]; error: string; since: number | null }[] = []
+  for (const n of Object.keys(SOURCE_LABELS) as SourceName[]) {
+    const { error, updatedAt } = sources[n]
+    if (!error || HIDDEN_IN_BANNER.includes(n)) continue
+    const group = groups.find((g) => g.error === error)
+    if (!group) groups.push({ names: [n], error, since: updatedAt })
+    else {
+      group.names.push(n)
+      group.since = group.since === null || updatedAt === null ? null : Math.min(group.since, updatedAt)
+    }
+  }
+  return groups
 }

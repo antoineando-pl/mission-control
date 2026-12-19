@@ -163,7 +163,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20), the persist
                          v73: a repo's settings page, `mc.route`);
                          hooks/useSnapshot.ts polls the snapshot every 3 s; hooks/useAppActions.ts holds the route
                          and what the user does (open, terminals, menus, dialogs).
-  components/            One component per file; Banner (⚠ errors), Toast (+ Toasts: a view's toasts, v57), Modal
+  components/            One component per file; Banner (⚠ errors), Toast (+ Toasts: a view's toasts, v57; v78:
+                         AppAlerts, the app-wide alerts as toasts), Modal
                          (dialog backdrop), PrView + Pr*.tsx
                          (PrTimeline: the conversation, v41),
                          Sidebar (+ SidebarRow, SidebarReviewRow; v74: a section per repo in Your work,
@@ -298,7 +299,7 @@ ptyd lacks the primitive (see ptyd rules).
 colour kept, amber asterisk, width held) rather than swapping its own label; an action OpenCode performs is an
 `<OpenCodeButton>` and refresh a
 `<RefreshButton>` (both built on it), a segmented control (a few options, one chosen) is a `<SegmentedControl>`
-(`components/SegmentedControl.tsx`, v60: its fill slides to the option picked), errors go in `<Banner>`, what a view tells you on top of its content
+(`components/SegmentedControl.tsx`, v60: its fill slides to the option picked), errors go in `<Banner>` (v78: the app-wide alerts, `AppAlerts`, are toasts), what a view tells you on top of its content
 (v57) in a `<Toast>` inside its `<Toasts>` region (`components/Toast.tsx`: bottom right, closed only by its ×, never
 by a timer), dialogs in `<Modal>`, periodic refreshes
 through `usePolling`, paths on screen through `shortenHome`; CSS in the `web/styles/` file of its area.

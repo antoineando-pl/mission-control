@@ -143,15 +143,8 @@
   /* v57: a smaller top, so the frame stays close to its tab */
   padding: var(--sp-2) var(--sp-3) var(--sp-3);
 }
-/* With toasts: they sit under the frame, at its right edge, rather than over the terminal (OpenCode's prompt is at its
-   bottom) */
-.view-opencode .toasts {
-  right: var(--sp-3);
-  bottom: var(--sp-3);
-}
-.has-toasts .opencode-body {
-  padding-bottom: calc(var(--toast-room) + var(--sp-3) + var(--sp-2));
-}
+/* v78: toasts sit over the terminal, as on the other tabs; the frame keeps its height (were under it, shrinking it,
+   v57), so the terminal isn't resized each time one comes or goes */
 .term-frame {
   flex: 1;
   min-width: 0;
@@ -302,10 +295,6 @@
 
 /* "Since 9:12 · OpenCode finished 12m ago · …" (v21; v57: a toast, components/Toast.tsx): what changed since the last
    look, its parts links to their tab */
-.since-toast strong {
-  color: var(--text);
-  font-weight: var(--fw-semibold);
-}
 .since-toast button.link {
   color: var(--text-2);
   text-decoration: underline;

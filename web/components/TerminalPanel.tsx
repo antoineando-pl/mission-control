@@ -8,7 +8,7 @@ import { GitBranchIcon } from '@phosphor-icons/react/GitBranch'
 import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
 import { ImageSquareIcon } from '@phosphor-icons/react/ImageSquare'
 import { LinkSimpleIcon } from '@phosphor-icons/react/LinkSimple'
-import { useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Avatar } from './Avatar.tsx'
 import { OpenCodeButton } from './Buttons.tsx'
 import { hasFailedCi, STAGE_LABELS, type Stage } from '../../shared/attention.ts'
@@ -73,6 +73,7 @@ export function TerminalPanel({
   stackUnseen,
   onPickStackPr,
   onOpenWorktree,
+  alerts,
 }: {
   name: string
   path: string
@@ -124,6 +125,8 @@ export function TerminalPanel({
   onPickStackPr: (number: number) => void
   /** v47: opens the worktree that has a stacked PR checked out, on that PR */
   onOpenWorktree: (path: string, number: number) => void
+  /** v78: the app's alerts (components/AppAlerts.tsx), shown with the panel's toasts, above its own */
+  alerts?: ReactNode
 }) {
   const [copied, setCopied] = useState(false)
   // The Files tab scrolls to this folder when a strip link opens it (`n` tells two clicks on the same folder apart)
@@ -266,6 +269,7 @@ export function TerminalPanel({
       {/* v57: at the bottom right, over the tab's body; here in the DOM so Tab reaches them right after the tabs */}
       <Toasts onHeight={setToastRoom}>
         {since.strip && <SinceToast strip={since.strip} now={now} onGo={go} onDismiss={onDismissSince} />}
+        {alerts}
       </Toasts>
 
       <ErrorBoundary key={`${path}:${current}`}>

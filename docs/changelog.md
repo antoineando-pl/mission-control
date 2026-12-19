@@ -324,3 +324,9 @@ One line per version; details live in the topic files.
   takes the queue button's place on a PR into a default branch with no merge queue: confirmed, pinned to the head shown,
   re-read and checked (`mergeBlockers`) by the backend. Mission Control's own work moves to a worktree and a PR per
   feature, merged from the app (CLAUDE.md). → [Actions](actions.md#squash-and-merge-v77), [UI](ui.md#open-worktree)
+- **v78** (2026-12-19): The app's alerts are toasts. What was just done ("Deleted …") and what fails (the backend,
+  settings.json, the last action, the terminal daemon, the sources) no longer sit in banners above the view, pushing it
+  down: they're toasts at the bottom right of the main pane, over its content, with the worktree panel's own (red for a
+  failure, green for done). Sources failing with the same error share one ("GitHub, Reviews failing · showing data from
+  43m ago", its first 3 lines, all of it in the tooltip). Each closes with its ×; a lasting failure stays hidden until
+  it changes. On the OpenCode tab every toast now sits over the terminal, which keeps its size. → [UI](ui.md#the-apps-alerts-as-toasts-vnext)
