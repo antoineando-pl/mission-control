@@ -181,7 +181,7 @@
   /* Focus: neobrutalism's black ring */
   --focus-width: 2px;
   --focus-offset: 2px;
-  /* Scrollbars (v57): a white track framed in ink, a solid ink thumb as wide as it */
+  /* Scrollbars (v57): a white track framed in ink, a thumb as wide as it (v88: selection blue edged in ink) */
   --scrollbar-size: 14px;
   /* Toasts (v57): their width at most */
   --toast-width: 440px;
@@ -892,11 +892,13 @@ button.icon-button.ghost[aria-busy='true'] {
   background: transparent;
 }
 
-/* Scrollbars (v57), after neobrutalism.dev's docs sidebar: a flat white track, an ink line on its inner side, a solid
-   ink thumb filling its width, square ends, no arrows. The line on the outer side is the scroller's own border (the
+/* Scrollbars (v57), after neobrutalism.dev's docs sidebar: a flat white track, an ink line on its inner side, a thumb
+   filling its width, square ends, no arrows. The line on the outer side is the scroller's own border (the
    sidebar's cards, the diff's file list, a dialog) or the window's edge, so the track draws only the inner one and
-   no frame doubles up. Only the -webkit- pseudo-elements: setting `scrollbar-width` / `scrollbar-color` anywhere
-   would turn them off in Chromium. The terminal keeps xterm's own (dark) scrollbar */
+   no frame doubles up. v88: the thumb is the selection blue edged in ink (top, bottom and its inner side), no longer
+   solid ink, which made each scroller the darkest mark on the screen; deeper blue on hover, the accent while dragged.
+   Only the -webkit- pseudo-elements: setting `scrollbar-width` / `scrollbar-color` anywhere would turn them off in
+   Chromium. The terminal keeps xterm's own (dark) scrollbar */
 :not(.xterm, .xterm *)::-webkit-scrollbar {
   width: var(--scrollbar-size);
   height: var(--scrollbar-size);
@@ -911,9 +913,20 @@ button.icon-button.ghost[aria-busy='true'] {
   border-top: var(--bw) solid var(--border);
 }
 :not(.xterm, .xterm *)::-webkit-scrollbar-thumb {
-  background: var(--ink);
-  border: none;
+  background: var(--selected);
+  border: var(--bw) solid var(--border);
+  border-right: none;
   border-radius: 0;
+}
+:not(.xterm, .xterm *)::-webkit-scrollbar-thumb:horizontal {
+  border: var(--bw) solid var(--border);
+  border-bottom: none;
+}
+:not(.xterm, .xterm *)::-webkit-scrollbar-thumb:hover {
+  background: var(--selected-hover);
+}
+:not(.xterm, .xterm *)::-webkit-scrollbar-thumb:active {
+  background: var(--accent);
 }
 :not(.xterm, .xterm *)::-webkit-scrollbar-corner {
   background: var(--surface);

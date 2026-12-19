@@ -104,7 +104,7 @@ scrolled under half cut, glyphs at 1.4:1 on its blue, and long coloured state li
 Follow-ups, asked by Antoine after a first look (still v57):
 
 - **Scrollbars everywhere in the style**, after neobrutalism.dev's docs sidebar: a flat white track 14 px wide
-  (`--scrollbar-size`) with an ink line on its inner side, a solid ink thumb as wide as the track, square ends, no
+  (`--scrollbar-size`) with an ink line on its inner side, a ~~solid ink~~ thumb as wide as the track, square ends, no
   arrows (shared `::-webkit-scrollbar` rules in base.css: sidebar lists, the main pane, the PR tab, diffs, the file
   viewer, dialogs, text boxes). The line on the outer side is the scroller's own border (the sidebar's cards, the diff's
   file list, a diff file's frame under its horizontal bar) or the window's edge, so the track draws only the inner one
@@ -114,6 +114,14 @@ Follow-ups, asked by Antoine after a first look (still v57):
   scrollbar (`.xterm` is excluded). ~~Styled scrollbars take room in the layout (14 px), where macOS overlay ones
   didn't.~~ (Superseded in v60: they still take 14 px, but the main pane's, the sidebar list's and the dialogs'
   scrollers keep that room even with nothing to scroll, so a page doesn't get wider when its scrollbar goes.)
+  - **The thumb is the selection blue edged in ink** (v88; superseded the solid ink thumb, which made each scroller
+    the darkest mark on the screen: Home showed three or four thick black bars, louder than what they scroll). Same
+    shape and track, the thumb filled with `--selected` (the scroll position as "where you are", a blue the app
+    already uses for hover, press and selection) with an ink edge on its top, bottom and inner side, its outer side
+    left to the scroller's border; `--selected-hover` on hover, `--accent` while dragged. Turned down
+    (`tmp/artifacts/Scrollbar alternatives/`): a framed press-blue handle floating in a gutter with no line (in the
+    style, but the row tints of the sidebar list would stop short of the frame again, v60) and a slim grey pill with
+    no frame (calmest, but the one piece of the app with no ink).
 - **The open tab stands on the line.** It ended 10 px above the header's ink line, a white band between them: the
   worktree header is a grid, and a leftover `.spacer` (from when it was a flex row) fell into an implicit third row,
   which base.css's `header { gap: 12px }` separated from the tabs' row by a 12 px row gap. The spacer is gone and the

@@ -382,3 +382,6 @@ One line per version; details live in the topic files.
   colour drains away over 4 s as its timer; a second click runs it. A double-click only arms it, and it disarms on
   Esc, when the focus leaves, or when the PR gets a new head. The window no longer freezes while it asks. →
   [UI](ui.md#click-again-to-confirm-v87)
+- **v88** (2026-12-19): **Blue scrollbars**: the scrollbars' thumb is the selection blue edged in ink rather than solid
+  black (deeper blue on hover, the accent while dragged), so the scrollers no longer are the darkest marks on the
+  screen. → [UI](ui.md#look-v56-neo-brutalism)
