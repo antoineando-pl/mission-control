@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { RepoId } from '../../shared/types.ts'
+import { folderFor } from '../../shared/worktrees.ts'
 import { useBlocked } from '../hooks/usePrerequisites.ts'
 import { errorMessage, shortenHome } from '../lib/format.ts'
 import { blockedTitle } from '../lib/prerequisites.ts'
@@ -19,6 +20,8 @@ export interface NewWorktreeRepo {
   defaultBranch: string
   branchPrefix: string
   setupCommand: string | null
+  /** v85: its after-create hook, run once the worktree is made; null: none */
+  afterCreate: string | null
   ticketKey: string | null
 }
 
@@ -30,7 +33,7 @@ export interface NewWorktreeForm {
   setup: boolean
   /** The repo's setup command, run in the second tab when `setup` is ticked; null: the repo has none */
   setupCommand: string | null
-  /** Set when the worktree is for an existing PR: its branch is checked out with `wt switch pr:N` */
+  /** Set when the worktree is for an existing PR: its branch is fetched and checked out as is */
   pr?: number
 }
 
@@ -45,12 +48,6 @@ export interface PrForWorktree {
   number: number
   title: string
   headRefName: string
-}
-
-/** "antoineando/abc-1234-foo" -> "repo.abc-1234-foo", like the existing worktree folders. */
-export function folderFor(repoName: string, branch: string): string {
-  const name = branch.trim().split('/').pop()?.replace(/[^\w.-]+/g, '-') ?? ''
-  return name ? `${repoName}.${name}` : ''
 }
 
 /** The most common "<prefix>/" among existing branches, to prefill new branch names. */
@@ -81,7 +78,7 @@ export function formForRepo(
 }
 
 /**
- * Form to create a worktree with Worktrunk, then open opencode (and setup) terminals in it. With `pr`, the
+ * Form to create a worktree (v85: with git, then the repo's after-create hook), then open opencode (and setup) terminals in it. With `pr`, the
  * worktree checks out that PR's existing branch: the branch is fixed and there is no base to pick. `setupCommand`
  * (the repo's setup tab, null: none) and `ticketKey` (its Linear key, for the branch's placeholder) come from the
  * repo's settings. v75: with more than one repo and no `pr`, a repo choice on top (`initialRepo` first, see
@@ -108,7 +105,7 @@ export function NewWorktreeDialog({
 }) {
   const [repoId, setRepoId] = useState(initialRepo)
   const repo = repos.find((r) => r.id === repoId) ?? repos[0]!
-  const { repoName, defaultBranch, branchPrefix, setupCommand, ticketKey } = repo
+  const { repoName, defaultBranch, branchPrefix, setupCommand, afterCreate, ticketKey } = repo
   const choose = !pr && repos.length > 1
   const [form, setForm] = useState<NewWorktreeForm>({
     branch: pr?.headRefName ?? (initial?.branch || branchPrefix),
@@ -134,7 +131,7 @@ export function NewWorktreeDialog({
     setError(null)
   }
 
-  // v72: off while wt is missing (Settings › Prerequisites)
+  // v72: off while its tool (v85: git) is missing (Settings › Prerequisites)
   const blocked = useBlocked('new-worktree')
   const canCreate = !busy && !blocked && !!form.branch.trim() && (!!pr || form.branch !== branchPrefix)
   // Guards every way in (button, Enter, Cmd+Enter in the prompt) and two key presses before a re-render
@@ -198,10 +195,10 @@ export function NewWorktreeDialog({
               setFolderEdited(true)
               setForm({ ...form, folder: e.target.value })
             }}
-            placeholder="Worktrunk's default path"
+            placeholder={`${repoName}.short-description`}
             spellCheck={false}
           />
-          <span className="hint">Next to the main checkout. Leave empty to use Worktrunk's path template.</span>
+          <span className="hint">Next to the main checkout.</span>
         </label>
         {!pr && (
           <label>
@@ -242,8 +239,14 @@ export function NewWorktreeDialog({
             <span className="hint bad">{blockedTitle(blocked, 'Create')}</span>
           ) : (
             <span className="hint">
-              Runs <code>{pr ? `wt switch pr:${pr.number}` : 'wt switch --create'}</code> with your hooks (herdr layout
-              skipped).
+              {pr ? "Fetches the PR's branch, then runs " : 'Runs '}
+              <code>git worktree add</code>
+              {afterCreate && (
+                <>
+                  , then <code>{afterCreate}</code>
+                </>
+              )}
+              .
             </span>
           )}
           <div className="spacer" />

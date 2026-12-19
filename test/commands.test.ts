@@ -159,7 +159,7 @@ describe('commandResults', () => {
     expect(rs[1]!.detail).toBe('me/round-vat-abc-12-notes from main')
     expect(one(inShop, '/wt me/x "Do it"').run).toMatchObject({ branch: 'me/x', prompt: 'Do it' })
     expect(one(inShop, '/wt').run).toEqual({ kind: 'worktree-dialog', repo: 'shop', branch: '', prompt: '' })
-    expect(one(input({ blocked: (a) => (a === 'new-worktree' ? 'wt missing' : null) }), '/wt x')).toMatchObject({ state: 'off', detail: 'wt missing: can’t create worktrees' })
+    expect(one(input({ blocked: (a) => (a === 'new-worktree' ? 'git missing' : null) }), '/wt x')).toMatchObject({ state: 'off', detail: 'git missing: can’t create worktrees' })
   })
 
   it('terminal and OpenCode commands need a worktree; what is sent goes to its OpenCode', () => {

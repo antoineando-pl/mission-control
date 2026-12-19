@@ -3,7 +3,7 @@ import { worktreeTerminalId } from '../../shared/notifications.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewCommand, type ReviewContext, type ReviewTarget } from '../../shared/review.ts'
 import { prRef } from '../../shared/prKey.ts'
-import type { PrRef, PullRequest, RepoId, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
+import type { PrRef, PullRequest, RemovalResult, RepoId, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
 import type { NewWorktreeForm, NewWorktreeInitial, PrForWorktree } from '../components/NewWorktreeDialog.tsx'
 import { errorMessage, shellQuote } from '../lib/format.ts'
 import { emptyHistory, samePlace, travel, visit, type NavHistory } from '../lib/navigation.ts'
@@ -181,22 +181,26 @@ export function useAppActions(reload: () => Promise<void>) {
    */
   const createWorktree = async (repo: RepoId, form: NewWorktreeForm) => {
     const mc = window.mc!
-    const { path } = await mc.worktree.create({ repo, branch: form.branch, base: form.base, folder: form.folder, pr: form.pr })
+    const { path, hookError } = await mc.worktree.create({ repo, branch: form.branch, base: form.base, folder: form.folder, pr: form.pr })
     setCreatingWorktree(null)
     await act(async () => {
       const opencode = await mc.pty.create(path, 120, 40, form.prompt.trim() ? `opencode --prompt ${shellQuote(form.prompt.trim())}` : 'opencode')
       if (form.setup && form.setupCommand) await mc.pty.create(path, 120, 40, form.setupCommand)
       setRoute(terminalRoute(path, opencode.id))
       await reload()
+      // v85: the worktree is made and open all the same; the failure goes to the alerts
+      if (hookError) throw new Error(`The worktree is made, but its after-create hook failed: ${hookError}`)
     })
   }
 
   /** After the delete dialog removed `row`: closes it (and its panel if open) and says what was stopped. */
-  const deleted = (row: Row, killed: number) => {
+  const deleted = (row: Row, { killed, branchKept }: Pick<RemovalResult, 'killed' | 'branchKept'>) => {
     forgetNotes(row.worktree.path)
     setRoute((r) => (r.kind === 'worktree' && r.path === row.worktree.path ? OVERVIEW : r))
     setDeleting(null)
-    setNotice(`Deleted ${row.worktree.name}${killed ? `, stopped ${killed} process${killed > 1 ? 'es' : ''}` : ''}`)
+    setNotice(
+      `Deleted ${row.worktree.name}${killed ? `, stopped ${killed} process${killed > 1 ? 'es' : ''}` : ''}${branchKept ? `. Its branch stayed: ${branchKept}` : ''}`,
+    )
     void reload()
   }
 

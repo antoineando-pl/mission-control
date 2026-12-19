@@ -1,5 +1,6 @@
-// Creates a worktree the way the New worktree dialog does, for an agent asked to work in one (v84): `wt switch
-// --create` (hooks included, no --yes), then, in the user's terminal daemon, its OpenCode tab started with the prompt
+// Creates a worktree the way the New worktree dialog does, for an agent asked to work in one (v84): `git worktree add`
+// and the repo's after-create hook (v85; was `wt switch --create`), then, in the user's terminal daemon, its OpenCode
+// tab started with the prompt
 // and its setup tab when the repo has one. The worktree's own OpenCode works on it from the start and shows as its
 // OpenCode tab: nothing to start or continue by hand, and no subagent of another worktree's session.
 //
@@ -45,10 +46,11 @@ const repo = repoId
 if (!repo) throw new Error(repoId ? `No repo "${repoId}" in the settings (${config.repos.map((r) => r.id).join(', ')})` : 'No repo in the settings')
 
 const created = await createWorktree(repo, { branch, base, folder })
-// git's path, as the app matches rows, terminals and sessions by it (wt may report it through another symlink)
+// git's path, as the app matches rows, terminals and sessions by it (a symlinked parent can make the two differ)
 const [defaultBase, email] = await Promise.all([defaultBranch(repo.path), gitUserEmail(repo.path)])
 const path = (await listWorktrees(repo, defaultBase, email)).find((w) => w.branch === created.branch)?.path ?? created.path
 console.log(`Created ${created.branch} in ${path}`)
+if (created.hookError) console.error(`Its after-create hook failed (the worktree is made all the same): ${created.hookError}`)
 
 const client = await PtydClient.connect().catch(() => null)
 if (!client) {

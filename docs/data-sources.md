@@ -120,13 +120,13 @@ keeps its fields.
     `ReviewRequestedEvent`s of the PR's timeline: my own request's time when asked by name, else the latest request
     to one of the teams asked now (GitHub doesn't say which team is mine). Cost 1 → 2 points, same ~2.5 s.
 - **Worktrees**: `git worktree list` (fast), plus `git status` and `rev-list` vs origin/master in the background (about
-  3 s per worktree). `wt list` is not used: about 25 s per call. `git status` runs with `--no-optional-locks` (v6):
+  3 s per worktree). `wt list` was never used (about 25 s per call; v85: nothing runs `wt` any more). `git status` runs with `--no-optional-locks` (v6):
   otherwise it takes `index.lock` while it runs and the user's own `git commit` in that worktree fails.
 - **Creation date** (v24, `Worktree.createdAt`, for the sidebar's dev status order): git records none, so the birth
   time of what `git worktree add` made, the admin dir `.git/worktrees/<name>` (found through the worktree's `.git`
   file), or `.git` for the main checkout. Later git commands change files inside it, never its birth time. Read in
   the fast `git worktree list` pass (one `stat` each, about 1 ms); null when unreadable (sorted last). Not the
-  directory's own birth time: `wt` hooks or a re-checkout could recreate it.
+  directory's own birth time: a hook or a re-checkout could recreate it.
 - After creating or removing a worktree, the list is re-read with a run that starts after the change (v6): joining
   a run already in flight returned the old list.
 - **PR detail** (PR tab): loaded on demand, see [ui.md](ui.md).
@@ -236,7 +236,7 @@ keeps its fields.
   only accept paths below that directory, compared once resolved (`tmp/artifacts/../../.env` is refused), in
   directories the UI shows (worktrees, cwds of terminals and outside sessions).
   - **Why `tmp/artifacts`**: inside the worktree, so each worktree's files are its own and go with it when it's
-    deleted (`wt remove -f` deletes ignored files too), and OpenCode writes there without a permission prompt;
+    deleted (`git worktree remove --force` deletes ignored files too), and OpenCode writes there without a permission prompt;
     gitignored in jeancaisse (`tmp/*`), so `git status` stays clean. Not `.claude/artifacts` (v16, under Claude Code): Claude Code
     protects `.claude/` and asks for every write there (default and accept-edits modes), so a QA run of 8
     screenshots would be 8 prompts. Not `/tmp`: macOS empties it on reboot and after 3 days, nothing there says which
@@ -286,7 +286,7 @@ keeps its fields.
   nearest branch above it, a branch started on top, else the nearest below. Those PRs are no longer orphans ("without a
   worktree"). Considered: stacks from local git alone (branches contained in HEAD): it misses the PRs above the branch
   checked out and finds old branches; Graphite or git-town metadata (none installed).
-- Worktrees are matched by git's paths: `wt` can report the same directory through a symlink (`/private/var/…` vs
+- Worktrees are matched by git's paths: the same directory can be named through a symlink (`/private/var/…` vs
   `/var/…`).
 - **Repo ids and PR keys** (v68, multi-repo step 3): every `Worktree`, `PullRequest`, `ReviewRequest` and `PrDetail`
   carries `repo`, its repo's settings id, set by the collector from the `RepoConfig` (a row's comes with its
@@ -351,8 +351,8 @@ while only one is set up.
 - **Load**: one `git status` limiter (`limiter(config.gitStatusConcurrency)`, 3) shared by every repo, so jeancaisse's
   ~30 s pass and another repo's never run more than three at once between them; a slot passes straight from a run
   that ends to the next in line. Repos start `config.repoStartStaggerMs` (3 s) apart, to spread the GitHub requests
-  (the first at once: one repo starts as before). Two repos double the GitHub queries at most. `wt list` (~25 s) is
-  still not used: `git worktree list` stays.
+  (the first at once: one repo starts as before). Two repos double the GitHub queries at most. `git worktree list` stays the
+  list (never `wt list`, ~25 s).
 - **`setRepos(repos)`**: the settings' repos to read, with no restart. A new repo's sources start (each new one a
   stagger after the previous), a removed one's stop (a pending start is cancelled), a changed one (any setting) starts
   over, the others go on untouched; the order is the new one. v71: the settings IPC calls it after each save
@@ -372,9 +372,8 @@ sources already show their own failures.
 
 | Tool | Check | Needed by | State when it fails |
 | --- | --- | --- | --- |
-| git | `git --version` | every repo | missing |
+| git | `git --version` | every repo (v85: and making and deleting worktrees) | missing |
 | gh | `gh --version`; signed in: `gh auth status --active --hostname github.com --no-refresh` exits 0, its account is shown | repos with pull requests | missing, signed-out (error when the sign-in couldn't be checked: no network); skipped when no repo needs it |
-| wt | `wt --version` | every repo | missing |
 | opencode | `opencode --version`; its service: `service.json` found (`serverOf`, or `MC_OPENCODE_URL`) | every repo | missing; error when the service isn't running |
 | kubectl | `kubectl version --client` and `kubectl config get-contexts -o name`, both in the repo's checkout (asdf reads its `.tool-versions`) | each repo with review apps and a kube context: one line per repo | missing; error when its context isn't listed |
 | editor CLI | `<editor> --version` | optional | skipped when missing, not failed |

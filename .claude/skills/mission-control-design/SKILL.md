@@ -140,7 +140,7 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
   - Use the shared button with its variants (primary, merge/approve, danger, ghost, small, icon) and its busy state:
     pressed in, colour kept, amber asterisk, label width held.
   - `<OpenCodeButton>` for anything OpenCode performs, `<RefreshButton>` for refresh.
-  - **An action that needs a confirmation asks by itself: click again to confirm** (v85, `docs/ui.md`):
+  - **An action that needs a confirmation asks by itself: click again to confirm** (v87, `docs/ui.md`):
     `<Button confirm={{ label, resetKey }}>` (`hooks/useConfirmArm.ts`, rules in `web/lib/confirmArm.ts`). `label` is
     its accessible name while armed ("Confirm: add #12 to the merge queue"); a PR button's `resetKey` is the head
     commit. Never `window.confirm()`, and never a dialog unless it lists what's lost (Delete worktree).

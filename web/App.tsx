@@ -95,7 +95,7 @@ import {
 } from './lib/stages.ts'
 
 /** Where Esc never means "back to the overview": terminals, text fields, dialogs and the lightbox handle it */
-// v85: `[data-armed]`, a button waiting for its second click: Esc disarms it, and only that
+// v87: `[data-armed]`, a button waiting for its second click: Esc disarms it, and only that
 const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root, .note-when, [data-armed]'
 
 /**
@@ -341,7 +341,7 @@ export function App() {
   // v63: sticky note reminders coming due, for their macOS notification
   useReminderAlerts(snapshot?.rows ?? null, snapshot?.repos ?? null, snapshot?.generatedAt ?? null)
 
-  // v62: a worktree deleted outside the app (wt remove, wt merge) takes its sticky notes with it, once git's list of
+  // v62: a worktree deleted outside the app (git worktree remove in a terminal) takes its sticky notes with it, once git's list of
   // worktrees has been read without error (v70: in each repo, by its own worktrees source)
   useEffect(() => {
     if (snapshot) for (const { repo, livePaths } of notesToPrune(snapshot)) pruneNotes(repo, livePaths)

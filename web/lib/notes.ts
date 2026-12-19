@@ -80,7 +80,7 @@ export function withNotes(store: NotesStore, path: string, repo: string, notes: 
 
 /**
  * The store without the notes of `repo`'s worktrees that are gone (not in `livePaths`, the worktrees git lists): a
- * worktree deleted outside the app (`wt remove`, `wt merge`) takes its notes with it. Another repo's notes stay (the
+ * worktree deleted outside the app (`git worktree remove` in a terminal) takes its notes with it. Another repo's notes stay (the
  * app pointed at a scratch repo must not wipe them). The same object when nothing goes, so nothing is written.
  */
 export function prunedNotes(store: NotesStore, repo: string, livePaths: ReadonlySet<string>): NotesStore {

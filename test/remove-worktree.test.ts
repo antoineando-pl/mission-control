@@ -9,8 +9,9 @@ import {
   processesIn,
   removalPlan,
   terminate,
+  branchToDelete,
+  removeArgs,
   unseenChanges,
-  wtRemoveArgs,
 } from '../server/actions/removeWorktree.ts'
 import { isInside } from '../server/lib/paths.ts'
 import { statusLabel } from '../web/components/DeleteWorktreeDialog.tsx'
@@ -50,9 +51,12 @@ describe('parsePorcelain', () => {
   })
 })
 
-describe('wtRemoveArgs', () => {
-  it('force-deletes the branch and the files, in the foreground', () => {
-    expect(wtRemoveArgs('/r/repo', '/r/repo.feat')).toEqual(['-C', '/r/repo', 'remove', '/r/repo.feat', '-D', '-f', '--foreground'])
+describe('removeArgs, branchToDelete (v85)', () => {
+  it('removes the files even with changes, and its branch but never the default one', () => {
+    expect(removeArgs('/r/repo.feat')).toEqual(['worktree', 'remove', '--force', '/r/repo.feat'])
+    expect(branchToDelete('me/feat', 'main')).toBe('me/feat')
+    expect(branchToDelete('main', 'main')).toBeNull()
+    expect(branchToDelete(null, 'main')).toBeNull()
   })
 })
 
@@ -111,7 +115,7 @@ describe('removalPlan', () => {
   it('fails instead of reporting "nothing to lose" when git cannot read the worktree', async () => {
     const notARepo = mkdtempSync(join(tmpdir(), 'mc-not-a-repo-'))
     const worktree = { path: notARepo, name: 'x', branch: 'x', head: 'h', isMain: false, prunable: false } as never
-    await expect(removalPlan(worktree, [], 0)).rejects.toThrow()
+    await expect(removalPlan({ hooks: { afterCreate: null, beforeRemove: null } }, worktree, [], 0)).rejects.toThrow()
     rmSync(notARepo, { recursive: true, force: true })
   })
 
@@ -124,7 +128,8 @@ describe('removalPlan', () => {
     writeFileSync(join(repo, 'deps/a/x.js'), '')
     writeFileSync(join(repo, '.env.local'), 'SECRET=1')
     const worktree = { path: repo, name: 'x', branch: 'x', head: 'h', isMain: false, prunable: false } as never
-    const p = await removalPlan(worktree, [], 0)
+    const p = await removalPlan({ hooks: { afterCreate: null, beforeRemove: 'bin/stop' } }, worktree, [], 0)
+    expect(p.beforeRemove).toBe('bin/stop')
     expect(p.ignoredFiles.sort()).toEqual(['.env.local', 'deps/'])
     expect(p.uncommittedFiles).toEqual([{ status: '??', path: '.gitignore' }])
     expect(p.localOnlyCommits).toBe(1)

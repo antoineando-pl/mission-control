@@ -391,7 +391,7 @@ function OpenCodeTab({
           </button>
           <div className="spacer" />
           {selected && (
-            // v85: asks by itself (click again to confirm); an exited terminal closes in one click
+            // v87: asks by itself (click again to confirm); an exited terminal closes in one click
             <Button
               variant="danger"
               icon={<Icon of={StopCircleIcon} />}

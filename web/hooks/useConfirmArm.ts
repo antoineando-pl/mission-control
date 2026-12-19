@@ -5,7 +5,7 @@ import { armStep, armTimeLeft, IDLE, type Arm, type ArmEvent } from '../lib/conf
 export type ArmResetKey = string | number | null | undefined
 
 /**
- * v85: a button's "click again to confirm" state (web/lib/confirmArm.ts has the rules). `click` says whether a
+ * v87: a button's "click again to confirm" state (web/lib/confirmArm.ts has the rules). `click` says whether a
  * click confirms; `keyDown` and `blur` disarm it on Esc and when the focus leaves. It disarms by itself when its time
  * runs out, when it stops being `enabled` (disabled, busy), and when `resetKey` changes.
  */

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { ARM_GUARD_MS, ARM_MS, armStep, armTimeLeft, expired, IDLE, type Arm } from '../web/lib/confirmArm.ts'
 
-// v85: "click again to confirm", the rules behind Button's `confirm`
+// v87: "click again to confirm", the rules behind Button's `confirm`
 const click = (arm: Arm, at: number, keyboard = false) => armStep(arm, { type: 'click', at, keyboard })
 
 describe('armStep', () => {

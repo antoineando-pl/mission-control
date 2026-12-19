@@ -24,7 +24,6 @@ const allOk: Record<string, string> = {
   'git --version': 'git version 2.54.0 (Apple Git-157)\n',
   'gh --version': 'gh version 2.107.0 (2026-12-10)\nhttps://github.com/cli/cli/releases/tag/v2.107.0\n',
   [AUTH]: 'github.com\n  ✓ Logged in to github.com account octo-dev (keyring)\n  - Active account: true\n',
-  'wt --version': 'wt v0.81.0\n',
   'opencode --version': 'v2.4.4\n',
   'kubectl version --client': 'Client Version: v1.33.10\nKustomize Version: v5.6.0\n',
   'kubectl config get-contexts -o name': 'ra\nother\n',
@@ -52,7 +51,7 @@ const line = (list: Prerequisite[], tool: Prerequisite['tool']) => list.find((p)
 describe('parsers', () => {
   it('reads versions, the gh account and kube contexts', () => {
     expect(versionOf('git version 2.54.0 (Apple Git-157)')).toBe('2.54.0')
-    expect(versionOf('wt v0.81.0')).toBe('v0.81.0')
+    expect(versionOf('tool v0.81.0')).toBe('v0.81.0')
     expect(versionOf('Client Version: v1.33.10\nKustomize Version: v5.6.0')).toBe('v1.33.10')
     expect(versionOf('nightly build\n')).toBe('nightly build')
     expect(versionOf('')).toBeNull()
@@ -68,14 +67,13 @@ describe('checkPrerequisites', () => {
     expect(list.map((p) => [p.tool, p.state, p.found])).toEqual([
       ['git', 'ok', '2.54.0'],
       ['gh', 'ok', '2.107.0 · octo-dev'],
-      ['wt', 'ok', 'v0.81.0'],
       ['opencode', 'ok', 'v2.4.4 · service running'],
       ['kubectl', 'ok', 'v1.33.10 · context ra'],
       ['editor', 'ok', '1.5.11'],
     ])
     expect(line(list, 'kubectl')).toMatchObject({ repo: 'app', neededBy: ['app (review apps)'] })
     expect(line(list, 'gh').neededBy).toEqual(['app (pull requests)'])
-    expect(line(list, 'wt').off).toEqual(['New worktree', 'Delete worktree'])
+    expect(line(list, 'git').off).toEqual(['Every repo', 'Adding a repository', 'New worktree', 'Delete worktree'])
     expect(list.every((p) => p.checkedAt === 42 && p.detail === null)).toBe(true)
     // asdf picks kubectl's version from the repo's .tool-versions
     expect(calls.filter((c) => c.line.startsWith('kubectl')).every((c) => c.cwd === '/r/app')).toBe(true)
@@ -84,10 +82,10 @@ describe('checkPrerequisites', () => {
   })
 
   it('a missing binary is missing', async () => {
-    const { 'wt --version': _, ...rest } = allOk
-    const wt = line(await check(rest), 'wt')
-    expect(wt).toMatchObject({ state: 'missing', found: null, command: 'wt' })
-    expect(wt.detail).toMatch(/isn't installed/)
+    const { 'git --version': _, ...rest } = allOk
+    const git = line(await check(rest), 'git')
+    expect(git).toMatchObject({ state: 'missing', found: null, command: 'git' })
+    expect(git.detail).toMatch(/isn't installed/)
   })
 
   it('gh signed out, with its version found', async () => {
@@ -144,22 +142,23 @@ describe('blockedBy', () => {
 
   it('nothing is off before the first check, nor when every tool is ok', () => {
     expect(blockedBy('delete-worktree', [])).toBeNull()
-    const ok = (['git', 'gh', 'wt', 'opencode', 'kubectl', 'editor'] as const).map((t) => p(t, 'ok'))
+    const ok = (['git', 'gh', 'opencode', 'kubectl', 'editor'] as const).map((t) => p(t, 'ok'))
     for (const a of ['new-worktree', 'delete-worktree', 'opencode', 'pr-actions', 'open-in-editor', 'review-app-status'] as const)
       expect(blockedBy(a, ok)).toBeNull()
   })
 
   it('each action is off with its tool, and says why', () => {
-    expect(blockedBy('new-worktree', [p('wt', 'missing')])).toBe('wt missing')
-    expect(blockedBy('delete-worktree', [p('wt', 'missing')])).toBe('wt missing')
-    expect(blockedBy('delete-worktree', [p('wt', 'error')])).toBe('wt not working')
+    // v85: git makes and removes worktrees
+    expect(blockedBy('new-worktree', [p('git', 'missing')])).toBe('git missing')
+    expect(blockedBy('delete-worktree', [p('git', 'missing')])).toBe('git missing')
+    expect(blockedBy('delete-worktree', [p('git', 'error')])).toBe('git not working')
     expect(blockedBy('opencode', [p('opencode', 'missing')])).toBe('opencode missing')
     expect(blockedBy('pr-actions', [p('gh', 'signed-out')])).toBe('gh not signed in')
     expect(blockedBy('pr-actions', [p('gh', 'missing')])).toBe('gh missing')
     expect(blockedBy('open-in-editor', [p('editor', 'skipped', { command: 'cursor' })])).toBe('cursor missing')
     expect(blockedBy('review-app-status', [p('kubectl', 'error', { detail: 'No context "ra" in your kubeconfig' })])).toBe('kube context missing')
     // Another tool failing turns nothing else off
-    expect(blockedBy('delete-worktree', [p('gh', 'signed-out'), p('wt', 'ok')])).toBeNull()
+    expect(blockedBy('delete-worktree', [p('gh', 'signed-out'), p('git', 'ok')])).toBeNull()
   })
 
   it("opencode's service not running doesn't stop starting OpenCode; gh not needed (skipped) stops nothing", () => {
@@ -173,20 +172,19 @@ describe('blockedBy', () => {
     expect(blockedBy('review-app-status', list, 'b')).toBe('kubectl missing')
     expect(blockedBy('review-app-status', list)).toBe('kubectl missing')
     // A tool checked once for every repo counts for each
-    expect(blockedBy('delete-worktree', [p('wt', 'missing')], 'a')).toBe('wt missing')
+    expect(blockedBy('delete-worktree', [p('git', 'missing')], 'a')).toBe('git missing')
   })
 })
 
 describe('MC_FAKE_MISSING (v72, smoke test and visual QA only)', () => {
   it('checks the commands it lists as not installed, running none of them', async () => {
     const before = process.env.MC_FAKE_MISSING
-    process.env.MC_FAKE_MISSING = 'git, gh,wt,opencode,kubectl,cursor'
+    process.env.MC_FAKE_MISSING = 'git, gh,opencode,kubectl,cursor'
     try {
       const list = await checkPrerequisites(input(), undefined, () => 42)
       expect(list.map((p) => [p.command, p.state])).toEqual([
         ['git', 'missing'],
         ['gh', 'missing'],
-        ['wt', 'missing'],
         ['opencode', 'missing'],
         ['kubectl', 'missing'],
         ['cursor', 'skipped'],

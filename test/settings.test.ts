@@ -47,6 +47,7 @@ const acme = (): RepoSettings => ({
     signInHint: 'sign in to the cloud',
   },
   newWorktrees: { setupTab: true, setupCommand: 'make setup' },
+  hooks: { afterCreate: 'bin/link {mainCheckout}', beforeRemove: '' },
   reviewsDir: join(home, 'reviews'),
   commands: [{ name: 'storybook', description: 'Its Storybook', action: { kind: 'url', url: '{reviewApp}/storybook' } }],
 })
@@ -153,6 +154,14 @@ describe('parseSettings', () => {
     const full = { ...emptySettings(), repos: [acme()], legacyRepo: 'acme' }
     expect(parseSettings(JSON.parse(JSON.stringify(full)), home)).toEqual(full)
   })
+
+  it('worktree hooks (v85): none in an older file, refused with an unknown variable', () => {
+    const { hooks: _, ...old } = acme()
+    expect(parseSettings({ version: 1, repos: [old] }, home).repos[0]!.hooks).toEqual({ afterCreate: '', beforeRemove: '' })
+    expect(() => parseSettings({ version: 1, repos: [{ ...old, hooks: { afterCreate: 'x {main}' } }] }, home)).toThrow(
+      /repos\[0\]\.hooks\.afterCreate: \{main\} isn’t a variable/,
+    )
+  })
 })
 
 describe('withEnvOverrides', () => {
@@ -247,7 +256,14 @@ describe('repoConfigOf', () => {
     }
     r.linear = { enabled: false, workspace: 'acme', ticketKeys: ['abc'] }
     r.newWorktrees = { setupTab: false, setupCommand: 'make setup' }
-    expect(repoConfigOf(r, 'acme/app')).toMatchObject({ github: null, reviewApps: null, linear: null, setupCommand: null })
+    r.hooks = { afterCreate: '  ', beforeRemove: '' }
+    expect(repoConfigOf(r, 'acme/app')).toMatchObject({
+      github: null,
+      reviewApps: null,
+      linear: null,
+      setupCommand: null,
+      hooks: { afterCreate: null, beforeRemove: null },
+    })
   })
 
   it('gives switched-on features their fields', () => {
@@ -255,6 +271,7 @@ describe('repoConfigOf', () => {
     expect(c).toMatchObject({ path: '/r/acme', name: 'acme', github: 'acme/app', reviewsDir: join(home, 'reviews') })
     expect(c.reviewApps?.kube).not.toBeNull()
     expect(c.setupCommand).toBe('make setup')
+    expect(c.hooks).toEqual({ afterCreate: 'bin/link {mainCheckout}', beforeRemove: null })
     expect(c.reviews).toBe(true)
     expect(repoConfigOf({ ...acme(), prs: { ...acme().prs, reviews: false } }, 'acme/app').reviews).toBe(false)
     expect(c.linear?.pattern.test(`${c.linear.key}-1`)).toBe(true)

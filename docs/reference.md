@@ -23,13 +23,13 @@ None of them is needed for daily use. Tests, the smoke test and visual QA set th
 | `MC_OPENCODE_URL`, `MC_OPENCODE_PASSWORD` | `server/config.ts` | An opencode server to read instead of the one in `service.json` (the smoke test's fake one). |
 | `MC_OPENCODE_STATE_DIR` | `server/config.ts` | Where opencode's `service.json` is (default `$XDG_STATE_HOME/opencode`). |
 | `MC_STUCK_AFTER_MS` | `server/config.ts` | When a silent busy session counts as Stuck (default 10 min), to see it sooner. |
-| `MC_FAKE_MISSING` | `server/prerequisites.ts` | v72: `wt,gh,…` are reported as not installed (smoke test, visual QA). |
+| `MC_FAKE_MISSING` | `server/prerequisites.ts` | v72: `gh,opencode,…` are reported as not installed (smoke test, visual QA). |
 | `MC_APP_DIR` | `scripts/app.ts` | Where `npm run app` puts the bundle (default `/Applications`, or `~/Applications` when it isn't writable). |
 | `PORT` | `server/config.ts` | Browser mode's port (default 4242). |
 | `SMOKE_FOREGROUND`, `SMOKE_WORKTREE` | `scripts/smoke.ts` | Watch the smoke test run; pick step 1's worktree. |
 | `MC_TERMINAL_ID` | set by `ptyd/terminal.ts` | Set in every terminal ptyd starts. |
 
-Terminals and `wt` run without the launch's variables: `userEnv` (`server/lib/env.ts`) and `terminalEnv`
+Terminals and the worktree hooks (v85) run without the launch's variables: `userEnv` (`server/lib/env.ts`) and `terminalEnv`
 (`ptyd/terminal.ts`, its own list) strip Electron's, npm's, herdr's and OpenCode's.
 
 ## Files on disk

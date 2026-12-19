@@ -19,7 +19,7 @@ The terminal daemon and everything about embedded terminals.
 - **Environment**: the app starts the daemon with the user's environment, not its own launch's (v6): no
   `MC_DEV_URL` from `npm run dev`, no `npm_*` from `npm start` (`server/lib/env.ts`). Since every terminal inherits
   the daemon's env for as long as it lives, `npm start` from a Mission Control terminal used to load the dev URL. The
-  same cleaning applies to `wt` and the project hooks it runs.
+  same cleaning applies to the repos' worktree hooks (v85; before, to `wt` and its hooks).
 - **Started at login** (v29, optional): `npm run ptyd:login install` adds a launchd agent
   (`~/Library/LaunchAgents/com.mission-control.ptyd.plist`, `server/lib/launchAgent.ts`, `scripts/ptyd-login.ts`) so
   the daemon runs from login, before the app is opened; `uninstall` removes it, no argument shows the agent, launchd's

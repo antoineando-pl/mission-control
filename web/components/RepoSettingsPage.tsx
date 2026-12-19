@@ -229,6 +229,30 @@ export function RepoSettingsPage({
             </Field>
           </FeatureCard>
 
+          <section className="settings-card" aria-labelledby="repo-hooks-title" data-card="hooks">
+            <header className="card-band">
+              <h2 id="repo-hooks-title">Worktree hooks</h2>
+              <span className="settings-card-sub">Shell commands run in the worktree as Mission Control creates or deletes one. Empty: none</span>
+            </header>
+            <fieldset className="settings-fields" disabled={!!locked}>
+              <Field
+                id="repo-afterCreate"
+                label="After create"
+                hint={
+                  <>
+                    Before its tabs open. Variables: <code>{'{mainCheckout}'}</code> <code>{'{worktree}'}</code> <code>{'{branch}'}</code>
+                  </>
+                }
+                error={errors.afterCreate}
+              >
+                {text('afterCreate', 'e.g. bin/link-local-files {mainCheckout}')}
+              </Field>
+              <Field id="repo-beforeRemove" label="Before delete" hint="First, while its processes still run. If it fails, nothing is deleted" error={errors.beforeRemove}>
+                {text('beforeRemove', 'e.g. bin/stop-servers')}
+              </Field>
+            </fieldset>
+          </section>
+
           <section className="settings-card" aria-labelledby="repo-commands-title" data-card="commands">
             <header className="card-band">
               <h2 id="repo-commands-title">Commands</h2>

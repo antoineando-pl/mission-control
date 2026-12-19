@@ -37,11 +37,11 @@ export interface NewWorktree {
   /** Base branch; the default branch when empty. Not allowed with `pr` */
   base?: string
   /**
-   * Check out this PR's existing branch instead of creating one: `wt switch pr:N` (Worktrunk fetches the
-   * branch, or the PR ref for a fork); wt reports the real branch name
+   * Check out this PR's existing branch instead of creating one (v85: fetched into origin's refs, or from
+   * `refs/pull/N/head` for a fork); the result gives the real branch name
    */
   pr?: number
-  /** Directory name next to the main checkout, e.g. "acme.my-feature"; Worktrunk's path template when empty */
+  /** Directory name next to the main checkout, e.g. "acme.my-feature"; `<repo>.<last branch segment>` when empty */
   folder?: string
 }
 
@@ -168,12 +168,13 @@ export interface MissionControlBridge {
     keepReviewAppAwake(pr: PrRef, on: boolean): Promise<void>
   }
   worktree: {
-    /** Runs `wt switch --create`, or `wt switch pr:N` for a PR (user and project hooks included); resolves
-     * with the new worktree path and its branch */
-    create(req: NewWorktree): Promise<{ path: string; branch: string }>
+    /** v85: `git worktree add` (a new branch, or a PR's), then the repo's after-create hook; resolves with the new
+     * worktree path, its branch and the hook's failure, if any (the worktree is made all the same) */
+    create(req: NewWorktree): Promise<{ path: string; branch: string; hookError: string | null }>
     /** What deleting the worktree would destroy (for the confirmation) */
     removalPlan(path: string): Promise<RemovalPlan>
-    /** Kills its terminals and processes, then `wt remove -D -f`; refused if its git state changed since `seen` */
+    /** The repo's before-delete hook, kills its terminals and processes, then `git worktree remove --force` and
+     * `git branch -D`; refused if its git state changed since `seen` */
     remove(path: string, seen: RemovalPlan): Promise<RemovalResult>
     /** Native context menu for a worktree row; resolves with the chosen action */
     contextMenu(path: string): Promise<WorktreeMenuAction | null>

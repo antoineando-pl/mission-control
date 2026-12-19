@@ -1,13 +1,15 @@
 import { realpath } from 'node:fs/promises'
 import type { ProcessRef, RemovalPlan, RemovalResult, UncommittedFile, Worktree } from '../../shared/types.ts'
+import { defaultBranch } from '../collectors/worktrees.ts'
 import type { RepoConfig } from '../config.ts'
 import { run } from '../lib/exec.ts'
 import { isInside } from '../lib/paths.ts'
-import { runWt } from './worktree.ts'
+import { git, runHook } from './worktree.ts'
 
-// Deleting a worktree: kill everything running in it, then `wt remove -D -f`. Only on an explicit,
-// confirmed user request. Once the processes are stopped (nothing writes anymore), the git state is read
-// again and the removal is refused if anything appeared that the confirmation didn't show.
+// Deleting a worktree: the repo's before-delete hook, kill everything running in it, then `git worktree remove
+// --force` and `git branch -D` (v85; was `wt remove -D -f`). Only on an explicit, confirmed user request. Once the
+// processes are stopped (nothing writes anymore), the git state is read again and the removal is refused if anything
+// appeared that the confirmation didn't show.
 
 /** Parses `lsof -d cwd -F pcn` (records of p<pid>, c<command>, n<cwd> lines). */
 export function parseLsofCwd(text: string): ProcessRef[] {
@@ -89,13 +91,14 @@ export function unseenChanges(seen: GitLoss, now: GitLoss): string[] {
 }
 
 export async function removalPlan(
+  repo: Pick<RepoConfig, 'hooks'>,
   worktree: Worktree,
   protectedPids: number[],
   terminals: number,
 ): Promise<RemovalPlan> {
   if (worktree.isMain) throw new Error('The main checkout cannot be deleted')
   const [loss, processes] = await Promise.all([gitLoss(worktree.path), processesIn(worktree.path, protectedPids)])
-  return { path: worktree.path, branch: worktree.branch, ...loss, processes, terminals }
+  return { path: worktree.path, branch: worktree.branch, ...loss, processes, terminals, beforeRemove: repo.hooks.beforeRemove }
 }
 
 const alive = (pid: number) => {
@@ -129,17 +132,19 @@ export async function terminate(procs: ProcessRef[], graceMs = 3_000): Promise<P
   return procs.filter((p) => alive(p.pid))
 }
 
-export function wtRemoveArgs(repoPath: string, worktreePath: string): string[] {
-  // -D: delete the branch even if unmerged; -f: remove the files even with uncommitted changes
-  return ['-C', repoPath, 'remove', worktreePath, '-D', '-f', '--foreground']
-}
+/** `git worktree remove`: --force removes it with uncommitted changes and untracked files too (ignored ones always go) */
+export const removeArgs = (worktreePath: string): string[] => ['worktree', 'remove', '--force', worktreePath]
+
+/** The branch deleted with the worktree: its own, never the repo's default branch; null: none (detached) */
+export const branchToDelete = (branch: string | null, defaultBase: string): string | null => (branch && branch !== defaultBase ? branch : null)
 
 /**
- * Kills the worktree's Mission Control terminals and every process running in it, then removes it
- * with Worktrunk (hooks included, e.g. the project's pre-remove rubocop stop).
+ * Runs the repo's before-delete hook (its processes still running: e.g. a server it stops cleanly), kills the
+ * worktree's Mission Control terminals and every process running in it, then removes it with git and deletes its
+ * branch, even unmerged (`-D`).
  */
 export async function removeWorktree(
-  repo: Pick<RepoConfig, 'path'>,
+  repo: Pick<RepoConfig, 'path' | 'hooks'>,
   worktree: Worktree,
   opts: {
     protectedPids: number[]
@@ -149,6 +154,12 @@ export async function removeWorktree(
   },
 ): Promise<RemovalResult> {
   if (worktree.isMain) throw new Error('The main checkout cannot be deleted')
+  if (repo.hooks.beforeRemove)
+    await runHook(repo.hooks.beforeRemove, worktree.path, { mainCheckout: repo.path, worktree: worktree.path, branch: worktree.branch ?? '' }).catch(
+      (e: Error) => {
+        throw new Error(`Its before-delete hook failed, so nothing was removed: ${e.message}`)
+      },
+    )
   await opts.killTerminals()
   // Fresh scan: the list shown in the confirmation may be minutes old
   const procs = await processesIn(worktree.path, opts.protectedPids)
@@ -161,6 +172,9 @@ export async function removeWorktree(
     throw new Error(
       `Changed since you confirmed, so nothing was removed (its processes are stopped): ${changes.slice(0, 10).join(', ')}${changes.length > 10 ? `, and ${changes.length - 10} more` : ''}. Reopen the dialog to review.`,
     )
-  await runWt(repo, wtRemoveArgs(repo.path, worktree.path))
-  return { killed: procs.length, survivors }
+  // Deleting node_modules and build output can take a while in a large repo
+  await git(repo.path, removeArgs(worktree.path), 600_000)
+  const branch = branchToDelete(worktree.branch, await defaultBranch(repo.path))
+  const branchKept = branch ? await git(repo.path, ['branch', '-D', branch]).then(() => null, (e: Error) => e.message) : null
+  return { killed: procs.length, survivors, branchKept }
 }

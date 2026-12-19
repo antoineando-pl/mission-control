@@ -190,7 +190,7 @@ async function showAllRows(page: Page) {
   for (let i = 0; i < 10 && (await folded.count()); i++) await folded.first().click()
 }
 
-/** v85: Kill asks by itself (click again to confirm): the first click arms it, the second, past its double-click
+/** v87: Kill asks by itself (click again to confirm): the first click arms it, the second, past its double-click
  * guard, kills */
 async function killTerminal(page: Page) {
   await page.getByRole('button', { name: 'Kill', exact: true }).click()
@@ -253,9 +253,9 @@ try {
   if ((await gear.getAttribute('aria-current')) !== 'page') throw new Error('the gear is not current while Settings is open')
   await page.waitForSelector('.settings-card:not([aria-busy]) .prereq-line', { timeout: 60_000 })
   const tools = await page.locator('.prereq-line').evaluateAll((els) => els.map((e) => e.getAttribute('data-tool') ?? ''))
-  for (const tool of ['git', 'gh', 'wt', 'opencode']) if (!tools.includes(tool)) throw new Error(`no ${tool} line in Prerequisites: ${tools.join(', ')}`)
+  for (const tool of ['git', 'gh', 'opencode']) if (!tools.includes(tool)) throw new Error(`no ${tool} line in Prerequisites: ${tools.join(', ')}`)
   // Then the editor CLI, last (skipped when it isn't installed, never failed)
-  if (tools.length < 5) throw new Error(`no editor line in Prerequisites: ${tools.join(', ')}`)
+  if (tools.length < 4) throw new Error(`no editor line in Prerequisites: ${tools.join(', ')}`)
   const editorLine = page.locator('.prereq-line').last()
   if (await editorLine.locator('.ss-fail').count()) throw new Error('the editor CLI line shows as failed')
   step(`prerequisites: ${tools.join(', ')} · ${await page.locator('.settings-card-sub').first().innerText()}`)

@@ -91,7 +91,7 @@
   --term-focus: #5294ff;
   --term-danger: #ff6164;
   --term-danger-subtle: rgb(255 97 100 / 0.16);
-  /* v85, the bar's Kill while armed: its fill (the timer) is this red tint over the bar, and its label a lighter red
+  /* v87, the bar's Kill while armed: its fill (the timer) is this red tint over the bar, and its label a lighter red
      (4.6:1 over the tint, 7:1 over the bar, where --term-danger's 3.6:1 over the tint is too low) */
   --term-danger-armed: rgb(255 97 100 / 0.3);
   --term-danger-armed-text: #ff8a8c;
@@ -158,7 +158,7 @@
   --spin-live: 1.6s;
   /* A refresh in flight: the refresh button, the PR tab's badges while they are fetched again */
   --spin-busy: 0.9s;
-  /* v85, "click again to confirm": how long an armed button waits for the second click, its fill draining (=
+  /* v87, "click again to confirm": how long an armed button waits for the second click, its fill draining (=
      ARM_MS, web/lib/confirmArm.ts) */
   --dur-arm: 4s;
   /* Skeletons (v59, the PR tab's first load): blocks in the hover blue, hatched with the press blue. The hatch is one
@@ -471,7 +471,7 @@ button.icon-button > .ic {
 .btn-labels > .off :is(.asterisk-spinner, .ink-asterisk) {
   animation: none;
 }
-/* v85, "click again to confirm" (Button's `confirm`, hooks/useConfirmArm.ts): the cell also holds "Confirm?". On the
+/* v87, "click again to confirm" (Button's `confirm`, hooks/useConfirmArm.ts): the cell also holds "Confirm?". On the
    first click the label goes up and out while "Confirm?" comes in from below, clipped at the button's padding edge;
    disarming plays it backwards. Visibility flips at the end of the roll, so only the label shown is in the name.
    Entering busy swaps at once, as before (`.off`) */
@@ -1143,7 +1143,7 @@ details summary {
     animation: none !important;
     transition: none !important;
   }
-  /* v85: an armed button's fill still says how long is left, stepping down once a second instead of sliding (more
+  /* v87: an armed button's fill still says how long is left, stepping down once a second instead of sliding (more
      specific than the rule above, so it wins over its !important) */
   button[data-armed] > .arm-fill.timed {
     animation: arm-drain var(--dur-arm) steps(4, end) forwards !important;

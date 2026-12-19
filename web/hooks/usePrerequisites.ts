@@ -8,7 +8,7 @@ import type { Prerequisite, RepoId } from '../../shared/types.ts'
 export const Prerequisites = createContext<readonly Prerequisite[]>([])
 
 /**
- * Why `action` is off for lack of its tool (`blockedBy`: "wt missing"), or null when it can run. The disabled control's
+ * Why `action` is off for lack of its tool (`blockedBy`: "git missing"), or null when it can run. The disabled control's
  * tooltip is `blockedTitle(reason, name)` (web/lib/prerequisites.ts)
  */
 export const useBlocked = (action: PrerequisiteAction, repo?: RepoId | null): string | null => blockedBy(action, useContext(Prerequisites), repo)

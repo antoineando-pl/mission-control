@@ -98,7 +98,7 @@ export function PrSummary({
   }
 
   // v58: once GitHub took it (never on the click: the confirmation comes first, and the backend can refuse), a burst
-  // of stickers out of the button, and the "In queue" badge pops in. v85: these buttons ask by themselves (click
+  // of stickers out of the button, and the "In queue" badge pops in. v87: these buttons ask by themselves (click
   // again to confirm, `confirm`), disarmed when the head moves: the backend pins the head shown here
   const enqueue = () =>
     void run(

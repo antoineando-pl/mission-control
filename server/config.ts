@@ -114,6 +114,8 @@ export interface RepoConfig {
   } | null
   /** The command a new worktree's setup tab runs; null: no setup tab */
   setupCommand: string | null
+  /** v85: the commands run in a worktree as it is created / before it is deleted (shared/worktrees.ts); null: none */
+  hooks: { afterCreate: string | null; beforeRemove: string | null }
   /** OpenCode reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`) */
   reviewsDir: string
 }
@@ -156,6 +158,7 @@ export function repoConfigOf(repo: RepoSettings, github: string | null): RepoCon
     reviewApps:
       ra.enabled && ra.bodyBlock ? { bodyBlock: ra.bodyBlock, deployCheck: ra.deployCheck, kube: ra.kube, signInHint: ra.signInHint } : null,
     setupCommand: repo.newWorktrees.setupTab && repo.newWorktrees.setupCommand.trim() ? repo.newWorktrees.setupCommand.trim() : null,
+    hooks: { afterCreate: repo.hooks.afterCreate.trim() || null, beforeRemove: repo.hooks.beforeRemove.trim() || null },
     reviewsDir: repo.reviewsDir,
   }
 }

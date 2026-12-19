@@ -1,4 +1,4 @@
-// v85: "click again to confirm", the confirmation of the buttons that used to ask through window.confirm() (merge,
+// v87: "click again to confirm", the confirmation of the buttons that used to ask through window.confirm() (merge,
 // queue, dequeue, ready for review, kill, stop a review, discard a draft). The first click arms the button, the second
 // runs its action. Drawn by components/Buttons.tsx (`confirm` prop) through hooks/useConfirmArm.ts; the drain is CSS.
 

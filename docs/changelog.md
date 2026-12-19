@@ -367,9 +367,18 @@ One line per version; details live in the topic files.
   creates it with `npm run worktree`, which opens the same tabs with the task as its prompt. A worktree's work is its
   own session from the start, on its row, with nothing to attach by hand. → [Actions](actions.md#new-worktree-v3),
   [UI](ui.md#open-worktree)
-- **v85** (2026-12-19): **Click again to confirm**: the seven buttons that asked through the native alert (Add to
+- **v85** (2026-12-19): **No more Worktrunk**: worktrees are made and deleted with git itself (`git worktree add`, a
+  PR's branch fetched and checked out, `git worktree remove --force` and `git branch -D`), so `wt` is no longer a
+  prerequisite. Its project hooks become the repo's **Worktree hooks** in Settings: an after-create command (run in
+  the new worktree before its tabs open, `{mainCheckout}` `{worktree}` `{branch}` filled in) and a before-delete one;
+  the New worktree and Delete dialogs say what runs, and a failed after-create hook opens the worktree with an alert.
+  → [Actions](actions.md#new-worktree-v3), [UI](ui.md#settings-v72)
+- **v86** (2026-12-19): **`npm run app` relaunches the app**: once the build is ready, a running Mission Control is
+  quit and reopened on it, from the same bundle the Dock keeps, so the Dock's icon runs the new build. Its terminals
+  and OpenCode sessions keep running through it. `-- --no-relaunch` leaves it as it was. → [Overview](overview.md)
+- **v87** (2026-12-19): **Click again to confirm**: the seven buttons that asked through the native alert (Add to
   merge queue, Remove from queue, Ready for review, Squash and merge, Kill on the terminal bars, Stop the OpenCode
   review, Discard draft) now ask by themselves. The first click turns the label into "Confirm?" and the button's own
   colour drains away over 4 s as its timer; a second click runs it. A double-click only arms it, and it disarms on
   Esc, when the focus leaves, or when the PR gets a new head. The window no longer freezes while it asks. →
-  [UI](ui.md#click-again-to-confirm-v85)
+  [UI](ui.md#click-again-to-confirm-v87)

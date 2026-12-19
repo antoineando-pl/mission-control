@@ -28,7 +28,7 @@ export interface ButtonProps extends NativeProps {
   busyIcon?: ReactNode
   type?: 'button' | 'submit'
   /**
-   * v85: it asks first. The first click arms it ("Confirm?", its fill draining as the timer), the second runs
+   * v87: it asks first. The first click arms it ("Confirm?", its fill draining as the timer), the second runs
    * `onClick`. Left out, a click runs it at once
    */
   confirm?: ConfirmOptions
@@ -44,7 +44,7 @@ export interface ConfirmOptions {
 /**
  * An action button (v59). While `busy` it can't be clicked again and says it is working, not blocked: pressed into
  * its shadow at full colour, `busyIcon` in place of `icon`, `busyLabel` in place of the label (centred in a cell as
- * wide as the longer of the two, the other one hidden, so nothing around it moves). v85: with `confirm`, the same
+ * wide as the longer of the two, the other one hidden, so nothing around it moves). v87: with `confirm`, the same
  * cell holds "Confirm?", which rolls in on the first click.
  */
 export function Button({

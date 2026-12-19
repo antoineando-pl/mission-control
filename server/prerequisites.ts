@@ -12,7 +12,7 @@ import { run } from './lib/exec.ts'
 export type Exec = (cmd: string, args: string[], opts?: { cwd?: string }) => Promise<string>
 
 /**
- * v72: `MC_FAKE_MISSING=wt,gh` (the smoke test's and visual QA's only) checks those commands as not installed, so the
+ * v72: `MC_FAKE_MISSING=gh,opencode` (the smoke test's and visual QA's only) checks those commands as not installed, so the
  * Settings view and the disabled actions can be seen without uninstalling anything. Only the checks read it
  */
 const fakeMissing = () => (process.env.MC_FAKE_MISSING ?? '').split(',').map((c) => c.trim()).filter(Boolean)
@@ -72,9 +72,8 @@ async function attempt(x: Exec, cmd: string, args: string[], cwd?: string): Prom
 }
 
 const OFF: Record<PrerequisiteTool, string[]> = {
-  git: ['Every repo', 'Adding a repository'],
+  git: ['Every repo', 'Adding a repository', 'New worktree', 'Delete worktree'],
   gh: ['Pull requests', 'Reviews', 'PR tab', 'Merge queue', 'Posting reviews and comments'],
-  wt: ['New worktree', 'Delete worktree'],
   opencode: ['OpenCode status', 'OpenCode reviews', 'Start OpenCode'],
   kubectl: ['Review apps awake / asleep'],
   editor: ['Open in editor'],
@@ -155,5 +154,5 @@ export async function checkPrerequisites(input: PrerequisiteInput, x: Exec = exe
   }
 
   const kube = input.repos.flatMap((r) => (r.github && r.reviewApps?.kube ? [kubectl(r, r.reviewApps.kube.context)] : []))
-  return Promise.all([simple('git', 'git', ['--version']), gh(), simple('wt', 'wt', ['--version']), opencode(), ...kube, editor()])
+  return Promise.all([simple('git', 'git', ['--version']), gh(), opencode(), ...kube, editor()])
 }

@@ -14,7 +14,8 @@ to github.com like its own page does.
 
 ```sh
 npm install        # also fixes node-pty's spawn-helper permissions (scripts/postinstall.ts)
-npm run app        # installs Mission Control.app (~/Applications here) to open from Spotlight; again to update (v65)
+npm run app        # installs Mission Control.app (~/Applications here) to open from Spotlight; again to update (v65),
+                   # relaunching a running app on the new build (v86; -- --no-relaunch to leave it)
 npm start          # builds and launches the Electron app
 npm run dev        # Electron + vite hot reload for web/ (restart it for electron/ or server/ changes)
 npm run web        # rail, list column + Home only, in a browser at http://127.0.0.1:4242 (no terminals)
@@ -84,6 +85,8 @@ shared/devStatus.ts      Dev status (v24: WIP / QA / review / approved / v77: to
 shared/merge.ts          What stops a PR from being queued or merged (`queueBlockers`, v77: `mergesDirectly`,
                          `mergeBlockers`): read by the UI and again by the backend before it sends anything.
 shared/shell.ts          `shellQuote`: an argument typed into a terminal or copied as a command.
+shared/worktrees.ts      v85: a new worktree's folder (`folderFor`) and the repos' worktree hooks (`HOOK_VARIABLES`,
+                         `renderHook`, `hookError`). Pure; server/actions/worktree.ts runs them.
 shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to OpenCode.
 shared/review.ts         Reviews tab's "OpenCode review": the local review prompt, the `opencode --prompt` command,
                          the review directory's `opencode.json` (`reviewConfig`: its denied tools), `parseFindings`
@@ -91,7 +94,7 @@ shared/review.ts         Reviews tab's "OpenCode review": the local review promp
                          reviewing / findings ready / ended, v21).
 shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`).
 shared/rerun.ts          PR tab's "Re-run failed jobs" (v53): which Actions runs of the head to re-run (`rerunPlan`).
-shared/prerequisites.ts  `blockedBy(action, prerequisites, repo?)` (v71): why an action is off for lack of its tool ("wt
+shared/prerequisites.ts  `blockedBy(action, prerequisites, repo?)` (v71): why an action is off for lack of its tool ("git
                          missing"), or null. Pure; the worktree and Files menus read it, and (v72) the window's buttons
                          through web/hooks/usePrerequisites.ts (`useBlocked`, a context App provides); `blocksActions`.
 shared/stack.ts          Stacked PRs (v47): stacks from the PRs (`buildStacks`), the entries of the PRs checked out
@@ -118,7 +121,7 @@ server/settings.ts       The repos and preferences as data (v66): `~/.mission-co
                          v76: no file, no repos, nothing written until the first save (its `legacyRepo` is data).
                          v71: the Settings view's edits (`withRepo`, `withoutRepo`, `withRepoMoved`, `withGeneral`,
                          `suggestRepoId`), pure; the shapes are in shared/types.ts.
-server/prerequisites.ts  The tools the app runs (v71: git, gh + its sign-in, wt, opencode + its service, kubectl per repo
+server/prerequisites.ts  The tools the app runs (v71: git, gh + its sign-in, opencode + its service, kubectl per repo
                          with a kube context, the editor CLI), checked read-only; parsers pure, commands injectable.
                          Run by the `prerequisites` source (no interval: at start, after a save, on demand).
 server/actions/settings.ts  The settings IPC's work (v71): inspect a folder (main checkout, origin, an id; v73: what the
@@ -261,7 +264,7 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          store, components/StickyNotes.tsx draws them); reminders (v63: a note's day and time read from
                          its text with chrono-node and a working day's defaults, kept while its words stay the same,
                          due, snoozed; test/reminders.test.ts; components/NoteReminder.tsx shows one on its note);
-                         prerequisites (v72: Settings' prerequisite lines, the card's head, the rail's "wt missing",
+                         prerequisites (v72: Settings' prerequisite lines, the card's head, the rail's "git missing",
                          a disabled action's tooltip; test/prerequisites-ui.test.ts); settingsForm (v73: the
                          Repositories card's chips, a repo page's form and its validation, adding a folder, the
                          reorder, the General card's checks; test/settings-form.test.ts); repos (v74: Your work's
@@ -429,7 +432,7 @@ merges, queues, wakes or deletes outside its scratch repos (Rules).
 **UI pieces**: labels in sentence case, an action button is the shared `<Button variant… busy busyLabel>`
 (`components/Buttons.tsx`, v59): a button whose action runs passes `busy` and its "-ing…" `busyLabel` (pressed in,
 colour kept, amber asterisk, width held) rather than swapping its own label; an action that needs a confirmation
-asks by itself, click again to confirm (v85: `<Button confirm={{ label, resetKey }}>`, `hooks/useConfirmArm.ts`,
+asks by itself, click again to confirm (v87: `<Button confirm={{ label, resetKey }}>`, `hooks/useConfirmArm.ts`,
 rules in `web/lib/confirmArm.ts`; the PR buttons' `resetKey` is the head commit), never `window.confirm()` and never a
 dialog unless it lists what's lost (Delete worktree); an action OpenCode performs is an
 `<OpenCodeButton>` and refresh a
@@ -456,8 +459,8 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
 
 ## Rules
 
-- **`npm run app` updates the user's installed app** (v65): run it only when asked. It never needs the app quit
-  except to rebuild the launcher (it says so), and never touches ptyd. Test it with `MC_HOME=<tmp> MC_APP_DIR=<tmp>`,
+- **`npm run app` updates the user's installed app** (v65): run it only when asked. v86: it quits and reopens a running
+  app itself (its terminals stay in ptyd), and never touches ptyd. Test it with `MC_HOME=<tmp> MC_APP_DIR=<tmp>`,
   then `lsregister -u` that bundle so Spotlight forgets it.
 - **Settings are only written on the user's click, and only `settings.json`** (v71, `server/actions/settings.ts`):
   atomically, never when it was unreadable at start (`settingsError`), never while an env override (`MC_REPO_PATH`…)
@@ -468,7 +471,7 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
 - **Prerequisite checks are read-only** (v71, `server/prerequisites.ts`): version commands, `gh auth status
   --no-refresh` (never a refresh rewriting gh's token), `kubectl config get-contexts`, opencode's `service.json`. Never
   polled: at start, after a settings save, on demand (v72: also when Settings opens, and its "Check again"). Tests mock
-  the commands; `MC_FAKE_MISSING=wt,…` (v72, smoke test and visual QA only) reports those commands as not installed.
+  the commands; `MC_FAKE_MISSING=gh,…` (v72, smoke test and visual QA only) reports those commands as not installed.
 - **Collectors don't change anything the user works on.** They read local files, run git commands that leave
   branches, index and worktrees alone, and query GitHub and opencode's local service (GET only). No writes to opencode's config or data, no PR mutations. `git fetch` is
   allowed (v8: the PR tab fetches the base branch and the PR head to list conflicting files; v11: the Reviews tab does
@@ -528,21 +531,25 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   user's service's port: a second service fails to start; not `XDG_CONFIG_HOME`, it hides gh's login), stopped at the
   end; never the user's.
 - **Actions live in `server/actions/` and run only on an explicit user click.** Today: opening a file in the editor
-  (`server/actions/editor.ts`, `MC_EDITOR`), creating a worktree (`wt switch --create --no-cd`, or
-  `wt switch pr:N --no-cd` for an open PR without a worktree; user and project hooks included), waking review apps
-  (v46, `server/actions/reviewApp.ts`, the rule above), keeping them awake (v48, `server/actions/keepAwake.ts`). `wt` runs without
-  `HERDR_*` variables so the user's herdr post-start hook stays inactive,
-  and without `--yes`: an unapproved project hook fails with Worktrunk's message instead of being approved silently.
-  The new worktree opens with an `opencode` tab (optional prompt) and a `wt setup` tab, like the herdr layout it replaces.
+  (`server/actions/editor.ts`, `MC_EDITOR`), creating a worktree (v85, `server/actions/worktree.ts`, git itself:
+  `git worktree add --no-track -b <branch> <path> <base>`, or for an open PR its branch fetched into `origin/<branch>`
+  (a fork's from `refs/pull/N/head`) and checked out; then the repo's after-create hook), waking review apps
+  (v46, `server/actions/reviewApp.ts`, the rule above), keeping them awake (v48, `server/actions/keepAwake.ts`).
+  **Worktree hooks** (v85, `RepoSettings.hooks`, shared/worktrees.ts) are the only commands the app runs on its own
+  behalf: the user's, written in Settings, run through `/bin/sh -c` in the worktree with `{mainCheckout}` `{worktree}`
+  `{branch}` shell-quoted, without the launch's variables (`hookEnv`). Never a repo's own config file (Worktrunk's
+  `.config/wt.toml` is not read): a command from the repo would run unapproved. A failed after-create hook leaves the
+  worktree made and opened, with an alert; a failed before-delete hook deletes nothing. Superseded (v85): v3–v84 ran
+  Worktrunk (`wt switch`, `wt remove`) for its hooks; nothing needs `wt` any more.
+  The new worktree opens with an `opencode` tab (optional prompt) and the repo's setup tab.
 - **Deleting a worktree** (`server/actions/removeWorktree.ts`, row context menu): the confirmation lists every
   uncommitted file, commits on no remote, every process whose cwd is inside the worktree, and the gitignored files
   (`-f` deletes them too). A git failure makes the plan fail; it never reads as "nothing to lose". After the kill,
   the git state is reread and nothing is removed if it differs from what the user confirmed. On confirm the backend
-  rescans, closes the worktree's ptyd terminals, SIGTERMs then SIGKILLs those processes (never this app or ptyd), and
-  only then runs `wt remove <path> -D -f --foreground` (`-D` deletes the branch even if unmerged, `-f` removes the
-  files even if dirty). If a process survives, nothing is removed. `wt --reap` is not used: it spares processes with a
-  controlling terminal, i.e. exactly the OpenCode TUIs that must not be left running. The main checkout can't be
-  deleted. Test it only in a scratch repo (`npm run smoke` does).
+  runs the repo's before-delete hook (v85), rescans, closes the worktree's ptyd terminals, SIGTERMs then SIGKILLs those
+  processes (never this app or ptyd), and only then runs `git worktree remove --force <path>` (removes the files even if
+  dirty) and `git branch -D <branch>` (even if unmerged; never the default branch). If a process survives, nothing is
+  removed. The main checkout can't be deleted. Test it only in a scratch repo (`npm run smoke` does).
 - **Merge queue** (`server/actions/pr.ts`): adding a PR always passes `expectedHeadOid` = the commit shown in the
   PR tab, and the backend re-reads the PR and checks `queueBlockers` (`shared/merge.ts`) before sending the
   mutation, so neither a moved branch nor stale UI state can queue something the user didn't see. Never use `jump`.
@@ -551,8 +558,8 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   confirmed, re-read, sent only for an open draft, mocked in tests, never clicked by the smoke test. So does (v77)
   "Squash and merge" (`mergePr`, `mergeBlockers`): only into a default branch with no merge queue, `expectedHeadOid`
   always passed, `mergeMethod: SQUASH`.
-- **Match worktrees by git's paths.** Other tools can report the same directory through a symlink (`wt` says
-  `/private/var/…` where git says `/var/…`); after creating a worktree, look it up by branch in the worktree list.
+- **Match worktrees by git's paths.** The same directory can be named through a symlink (`/private/var/…` vs
+  `/var/…`); after creating a worktree, look it up by branch in the worktree list.
 - **Test actions against scratch data**: `MC_REPO_PATH=<scratch git repo>` points the whole app at another repo
   (the smoke test creates worktrees that way), never at your repos. v76: the smoke test's real-data steps run on a copy
   of the user's first PR repo in its temp `settings.json`; the user's file is only read.
@@ -568,7 +575,7 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   `asks` you something. Which session a TUI shows is inferred by directory and time
   (`linkSessions`): opencode writes no per-TUI file. A subagent is a child session (`parentID`): it counts for its
   root session's worktree, whatever directory it works in.
-- **Large repos are slow** (jeancaisse: `git status` takes ~3 s per worktree, `wt list` ~25 s, `gh pr list --author
+- **Large repos are slow** (jeancaisse: `git status` takes ~3 s per worktree, `gh pr list --author
   @me` returns HTTP 502: use the search-based GraphQL query in `prs.ts`). Keep slow work in background sources.
 - A failing source must never blank the page: `Source` keeps the last good value and the UI shows its age.
 - **Terminal rendering uses xterm.js 6.1 beta, pinned exactly** (`@xterm/xterm` and its `addon-*` in the UI): only

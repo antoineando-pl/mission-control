@@ -23,6 +23,7 @@ const repo = (over: Partial<RepoSettings> = {}): RepoSettings => ({
   linear: { enabled: false, workspace: '', ticketKeys: [] },
   reviewApps: { enabled: false, bodyBlock: '', deployCheck: null, kube: null, signInHint: null },
   newWorktrees: { setupTab: false, setupCommand: '' },
+  hooks: { afterCreate: '', beforeRemove: '' },
   reviewsDir: '/home/.mc/reviews/app',
   commands: [],
   ...over,
@@ -34,11 +35,12 @@ const everything = repo({
   linear: { enabled: true, workspace: 'acme', ticketKeys: ['abc', 'xy2'] },
   reviewApps: { enabled: true, bodyBlock: 'review_app', deployCheck: 'deploy', kube: { context: 'ra', namespace: 'apps' }, signInHint: 'run login' },
   newWorktrees: { setupTab: true, setupCommand: 'npm install' },
+  hooks: { afterCreate: 'bin/link {mainCheckout}', beforeRemove: 'bin/stop' },
 })
 
 describe('featureChips', () => {
   it('names the features as they apply, in the cards’ order', () => {
-    expect(featureChips(everything, 'octo/app').map((c) => c.label)).toEqual(['PRs and reviews', 'Linear ABC XY2', 'Review apps', 'Setup tab'])
+    expect(featureChips(everything, 'octo/app').map((c) => c.label)).toEqual(['PRs and reviews', 'Linear ABC XY2', 'Review apps', 'Setup tab', 'Worktree hooks'])
   })
   it('says "No PRs", quietly, when they are off or there is no GitHub origin', () => {
     expect(featureChips(repo(), null)).toEqual([{ label: 'No PRs', quiet: true }])
@@ -119,6 +121,12 @@ describe('checkRepoForm', () => {
   it('the first field to fix, in the page’s order', () => {
     expect(firstError(REPO_FIELDS, { setupCommand: 'x', workspace: 'y' })).toBe('workspace')
     expect(firstError(REPO_FIELDS, {})).toBeNull()
+  })
+  it('worktree hooks (v85): optional, their variables known', () => {
+    expect(checkRepoForm({ ...base, afterCreate: 'bin/link {mainCheckout} {branch}', beforeRemove: 'bin/stop {worktree}' }, { github: true })).toEqual({})
+    const errors = checkRepoForm({ ...base, afterCreate: 'bin/link {main}' }, { github: true })
+    expect(errors.afterCreate).toMatch(/\{main\} isn’t a variable: \{mainCheckout\} \{worktree\} \{branch\}/)
+    expect(repoFromForm(repo(), { ...base, afterCreate: '  bin/link {mainCheckout} ', beforeRemove: ' ' }).hooks).toEqual({ afterCreate: 'bin/link {mainCheckout}', beforeRemove: '' })
   })
 })
 

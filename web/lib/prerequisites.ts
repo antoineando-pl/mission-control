@@ -17,7 +17,7 @@ export interface PrerequisiteLine {
   /** ok: plain; bad: a red line (something is off or broken); quiet: skipped, not needed */
   tone: 'ok' | 'bad' | 'quiet'
   command: string
-  /** What was found, or what is wrong ("GitHub CLI 2.107.0, signed in as octo-dev", "Worktrunk not found on your PATH") */
+  /** What was found, or what is wrong ("GitHub CLI 2.107.0, signed in as octo-dev", "Git not found on your PATH") */
   title: string
   /** What needs it, or what is off while it's missing ("Off until it's installed: New worktree, Delete worktree") */
   sub: string
@@ -29,7 +29,6 @@ export interface PrerequisiteLine {
 const NAMES: Record<Exclude<PrerequisiteTool, 'editor'>, string> = {
   git: 'Git',
   gh: 'GitHub CLI',
-  wt: 'Worktrunk',
   opencode: 'OpenCode',
   kubectl: 'kubectl',
 }
@@ -38,7 +37,6 @@ const NAMES: Record<Exclude<PrerequisiteTool, 'editor'>, string> = {
 export const INSTALL_URLS: Record<Exclude<PrerequisiteTool, 'editor'>, string> = {
   git: 'https://git-scm.com/download/mac',
   gh: 'https://cli.github.com',
-  wt: 'https://worktrunk.dev',
   opencode: 'https://opencode.ai/docs',
   kubectl: 'https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/',
 }
@@ -136,7 +134,7 @@ export function checkedAgo(list: readonly Prerequisite[], now: number): string |
 }
 
 /**
- * The sidebar footer's warning (it opens Settings): the failing lines that turn something off, "wt missing" for one,
+ * The sidebar footer's warning (it opens Settings): the failing lines that turn something off, "git missing" for one,
  * "2 tools missing" (or "2 tools to fix", when not all are missing) for more. Null when nothing is off. A skipped
  * tool (the editor CLI, optional) and a check that fails without turning anything off (opencode's service, which the
  * sessions source already reports) don't count.
@@ -151,7 +149,7 @@ export function prerequisitesWarning(list: readonly Prerequisite[]): { text: str
 }
 
 /**
- * The tooltip of an action a missing tool turns off (`reason`: `blockedBy`'s): "New worktree is off: wt missing. See
+ * The tooltip of an action a missing tool turns off (`reason`: `blockedBy`'s): "New worktree is off: git missing. See
  * Settings › Prerequisites"
  */
 export const blockedTitle = (reason: string, action?: string) => `${action ? `${action} is off` : 'Off'}: ${reason}. See Settings › Prerequisites`
