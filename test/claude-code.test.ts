@@ -33,13 +33,14 @@ const agent = (over: Partial<ClaudeAgent> = {}): ClaudeAgent => ({
 })
 
 describe('Claude Code harness', () => {
-  it('is known and read, not offered yet: its review comes next (its commands: test/harness.test.ts)', () => {
+  it('vNEXT: is a choice, known and read (its commands: test/harness.test.ts)', () => {
     expect(KNOWN_HARNESS_IDS).toEqual(['opencode', 'claude-code'])
-    expect(HARNESS_IDS).toEqual(['opencode'])
-    expect(isHarnessId('claude-code')).toBe(false)
+    expect(HARNESS_IDS).toEqual(['opencode', 'claude-code'])
+    expect(isHarnessId('claude-code')).toBe(true)
     expect(harnessCommands('claude-code')).toBe(CLAUDE_CODE)
     expect(CLAUDE_CODE).toMatchObject({ id: 'claude-code', name: 'Claude Code', binary: 'claude', instructionsFile: 'CLAUDE.md' })
-    expect(() => CLAUDE_CODE.reviewCommand('x')).toThrow(/isn't written yet/)
+    // A review needs what pr:reviewDir prepared: never a review without its settings
+    expect(() => CLAUDE_CODE.reviewCommand('x')).toThrow(/session id and the settings file/)
     expect(harnessAdapter({ ...machineConfig, harness: 'claude-code' }).commands).toBe(CLAUDE_CODE)
   })
 })

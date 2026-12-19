@@ -109,7 +109,7 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
   - No gradients other than hard-stop stripes.
 - **Meanings, never broken:**
   - Violet (`--review*`) only means reviewing someone else's PR.
-  - Orange (`--agent*`, renamed vNEXT from `--opencode*`) only means the agent (OpenCode today).
+  - Orange (`--agent*`, renamed vNEXT from `--opencode*`) only means the agent (OpenCode or Claude Code, vNEXT).
   - Green: merge and approve. Red: delete and failures. Amber: warning, and "working" (the asterisk, the tape).
   - Status is never colour alone: an icon or a word goes with it.
 - **Type:**
@@ -117,7 +117,7 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
   - Monospace for code, branches and paths.
   - Labels in sentence case.
   - The coding agent is **"Agent"** on screen (vNEXT, `docs/ui.md` "The agent in words"): "Agent" tab, "New agent",
-    "Agent review", "Send to agent", lower case mid-sentence. The harness's own name (OpenCode) only where the
+    "Agent review", "Send to agent", lower case mid-sentence. The harness's own name (OpenCode, Claude Code) only where the
     program is meant (Settings › Prerequisites, errors naming it).
 - **Corners:** 5 px on frames, 4 px on the smallest pieces.
 - **Graph paper** (40 px grey grid) behind the PR tab only.

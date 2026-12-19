@@ -19,6 +19,7 @@ const snap = (rows: WorktreeRow[], over: Partial<Snapshot> = {}): Snapshot => ({
   commands: { global: [], repos: {} },
   appUpdate: null,
   harness,
+  home: '',
   rows,
   orphanPrs: [],
   reviewRequests: [],
@@ -119,6 +120,14 @@ describe('detectNotifications: OpenCode', () => {
     expect(run(other({ status: 'busy' }), other(asking('f1')))).toMatchObject([
       { subtitle: 'notes', target: { kind: 'worktree', path: '/Users/me/notes', terminalId: 't9' } },
     ])
+  })
+
+  it("vNEXT: names a Claude Code review by its session's name, its shared folder being every review's", () => {
+    const shared = '/h/.mission-control/claude-code/review'
+    const cc = { id: 'claude-code' as const, name: 'Claude Code', shortName: 'Claude', binary: 'claude' }
+    const other = (over: Partial<Session>) =>
+      snap([], { harness: cc, home: '/h/.mission-control', otherSessions: [session({ cwd: shared, name: 'review-pr-12', terminalId: 't9', ...over })] })
+    expect(run(other({ status: 'busy' }), other(asking('f1')))).toMatchObject([{ subtitle: 'review-pr-12', target: { kind: 'worktree', path: shared, terminalId: 't9' } }])
   })
 })
 

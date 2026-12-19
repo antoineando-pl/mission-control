@@ -206,7 +206,7 @@ export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter)
       ) as Partial<Record<RepoSourceName, SourceStatus>>,
     }),
     worktrees: () => worktrees.value,
-    /** Its review requests' OpenCode review directories (`reviewDirOf`, under its own reviews directory) */
+    /** Its review requests, each with its per-PR review directory (`reviewDirOf`, under its own reviews directory) */
     reviewedPrs: (): ReviewedPr[] => (reviews?.value ?? []).map((r) => ({ key: prKey(r), dir: reviewDirOf(repo.reviewsDir, r.number), number: r.number })),
     /** Every PR listed, once its PRs have loaded; null before (or without GitHub) */
     listedPrs: (): PullRequest[] | null => (prs?.status.updatedAt ? [...prs.value.open, ...prs.value.byBranch.values()] : null),
@@ -351,6 +351,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
         commands: { global: config.settings.commands, repos: Object.fromEntries(config.settings.repos.map((r) => [r.id, r.commands])) },
         appUpdate: appUpdate?.value ?? null,
         harness: harness().commands,
+        home: config.home,
         stuckAfterMs: config.stuckAfterMs,
         terminals,
         sources: { sessions: sessions.status, agentReviews: agentReviews.status },

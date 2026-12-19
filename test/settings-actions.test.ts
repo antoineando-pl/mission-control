@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { HarnessId } from '../shared/harness.ts'
 import { inspectRepo, readOnlyReason, repoStatus, settingsActions } from '../server/actions/settings.ts'
 import { loadConfig, type RepoConfig } from '../server/config.ts'
 import { defaultRepo, emptySettings, settingsFile, writeSettings } from '../server/settings.ts'
@@ -165,9 +166,12 @@ describe('settingsActions', () => {
     expect(rechecks()).toBe(1)
     await expect(actions.saveGeneral({ editor: '', artifactsDir: 'x', harness: 'opencode' })).rejects.toThrow(/editor/)
     await expect(actions.saveGeneral({ editor: 'code', artifactsDir: '../x', harness: 'opencode' })).rejects.toThrow(/inside the worktree/)
-    await expect(actions.saveGeneral({ editor: 'code', artifactsDir: 'x', harness: 'claude-code' })).rejects.toThrow('The coding agent must be one of OpenCode')
+    await expect(actions.saveGeneral({ editor: 'code', artifactsDir: 'x', harness: 'codex' as HarnessId })).rejects.toThrow('The coding agent must be one of OpenCode, Claude Code')
     await expect(actions.saveGeneral({ editor: 'code', artifactsDir: 'x' })).rejects.toThrow(/coding agent/)
     expect(file(home).artifactsDir).toBe('out/files')
+    // vNEXT: Claude Code is a choice too
+    await actions.saveGeneral({ editor: 'code', artifactsDir: 'out/files', harness: 'claude-code' })
+    expect([config.harness, file(home).harness]).toEqual(['claude-code', 'claude-code'])
     rmSync(home, { recursive: true, force: true })
   })
 

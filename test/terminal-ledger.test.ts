@@ -145,7 +145,7 @@ describe('parseLedger', () => {
     const text = JSON.stringify({ daemon, terminals: [{ id: 'a', cwd: '/r', command: 'other', createdAt: 1, agent: 'other-agent', sessionId: 'x' }] })
     expect(parseLedger(text)?.terminals).toEqual([{ id: 'a', cwd: '/r', command: 'other', createdAt: 1, agent: null, sessionId: null }])
   })
-  it('vNEXT: reads a terminal recorded under Claude Code, known though not offered yet, and reopens it with claude --resume', () => {
+  it('vNEXT: reads a terminal recorded under Claude Code, and reopens it with claude --resume', () => {
     const text = JSON.stringify({ daemon, terminals: [{ id: 'a', cwd: '/r', command: 'claude', createdAt: 1, agent: 'claude-code', sessionId: 'sess-1' }] })
     expect(parseLedger(text)?.terminals).toEqual([{ id: 'a', cwd: '/r', command: 'claude', createdAt: 1, agent: 'claude-code', sessionId: 'sess-1' }])
     expect(restorePlan(parseLedger(text)!)).toEqual([{ cwd: '/r', command: 'claude --resume sess-1', kind: 'resumed' }])

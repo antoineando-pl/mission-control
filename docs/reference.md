@@ -40,11 +40,14 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 
 | Path | Written by | What |
 | --- | --- | --- |
-| `~/.mission-control/settings.json` | `server/actions/settings.ts`, on a save in Settings | The repos and preferences (v66). Never written before the first save (v76), nor over a file it couldn't read. vNEXT: ⌘K commands of kind `opencode` and the built-in `opencode-review` read as `agent` and `agent-review` (`parseCommands`); a save writes the new names. vNEXT: `harness`, the coding agent (Settings › General: `"opencode"`, the only value yet; missing in older files: OpenCode, written by the next save; an unknown one makes the file unreadable rather than be overwritten). |
+| `~/.mission-control/settings.json` | `server/actions/settings.ts`, on a save in Settings | The repos and preferences (v66). Never written before the first save (v76), nor over a file it couldn't read. vNEXT: ⌘K commands of kind `opencode` and the built-in `opencode-review` read as `agent` and `agent-review` (`parseCommands`); a save writes the new names. vNEXT: `harness`, the coding agent (Settings › General: `"opencode"` or `"claude-code"`; missing in older files: OpenCode, written by the next save; an unknown one makes the file unreadable rather than be overwritten). |
 | `~/.mission-control/ptyd.sock`, `ptyd.log` | ptyd | The daemon's socket and log. |
-| `~/.mission-control/terminals.json` | `electron/ptyd.ts` (`server/terminalLedger.ts`), while connected | v90: the daemon's terminals (folder, command, the agent session each shows) and which daemon ran them, for reopening them in the next one. vNEXT: each terminal's `agent` is the harness that ran in it (`"opencode"`) or null; v90's `opencode: boolean` is still read. |
+| `~/.mission-control/terminals.json` | `electron/ptyd.ts` (`server/terminalLedger.ts`), while connected | v90: the daemon's terminals (folder, command, the agent session each shows) and which daemon ran them, for reopening them in the next one. vNEXT: each terminal's `agent` is the harness that ran in it (`"opencode"`, `"claude-code"`) or null; v90's `opencode: boolean` is still read. |
 | `~/.mission-control/keep-awake.json` | `server/actions/keepAwake.ts` | The review apps kept awake (v48), keyed by PR key. |
-| `~/.mission-control/reviews/<repo id>/pr-N/` (the legacy repo: `reviews/pr-N/`) | `pr:reviewDir`, on "OpenCode review" | A review's empty directory, holding only its `opencode.json` (the denied tools). |
+| `~/.mission-control/reviews/<repo id>/pr-N/` (the legacy repo: `reviews/pr-N/`) | `pr:reviewDir`, on "Agent review" with OpenCode | A review's empty directory, holding only its `opencode.json` (the denied tools). |
+| `~/.mission-control/claude-code/review/` | `pr:reviewDir`, on "Agent review" with Claude Code | vNEXT: the one empty folder every Claude Code review runs in, for every repo (trusted once, in Claude Code's own dialog). |
+| `~/.mission-control/claude-code/reviews.jsonl` | `pr:reviewDir` (`server/actions/agentReview.ts`), the copied review command | vNEXT: one line per Claude Code review started, `{"pr": "<prKey>", "sessionId": "<uuid>", "at": <ms>}`: how a PR's review sessions are found (`parseReviewRecord`, the latest 40 per PR). Appended, never rewritten. |
+| `~/.mission-control/claude-code/review-settings/<repo id>.json` | `pr:reviewDir`, the copied review command | vNEXT: the denied tools of that repo's Claude Code reviews (`claudeReviewSettings`), passed with `--settings`; rewritten on each start. |
 | `~/.mission-control/app/` | `npm run app` | The installed app's copy (v65). The bundle itself goes in `MC_APP_DIR`. |
 | `~/.mission-control/app/build.json` | `npm run app` | v89: what was installed (`AppBuild`: version, commit, main checkout, when), read by the `appUpdate` source. |
 | `~/Library/LaunchAgents/…plist` | `npm run ptyd:login install` | The optional login agent (v29), one label per `MC_HOME`. |
@@ -53,9 +56,9 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 | `<appRoot>/tmp/artifacts/Image upload debug/upload-token-lookup.json` | `electron/githubWeb.ts` | Only when an image upload's token lookup fails (debugging). |
 
 Read only: opencode's `service.json`, the repos' git data, `gh`'s and `kubectl`'s config. vNEXT, when Claude Code is
-the agent read (only through `npm run probe -- --harness claude-code` yet): `claude agents --json` and `claude
+the agent read (Settings › General › Coding agent, or `npm run probe -- --harness claude-code`): `claude agents --json` and `claude
 --version` (the only `claude` commands run), `<claude config dir>/sessions/<pid>.json`,
-`<claude config dir>/projects/<cwd>/<sessionId>.jsonl` (its last 2 MB; a review's last 8 MB) and the modification
+`<claude config dir>/projects/<cwd>/<sessionId>.jsonl` (its last 2 MB; a review's last 8 MB, by the session ids the app recorded) and the modification
 times of `<sessionId>/subagents/*.jsonl` next to it. Nothing under the config dir, nor `~/.claude.json`, is written.
 
 ## localStorage keys (the window)

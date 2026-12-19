@@ -75,7 +75,7 @@ export const machineConfig = {
     reviews: 120_000,
     /** Artifacts directory of every worktree, for "N new files" (the Files tab rereads its own every 3 s) */
     artifacts: 15_000,
-    /** OpenCode reviews' sessions (one directory per PR asking for your review): findings show within seconds */
+    /** The agent's review sessions (of each PR asking for your review): findings show within seconds */
     agentReviews: 5_000,
     /** The review apps' pods (one kubectl call, ~2 s): a wake you asked for shows at once, through its own requests */
     reviewApps: 60_000,
@@ -132,7 +132,7 @@ export interface RepoConfig {
   setupCommand: string | null
   /** v85: the commands run in a worktree as it is created / before it is deleted (shared/worktrees.ts); null: none */
   hooks: { afterCreate: string | null; beforeRemove: string | null }
-  /** OpenCode reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`) */
+  /** OpenCode reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`; vNEXT: Claude Code's in one shared folder) */
   reviewsDir: string
 }
 

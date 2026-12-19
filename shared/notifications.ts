@@ -1,4 +1,5 @@
 import { isWorking } from './attention.ts'
+import { harnessCommands } from './harness.ts'
 import { prKey } from './prKey.ts'
 import { stackRows } from './stack.ts'
 import type { PullRequest, RepoId, RepoInfo, Session, Snapshot, WorktreeRow } from './types.ts'
@@ -79,7 +80,10 @@ function watchedSessions(snap: Snapshot): Watched[] {
     for (const s of row.sessions)
       if (s.terminalId)
         out.push({ session: s, path: row.worktree.path, name: notifySubtitle(snap.repos, row.worktree.repo, row.worktree.name) })
-  for (const s of snap.otherSessions) if (s.terminalId) out.push({ session: s, path: s.cwd, name: lastSegment(s.cwd) })
+  // vNEXT: one in the harness's shared review folder (Claude Code's) by its own name, "review-pr-12": the folder is every review's
+  const shared = snap.home ? harnessCommands(snap.harness.id).sharedReviewDir(snap.home) : null
+  for (const s of snap.otherSessions)
+    if (s.terminalId) out.push({ session: s, path: s.cwd, name: shared && s.cwd === shared ? s.name : lastSegment(s.cwd) })
   return out
 }
 

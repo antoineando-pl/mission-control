@@ -81,7 +81,8 @@ The terminal daemon and everything about embedded terminals.
     then. v90 stored `opencode: true | false`, read as `'opencode'` / null; a harness this build doesn't know is
     reopened as a shell. What the ledger types and reads in a command (`resume`, `isAgentCommand`,
     `sessionOfCommand`) comes from `HarnessCommands` (`shared/harness.ts`), pinned in `test/harness.test.ts`. A tab
-    recorded under Claude Code (known, not offered yet) comes back as `claude --resume <id>` (checked by hand: the
+    recorded under Claude Code comes back as `claude --resume <id>` (a review's with its `--settings <file>`
+    again, read from its command: the review folder holds no rules) (checked by hand: the
     same session, its conversation shown), or `claude` without a session; its command is read for `--resume`, `-r`
     or `--session-id`, never inside the prompt.
   - **The link holds**: a TUI started with `-s <id>` shows that session (`sessionArg`, [data-sources.md](data-sources.md)),

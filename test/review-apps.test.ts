@@ -373,6 +373,7 @@ describe('review app notifications', () => {
     commands: { global: [], repos: {} },
     appUpdate: null,
     harness,
+    home: '',
     rows: [row({ pr: pr({ number: 7, title: 'Feature' }), reviewApp: app({ wake: w }) })],
     orphanPrs: [],
     reviewRequests: [],

@@ -10,7 +10,7 @@ import { shellQuote } from '../shared/shell.ts'
 // The harness seam: OpenCode's commands and keystrokes, pinned to what the app typed before it (v86), byte for byte
 
 const pr = { repo: 'repo', number: 200, title: "Don't break `it`", url: 'https://github.com/o/r/pull/200', author: 'someone', baseRefName: 'master', headRefName: 'someone/thing', headRefOid: 'a'.repeat(40) }
-const ctx = { repoPath: "/Users/me/my repo's", githubRepo: 'o/r', reviewsDir: '/h/.mission-control/reviews', harness: OPENCODE }
+const ctx = { repoPath: "/Users/me/my repo's", githubRepo: 'o/r', reviewsDir: '/h/.mission-control/reviews', home: '/h/.mission-control', harness: OPENCODE }
 
 describe('OpenCode commands', () => {
   it('is the harness the app starts', () => {
@@ -96,7 +96,7 @@ describe('OpenCode commands', () => {
   it('tells the UI its id, names and program (Snapshot.harness)', () => {
     expect(harnessInfo(OPENCODE)).toEqual({ id: 'opencode', name: 'OpenCode', shortName: 'OpenCode', binary: 'opencode' })
     expect(isHarnessId('opencode')).toBe(true)
-    expect(isHarnessId('claude-code')).toBe(false)
+    expect(isHarnessId('claude-code')).toBe(true)
     expect(isHarnessId('toString')).toBe(false)
   })
 })
@@ -162,19 +162,19 @@ describe('Claude Code commands', () => {
     for (const [c, id] of cases) expect(CLAUDE_CODE.sessionOfCommand(c), String(c)).toBe(id)
   })
 
-  it('is no choice yet: its review is step 7, and nothing offers it', () => {
-    expect(isHarnessId('claude-code')).toBe(false)
+  it('vNEXT: is a choice, and a review needs what pr:reviewDir prepared', () => {
+    expect(isHarnessId('claude-code')).toBe(true)
     expect(isKnownHarnessId('claude-code')).toBe(true)
     expect(isKnownHarnessId('other')).toBe(false)
-    expect(() => CLAUDE_CODE.reviewCommand('x')).toThrow(/isn't written yet/)
-    expect(() => CLAUDE_CODE.reviewFiles('/r')).toThrow(/isn't written yet/)
-    expect(CLAUDE_CODE.isReviewCommand(CLAUDE_CODE.start('Review pull request #200 (https://github.com/o/r/pull/200)'), pr)).toBe(false)
+    expect(() => CLAUDE_CODE.reviewCommand('x')).toThrow(/session id and the settings file/)
+    expect(() => CLAUDE_CODE.reviewFiles('/r')).toThrow(/per repo/)
   })
 })
 
 describe('harnessAdapter', () => {
   it('vNEXT: is the adapter of the harness the settings pick', () => {
     expect(harnessAdapter({ ...machineConfig, harness: 'opencode' }).commands).toBe(OPENCODE)
+    expect(harnessAdapter({ ...machineConfig, harness: 'claude-code' }).commands).toBe(CLAUDE_CODE)
   })
 })
 
@@ -182,7 +182,8 @@ describe('the agent prerequisite', () => {
   const line = (tool: Prerequisite['tool'], state: Prerequisite['state']): Prerequisite => ({ tool, command: tool, state, found: null, detail: null, neededBy: [], off: [], repo: null, checkedAt: 0 })
 
   it("vNEXT: is the chosen harness's line, whichever it is (only that one is checked)", () => {
-    expect(HARNESS_IDS).toEqual(['opencode'])
+    expect(HARNESS_IDS).toEqual(['opencode', 'claude-code'])
+    expect(blockedBy('agent', [line('git', 'ok'), { ...line('claude-code', 'missing'), command: 'claude' }])).toBe('claude missing')
     expect(blockedBy('agent', [line('git', 'ok'), line('opencode', 'missing')])).toBe('opencode missing')
     // Its service not running doesn't stop a TUI
     expect(blockedBy('agent', [line('opencode', 'error')])).toBeNull()

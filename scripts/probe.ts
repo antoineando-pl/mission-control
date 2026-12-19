@@ -1,7 +1,7 @@
 // Prints what each collector returns, with timings. Debugging aid:
 // `npm run probe [sessions|worktrees|prs|reviews|artifacts|agentReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]
 // [--harness <id>]`. v70: over each repo of the settings (or the one named), then the global sources (sessions, the
-// agent's reviews). vNEXT: `--harness claude-code` reads another agent than the settings' (one not offered yet too).
+// agent's reviews). vNEXT: `--harness claude-code` reads another agent than the settings'.
 import { join } from 'node:path'
 import { mcHome } from '../ptyd/paths.ts'
 import { collectAppUpdate } from '../server/collectors/appUpdate.ts'

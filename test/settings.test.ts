@@ -100,7 +100,8 @@ describe('parseSettings', () => {
   it('vNEXT: reads the coding agent, OpenCode when an older file has none; refuses one the app lacks', () => {
     expect(parse([]).harness).toBe('opencode')
     expect(parse([], { harness: 'opencode' }).harness).toBe('opencode')
-    expect(() => parse([], { harness: 'claude-code' })).toThrow('settings.harness must be one of opencode')
+    expect(parse([], { harness: 'claude-code' }).harness).toBe('claude-code')
+    expect(() => parse([], { harness: 'codex' })).toThrow('settings.harness must be one of opencode, claude-code')
     expect(() => parse([], { harness: 1 })).toThrow(/settings.harness/)
   })
 

@@ -1,4 +1,4 @@
-import type { HarnessCommands, ReviewFile } from '../../shared/harness.ts'
+import type { HarnessCommands, ReviewFile, ReviewPlace } from '../../shared/harness.ts'
 import type { PrKey, Session } from '../../shared/types.ts'
 import type { Exec, ToolCheck } from '../prerequisites.ts'
 
@@ -31,8 +31,14 @@ export interface HarnessAdapter {
    * worktree it is in, null: none), whose PR links in that session are read
    */
   collectSessions(githubAt: (cwd: string) => string | null): Promise<Session[]>
-  /** PR key -> the sessions that reviewed it, most recently updated first; PRs without any are left out */
+  /**
+   * PR key -> the sessions that reviewed it, most recently updated first; PRs without any are left out. OpenCode: those
+   * of its review directory; vNEXT, Claude Code: those whose id the app recorded for it (one shared folder)
+   */
   reviewSessions(prs: ReviewedPr[]): Promise<Map<PrKey, ReviewSessionRef[]>>
-  /** The files a review directory gets when the app creates it, for the repo at `repoPath` */
-  reviewSandbox(repoPath: string): Promise<ReviewFile[]>
+  /**
+   * The files written when a review of the repo at `repoPath` starts (the denied tools, `commands.reviewFiles` with the
+   * repo named as the agent matches paths), written by server/actions/agentReview.ts on the click
+   */
+  reviewSandbox(repoPath: string, place: ReviewPlace): Promise<ReviewFile[]>
 }

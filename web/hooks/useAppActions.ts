@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import type { HarnessCommands } from '../../shared/harness.ts'
+import { harnessCommands, type HarnessCommands } from '../../shared/harness.ts'
 import { worktreeTerminalId } from '../../shared/notifications.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewCommand, type ReviewContext, type ReviewTarget } from '../../shared/review.ts'
@@ -167,14 +167,16 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
     })
 
   /**
-   * On the user's click (a review's "OpenCode review"): starts OpenCode reviewing the PR locally (`reviewCommand`: nothing posted), in
-   * the PR's own empty review directory. No panel opens: the review view shows the terminal in its OpenCode tab.
+   * On the user's click (a review's "Agent review"): starts the agent reviewing the PR locally (`reviewCommand`: nothing
+   * posted), where the main process prepared it (OpenCode: the PR's own empty directory; vNEXT, Claude Code: the shared
+   * folder, with the session id it recorded). No panel opens: the review view shows the terminal in its Agent tab.
    */
   const startReview = (pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo' | 'harness'>) =>
     act(async () => {
       const mc = window.mc!
-      const dir = await mc.pr.reviewDir(prRef(pr))
-      await mc.pty.create(dir, 120, 40, reviewCommand(pr, ctx))
+      const run = await mc.pr.reviewDir(prRef(pr))
+      // The command of the agent it was prepared for: its sandbox is that one's (the choice may have just changed)
+      await mc.pty.create(run.dir, 120, 40, reviewCommand(pr, { ...ctx, harness: harnessCommands(run.harness) }, run))
       await reload()
     })
 

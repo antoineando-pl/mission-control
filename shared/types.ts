@@ -318,14 +318,14 @@ export interface ReviewRequest {
   /** Your latest review, when you already reviewed it and were asked again */
   yourLastReview: YourReview | null
   /**
-   * OpenCode's latest local review of it (v21): joined in the snapshot from its review directory's sessions, their
-   * sessions and terminals (`agentReviewStatus`, shared/review.ts); 'none' as the collector returns it
+   * The agent's latest local review of it (v21): joined in the snapshot from its review sessions (vNEXT: told apart by
+   * session id, Claude Code's sharing one folder) and terminals (`agentReviewStatus`, shared/review.ts); 'none' as the collector returns it
    */
   agentReview: AgentReviewStatus
 }
 
 /**
- * OpenCode's latest local review of a PR (v21): none, reviewing (its session is busy, or its terminal runs without
+ * The agent's latest local review of a PR (v21): none, reviewing (its session is busy, or its terminal runs without
  * findings yet), findings ready (its latest session has a findings block), or ended without findings.
  */
 export interface AgentReviewStatus {
@@ -374,7 +374,7 @@ export interface RepoInfo {
   /** owner/name on GitHub; null: no PRs nor reviews */
   github: string | null
   defaultBranch: string
-  /** Parent of the empty per-PR directories its OpenCode reviews run in */
+  /** Parent of the empty per-PR directories its OpenCode reviews run in (vNEXT: Claude Code's share one folder instead) */
   reviewsDir: string
   /** The command a new worktree's setup tab runs; null: no setup tab */
   setupCommand: string | null
@@ -515,6 +515,11 @@ export interface Snapshot {
   appUpdate: AppUpdate | null
   /** vNEXT: the coding agent the app starts and drives, and whose sessions it reads (server/harness/) */
   harness: HarnessInfo
+  /**
+   * vNEXT: the app's own directory (`~/.mission-control`, `MC_HOME`): where a harness's shared review folder is
+   * (`sharedReviewDir`), and the files a copied review command writes; empty: not known
+   */
+  home: string
   /**
    * v90: the terminals the app reopened when the terminal daemon it connected to was a new one (server/terminalLedger.ts);
    * set by the Electron app only (electron/ipc/index.ts), absent until it has reopened any
@@ -996,7 +1001,7 @@ export interface RepoSettings {
    * Empty: none. In place of Worktrunk's project hooks
    */
   hooks: { afterCreate: string; beforeRemove: string }
-  /** Where its OpenCode reviews run, one empty directory per PR */
+  /** Where its OpenCode reviews run, one empty directory per PR (vNEXT: Claude Code's share one folder instead) */
   reviewsDir: string
   /** v82: its own ⌘K commands, offered while one of its worktrees or PRs is open; one named like a global one replaces it */
   commands: PaletteCommand[]

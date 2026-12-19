@@ -89,13 +89,17 @@ shared/worktrees.ts      v85: a new worktree's folder (`folderFor`) and the repo
                          `renderHook`, `hookError`). Pure; server/actions/worktree.ts runs them.
 shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to OpenCode.
 shared/review.ts         Reviews tab's "Agent review": the local review prompt, its command (`reviewCommand`, the
-                         copied `reviewShellCommand`), the denied tools (`reviewDeniedRules`), `parseFindings`
+                         copied `reviewShellCommand`), the denied tools (vNEXT: `reviewDenials`, one neutral list;
+                         OpenCode's rules `reviewDeniedRules`), the review record (`reviewRecordLine`,
+                         `parseReviewRecord`: PR key -> session ids), `isReviewPlace`, `parseFindings`
                          (the findings block OpenCode ends its reply with), and `agentReviewStatus` (none /
                          reviewing / findings ready / ended, v21).
 shared/harness.ts        vNEXT: the coding agent ("harness") the app starts and drives, pure: `HarnessCommands` (start
                          with or without a prompt, the review command, `isReviewCommand`, the line break, the send and
                          prefill writes, the instructions file, the review directory's files, `resume` a session and tell
-                         its commands: the terminal ledger), `OPENCODE` (and its `opencode.json`, `reviewConfig`),
+                         its commands: the terminal ledger; vNEXT: where a review runs, `reviewRun`, `sharedReviewDir`,
+                         `reviewRecordFile`), `OPENCODE` (and its `opencode.json`, `reviewConfig`), `CLAUDE_CODE`
+                         (its review paths `claudeReviewPaths`, its settings file `claudeReviewSettings`),
                          `harnessCommands(id)`, `harnessInfo` (`Snapshot.harness`, what the UI is told; web/hooks/
                          useHarness.ts provides it), `DEFAULT_HARNESS` (the UI's before the first snapshot). Nothing
                          typed into a terminal for the agent is written anywhere else. The UI says "Agent" for it
@@ -140,7 +144,8 @@ server/actions/settings.ts  The settings IPC's work (v71): inspect a folder (mai
                          settings.json, `reloadConfig`, `setRepos`.
 server/harness/          vNEXT: what the server knows of the coding agent. types.ts: `HarnessAdapter` (its commands,
                          `prerequisite`, `collectSessions`, `reviewSessions(prs)`: the sessions that reviewed each PR,
-                         their replies read on demand, `reviewSandbox`: the review directory's files), `ReviewedPr`;
+                         their replies read on demand, `reviewSandbox`: a review's files, the repo named as the agent
+                         matches paths), `ReviewedPr`;
                          index.ts: `harnessAdapter(config)`, the one place that picks it (vNEXT: by `config.harness`,
                          Settings › General › Coding agent; server/sources.ts takes it at each pass). One folder per
                          harness:
@@ -156,14 +161,15 @@ server/harness/          vNEXT: what the server knows of the coding agent. types
                          (`waitingOf`). Stuck (`stuckSince`) is worked out in server/snapshot.ts
   opencode/reviews.ts    each PR's review sessions: the root sessions of its review directory, named canonically
   opencode/index.ts      `opencodeAdapter(config)`, its prerequisite (`opencodePrerequisite`: installed, service running)
-  claude-code/           vNEXT: Claude Code's reader, read-only, not offered in Settings yet (`CLAUDE_CODE`'s commands
-                         are written, its review not yet; `npm run probe sessions -- --harness claude-code`). agents.ts: `claude agents
+  claude-code/           vNEXT: Claude Code's reader, read-only (`npm run probe sessions -- --harness claude-code`
+                         reads it whatever the settings pick). agents.ts: `claude agents
                          --json` (`parseAgents`), the session files (`statusUpdatedAt`, `version`), `claudeEnv`;
                          transcript.ts: the transcripts' tail (`parseTranscript`: title, last prompt, PR links, pending
                          tool calls, `lastRun`; `TranscriptCache`, `assistantTexts`, `subagentActivity`);
                          sessions.ts: the mapping to `Session` (`statusOf`, `waitingOf`: permission / question /
-                         dialog, `shellOf`, `statusSince`); reviews.ts: sessions of a PR's review directory (the `byId`
-                         seam for the shared review folder); index.ts: `claudeCodeAdapter`, `claudePrerequisite`
+                         dialog, `shellOf`, `statusSince`); reviews.ts: a PR's review sessions, by the session ids
+                         recorded for it in the shared review folder (`recordedTranscripts`), and those of its own
+                         review directory; index.ts: `claudeCodeAdapter`, `claudePrerequisite`
   text.ts                vNEXT: what every harness's reader uses on its agent's text: `toolDetail`, `asksYou`
                          (moved from opencode/api.ts), `oneLine`, `prUrlPattern`
 server/collectors/       One file per data source; parsing functions are exported and tested.
@@ -211,7 +217,8 @@ server/terminalLedger.ts v90: the record of the daemon's terminals and their age
 server/actions/          What the user's clicks run (Rules below): worktree.ts (`createWorktree`), removeWorktree.ts,
                          pr.ts (`enqueuePr`, `mergePr`, `markPrReady`, `rerequestReview`, `rerunFailedJobs`), review.ts
                          (submitting a review, replies, resolving, comments), imageUpload.ts, reviewApp.ts (wake),
-                         keepAwake.ts (`KeepAwake`), editor.ts, settings.ts (below).
+                         keepAwake.ts (`KeepAwake`), editor.ts, settings.ts (below), vNEXT: agentReview.ts
+                         (`prepareReview`: `pr:reviewDir`'s directory, files and recorded session id).
 server/lib/              exec (`run`, `limiter`: the shared git status limit), source (Source), env (`userEnv`: strips
                          launch, npm, herdr and OpenCode variables), shellEnv (v65: the login shell's environment for
                          the installed app), paths (`isInside`, vNEXT: `canonical`, the realpath), launchAgent (login
@@ -371,9 +378,10 @@ in `shared/harness.ts` (every command and keystroke typed for it, its review dir
 in `server/harness/<id>/` (sessions normalised to `Session`, its review sessions by PR, its prerequisite check, the
 review sandbox), registered in `server/harness/index.ts`; nothing outside these two names a harness's program, flags
 or keys. Its entry in `HARNESSES` (shared/harness.ts) is what makes it a choice in Settings › General › Coding agent
-(`HARNESS_IDS`), so it goes there only once its commands, its review and its reader all work (vNEXT: Claude Code's
-reader and commands are in `ADAPTERS` and `KNOWN_HARNESS_IDS`, probe-able, its review not yet: not in `HARNESSES`;
-its stubs throw, and nothing reaches them while it isn't the harness); its prerequisite line's name and
+(`HARNESS_IDS`), so it goes there only once its commands, its review and its reader all work (vNEXT: OpenCode and
+Claude Code are); its review's place (`reviewRun`: a directory per PR, or one shared folder with `sharedReviewDir`
+and `reviewRecordFile` when its reviews are told apart by session id) and its denied tools mapped from
+`reviewDenials`, checked by hand against a scratch repo before it ships (docs/actions.md); its prerequisite line's name and
 install page in `web/lib/prerequisites.ts` (`NAMES`, `INSTALL_URLS`, keyed by harness id). One harness runs at a time
 (`config.harness`): never keep an adapter made at start, ask `harnessAdapter(config)` or the sources' `harness()`.
 Tests: test/harness.test.ts pins each harness's strings.
@@ -551,7 +559,8 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   `opencode`), and the PR tab's "address all issues" prompt, pasted into the worktree's running OpenCode (queued if
   it is busy), with no confirmation, and (v10) the Reviews tab's "Agent review" (vNEXT: was "OpenCode review"), which starts an `opencode --prompt`
   terminal with a local review prompt (`shared/review.ts`) in the PR's own empty directory (v12,
-  `~/.mission-control/reviews/pr-N`), shown in the review view's Agent tab, and (v16) the Files tab's "Send to
+  `~/.mission-control/reviews/pr-N`; vNEXT, Claude Code: `claude --session-id <uuid> -n review-pr-N --settings <file>
+  -- <prompt>` in its shared review folder), shown in the review view's Agent tab, and (v16) the Files tab's "Send to
   agent", which types an artifact's path into the worktree's running OpenCode **without Enter**, for the user to
   finish the message, and (v47) the PR tab's stack "Restack", sent like "address all issues", and (v82) a ⌘K
   command on Enter or a click on it (`/terminal` and the user's terminal commands in a new tab, OpenCode commands and
@@ -564,15 +573,21 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   prompt goes as the harness's `start(prompt)` (OpenCode: `opencode --prompt <text>`, a bare argument is a directory;
   vNEXT, Claude Code: `claude -- <text>`, a one-word prompt with a space after it, else `claude -- doctor` runs `claude
   doctor`). The app never rebases or pushes itself.
-- **An OpenCode review never posts to GitHub, changes the main checkout, nor reads its files**: it runs outside any
-  checkout and reads the PR at its commit through `git -C <repo>` (the main checkout is on the user's own branch). The
+- **An agent review never posts to GitHub, changes the main checkout, nor reads its files** (vNEXT: was "An OpenCode
+  review"): it runs outside any checkout and reads the PR at its commit through `git -C <repo>` (the main checkout is on the user's own branch). The
   prompt says so, and the review directory's `opencode.json` (`reviewConfig(repo)` in shared/harness.ts, the harness's
   `reviewFiles`, written by `pr:reviewDir` through the adapter's `reviewSandbox` and by the copied command) denies
   `reviewDeniedRules(repo)` (gh pr comment/review/edit/merge, `gh api`, git checkout/switch/reset… also as
   `git -C * …`, every edit, `read` of `<repo>/*`) as `permissions` and again as `policies`, which approvals and agent
   rules can't lift. Add to that list rather than relying on the prompt alone.
-  A config file, not an env var: `OPENCODE_CONFIG` doesn't reach opencode's background service. Only the user posts
-  (next rule): OpenCode's findings become a local draft the user edits, then submits.
+  A config file, not an env var: `OPENCODE_CONFIG` doesn't reach opencode's background service. vNEXT, **Claude
+  Code's** reviews all run in one shared folder (`~/.mission-control/claude-code/review`, trusted once), each with a
+  session id the app picks (`--session-id`, recorded per PR key in `claude-code/reviews.jsonl`, never in Claude
+  Code's files), so its sessions are told apart by id, never by cwd; the same list (`reviewDenials`) goes as
+  `permissions.deny` in a settings file per repo passed on the command (`--settings`, `claudeReviewSettings`), with
+  `disableBypassPermissionsMode: "disable"`, and again on a reopened tab (`resume` keeps its `--settings`): never
+  start or resume a Claude Code review without it. Only the user posts (next rule): the agent's findings become a
+  local draft the user edits, then submits.
 - **Posting to a PR** (v11, `server/actions/review.ts`), only on the user's click: submitting a review (confirmed in a
   dialog; pinned to the head shown with `commitOID`; the backend re-reads the PR and refuses if the head moved or if
   the viewer's pending github.com review isn't the one shown), replying to and resolving threads, and conversation
@@ -602,7 +617,8 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   end; never the user's. vNEXT, **Claude Code sessions too**: its reader (`server/harness/claude-code/`) only runs
   `claude agents --json` and `claude --version` (`config.claudeBin`), and reads `<claude config dir>/sessions/` and
   `projects/` (transcripts, subagents' mtimes); it never writes under that dir nor `~/.claude.json`, never starts a
-  session, never uses a session's messaging socket nor `claude --resume … "<prompt>"`. Tests use a fake `claude`
+  session (the only ones the app starts are typed in a terminal on a click: the rule above), never uses a session's
+  messaging socket nor `claude --resume … "<prompt>"`. Tests use a fake `claude`
   and a temp config dir (`test/fake-claude.ts`), never the user's.
 - **Actions live in `server/actions/` and run only on an explicit user click.** Today: opening a file in the editor
   (`server/actions/editor.ts`, `MC_EDITOR`), creating a worktree (v85, `server/actions/worktree.ts`, git itself:

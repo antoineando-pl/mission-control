@@ -94,8 +94,8 @@ opencode's local background service ([data-sources.md](data-sources.md)).
   nothing changes on screen or in what is typed. Why: Claude Code is to come back as a choice next to OpenCode, and the
   investigation found the coupling at those three seams (the readers, the strings that drive the TUI, the review
   sandbox) while the session model, stages, notifications and the UI already read normalised fields. Each adapter
-  finds its own review sessions from the PRs (key, number, review directory), as Claude Code's will by session ID in
-  one shared folder rather than by directory. The internal names that meant "the agent" say so (same vNEXT, step 2:
+  finds its own review sessions from the PRs (key, number, review directory), as Claude Code's do by session ID in
+  one shared folder rather than by directory (vNEXT). The internal names that meant "the agent" say so (same vNEXT, step 2:
   `agentReview`, the `agentReviews` source,
   `AgentButton`, the `--agent*` tokens, the `agent` tab, sort mode and ⌘K command kind), with the stored ones migrated
   on read (`mc.route`, `mc.sort`, `settings.json`'s commands: docs/reference.md); what is OpenCode itself
@@ -109,7 +109,10 @@ opencode's local background service ([data-sources.md](data-sources.md)).
   `config.harness` at each pass (made again only when it changes), so a save takes effect with no restart; a pass read
   under the agent picked before shows nothing. Turned down: reading every installed harness and merging their sessions
   (the investigation's proposal): a board mixing two agents' states and words for one user who works with one.
-  OpenCode is the only harness the choice offers until Claude Code's commands exist (plan step 6).
+  vNEXT (step 7): two harnesses, OpenCode and Claude Code, once Claude Code's reviews were written and their sandbox
+  checked by hand (actions.md, "Claude Code's reviews"): its reviews share one folder trusted once, told apart by the
+  session id the app picks, their denied tools in a settings file passed on the command. A harness becomes a choice
+  only when its commands, its reader and its review all work (`HARNESSES`, CLAUDE.md "A harness").
 - **Repos are data, not code** (v66, the start of multi-repo): the repo, its GitHub name and its features (Linear,
   review apps, bots, the setup tab) live in `~/.mission-control/settings.json` (`server/settings.ts`), not in
   `config.ts`. The GitHub owner/name is read from the checkout's `origin` at each start. ~~The first run writes that

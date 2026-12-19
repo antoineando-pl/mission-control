@@ -2,9 +2,10 @@ import { FINDINGS_TAG, parseFindings } from '../../shared/review.ts'
 import type { ReviewFindings } from '../../shared/types.ts'
 import type { HarnessAdapter, ReviewedPr } from '../harness/types.ts'
 
-// What OpenCode's local review of a PR found, for the Reviews tab to turn into a draft the user edits and posts. Read
+// What the agent's local review of a PR found, for the Reviews tab to turn into a draft the user edits and posts. Read
 // from the sessions that reviewed it, through the harness (OpenCode: its service, the sessions run in the review's
-// directory): the review prompt has OpenCode end its reply with a findings block naming the PR (shared/review.ts), so
+// directory; vNEXT, Claude Code: the transcripts of the session ids recorded for the PR): the review prompt has the
+// agent end its reply with a findings block naming the PR (shared/review.ts), so
 // this works whether or not its terminal is still open.
 
 /** Sessions looked at: the most recently touched ones, and not older than this */

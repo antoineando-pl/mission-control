@@ -175,7 +175,7 @@ describe('review command', () => {
       mkdirSync(bin)
       writeFileSync(join(bin, 'opencode'), `#!/bin/sh\nnode -e 'console.log(JSON.stringify({ cwd: process.cwd(), argv: process.argv.slice(1) }))' -- "$@"\n`)
       chmodSync(join(bin, 'opencode'), 0o755)
-      const full = { ...ctx, repoPath: "/Users/me/my repo's", reviewsDir: join(home, 'reviews') }
+      const full = { ...ctx, repoPath: "/Users/me/my repo's", reviewsDir: join(home, 'reviews'), home }
       const ran = JSON.parse(execFileSync('sh', ['-c', reviewShellCommand(pr, full)], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }))
       expect(ran.argv).toEqual(['--prompt', reviewPrompt(pr, full)])
       expect(ran.cwd).toContain('/reviews/pr-200')

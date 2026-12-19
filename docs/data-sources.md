@@ -82,8 +82,8 @@ keeps its fields.
     `procStart`) and the tail of its transcript `~/.claude/projects/<cwd>/<sessionId>.jsonl` (AI title, last prompt,
     away summary, pr-link entries, `tool_use` without `tool_result`, subagent transcripts' mtimes): the app moved to
     opencode.
-- **Sessions (Claude Code)** (vNEXT, `server/harness/claude-code/`; read-only, not offered in Settings until its
-  review is written: `npm run probe sessions -- --harness claude-code` reads it). v1–v36 read Claude Code's files
+- **Sessions (Claude Code)** (vNEXT, `server/harness/claude-code/`; read-only, read when Settings › General › Coding
+  agent is Claude Code, or by `npm run probe sessions -- --harness claude-code`). v1–v36 read Claude Code's files
   (above, superseded v37): the precedent this one revives, with today's fields. Each pass:
   - **`claude agents --json`** (`agents.ts`, `config.claudeBin`, `MC_CLAUDE_BIN`; with `userEnv`, a 5 s timeout):
     every live session, interactive TUIs and `claude --bg` ones: `pid`, `cwd`, `kind` (`interactive` / `background`),
@@ -136,11 +136,14 @@ keeps its fields.
     (their activity only); "In the background" only for `--bg` sessions; the question or command text and how a turn
     ended are inferred from the transcript, so a format change leaves "Asks for approval" or "Asks a question" alone,
     and a turn's end unknown (no `lastRun`). No hooks (decision 4): only `agents --json` and the files are read.
-  - **Reviews** (`reviews.ts`, `reviewSessions`): for each PR, the transcripts in its review directory's project
-    folder (`reviewDirOf`, named as given or canonical), newest written first; their replies are the transcript's
-    assistant texts (not subagents', not API errors), oldest first, from its last 8 MB. Reviews the app will start run
-    in one shared, trusted folder told apart by the session ID it picks (decision 3): they will be found by that ID
-    (the `byId` seam).
+  - **Reviews** (`reviews.ts`, `reviewSessions`): the app starts them all in one shared, trusted folder
+    (`~/.mission-control/claude-code/review`), told apart by the session id it picks and records per PR (decision 3,
+    actions.md "Claude Code's reviews"). For each PR: the transcripts of the ids `reviews.jsonl` records for its key
+    (`parseReviewRecord`, the latest 40), in the shared folder's project folder (named as given or canonical), and
+    those in its own review directory's (`reviewDirOf`: one started there by hand); newest written first. Never the
+    folder's other sessions: a session there that no PR recorded is nobody's review. A recorded id with no transcript
+    yet (just started) is left out. Their replies are the transcript's assistant texts (not subagents', not API
+    errors), oldest first, from its last 8 MB.
   - **Prerequisite**: `claude --version` ("2.1.352 (Claude Code)" -> 2.1.352); missing when it doesn't run. No service.
 - **PRs**: one GraphQL query through `gh api graphql`, using search for open PRs plus a per-branch lookup for
   merged/closed PRs. `gh pr list --author @me` returns HTTP 502 on jeancaisse. `gh` exits 1 whenever the response
@@ -272,14 +275,15 @@ keeps its fields.
   stops there and links to GitHub for older activity, so it never shows holes (commits missing between two reviews).
   Suggested changes come inside a comment's `bodyHTML` as GitHub's own markup (`js-suggested-changes-blob`, `pl-*`
   syntax classes), styled in `pr.css`.
-- **OpenCode's review findings** (v11, `pr:findings`; v37 from opencode's service): the review prompt has OpenCode end
+- **The agent's review findings** (v11, `pr:findings`; v37 from opencode's service; vNEXT also Claude Code's transcripts, by
+  the session ids recorded for the PR): the review prompt has the agent end
   its reply with a `mc-findings` fenced JSON block (`{pr, commit, summary, comments: [{path, line, body}]}`).
   `reviewFindings.ts` asks the harness for the sessions that reviewed the PR (vNEXT, `reviewSessions`; OpenCode's,
   `server/harness/opencode/reviews.ts`: the root sessions of the review's own directory, v12), reads the latest 200 messages of the
   40 most recently touched (last 30 days), OpenCode's text replies only (`assistantTexts`: no reasoning, no tool
   output, not the prompt), and keeps the latest block naming the PR. It does not depend on the review terminal still
   being open. Read-only.
-  - **OpenCode review status** (v21, background source `agentReviews` (vNEXT: was `opencodeReviews`; `npm run probe
+  - **Agent review status** (v21, background source `agentReviews` (vNEXT: was `opencodeReviews`; `npm run probe
     opencodeReviews` still works), every 5 s, `config.intervals.agentReviews`):
     one root session list (500 newest) per pass; for each PR asking for my review (the `reviews` source's list, a
     dozen), the most recently touched session of its review directory (`agentReviews.ts`, through the harness's
@@ -287,9 +291,13 @@ keeps its fields.
     `AgentFindingsSummary`); a session's messages are refetched only when it changed (vNEXT: its findings are kept
     by session and update time). Its own source rather than part of `reviews`: that one polls GitHub every 2 min, findings
     must show within seconds of OpenCode writing them. Hidden from the freshness footer, like `artifacts`.
-    `buildSnapshot` joins it into `ReviewRequest.agentReview` with the sessions whose cwd is the review directory
-    (as given and as opencode names it, canonically: `/private/var/…` for `/var/…`) and the terminal started for it
-    (the harness's `isReviewCommand`, vNEXT, was `isReviewOf`: `opencode --prompt 'Review pull request #N …'`):
+    `buildSnapshot` joins it into `ReviewRequest.agentReview` with the PR's review sessions and the terminal started for
+    it (the harness's `isReviewCommand`, vNEXT, was `isReviewOf`: `opencode --prompt 'Review pull request #N …'`;
+    Claude Code: `claude … --settings <file> -- 'Review pull request #N …'`). A review session is one whose cwd is the
+    PR's review directory (as given and as opencode names it, canonically: `/private/var/…` for `/var/…`), and
+    (vNEXT) one told by session: the latest found for the PR, the one its review terminal's command names
+    (`--session-id`), the one running in that terminal. Claude Code's reviews all share one folder, so its cwd tells
+    nothing: a busy review counts for its own PR only.
     `agentReviewStatus` (shared/review.ts) says **reviewing** if a session there is busy, **findings ready** if the latest session has a block (even while its
     terminal still runs: OpenCode waits there), **reviewing** if its terminal runs without findings yet, **ended** with
     a session and nothing running, else **none**. Only the latest session counts: a new review hides the previous

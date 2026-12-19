@@ -1407,13 +1407,16 @@ artifacts directory (a path inside each worktree). Validated like the backend (`
 editor-not-found message elsewhere says "see Settings".
 
 - **Coding agent** (vNEXT): a `<SegmentedControl>` of the harnesses the app can drive (`harnessOptions`, from
-  `HARNESS_IDS`: OpenCode alone until Claude Code's commands land), the chosen one filled, its hint "What the Agent
-  tabs, new worktrees and Agent review start; only its sessions show", and under it the chosen agent's prerequisite
-  line like the editor's ("OpenCode 1.2.3, service running"; "Checked once saved" while another agent is picked).
-  The harness's own name is right here: the program is what is picked. With one option it still says which agent runs
-  rather than hiding the line; a segmented control rather than a select because the choice is two names side by side
-  once Claude Code is there, and a select with one item reads as broken. Saved like the other fields; the change
-  takes effect without a restart (overview.md, "One coding agent at a time").
+  `HARNESS_IDS`: OpenCode and Claude Code, vNEXT), the chosen one filled, its hint "What the Agent tabs, new
+  worktrees and Agent review start; only its sessions show" (with Claude Code picked, it adds that Claude Code asks
+  once to trust each new folder: every new worktree, and its review folder at the first review), and under it the chosen agent's prerequisite
+  line like the editor's ("OpenCode 1.2.3, service running", "Claude Code 2.1.352"; "Checked once saved" while
+  another agent is picked).
+  The harness's own name is right here: the program is what is picked. A segmented control rather than a select:
+  the choice is two names side by side. Saved like the other fields; the change takes effect without a restart
+  (overview.md, "One coding agent at a time"). The trust dialog is said here, once, rather than on each review: it
+  is Claude Code's own screen, shown in the Agent tab, and a review waiting on it reads "Agent reviewing" (its
+  terminal runs) until it is answered.
 
 ## Dashboard (v7–v19)
 
@@ -1596,7 +1599,9 @@ of your teams", most recently updated first, as cards.
 - ~~Cards are not clickable yet; their one button is Review~~. Superseded (v11): reviewing needed github.com for
   everything but OpenCode's opinion. A card now opens the PR's **review view** (click anywhere but a link, or **Open**);
   **Agent review** (was "Review", then "OpenCode review" until vNEXT; "Open agent review" while its terminal is open)
-  starts the agent reviewing locally ([actions.md](actions.md)) and opens the view on its Agent tab (v12; v10–v11 opened the main checkout's panel). Right-click: Create worktree…, Open on GitHub, Copy branch, Copy PR URL.
+  starts the agent reviewing locally ([actions.md](actions.md)) and opens the view on its Agent tab (v12; v10–v11 opened the main checkout's panel).
+  vNEXT, with Claude Code: the first review shows its "Do you trust this folder?" in that tab, once for every review
+  (they share one folder); a review session's notification is named by its session, "review-pr-12". Right-click: Create worktree…, Open on GitHub, Copy branch, Copy PR URL.
 - **Filters** (v11, remembered): sort by recently updated, waiting longest (opened first) or smallest (+/− lines);
   "to do only" (never reviewed, or new commits since my review); "hide drafts". The count of hidden PRs shows.
 

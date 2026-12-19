@@ -26,6 +26,6 @@ export function opencodeAdapter(config: OpencodeConfig): HarnessAdapter {
     collectSessions: (githubAt) => collectSessions(config, githubAt),
     reviewSessions: async (prs) => reviewSessions(await serverOf(config), prs),
     // opencode matches a read against the file's canonical path: the rule names the repo the same way
-    reviewSandbox: async (repoPath) => OPENCODE.reviewFiles(await canonical(repoPath)),
+    reviewSandbox: async (repoPath, place) => OPENCODE.reviewFiles(await canonical(repoPath), place),
   }
 }

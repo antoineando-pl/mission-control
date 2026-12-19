@@ -4,7 +4,7 @@ import { claudeCodeAdapter } from './claude-code/index.ts'
 import { opencodeAdapter } from './opencode/index.ts'
 import type { HarnessAdapter } from './types.ts'
 
-/** Every harness's reader, the ones not offered yet included (vNEXT: Claude Code's, probed with `--harness claude-code`) */
+/** Every harness's reader (vNEXT: OpenCode's and Claude Code's; `npm run probe -- --harness <id>` reads one) */
 const ADAPTERS: Record<HarnessId, (config: MachineConfig) => HarnessAdapter> = { opencode: opencodeAdapter, 'claude-code': claudeCodeAdapter }
 
 /**

@@ -187,11 +187,12 @@ describe('checkGeneral', () => {
     expect(checkGeneral(general())).toEqual({})
     expect(Object.keys(checkGeneral(general({ editor: ' ', artifactsDir: '/abs' })))).toEqual(['editor', 'artifactsDir'])
     expect(checkGeneral(general({ editor: 'code', artifactsDir: 'tmp/../x' })).artifactsDir).toMatch(/inside the worktree/)
-    expect(checkGeneral(general({ harness: 'claude-code' as HarnessId })).harness).toBe('One of OpenCode')
+    expect(checkGeneral(general({ harness: 'claude-code' })).harness).toBeUndefined()
+    expect(checkGeneral(general({ harness: 'codex' as HarnessId })).harness).toBe('One of OpenCode, Claude Code')
   })
 
   it('vNEXT: offers the harnesses the app drives, by name; a change of agent is a change to save', () => {
-    expect(harnessOptions()).toEqual([{ value: 'opencode', label: 'OpenCode' }])
+    expect(harnessOptions()).toEqual([{ value: 'opencode', label: 'OpenCode' }, { value: 'claude-code', label: 'Claude Code' }])
     const saved = generalFormOf({ editor: 'code', artifactsDir: 'tmp/artifacts', harness: 'opencode' })
     expect(saved).toEqual({ editor: 'code', artifactsDir: 'tmp/artifacts', harness: 'opencode' })
     expect(generalChanged({ ...saved, artifactsDir: 'tmp/artifacts/ ' }, saved)).toBe(false)

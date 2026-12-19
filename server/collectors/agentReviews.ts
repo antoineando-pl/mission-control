@@ -3,7 +3,7 @@ import type { PrKey, ReviewFindings } from '../../shared/types.ts'
 import type { HarnessAdapter, ReviewedPr } from '../harness/types.ts'
 import { findingsInReplies } from './reviewFindings.ts'
 
-// OpenCode's latest local review of each PR asking for your review (v21), for the snapshot: its most recently touched
+// The agent's latest local review of each PR asking for your review (v21), for the snapshot: its most recently touched
 // review session (found by the harness) and the findings block it ends with, if any. Read-only. Cheap: one session
 // list per run; a session's replies are only reread when it changed. Whether the review still runs (its session busy,
 // its terminal open) is joined in server/snapshot.ts.

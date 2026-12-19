@@ -1,4 +1,5 @@
 // API the Electron preload exposes to the UI as `window.mc`. Absent in browser mode.
+import type { ReviewRun } from './harness.ts'
 import type { NotifyTarget, ReminderNotice } from './notifications.ts'
 import type { TerminalInfo } from './ptyd-protocol.ts'
 import type {
@@ -154,9 +155,12 @@ export interface MissionControlBridge {
      * https://github.com/user-attachments/… URL. Opens a github.com sign-in window first if needed (once).
      */
     uploadImage(pr: PrRef, image: PastedImage): Promise<string>
-    /** Creates (if needed) and returns the empty directory the PR's OpenCode review runs in */
-    reviewDir(pr: PrRef): Promise<string>
-    /** The findings OpenCode's local review of the PR reported last, read from its session's messages; null if none */
+    /**
+     * Prepares the PR's agent review (its directory, the files denying it posting and writing; vNEXT: Claude Code's
+     * session id, recorded) and returns where it runs and what its command takes
+     */
+    reviewDir(pr: PrRef): Promise<ReviewRun>
+    /** The findings the agent's local review of the PR reported last, read from its session's replies; null if none */
     findings(pr: PrRef): Promise<ReviewFindings | null>
     /**
      * v46: wakes these open PRs' review apps (requests to the URL their body links to, until they answer); resolves

@@ -15,7 +15,7 @@ import {
 import { devStatusOf, type DevStatus } from '../shared/devStatus.ts'
 import { worktreeTerminalId } from '../shared/notifications.ts'
 import { DEFAULT_HARNESS, harnessCommands } from '../shared/harness.ts'
-import { isReviewDir, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
+import { isReviewPlace, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
 import { fixPrompt, hasIssues, prIssues } from '../shared/fixPrompt.ts'
 import { blockedBy } from '../shared/prerequisites.ts'
 import { rowKey, stackFixPrompt, stackRows } from '../shared/stack.ts'
@@ -361,14 +361,14 @@ export function App() {
   const repoInfo = (id: RepoId) => snapshot.repos.find((r) => r.id === id) ?? null
   // v75: the open worktree's (or review's) repo: the New worktree dialog's default, ⌘K's first on a tie
   const openRepo = target?.row?.worktree.repo ?? routeReview?.repo ?? null
-  // OpenCode reviews read their repo's main checkout's objects from their own empty directory (shared/review.ts)
+  // Agent reviews read their repo's main checkout's objects from an empty directory (shared/review.ts)
   const reviewCtxOf = (pr: Pick<ReviewRequest, 'repo'>): ReviewContext => {
     const repo = repoInfo(pr.repo)
     const mainRow = snapshot.rows.find((r) => r.worktree.isMain && r.worktree.repo === repo?.id) ?? null
-    return { repoPath: mainRow?.worktree.path ?? repo?.path ?? '', githubRepo: repo?.github ?? '', reviewsDir: repo?.reviewsDir ?? '', harness }
+    return { repoPath: mainRow?.worktree.path ?? repo?.path ?? '', githubRepo: repo?.github ?? '', reviewsDir: repo?.reviewsDir ?? '', home: snapshot.home, harness }
   }
   const terminals = [...snapshot.rows.flatMap((r) => r.terminals), ...(snapshot.otherTerminals ?? [])]
-  /** The PR's live OpenCode review terminal */
+  /** The PR's live agent review terminal */
   const runningReview = (pr: Pick<ReviewRequest, 'number' | 'url'>) => terminals.find((t) => !t.exited && harness.isReviewCommand(t.command, pr)) ?? null
   /** Its live review terminal, else the last one that ended (its screen stays readable) */
   const reviewTerminal = (pr: Pick<ReviewRequest, 'number' | 'url'>) =>
@@ -377,7 +377,7 @@ export function App() {
     const s = snapshot.otherSessions.find((x) => x.terminalId === terminalId)
     return s ? liveState(s) : null
   }
-  /** Starts an OpenCode review on the user's click; `startReview` resolves once the snapshot has its terminal */
+  /** Starts an agent review on the user's click; `startReview` resolves once the snapshot has its terminal */
   const startReview = (pr: ReviewTarget) => {
     if (startingReview !== null) return
     setStartingReview(prKey(pr))
@@ -468,8 +468,10 @@ export function App() {
   }
   // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections (every repo's)
   const reviewsDirs = snapshot.repos.map((r) => r.reviewsDir)
-  const otherSessions = snapshot.otherSessions.filter((s) => !isReviewDir(reviewsDirs, s.cwd))
-  const otherTerminals = snapshot.otherTerminals?.filter((t) => !isReviewDir(reviewsDirs, t.cwd)) ?? null
+  // vNEXT: and the harness's shared review folder (Claude Code's)
+  const sharedReviewDir = snapshot.home ? harness.sharedReviewDir(snapshot.home) : null
+  const otherSessions = snapshot.otherSessions.filter((s) => !isReviewPlace(reviewsDirs, sharedReviewDir, s.cwd))
+  const otherTerminals = snapshot.otherTerminals?.filter((t) => !isReviewPlace(reviewsDirs, sharedReviewDir, t.cwd)) ?? null
   const infoOf = (row: Row) => view.get(rowKey(row))!
   const loaded = loadedSources(snapshot)
   const markSeen = (rows: Row[]) => setSeen((prev) => markRowsSeen(prev, rows, Date.now(), loaded))

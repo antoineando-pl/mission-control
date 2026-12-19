@@ -6,7 +6,7 @@ export function registerPtyHandlers({ sources, ptyd }: IpcContext): void {
   ipcMain.handle('pty:create', async (_, cwd: string, cols: number, rows: number, command?: string) => {
     const info = await (await ptyd.require()).create(cwd, cols, rows, command)
     ptyd.terminals = [...ptyd.terminals.filter((t) => t.id !== info.id), info]
-    // Pick up the OpenCode session file it starts as soon as possible
+    // Pick up the agent session it starts as soon as possible
     setTimeout(() => void sources.refreshSessions(), 2_000)
     return info
   })

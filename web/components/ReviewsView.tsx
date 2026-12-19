@@ -190,7 +190,7 @@ function ReviewCard({
         ) : (
           <CopyButton
             label="Copy review command"
-            text={reviewShellCommand(pr, reviewCtx)}
+            text={() => reviewShellCommand(pr, reviewCtx, crypto.randomUUID())}
             title="Copy a command that starts an agent review of this PR locally (nothing is posted)"
           />
         )}

@@ -415,7 +415,10 @@ One line per version; details live in the topic files.
   coding agent sits behind one seam (`shared/harness.ts`, `server/harness/`), OpenCode its only harness, every
   command and keystroke typed for it the same as before; the snapshot tells the UI which one it drives, and reopened
   terminals record theirs. Stored tabs, groupings, ⌘K commands and `terminals.json` carry over. **Settings ›
-  General › Coding agent** names the agent the app starts and reads (OpenCode, the only choice yet): only its
-  sessions show, a change takes effect without a restart. A sticky note grabbed while raised lands where it is
+  General › Coding agent** picks the agent the app starts and reads, **OpenCode or Claude Code**: only its sessions
+  show, a change takes effect without a restart. With Claude Code: its sessions and their states (working, asks you,
+  a dialog open, done), and its Agent reviews, all in one folder trusted once, each told apart by the session id the
+  app picks, denied posting, git writes, edits and reading the checkout by a settings file on its command (checked by
+  hand; what it doesn't cover: actions.md). A sticky note grabbed while raised lands where it is
   dropped, no longer 2 px up-left of it.
   → [UI](ui.md#the-agent-in-words-vnext), [Settings](ui.md#the-general-card-v73), [Overview](overview.md)

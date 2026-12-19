@@ -2,7 +2,8 @@
 // a reboot or a logout). ptyd keeps nothing on disk and is kept small (CLAUDE.md, "ptyd rules"), so the record is the
 // app's: `<MC_HOME>/terminals.json`, written by the Electron main process while it is connected to a daemon, read when
 // it connects to another one. An agent tab reopens on the session it showed (its harness's `resume`: `opencode -s
-// <id>`), every other tab as a shell in its folder: no command (a prompt, a setup, a dev server) is ever run again.
+// <id>`; vNEXT: a Claude Code review's with its `--settings` again), every other tab as a shell in its folder: no
+// command (a prompt, a setup, a dev server) is ever run again.
 import { randomUUID } from 'node:crypto'
 import { readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -98,7 +99,7 @@ export function restorePlan(ledger: TerminalLedger): RestoreStep[] {
     .map((t): RestoreStep => {
       if (!t.agent) return { cwd: t.cwd, command: undefined, kind: 'shell' }
       const agent = harnessCommands(t.agent)
-      return t.sessionId ? { cwd: t.cwd, command: agent.resume(t.sessionId), kind: 'resumed' } : { cwd: t.cwd, command: agent.start(), kind: 'started' }
+      return t.sessionId ? { cwd: t.cwd, command: agent.resume(t.sessionId, t.command), kind: 'resumed' } : { cwd: t.cwd, command: agent.start(), kind: 'started' }
     })
 }
 

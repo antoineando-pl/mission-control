@@ -498,7 +498,11 @@ function GeneralCard({
           <Field
             id="general-harness"
             label="Coding agent"
-            hint="What the Agent tabs, new worktrees and Agent review start; only its sessions show"
+            hint={
+              shown?.harness === 'claude-code'
+                ? 'What the Agent tabs, new worktrees and Agent review start; only its sessions show. Claude Code asks once to trust each new folder: every new worktree, and its review folder at the first review'
+                : 'What the Agent tabs, new worktrees and Agent review start; only its sessions show'
+            }
             error={errors.harness}
             after={
               <span className="field-status" role="status">
