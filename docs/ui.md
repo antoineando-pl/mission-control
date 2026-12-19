@@ -194,6 +194,18 @@ button and a `/` command. The button is a toast with the app's alerts (`componen
 
 Also (v89): a toast's × sits on its first line, with its icon, however many lines it has (it was centred).
 
+### Terminals reopened (v90)
+
+When the terminal daemon was a new one (killed, crashed, a reboot), the app reopens the tabs it had
+([terminals.md](terminals.md#reopening-the-terminals-after-a-daemon-restart-v90)) and says so in a toast with the app's
+alerts, first of the stack: "12 terminals reopened", then "The terminal daemon restarted: 9 OpenCode sessions resumed, 3
+shells reopened. A tab that ran a command (a setup, a dev server) is back as a shell: its command was not run again."
+(`web/lib/terminalRestore.ts` `restoredNews`; a folder gone and a failed start are counted too). `toast-good` with the
+`TerminalWindow` icon: something done for you, nothing to do. Its × closes it until the next restore. Turned down: a
+"Restore N terminals" button (Antoine asked for it to happen by itself; nothing is lost by doing it, OpenCode tabs
+come back on their session, nothing else runs); no toast (a tab with a new id and an empty shell would be a mystery).
+The open tab's id is gone, so each worktree shows its first tab, in the old order.
+
 ### Stickers: the merge queue's spinner and burst (v58)
 
 The style's shapes in motion (references: neo-brutalist sticker sets of stars, sparkles, flowers, squiggles), on one

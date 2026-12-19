@@ -90,10 +90,22 @@ export interface Link {
 /** Grace for clock and write delays between a TUI starting and its session being touched */
 const START_SLACK_MS = 5_000
 
+/** The session an `opencode -s <id>` / `--session <id>` TUI was started on (v90: how the app reopens a tab), else null */
+export const sessionArg = (args: string[]): string | null => {
+  for (let i = 1; i < args.length; i++) {
+    const a = args[i]!
+    if (a === '--prompt' || a.startsWith('--prompt=')) return null
+    if ((a === '-s' || a === '--session') && args[i + 1]) return args[i + 1]!
+    if (a.startsWith('--session=')) return a.slice('--session='.length) || null
+  }
+  return null
+}
+
 /**
- * Joins TUIs to sessions, pure: in each directory, the most recently started TUI gets the most recently touched root
- * session touched since it started, and so on; a TUI left without one shows a new session. Busy sessions no TUI shows
- * are listed on their own (the service works on them in the background).
+ * Joins TUIs to sessions, pure: a TUI started on a session (`-s <id>`) shows that one; then in each directory, the most
+ * recently started TUI gets the most recently touched root session touched since it started, and so on; a TUI left
+ * without one shows a new session. Busy sessions no TUI shows are listed on their own (the service works on them in
+ * the background).
  */
 export function linkSessions(tuis: TuiProcess[], roots: OcSession[], active: Set<string>): Link[] {
   const links: Link[] = []
@@ -103,7 +115,21 @@ export function linkSessions(tuis: TuiProcess[], roots: OcSession[], active: Set
     const dir = s.location?.directory
     if (dir) byDir.set(dir, [...(byDir.get(dir) ?? []), s])
   }
+  const named = new Map<TuiProcess, OcSession>()
+  for (const t of tuis) {
+    const id = sessionArg(t.args)
+    const s = id && !taken.has(id) ? roots.find((r) => r.id === id) : undefined
+    if (s) {
+      named.set(t, s)
+      taken.add(s.id)
+    }
+  }
   for (const t of [...tuis].sort((a, b) => b.startedAt - a.startedAt)) {
+    const own = named.get(t)
+    if (own) {
+      links.push({ tui: t, session: own })
+      continue
+    }
     const candidates = (byDir.get(t.dir) ?? []).filter((s) => !taken.has(s.id)).sort((a, b) => touchedAt(b) - touchedAt(a))
     const session = candidates.find((s) => touchedAt(s) >= t.startedAt - START_SLACK_MS) ?? null
     if (session) taken.add(session.id)

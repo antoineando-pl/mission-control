@@ -34,7 +34,9 @@ keeps its fields.
     names one), and the API doesn't say which client views what. So, per directory, the most recently started TUI
     gets the root session most recently touched (`updated`, `viewed`, busy/idle times) since it started (5 s grace),
     the next TUI the next one; a TUI with none (just opened, nothing sent) is a "New session" (`new-<pid>`).
-    `--continue` touches the session it opens, so it links too. A busy session no TUI shows (its TUI quit mid-task:
+    `--continue` touches the session it opens, so it links too. v90: a TUI started on a session (`opencode -s <id>`, how
+    the app reopens a tab after a daemon restart) shows that one, before any guess (`sessionArg`); switching it to
+    another session from inside the TUI isn't seen. A busy session no TUI shows (its TUI quit mid-task:
     the service carries on; `opencode run`) is listed with `pid: null` ("In the background").
   - **Session fields**: busy while in `/api/session/active`, else idle; title (opencode's); last prompt (latest user
     message); PR numbers from `github.com/<repo>/pull/N` URLs in its messages and tool outputs (replies to

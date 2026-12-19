@@ -391,6 +391,11 @@ One line per version; details live in the topic files.
   quits and reopens on the new build, its terminals staying. ⌘K's `/rebuild` does the same at any time. `npm run app`
   now records what it installed (`~/.mission-control/app/build.json`). → [UI](ui.md#the-update-toast-v89),
   [Actions](actions.md#rebuild-and-relaunch-the-app-v89)
+- **v90** (2026-12-19): **Terminals come back after a daemon restart**: when the terminal daemon is a new one (killed
+  to load a fix, crashed, after a reboot), the app reopens the tabs it had, in their folders and order: each OpenCode
+  tab on the session it showed (`opencode -s <id>`), every other tab as a shell (its command is never run again). A
+  toast says what was reopened. The app records the tabs in `~/.mission-control/terminals.json`; ptyd is unchanged.
+  → [Terminals](terminals.md#reopening-the-terminals-after-a-daemon-restart-v90), [UI](ui.md#terminals-reopened-v90)
 - **vNEXT** (2026-12-19): internal, nothing changes on screen: the coding agent behind one seam (`shared/harness.ts`,
   `server/harness/`), OpenCode its only harness, every command and keystroke typed for it the same as before. The
   internal names that meant the agent say so (`agentReview`, `AgentButton`, `--agent*`…); the stored tab, Your work's

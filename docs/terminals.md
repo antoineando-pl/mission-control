@@ -10,7 +10,7 @@ The terminal daemon and everything about embedded terminals.
   Unix socket at `~/.mission-control/ptyd.sock` (mode 0600). Lines are decoded across socket reads (v6): decoding
   each read on its own turned box-drawing characters split between two reads into `�`.
 - **Persistence**: the app can be quit or rebuilt freely; terminals and the OpenCode TUIs in them keep running in
-  ptyd (v37: their sessions live in opencode's own background service anyway, which outlives ptyd too). Restarting ptyd kills them, so it is kept small and stable, and new features go in the app. Tasks test against
+  ptyd (v37: their sessions live in opencode's own background service anyway, which outlives ptyd too). Restarting ptyd kills them (v90: the app then reopens them, [below](#reopening-the-terminals-after-a-daemon-restart-v90)), so it is kept small and stable, and new features go in the app. Tasks test against
   an isolated daemon (`MC_HOME`) and never restart the user's. Protocol changes stay backward compatible or bump
   `PROTOCOL_VERSION`.
 - **Session ↔ terminal link**: an OpenCode TUI belongs to a terminal when its parent PID is the terminal's shell, and
@@ -61,6 +61,28 @@ The terminal daemon and everything about embedded terminals.
   package is pinned exactly to one build of the beta (one commit: the addons peer-depend on its core). The UI keeps
   drawing what it had; only the snapshot was wrong. Reproduced with a real `opencode` narrowed from 210 to 156
   columns; `test/ptyd.test.ts` covers it. Takes effect when ptyd restarts.
+- **Reopening the terminals after a daemon restart** (v90): restarting ptyd (killed to load a fix like v54's, crashed,
+  a reboot, a logout) closed every terminal, and the OpenCode tabs had to be reopened one by one with `opencode
+  --continue`. Their sessions were never lost (opencode's service owns them, runs their tools and outlives ptyd), only
+  the tabs. Now the app reopens them by itself:
+  - **The record is the app's** (`server/terminalLedger.ts`, `~/.mission-control/terminals.json`): ptyd stays as it
+    was, no protocol change. While connected, every sessions interval, the main process writes (when it changed) the
+    daemon's live terminals, each with its folder, command and the OpenCode session linked to it (by the TUI's parent
+    PID), and the daemon's `hello` pid and start time. A terminal younger than 5 s keeps what was recorded or its
+    command's guess, so a tab just opened doesn't read as a shell before the sessions source sees its TUI.
+  - **On connecting**, a daemon other than the recorded one gets the recorded terminals, oldest first (the tabs'
+    order), before anything is recorded for it (a restore cut short is done again next launch). An OpenCode tab comes
+    back as `opencode -s <id>` on the session it showed (one with no session yet as `opencode`), every other tab as a
+    shell in its folder: **a recorded command is never run again** (a `--prompt` would send its prompt twice, a setup
+    or a dev server would run unasked). A folder gone since is skipped. Works whenever the app connects: after a kill
+    while it runs (it reconnects in 1 s), or at its next launch after a reboot.
+  - **The link holds**: a TUI started with `-s <id>` shows that session (`sessionArg`, [data-sources.md](data-sources.md)),
+    so the record stays right across several restarts.
+  - Lost anyway: shell scrollback and whatever a shell ran (a dev server stopped with the daemon).
+  - Turned down: keeping the record in ptyd (a daemon change, and a daemon that died can't say what it had); replaying
+    each tab's command (above); a button to restore (Antoine asked for it to be automatic).
+  - The window says what was reopened ([ui.md](ui.md#terminals-reopened-v90)). Checked by `test/terminal-ledger.test.ts`
+    (a real daemon stopped, another started, the terminals back) and the smoke test's step 2b.
 - **Shift+Enter is a line break** (v36): xterm.js sends a bare `\r` for Shift, Ctrl and Cmd+Enter, so the TUI
   took them as Enter and sent the message. `TerminalView` sends ESC CR for them instead: what Option+Enter sends
   already (`macOptionIsMeta`), i.e. Alt+Enter, one of opencode's `input.newline` keys (`shift+return,ctrl+return,

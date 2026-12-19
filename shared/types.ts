@@ -501,6 +501,26 @@ export interface Snapshot {
    * record yet, or not read yet
    */
   appUpdate: AppUpdate | null
+  /**
+   * v90: the terminals the app reopened when the terminal daemon it connected to was a new one (server/terminalLedger.ts);
+   * set by the Electron app only (electron/ipc/index.ts), absent until it has reopened any
+   */
+  terminalsRestored?: TerminalsRestored
+}
+
+/** v90: what reopening the terminals of a daemon that went away did */
+export interface TerminalsRestored {
+  /** When, ms since epoch: what the window's toast is remembered by */
+  at: number
+  /** OpenCode tabs reopened on the session they showed (`opencode -s <id>`) */
+  resumed: number
+  /** OpenCode tabs that showed no session yet, reopened as a new one */
+  opencode: number
+  /** Every other tab, reopened as a shell in its folder (its command not run again) */
+  shells: number
+  /** Tabs whose folder is gone (a worktree deleted since) */
+  skipped: number
+  failed: number
 }
 
 // ---- The installed app's version (v89): built by `npm run app`, compared with its checkout's default branch ----
