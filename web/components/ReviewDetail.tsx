@@ -6,7 +6,7 @@ import { StopCircleIcon } from '@phosphor-icons/react/StopCircle'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { XIcon } from '@phosphor-icons/react/X'
-import { OpenCodeButton, RefreshButton } from './Buttons.tsx'
+import { Button, OpenCodeButton, RefreshButton } from './Buttons.tsx'
 import { useCallback, useEffect, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
@@ -89,15 +89,15 @@ function OpenCodeTab({
         </span>
         <div className="spacer" />
         {live ? (
-          <button
-            type="button"
-            className="danger"
-            onClick={() => confirm('Stop this OpenCode review?') && void window.mc!.pty.kill(live.id)}
+          <Button
+            variant="danger"
+            icon={<Icon of={StopCircleIcon} />}
+            confirm={{ label: 'Confirm: stop this OpenCode review', resetKey: live.id }}
+            onClick={() => void window.mc!.pty.kill(live.id)}
             title="Stop this review's terminal"
           >
-            <Icon of={StopCircleIcon} />
             Kill
-          </button>
+          </Button>
         ) : (
           <OpenCodeButton busy={starting} busyLabel="Starting…" onClick={onStart}>
             Start a new review

@@ -228,6 +228,32 @@
 .term-bar button.danger > .ic {
   color: inherit;
 }
+/* v85: Kill armed ("Confirm?"): its fill is a red tint over the bar, draining from its right edge, its label a
+   lighter red that reads over both. "Confirm?" is wider than "Kill": the button grows into the bar's empty space on its
+   left (the labels sit at its right edge, so "Kill" doesn't move), and shrinks back once "Kill" has rolled in again */
+.term-bar button.danger[data-armed],
+.term-bar button.danger[data-armed]:is(:hover, :active) {
+  color: var(--term-danger-armed-text);
+  background: transparent;
+}
+.term-bar button[data-armed] > .arm-fill {
+  border-radius: inherit;
+  background: var(--term-danger-armed);
+}
+.term-bar .btn-labels.rolls {
+  justify-items: end;
+}
+.term-bar .btn-labels.rolls > * {
+  max-width: 20em;
+}
+.term-bar .btn-labels.rolls > .roll-down {
+  max-width: 0;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out),
+    visibility var(--dur-fast),
+    max-width 0s linear var(--dur-fast);
+}
 /* A terminal's tab; the selected one is the terminal's own colour, so it reads as part of it */
 .term-bar .tab {
   max-width: 260px;

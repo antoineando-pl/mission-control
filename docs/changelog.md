@@ -367,3 +367,9 @@ One line per version; details live in the topic files.
   creates it with `npm run worktree`, which opens the same tabs with the task as its prompt. A worktree's work is its
   own session from the start, on its row, with nothing to attach by hand. → [Actions](actions.md#new-worktree-v3),
   [UI](ui.md#open-worktree)
+- **v85** (2026-12-19): **Click again to confirm**: the seven buttons that asked through the native alert (Add to
+  merge queue, Remove from queue, Ready for review, Squash and merge, Kill on the terminal bars, Stop the OpenCode
+  review, Discard draft) now ask by themselves. The first click turns the label into "Confirm?" and the button's own
+  colour drains away over 4 s as its timer; a second click runs it. A double-click only arms it, and it disarms on
+  Esc, when the focus leaves, or when the PR gets a new head. The window no longer freezes while it asks. →
+  [UI](ui.md#click-again-to-confirm-v85)

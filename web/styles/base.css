@@ -91,6 +91,10 @@
   --term-focus: #5294ff;
   --term-danger: #ff6164;
   --term-danger-subtle: rgb(255 97 100 / 0.16);
+  /* v85, the bar's Kill while armed: its fill (the timer) is this red tint over the bar, and its label a lighter red
+     (4.6:1 over the tint, 7:1 over the bar, where --term-danger's 3.6:1 over the tint is too low) */
+  --term-danger-armed: rgb(255 97 100 / 0.3);
+  --term-danger-armed-text: #ff8a8c;
   /* Diffs: added / removed lines, hunk headers */
   --diff-add: #defce9;
   --diff-del: #ffe0e0;
@@ -154,6 +158,9 @@
   --spin-live: 1.6s;
   /* A refresh in flight: the refresh button, the PR tab's badges while they are fetched again */
   --spin-busy: 0.9s;
+  /* v85, "click again to confirm": how long an armed button waits for the second click, its fill draining (=
+     ARM_MS, web/lib/confirmArm.ts) */
+  --dur-arm: 4s;
   /* Skeletons (v59, the PR tab's first load): blocks in the hover blue, hatched with the press blue. The hatch is one
      pattern for all blocks (fixed to the window), its tile a square of two stripes that slides one tile per
      --dur-hatch. The skeleton shows only after --skeleton-delay, so a fast load shows nothing */
@@ -463,6 +470,96 @@ button.icon-button > .ic {
 /* The hidden label's spinner keeps its room without turning */
 .btn-labels > .off :is(.asterisk-spinner, .ink-asterisk) {
   animation: none;
+}
+/* v85, "click again to confirm" (Button's `confirm`, hooks/useConfirmArm.ts): the cell also holds "Confirm?". On the
+   first click the label goes up and out while "Confirm?" comes in from below, clipped at the button's padding edge;
+   disarming plays it backwards. Visibility flips at the end of the roll, so only the label shown is in the name.
+   Entering busy swaps at once, as before (`.off`) */
+.btn-labels.rolls {
+  position: relative;
+  clip-path: inset(calc(-1 * var(--sp-0-5)) -100vw);
+}
+.btn-labels.rolls > * {
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out),
+    visibility var(--dur-fast);
+}
+.btn-labels.rolls > .roll-up,
+.btn-labels.rolls > .roll-down {
+  visibility: hidden;
+  opacity: 0;
+}
+.btn-labels.rolls > .roll-up {
+  transform: translateY(-100%);
+}
+.btn-labels.rolls > .roll-down {
+  transform: translateY(100%);
+}
+.btn-labels.rolls > .off {
+  transition: none;
+}
+/* Armed, the button's own colour is the timer: a fill over the colour's light tint, its right edge moving left over
+   --dur-arm (`.timed`: armed by a pointer; armed from the keyboard it stays full). No stripes, no ink edge; the label
+   keeps its colour, 4.5:1 over both tones. Hover still presses it into its shadow */
+button[data-armed] {
+  position: relative;
+}
+button[data-armed] > .arm-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--r-md) - var(--bw));
+  background: var(--hover);
+  pointer-events: none;
+}
+button[data-armed] > .arm-fill.timed {
+  animation: arm-drain var(--dur-arm) linear forwards;
+}
+@keyframes arm-drain {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+button[data-armed],
+button[data-armed]:is(:hover, :active) {
+  background: var(--surface);
+}
+button[data-armed]:is(.merge, .approve),
+button[data-armed]:is(.merge, .approve):is(:hover, :active) {
+  background: var(--green-subtle);
+}
+button[data-armed]:is(.merge, .approve) > .arm-fill {
+  background: var(--green-solid);
+}
+button[data-armed].primary,
+button[data-armed].primary:is(:hover, :active) {
+  background: var(--accent-subtle);
+}
+button[data-armed].primary > .arm-fill {
+  background: var(--accent);
+}
+button[data-armed]:is(.danger, .request-changes) > .arm-fill {
+  background: var(--red-subtle);
+}
+button[data-armed]:is(.danger, .request-changes):is(:hover, :active) {
+  background: var(--surface);
+}
+button[data-armed].danger-solid,
+button[data-armed].danger-solid:is(:hover, :active) {
+  background: var(--red-subtle);
+}
+button[data-armed].danger-solid > .arm-fill {
+  background: var(--red-solid);
+}
+button[data-armed].ai,
+button[data-armed].ai:is(:hover, :active) {
+  background: var(--surface);
+}
+button[data-armed].ai > .arm-fill {
+  background: var(--opencode-subtle);
 }
 /* The primary action: neobrutalism's main fill, black label */
 button.primary {
@@ -1045,5 +1142,10 @@ details summary {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+  /* v85: an armed button's fill still says how long is left, stepping down once a second instead of sliding (more
+     specific than the rule above, so it wins over its !important) */
+  button[data-armed] > .arm-fill.timed {
+    animation: arm-drain var(--dur-arm) steps(4, end) forwards !important;
   }
 }

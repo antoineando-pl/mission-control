@@ -95,7 +95,8 @@ import {
 } from './lib/stages.ts'
 
 /** Where Esc never means "back to the overview": terminals, text fields, dialogs and the lightbox handle it */
-const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root, .note-when'
+// v85: `[data-armed]`, a button waiting for its second click: Esc disarms it, and only that
+const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root, .note-when, [data-armed]'
 
 /**
  * One layout (v20): the rail (v79: Home, Reviews, Work, Search, New, Settings, the sync status), the list column

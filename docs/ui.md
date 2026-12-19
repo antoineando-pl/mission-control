@@ -7,7 +7,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 
 | Area | Current sections | History |
 | --- | --- | --- |
-| The look, tokens, motion | [Look (v56)](#look-v56-neo-brutalism) and its subsections v57–v64, [The app's alerts as toasts (v78)](#the-apps-alerts-as-toasts-v78) | Look (v17), Look (v14): superseded where they conflict |
+| The look, tokens, motion | [Look (v56)](#look-v56-neo-brutalism) and its subsections v57–v64, [Click again to confirm (v85)](#click-again-to-confirm-v85), [The app's alerts as toasts (v78)](#the-apps-alerts-as-toasts-v78) | Look (v17), Look (v14): superseded where they conflict |
 | Window layout: rail and list column | [The rail (v79)](#the-rail-v79) (also v81: the open entry stays in view), the list's rows and groupings in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection) ("Your work's groupings (v24)" and below) | Layout (v20)'s top bar, "Since you last looked" button and footer: superseded by v79 |
 | ⌘K: search and commands | "Search (v52)" and "⌘K commands (v82)" in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection), keyboard navigation (v51) next to them | |
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
@@ -472,6 +472,53 @@ the status card B, the review app C, the tabs B.
   is black; "Didn't wake up" stays red, and the rare states (uninstalled, unknown) keep their icon. At 14 px the sun
   reads a little like a gear.
 - **Working is the asterisk**, never a spinner icon.
+
+### Click again to confirm (v85)
+
+Seven buttons asked through `window.confirm()`: Add to merge queue, Remove from queue, Ready for review (or Mark as
+ready), Squash and merge (`PrSummary.tsx`), Kill on the worktree's terminal bar (`TerminalPanel.tsx`), Kill on the
+review's OpenCode tab (stops the OpenCode review, `ReviewDetail.tsx`) and Discard draft (`ReviewSubmit.tsx`). The
+native alert said "OK" rather than the verb, Return confirmed it, and it froze the window's JavaScript while open:
+the terminals stopped drawing, polling and toasts waited. Three rounds of proposals (`tmp/artifacts/Confirmation UI
+proposals/`): Antoine turned down the app's own dialog, a popover on the button, act-then-Undo toasts and round 1's
+striped countdown tape, for a label swap with the button's own fill as its timer. Every one of the seven now asks by
+itself, one pattern everywhere.
+
+- **How it reads.**
+  - The first click arms it: its label rolls to **"Confirm?"** (the old one goes up and out, the new one comes in from
+    below, `--dur-fast`, clipped at the button's padding edge). The label cell already held every label (v59's busy
+    state), so "Confirm?" joins it and the button keeps its width; nothing else moves. The terminal bars' Kill is the
+    exception: its labels sit at its right edge and it grows into the bar's empty space on its left, then shrinks back
+    once "Kill" has rolled in again.
+  - While armed, the button's own colour is the timer: a fill layer covers it and its right edge moves left over 4 s
+    (`--dur-arm`; anchored on the left, a `clip-path` inset so its corners stay round), uncovering the colour's light
+    tint: green over `--green-subtle` (merge), the main blue over `--accent-subtle` (ready), `--red-subtle` over white
+    (danger), and on the dark terminal bar a red tint (`--term-danger-armed`) over the bar. No stripes and no ink edge:
+    it's lighter than the tape. The label keeps its colour at 4.5:1 over both tones; on the bar the armed Kill's label
+    is a lighter red (`--term-danger-armed-text`, 4.6:1 over the tint where `--term-danger` reached 3.6:1).
+  - The second click runs it: the usual busy state ("Queuing…", "Merging…": pressed in, the amber asterisk), then
+    what followed before (the sticker burst on queue and merge). Hover still presses it into its shadow.
+- **The rules** (`web/lib/confirmArm.ts`, pure, `test/confirm-arm.test.ts`; held by `hooks/useConfirmArm.ts`):
+  - **Double-click guard**: a click within 400 ms of arming is ignored (`ARM_GUARD_MS`), so a double-click only arms
+    it. A held Return doesn't repeat into a confirmation.
+  - **It disarms**, rolling back to its label, when the fill runs out, on Esc while it has the focus (Esc then goes no
+    further: `[data-armed]` is one of App.tsx's `ESC_OWNERS`), when the focus leaves it, when it is disabled or busy,
+    and when what it would confirm changes: its accessible name or its reset key. For the PR buttons that key is the
+    PR's head commit, since the backend pins the head the page showed: a push while armed disarms it. Kill's is the
+    terminal; an exited terminal still closes in one click, with no confirmation.
+  - A click once the time ran out (its timer not fired yet) arms it again rather than confirming.
+- **Accessibility.** While armed its accessible name says what it confirms ("Confirm: add #12 to the merge queue",
+  "Confirm: kill "npm run dev""), and a polite live region next to it (outside the button, whose content isn't read as
+  such) says "Click again to confirm". The context the old texts gave stays in the tooltip ("Squashes abc12345 into
+  master via the merge queue"). Armed from the keyboard (a click with `detail === 0`) it never times out: the fill
+  stays full, and only Esc or the focus leaving disarm it (WCAG 2.2.1). Reduced motion: the label swaps without
+  rolling (the global rule stops transitions), and the fill steps down once a second (`steps(4)`), a rule more
+  specific than the global one, whose `!important` would stop it.
+- **Built** as `<Button confirm={{ label, resetKey }}>` (`components/Buttons.tsx`): `onClick` only runs on the
+  confirming click. The terminal bars' Kill moved onto the shared Button for it (the bar's CSS still flattens it).
+- **What stays a dialog**: Delete worktree keeps its dialog, which lists what's lost (files, commits, processes) and
+  starts in a context menu. Submit review, Discard changes and Remove repo were dialogs already. No backend change:
+  queue, merge and ready still re-read the PR and pin the head.
 
 ### Look (v17)
 
