@@ -11,9 +11,23 @@ import type { Prerequisite, RepoId, SettingsView as SettingsData } from '../../s
 import { errorMessage, shortenHome } from '../lib/format.ts'
 import { checkedAgo, prerequisiteLine, prerequisitesSummary, type PrerequisiteLine } from '../lib/prerequisites.ts'
 import { repoSettings, SETTINGS, type Route } from '../lib/route.ts'
-import { addPlan, checkGeneral, featureChips, movedIds, type GeneralForm } from '../lib/settingsForm.ts'
+import {
+  addPlan,
+  checkCommandDrafts,
+  checkGeneral,
+  commandDraftsOf,
+  commandErrorCount,
+  commandsChanged,
+  commandsFromDrafts,
+  featureChips,
+  firstCommandError,
+  movedIds,
+  type CommandDraft,
+  type GeneralForm,
+} from '../lib/settingsForm.ts'
 import { Banner } from './Banner.tsx'
 import { Button } from './Buttons.tsx'
+import { CommandsEditor } from './CommandsEditor.tsx'
 import { CopyButton } from './CopyButton.tsx'
 import { Icon } from './Icon.tsx'
 import { RepoSettingsPage } from './RepoSettingsPage.tsx'
@@ -127,6 +141,7 @@ export function SettingsView({
             }}
           />
           <GeneralCard data={data} locked={locked} prerequisites={check.list} onSaved={load} />
+          <CommandsCard data={data} locked={locked} onSaved={load} />
         </div>
       </div>
     </>
@@ -499,6 +514,90 @@ function GeneralCard({
           <Button
             onClick={() => {
               setForm(null)
+              setTried(false)
+              setState({ kind: 'idle' })
+            }}
+            disabled={!dirty || state.kind === 'saving'}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" busy={state.kind === 'saving'} busyLabel="Saving…" disabled={!dirty || !!locked}>
+            Save
+          </Button>
+        </footer>
+      </form>
+    </section>
+  )
+}
+
+/**
+ * v82: the global ⌘K commands, offered everywhere (a repo's own are on its page): each one editable, removable, and
+ * Add command; saved together by the card's Save, checked like the backend checks them
+ */
+function CommandsCard({ data, locked, onSaved }: { data: SettingsData | null; locked: string | null; onSaved: () => Promise<void> }) {
+  const saved = data?.settings.commands ?? null
+  // The lines as edited; null: as saved (new keys each time the saved list changes)
+  const [drafts, setDrafts] = useState<CommandDraft[] | null>(null)
+  const [savedDrafts, setSavedDrafts] = useState<{ of: typeof saved; drafts: CommandDraft[] }>({ of: null, drafts: [] })
+  if (saved !== savedDrafts.of) setSavedDrafts({ of: saved, drafts: commandDraftsOf(saved ?? []) })
+  const [state, setState] = useState<SaveState>({ kind: 'idle' })
+  const [tried, setTried] = useState(false)
+  const shown = drafts ?? savedDrafts.drafts
+  const dirty = !!saved && commandsChanged(saved, shown)
+  const errors = tried ? checkCommandDrafts(shown) : {}
+
+  const save = async () => {
+    if (!window.mc || !saved || state.kind === 'saving') return
+    setTried(true)
+    const first = firstCommandError('global-cmd', shown, checkCommandDrafts(shown))
+    if (first) {
+      setState({ kind: 'idle' })
+      document.getElementById(first)?.focus()
+      return
+    }
+    setState({ kind: 'saving' })
+    try {
+      await window.mc.settings.saveCommands(commandsFromDrafts(shown))
+      await onSaved()
+      setDrafts(null)
+      setTried(false)
+      setState({ kind: 'saved', text: 'Saved: ⌘K offers them at once.' })
+    } catch (e) {
+      setState({ kind: 'failed', text: errorMessage(e) })
+    }
+  }
+
+  return (
+    <section className="settings-card" aria-labelledby="settings-commands" data-card="commands">
+      <header className="card-band">
+        <h2 id="settings-commands">Commands</h2>
+        <span className="settings-card-sub">
+          In ⌘K, type <kbd>/</kbd>: offered everywhere. A repo’s own are on its page
+        </span>
+      </header>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void save()
+        }}
+      >
+        <fieldset className="settings-fields" disabled={!!locked || !saved}>
+          <CommandsEditor
+            idPrefix="global-cmd"
+            drafts={shown}
+            errors={errors}
+            onChange={(next) => {
+              setDrafts(next)
+              if (state.kind !== 'saving') setState({ kind: 'idle' })
+            }}
+          />
+        </fieldset>
+        <footer className="settings-card-foot">
+          <SaveStatus state={state} dirty={dirty} errors={commandErrorCount(errors)} />
+          <span className="spacer" />
+          <Button
+            onClick={() => {
+              setDrafts(null)
               setTried(false)
               setState({ kind: 'idle' })
             }}

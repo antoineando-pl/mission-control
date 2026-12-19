@@ -350,3 +350,11 @@ One line per version; details live in the topic files.
   when the list opens or switches. Left alone for a second after you scroll or click the list itself. Mission Control's
   own work now happens in the main checkout by default, a worktree and a PR only when asked (CLAUDE.md).
   → [UI](ui.md#the-rail-v79)
+- **v82** (2026-12-19): ⌘K commands. A "/" first in ⌘K's field lists commands instead of searching: `/review-app`
+  opens the open PR's review app (`/review-app 4821` another's), `/wt <prompt>` creates a worktree from the default
+  branch with its branch made from the prompt and OpenCode starting on it (⌘↵ to edit it in the dialog first),
+  `/address`, `/github`, `/linear`, `/editor`, `/terminal [command]`, `/wake`, `/review <PR>`, `/settings`. Every command
+  is data: the global ones in Settings' new Commands card, a repo's own on its page (a repo with review apps starts
+  with `/review-app` and `/wake`), each one editable, removable, and new ones added (open a link, run in a terminal,
+  send to OpenCode, new worktree, or an app action, with `{pr}`, `{reviewApp}`, `{arg}`… variables). A command that
+  can't run here says why. → [UI](ui.md#the-commands-cards-v82)

@@ -270,3 +270,46 @@
   line-height: var(--lh-xs);
   text-align: center;
 }
+
+/* v82: ⌘K's commands ("/" first): the name in mono with what it takes after it, faint; off ones greyed with their
+   reason; the one running pressed in amber, the others dimmed */
+.search-field input.is-command {
+  font-family: var(--font-mono);
+}
+.cmd-name {
+  font-family: var(--font-mono);
+  font-weight: var(--fw-semibold);
+}
+.cmd-arg {
+  margin-left: var(--sp-2);
+  font-family: var(--font-mono);
+  font-weight: var(--fw-regular);
+  color: var(--text-3);
+}
+.search-result.disabled {
+  cursor: default;
+}
+.search-result.disabled .search-name,
+.search-result.disabled .search-lead {
+  color: var(--text-disabled);
+}
+.search-result.disabled.active {
+  background: var(--surface-subtle);
+}
+.search-result.busy,
+.search-result.busy.active {
+  background: var(--amber-subtle);
+}
+.search-result.dimmed {
+  opacity: 0.45;
+}
+.search-kind.is-opencode {
+  color: var(--opencode-text);
+}
+.palette-banner {
+  margin: var(--sp-2) var(--sp-3) 0;
+}
+.search-result.disabled .opencode-icon,
+.search-result.disabled .search-kind {
+  color: var(--text-disabled);
+}

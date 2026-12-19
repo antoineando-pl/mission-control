@@ -12,6 +12,7 @@ import {
   parseRepoSettings,
   suggestRepoId,
   withEnvOverrides,
+  withCommands,
   withGeneral,
   withoutRepo,
   withRepo,
@@ -160,6 +161,8 @@ export function settingsActions(config: Config, sources: SettingsSources, env: N
     removeRepo: (id: unknown) => save((s) => withoutRepo(s, String(id))).then(() => undefined),
     moveRepo: (id: unknown, index: unknown) => save((s) => withRepoMoved(s, String(id), Number(index))).then(() => undefined),
     saveGeneral: (general: unknown) => save((s) => withGeneral(s, general)).then(() => undefined),
+    /** v82: the global ⌘K commands, the whole list */
+    saveCommands: (commands: unknown) => save((s) => withCommands(s, commands)).then(() => undefined),
     prerequisites: (recheck?: unknown) => sources.prerequisites(recheck === true),
   }
 }

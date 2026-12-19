@@ -1,4 +1,5 @@
-import type { RepoId, RepoInspection, RepoSettings } from '../../shared/types.ts'
+import { actionOf, commandErrors, templateOf, type CommandField, type CommandKind } from '../../shared/commands.ts'
+import type { BuiltinCommand, PaletteCommand, RepoId, RepoInspection, RepoSettings } from '../../shared/types.ts'
 import { shortenHome } from './format.ts'
 
 // v73: Settings' Repositories card and a repo's page, as pure functions: the chips, the form (its fields as text, its
@@ -47,8 +48,10 @@ export interface RepoForm {
   signInHint: string
   setupTab: boolean
   setupCommand: string
+  /** v82: its own ⌘K commands */
+  commands: CommandDraft[]
 }
-export type RepoFormField = keyof RepoForm
+export type RepoFormField = Exclude<keyof RepoForm, 'commands'>
 export type FormErrors<F extends string> = Partial<Record<F, string>>
 
 export function repoFormOf(repo: RepoSettings): RepoForm {
@@ -69,6 +72,7 @@ export function repoFormOf(repo: RepoSettings): RepoForm {
     signInHint: ra.signInHint ?? '',
     setupTab: repo.newWorktrees.setupTab,
     setupCommand: repo.newWorktrees.setupCommand,
+    commands: commandDraftsOf(repo.commands),
   }
 }
 
@@ -131,6 +135,7 @@ export function repoFromForm(repo: RepoSettings | RepoDraft, form: RepoForm): Re
       signInHint: orNull(form.signInHint),
     },
     newWorktrees: { setupTab: form.setupTab, setupCommand: form.setupCommand.trim() },
+    commands: commandsFromDrafts(form.commands),
   }
 }
 
@@ -148,6 +153,7 @@ export function newRepo(found: RepoInspection & { mainCheckout: string; suggeste
     linear: { enabled: false, workspace: '', ticketKeys: [] },
     reviewApps: { enabled: false, bodyBlock: '', deployCheck: null, kube: null, signInHint: null },
     newWorktrees: { setupTab: false, setupCommand: '' },
+    commands: [],
   }
 }
 
@@ -214,3 +220,66 @@ export const REPO_FIELDS: readonly RepoFormField[] = [
   'signInHint',
   'setupCommand',
 ]
+
+// v82: the ⌘K commands' editor (Settings' Commands card, a repo page's Commands card)
+
+/** A command as its line holds it; `key` keeps a line's identity while its name is edited */
+export interface CommandDraft {
+  key: string
+  name: string
+  description: string
+  kind: CommandKind
+  /** The link, command or prompt (kept when the kind changes, for coming back to it) */
+  template: string
+  builtin: BuiltinCommand
+}
+
+let draftKeys = 0
+const draftKey = () => `cmd-${++draftKeys}`
+
+export function commandDraftsOf(commands: readonly PaletteCommand[]): CommandDraft[] {
+  return commands.map((c) => ({
+    key: draftKey(),
+    name: c.name,
+    description: c.description,
+    kind: c.action.kind,
+    template: templateOf(c.action) ?? '',
+    builtin: c.action.kind === 'builtin' ? c.action.builtin : 'settings',
+  }))
+}
+
+/** A new, empty line: a link, the kind most added */
+export const newCommandDraft = (): CommandDraft => ({ key: draftKey(), name: '', description: '', kind: 'url', template: '', builtin: 'settings' })
+
+/** The lines back into commands: names in lower case, text trimmed */
+export const commandsFromDrafts = (drafts: readonly CommandDraft[]): PaletteCommand[] =>
+  drafts.map((d) => ({ name: d.name.trim().toLowerCase().replace(/^\//, ''), description: d.description.trim(), action: actionOf(d.kind, d.template.trim(), d.builtin) }))
+
+export type CommandDraftErrors = Record<string, Partial<Record<CommandField, string>>>
+
+/** What is wrong with each line (by its key; lines without errors left out), as the backend checks them */
+export function checkCommandDrafts(drafts: readonly CommandDraft[]): CommandDraftErrors {
+  const commands = commandsFromDrafts(drafts)
+  const out: CommandDraftErrors = {}
+  commands.forEach((c, i) => {
+    const errors = commandErrors(c, commands.slice(0, i))
+    if (Object.keys(errors).length) out[drafts[i]!.key] = errors
+  })
+  return out
+}
+
+/** How many fields are to fix */
+export const commandErrorCount = (errors: CommandDraftErrors) => Object.values(errors).reduce((n, e) => n + Object.keys(e).length, 0)
+
+/** The id of the first field to fix, in the lines' order, for the focus after a refused save */
+export function firstCommandError(prefix: string, drafts: readonly CommandDraft[], errors: CommandDraftErrors): string | null {
+  for (const d of drafts) {
+    const e = errors[d.key]
+    const field = e && (['name', 'description', 'template'] as const).find((f) => e[f])
+    if (field) return `${prefix}-${d.key}-${field}`
+  }
+  return null
+}
+
+export const commandsChanged = (saved: readonly PaletteCommand[], drafts: readonly CommandDraft[]) =>
+  JSON.stringify(commandsFromDrafts(drafts)) !== JSON.stringify(commandsFromDrafts(commandDraftsOf(saved)))

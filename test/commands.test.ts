@@ -1,0 +1,211 @@
+import { describe, expect, it } from 'vitest'
+import { commandErrors, commandListError, defaultCommands, defaultRepoCommands, renderTemplate, variablesOf } from '../shared/commands.ts'
+import type { PaletteCommand, ReviewApp, WorktreeRow } from '../shared/types.ts'
+import { branchFromPrompt, commandResults, parseCommandQuery, parseWorktreeArg, type CommandInput, type CommandResult } from '../web/lib/commands.ts'
+import { checkCommandDrafts, commandDraftsOf, commandsChanged, commandsFromDrafts, firstCommandError, newCommandDraft } from '../web/lib/settingsForm.ts'
+import { pr, repoInfo, review, row, worktree } from './fixtures.ts'
+
+// v82: ⌘K's commands, as data (shared/commands.ts), in the palette (web/lib/commands.ts) and in Settings' editor
+// (web/lib/settingsForm.ts). Synthetic repos and PRs only
+
+const cmd = (name: string, action: PaletteCommand['action'], description = `Does ${name}`): PaletteCommand => ({ name, description, action })
+const app = (url: string): ReviewApp => ({ url, pods: null, podsError: null, podsPending: false, wake: null, keepAwake: false })
+
+describe('commands as data', () => {
+  it('finds the variables a template uses, once each', () => {
+    expect(variablesOf('{reviewApp}/admin?pr={pr}&again={pr}')).toEqual(['reviewApp', 'pr'])
+  })
+
+  it('fills the variables, and says which have no value', () => {
+    expect(renderTemplate('{reviewApp}/x', { reviewApp: 'https://ra.test' })).toEqual({ text: 'https://ra.test/x', missing: [] })
+    expect(renderTemplate('{prUrl} {ticket}', { prUrl: null })).toEqual({ text: ' ', missing: ['prUrl', 'ticket'] })
+    expect(renderTemplate('q={arg}', { arg: 'a b' }, encodeURIComponent).text).toBe('q=a%20b')
+  })
+
+  it('checks a command: its name, a known variable, a web link, an action of the app', () => {
+    expect(commandErrors(cmd('review-app', { kind: 'url', url: '{reviewApp}' }), [])).toEqual({})
+    expect(commandErrors(cmd('Review App', { kind: 'url', url: '{reviewApp}' }), []).name).toMatch(/Lower case/)
+    expect(commandErrors(cmd('x', { kind: 'url', url: '{reviewApp}' }), [cmd('x', { kind: 'url', url: '{prUrl}' })]).name).toMatch(/Another command/)
+    expect(commandErrors(cmd('x', { kind: 'url', url: 'ftp://x' }), []).template).toMatch(/web link/)
+    expect(commandErrors(cmd('x', { kind: 'terminal', command: 'echo {nope}' }), []).template).toMatch(/\{nope\} isn’t a variable/)
+    expect(commandErrors(cmd('x', { kind: 'opencode', prompt: '  ' }), []).template).toMatch(/The prompt/)
+    expect(commandErrors(cmd('x', { kind: 'builtin', builtin: 'merge' as never }), []).template).toMatch(/app’s actions/)
+  })
+
+  it('the defaults are valid, and a repo with review apps gets their two', () => {
+    expect(commandListError(defaultCommands())).toBeNull()
+    expect(defaultRepoCommands(true).map((c) => c.name)).toEqual(['review-app', 'wake'])
+    expect(defaultRepoCommands(false)).toEqual([])
+    expect(commandListError([...defaultCommands(), cmd('wt', { kind: 'url', url: '{prUrl}' })])).toMatch(/^\/wt: Another command/)
+  })
+})
+
+describe('parsing what is typed', () => {
+  it('reads "/name arg", nothing without a slash', () => {
+    expect(parseCommandQuery('review')).toBeNull()
+    expect(parseCommandQuery('/')).toEqual({ name: '', arg: '', spaced: false })
+    expect(parseCommandQuery('/Rev')).toEqual({ name: 'rev', arg: '', spaced: false })
+    expect(parseCommandQuery('/review-app ')).toEqual({ name: 'review-app', arg: '', spaced: true })
+    expect(parseCommandQuery('/wt  Fix the  thing ')).toEqual({ name: 'wt', arg: 'Fix the  thing', spaced: true })
+  })
+
+  it('a branch named before a quoted prompt; otherwise all prompt, quotes dropped', () => {
+    expect(parseWorktreeArg('me/fix "Fix the thing"')).toEqual({ branch: 'me/fix', prompt: 'Fix the thing' })
+    expect(parseWorktreeArg('"Fix the thing"')).toEqual({ branch: null, prompt: 'Fix the thing' })
+    expect(parseWorktreeArg('Fix the thing')).toEqual({ branch: null, prompt: 'Fix the thing' })
+  })
+
+  it('makes a branch from a prompt: prefix, ticket, its first words that say something', () => {
+    expect(branchFromPrompt('Round VAT per line on ABC-1234 credit notes', 'me/', 'abc')).toBe('me/abc-1234-round-vat-per-line-credit')
+    expect(branchFromPrompt('Fix the café’s menu', '', null)).toBe('fix-cafe-s-menu')
+    expect(branchFromPrompt('the a of', 'me/', null)).toBe('')
+    expect(branchFromPrompt('abc 12 thing', 'me/', 'abc')).toBe('me/abc-12-thing')
+  })
+})
+
+// Two repos: "shop" with review apps (its own /review-app and /wake), "tool" without
+const shop = repoInfo({ id: 'shop', name: 'shop', path: '/r/shop', ticketKey: 'abc', features: { prs: true, linear: true, reviewApps: true, setupCommand: 'make setup' }, setupCommand: 'make setup' })
+const tool = repoInfo({ id: 'tool', name: 'tool', path: '/r/tool', defaultBranch: 'main' })
+const shopPr = pr({ repo: 'shop', number: 41, url: 'https://github.com/o/shop/pull/41', headRefName: 'me/abc-1-vat' })
+const shopRow: WorktreeRow = row({
+  worktree: worktree({ repo: 'shop', path: '/r/shop.vat', name: 'vat', branch: 'me/abc-1-vat' }),
+  pr: shopPr,
+  linear: { id: 'ABC-1', url: 'https://linear.app/ws/issue/ABC-1' },
+  reviewApp: app('https://pr-41.ra.test'),
+})
+const bare = row({ worktree: worktree({ repo: 'shop', path: '/r/shop.bare', name: 'bare', branch: 'me/bare' }), pr: pr({ repo: 'shop', number: 42 }) })
+const toolRow = row({ worktree: worktree({ repo: 'tool', path: '/r/tool.cli', name: 'cli', branch: 'me/cli' }), pr: pr({ repo: 'tool', number: 7, url: 'https://github.com/o/tool/pull/7' }) })
+const asked = review({ repo: 'tool', number: 9, url: 'https://github.com/o/tool/pull/9' })
+
+const input = (over: Partial<CommandInput> = {}): CommandInput => ({
+  global: defaultCommands(),
+  repoCommands: { shop: defaultRepoCommands(true), tool: [] },
+  repos: [shop, tool],
+  rows: [shopRow, bare, toolRow],
+  reviews: [asked],
+  orphanPrs: [],
+  open: { row: null, review: null },
+  opencodeTerminal: (r) => (r === shopRow ? 'term-1' : null),
+  branchPrefix: () => 'me/',
+  blocked: () => null,
+  ...over,
+})
+const inShop = input({ open: { row: shopRow, review: null } })
+const names = (rs: CommandResult[]) => rs.map((r) => `${r.command.name}${r.repo ? `@${r.repo}` : ''}:${r.state}`)
+const one = (i: CommandInput, q: string) => commandResults(i, q)[0]!
+
+describe('commandResults', () => {
+  it('lists the open repo’s own first, then the global ones that can run here', () => {
+    expect(names(commandResults(inShop, '/'))).toEqual([
+      'review-app@shop:ready',
+      'wake@shop:ready',
+      'address@shop:ready',
+      'github@shop:ready',
+      'linear@shop:ready',
+      'editor@shop:ready',
+      'terminal@shop:ready',
+      'wt@shop:ready',
+      'wt@tool:ready',
+      'settings:ready',
+    ])
+  })
+
+  it('never offers a repo’s own commands in another repo', () => {
+    const inTool = input({ open: { row: toolRow, review: null } })
+    expect(commandResults(inTool, '/review-app')).toEqual([])
+    expect(commandResults(inTool, '/w').map((r) => r.command.name)).toEqual(['wt', 'wt'])
+  })
+
+  it('with nothing open: every repo’s own, waiting for a PR number', () => {
+    const r = one(input(), '/review-app')
+    expect([r.owner, r.state, r.detail]).toEqual(['shop', 'needs-arg', 'Type a PR number after it, or open one'])
+    expect(r.argHint).toBe('[PR]')
+  })
+
+  it('/review-app opens the PR’s review app; a PR number picks another, within the repo', () => {
+    expect(one(inShop, '/review-app').run).toEqual({ kind: 'url', url: 'https://pr-41.ra.test' })
+    expect(one(input(), '/review-app 41').run).toEqual({ kind: 'url', url: 'https://pr-41.ra.test' })
+    expect(one(input(), '/review-app 7')).toMatchObject({ state: 'off', detail: 'No PR #7 in your work or reviews in shop' })
+  })
+
+  it('says why it can’t run, typed out', () => {
+    const inBare = input({ open: { row: bare, review: null } })
+    expect(one(inBare, '/review-app')).toMatchObject({ state: 'off', detail: '#42 has no review app yet: its deploy job hasn’t linked one' })
+    expect(one(inBare, '/linear')).toMatchObject({ state: 'off', detail: 'No Linear ticket for #42' })
+    expect(one(inShop, '/settings 4')).toMatchObject({ state: 'off', detail: '/settings takes nothing after it' })
+    expect(one(inShop, '/github nope')).toMatchObject({ state: 'off', detail: '/github takes a PR number after it' })
+    // Hidden under a bare "/", shown once its name is typed
+    expect(names(commandResults(inBare, '/')).some((n) => n.startsWith('review-app'))).toBe(false)
+  })
+
+  it('a global command takes a PR of the open repo first, then any', () => {
+    expect(one(inShop, '/github 7').run).toEqual({ kind: 'url', url: 'https://github.com/o/tool/pull/7' })
+    expect(one(input(), '/github #41').run).toEqual({ kind: 'url', url: 'https://github.com/o/shop/pull/41' })
+  })
+
+  it('a repo command replaces the global one of its name', () => {
+    const i = input({ open: { row: shopRow, review: null }, repoCommands: { shop: [cmd('github', { kind: 'url', url: '{prUrl}/files' })] } })
+    const rs = commandResults(i, '/github')
+    expect(rs.map((r) => r.owner)).toEqual(['shop'])
+    expect(rs[0]!.run).toEqual({ kind: 'url', url: 'https://github.com/o/shop/pull/41/files' })
+  })
+
+  it('/wt: one per repo, the open one first, its branch from the prompt; ⌘↵ the dialog', () => {
+    const rs = commandResults(inShop, '/wt Round VAT on ABC-12 notes')
+    expect(rs.map((r) => r.repo)).toEqual(['shop', 'tool'])
+    expect(rs[0]!.run).toEqual({ kind: 'worktree', repo: 'shop', branch: 'me/abc-12-round-vat-notes', folder: 'shop.abc-12-round-vat-notes', prompt: 'Round VAT on ABC-12 notes', setupCommand: 'make setup' })
+    expect(rs[0]!.detail).toBe('me/abc-12-round-vat-notes from master, with its setup tab')
+    expect(rs[0]!.alt).toEqual({ kind: 'worktree-dialog', repo: 'shop', branch: 'me/abc-12-round-vat-notes', prompt: 'Round VAT on ABC-12 notes' })
+    expect(rs[1]!.detail).toBe('me/round-vat-abc-12-notes from main')
+    expect(one(inShop, '/wt me/x "Do it"').run).toMatchObject({ branch: 'me/x', prompt: 'Do it' })
+    expect(one(inShop, '/wt').run).toEqual({ kind: 'worktree-dialog', repo: 'shop', branch: '', prompt: '' })
+    expect(one(input({ blocked: (a) => (a === 'new-worktree' ? 'wt missing' : null) }), '/wt x')).toMatchObject({ state: 'off', detail: 'wt missing: can’t create worktrees' })
+  })
+
+  it('terminal and OpenCode commands need a worktree; what is sent goes to its OpenCode', () => {
+    expect(one(inShop, '/terminal npm test').run).toEqual({ kind: 'terminal', path: '/r/shop.vat', command: 'npm test' })
+    expect(one(inShop, '/terminal').run).toEqual({ kind: 'terminal', path: '/r/shop.vat', command: '' })
+    const qa = input({ open: { row: shopRow, review: null }, global: [cmd('qa', { kind: 'opencode', prompt: 'QA {branch}. {arg}' })] })
+    expect(one(qa, '/qa').state).toBe('ready')
+    expect(one(qa, '/qa').run).toEqual({ kind: 'opencode', path: '/r/shop.vat', terminalId: 'term-1', prompt: 'QA me/abc-1-vat.' })
+    const ask = input({ open: { row: shopRow, review: null }, global: [cmd('ask', { kind: 'opencode', prompt: '{arg}' })] })
+    expect(one(ask, '/ask').state).toBe('needs-arg')
+    expect(one(input({ global: [cmd('qa', { kind: 'opencode', prompt: 'QA' })] }), '/qa').state).toBe('needs-arg')
+  })
+
+  it('the app’s actions: address, wake, editor, review, settings', () => {
+    expect(one(inShop, '/address').run).toEqual({ kind: 'address-issues', row: shopRow, pr: shopPr, terminalId: 'term-1' })
+    expect(one(inShop, '/wake').run).toEqual({ kind: 'wake', pr: { repo: 'shop', number: 41 } })
+    expect(one(inShop, '/editor').run).toEqual({ kind: 'editor', path: '/r/shop.vat' })
+    expect(one(input({ blocked: (a) => (a === 'open-in-editor' ? 'cursor missing' : null) , open: { row: shopRow, review: null } }), '/editor').state).toBe('off')
+    expect(one(inShop, '/review 9').run).toEqual({ kind: 'review', pr: asked })
+    expect(one(inShop, '/review')).toMatchObject({ state: 'off', detail: '#41 isn’t asking for your review' })
+    expect(one(input({ open: { row: null, review: asked } }), '/review').run).toEqual({ kind: 'review', pr: asked })
+    expect(one(input(), '/settings').run).toEqual({ kind: 'settings' })
+  })
+
+  it('an exact name first, then the others it starts', () => {
+    expect(commandResults(inShop, '/review').map((r) => r.command.name)).toEqual(['review', 'review-app'])
+  })
+})
+
+describe('the Commands editor', () => {
+  it('turns commands into lines and back, unchanged', () => {
+    const commands = [...defaultCommands(), ...defaultRepoCommands(true)]
+    expect(commandsFromDrafts(commandDraftsOf(commands))).toEqual(commands)
+    expect(commandsChanged(commands, commandDraftsOf(commands))).toBe(false)
+  })
+
+  it('keeps a template when the kind changes, trims and lower-cases the name', () => {
+    const [d] = commandDraftsOf([cmd('docs', { kind: 'url', url: 'https://docs.test/{arg}' })])
+    expect(commandsFromDrafts([{ ...d!, kind: 'builtin', builtin: 'settings' }])[0]!.action).toEqual({ kind: 'builtin', builtin: 'settings' })
+    expect(commandsFromDrafts([{ ...d!, name: ' /Docs ' }])[0]!.name).toBe('docs')
+  })
+
+  it('checks each line as the backend does, the first error to focus', () => {
+    const lines = [...commandDraftsOf(defaultCommands().slice(0, 1)), newCommandDraft()]
+    const errors = checkCommandDrafts(lines)
+    expect(Object.keys(errors)).toEqual([lines[1]!.key])
+    expect(firstCommandError('global-cmd', lines, errors)).toBe(`global-cmd-${lines[1]!.key}-name`)
+  })
+})

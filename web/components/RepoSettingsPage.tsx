@@ -3,7 +3,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { RepoSettings, RepoStatus } from '../../shared/types.ts'
 import { errorMessage, shortenHome } from '../lib/format.ts'
 import {
+  checkCommandDrafts,
   checkRepoForm,
+  commandErrorCount,
+  firstCommandError,
   firstError,
   formChanged,
   REPO_FIELDS,
@@ -15,6 +18,7 @@ import {
 } from '../lib/settingsForm.ts'
 import { Banner } from './Banner.tsx'
 import { Button } from './Buttons.tsx'
+import { CommandsEditor } from './CommandsEditor.tsx'
 import { Icon } from './Icon.tsx'
 import { Modal } from './Modal.tsx'
 import { Field, FieldInput, SaveStatus, type SaveState } from './SettingsFields.tsx'
@@ -62,7 +66,8 @@ export function RepoSettingsPage({
   const name = base.name || base.id
   const dirty = formChanged(base, form)
   const errors: FormErrors<RepoFormField> = tried ? checkRepoForm(form, { github: !!github }) : {}
-  const count = Object.keys(errors).length
+  const commandErrors = tried ? checkCommandDrafts(form.commands) : {}
+  const count = Object.keys(errors).length + commandErrorCount(commandErrors)
   const unsaved = dirty && !removed ? name : null
   useEffect(() => {
     onUnsaved(unsaved)
@@ -77,9 +82,10 @@ export function RepoSettingsPage({
     if (!window.mc || state.kind === 'saving' || locked || !dirty) return
     setTried(true)
     const first = firstError(REPO_FIELDS, checkRepoForm(form, { github: !!github }))
-    if (first) {
+    const firstCommand = firstCommandError('repo-cmd', form.commands, checkCommandDrafts(form.commands))
+    if (first || firstCommand) {
       setState({ kind: 'idle' })
-      document.getElementById(`repo-${first}`)?.focus()
+      document.getElementById(first ? `repo-${first}` : firstCommand!)?.focus()
       return
     }
     setState({ kind: 'saving' })
@@ -222,6 +228,18 @@ export function RepoSettingsPage({
               {text('setupCommand', 'e.g. npm install')}
             </Field>
           </FeatureCard>
+
+          <section className="settings-card" aria-labelledby="repo-commands-title" data-card="commands">
+            <header className="card-band">
+              <h2 id="repo-commands-title">Commands</h2>
+              <span className="settings-card-sub">
+                Its own in ⌘K (type <kbd>/</kbd>), while one of its worktrees or PRs is open. One named like a global command replaces it
+              </span>
+            </header>
+            <fieldset className="settings-fields" disabled={!!locked}>
+              <CommandsEditor idPrefix="repo-cmd" drafts={form.commands} errors={commandErrors} onChange={(commands) => set({ commands })} />
+            </fieldset>
+          </section>
 
           <section className="settings-card settings-danger" aria-labelledby="repo-remove-title">
             <div className="danger-row">

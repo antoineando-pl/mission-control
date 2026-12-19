@@ -368,6 +368,7 @@ describe('review app notifications', () => {
     settingsError: null,
     legacyRepo: null,
     prerequisites: [],
+    commands: { global: [], repos: {} },
     rows: [row({ pr: pr({ number: 7, title: 'Feature' }), reviewApp: app({ wake: w }) })],
     orphanPrs: [],
     reviewRequests: [],

@@ -2,6 +2,7 @@
 import type { NotifyTarget, ReminderNotice } from './notifications.ts'
 import type { TerminalInfo } from './ptyd-protocol.ts'
 import type {
+  PaletteCommand,
   Artifacts,
   FileContent,
   FileVersion,
@@ -105,6 +106,8 @@ export interface MissionControlBridge {
     /** Moves it to `index` in the list (the sidebar's order) */
     moveRepo(id: RepoId, index: number): Promise<void>
     saveGeneral(general: { editor: string; artifactsDir: string }): Promise<void>
+    /** v82: replaces the global ⌘K commands (validated: refused with the first thing wrong) */
+    saveCommands(commands: PaletteCommand[]): Promise<void>
     /** The last prerequisites check, or (`recheck`) a new one; read-only commands only */
     prerequisites(recheck?: boolean): Promise<Prerequisite[]>
   }
@@ -174,6 +177,8 @@ export interface MissionControlBridge {
     remove(path: string, seen: RemovalPlan): Promise<RemovalResult>
     /** Native context menu for a worktree row; resolves with the chosen action */
     contextMenu(path: string): Promise<WorktreeMenuAction | null>
+    /** v82 (⌘K's /editor): opens the worktree in the editor of the settings; only a worktree of a repo set up */
+    openInEditor(path: string): Promise<void>
   }
   files: {
     /** The artifacts OpenCode saved in `root` (`config.artifactsDir`), grouped by subfolder. `root` must be an open

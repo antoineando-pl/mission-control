@@ -34,6 +34,12 @@ export interface NewWorktreeForm {
   pr?: number
 }
 
+/** v82: what ⌘K's /wt filled in (⌘↵, "edit first") */
+export interface NewWorktreeInitial {
+  branch: string
+  prompt: string
+}
+
 /** The open PR a worktree is created for (from "Open PRs without a worktree"). */
 export interface PrForWorktree {
   number: number
@@ -86,6 +92,7 @@ export function NewWorktreeDialog({
   repos,
   initialRepo,
   pr,
+  initial,
   onCreate,
   onCancel,
 }: {
@@ -93,6 +100,8 @@ export function NewWorktreeDialog({
   repos: NewWorktreeRepo[]
   initialRepo: RepoId
   pr?: PrForWorktree
+  /** v82: the branch and prompt to start from (⌘K's /wt), without a `pr` */
+  initial?: NewWorktreeInitial
   /** Resolves when done; rejects with the message to show */
   onCreate: (repo: RepoId, form: NewWorktreeForm) => Promise<void>
   onCancel: () => void
@@ -102,10 +111,10 @@ export function NewWorktreeDialog({
   const { repoName, defaultBranch, branchPrefix, setupCommand, ticketKey } = repo
   const choose = !pr && repos.length > 1
   const [form, setForm] = useState<NewWorktreeForm>({
-    branch: pr?.headRefName ?? branchPrefix,
+    branch: pr?.headRefName ?? (initial?.branch || branchPrefix),
     folder: '',
     base: '',
-    prompt: '',
+    prompt: initial?.prompt ?? '',
     setup: setupCommand !== null,
     setupCommand,
     pr: pr?.number,

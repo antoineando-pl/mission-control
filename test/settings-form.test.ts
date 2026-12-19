@@ -24,6 +24,7 @@ const repo = (over: Partial<RepoSettings> = {}): RepoSettings => ({
   reviewApps: { enabled: false, bodyBlock: '', deployCheck: null, kube: null, signInHint: null },
   newWorktrees: { setupTab: false, setupCommand: '' },
   reviewsDir: '/home/.mc/reviews/app',
+  commands: [],
   ...over,
 })
 
