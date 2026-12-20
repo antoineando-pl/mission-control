@@ -71,11 +71,20 @@ The terminal daemon and everything about embedded terminals.
     PID), and the daemon's `hello` pid and start time. A terminal younger than 5 s keeps what was recorded or its
     command's guess, so a tab just opened doesn't read as a shell before the sessions source sees its TUI.
   - **On connecting**, a daemon other than the recorded one gets the recorded terminals, oldest first (the tabs'
-    order), before anything is recorded for it (a restore cut short is done again next launch). An OpenCode tab comes
-    back as `opencode -s <id>` on the session it showed (one with no session yet as `opencode`), every other tab as a
-    shell in its folder: **a recorded command is never run again** (a `--prompt` would send its prompt twice, a setup
+    order), before anything is recorded for it (a restore cut short is done again next launch). An agent tab comes
+    back with its harness's `resume` on the session it showed (OpenCode: `opencode -s <id>`; one with no session yet
+    with its `start`, `opencode`), every other tab as a shell in its folder: **a recorded command is never run again** (a `--prompt` would send its prompt twice, a setup
     or a dev server would run unasked). A folder gone since is skipped. Works whenever the app connects: after a kill
     while it runs (it reconnects in 1 s), or at its next launch after a reboot.
+  - **Each tab names its harness** (v94): the record's `agent` is the harness whose TUI ran in it (`'opencode'`), or
+    null for a shell, so a tab is reopened with the commands of the agent that ran there, whatever the app drives by
+    then. v90 stored `opencode: true | false`, read as `'opencode'` / null; a harness this build doesn't know is
+    reopened as a shell. What the ledger types and reads in a command (`resume`, `isAgentCommand`,
+    `sessionOfCommand`) comes from `HarnessCommands` (`shared/harness.ts`), pinned in `test/harness.test.ts`. A tab
+    recorded under Claude Code comes back as `claude --resume <id>` (a review's with its `--settings <file>`
+    again, read from its command: the review folder holds no rules) (checked by hand: the
+    same session, its conversation shown), or `claude` without a session; its command is read for `--resume`, `-r`
+    or `--session-id`, never inside the prompt.
   - **The link holds**: a TUI started with `-s <id>` shows that session (`sessionArg`, [data-sources.md](data-sources.md)),
     so the record stays right across several restarts.
   - Lost anyway: shell scrollback and whatever a shell ran (a dev server stopped with the daemon).
@@ -89,6 +98,17 @@ The terminal daemon and everything about embedded terminals.
   alt+return,ctrl+j`; v36 relied on Claude Code's `/terminal-setup` binding the same).
   A shell's line editor reads it as Meta+Return. Done in the UI, not in ptyd. The smoke test checks that the pty
   receives ESC.
+  - **Claude Code's line break is ESC CR too** (v94, `CLAUDE_CODE.lineBreak`): checked in a terminal of an isolated
+    daemon with Claude Code 2.1.352, no keybindings file: "first", ESC CR, "second" left both lines in its prompt box,
+    unsent. Ctrl+J (LF), which its docs give for every terminal, did the same; ESC CR is kept because the key is the
+    one for every tab of the window (TerminalView reads the harness the app drives, not the tab's program), and in a
+    shell tab LF runs the line where ESC CR doesn't. `\`+Enter is its other documented way.
+- **Claude Code in a terminal** (v94, the commands in [actions.md](actions.md#what-is-typed-for-each-agent-vnext)):
+  the Homebrew `claude` (`/opt/homebrew/bin/claude`, a link to the cask's native binary) is one process, a child of
+  the terminal's shell (`zsh -l -i -c 'claude …; exec zsh -l'`): the pid `claude agents --json` gives has the shell's
+  pid as its parent, the terminal's pid in ptyd, so `Session.terminalId` links with no launcher step; still linked
+  after `claude` exited and a second one was typed in the shell `exec` had replaced. Its bracketed paste, queueing and
+  `claude --resume <id>` (the same session id, in its folder) are in actions.md.
 
 ## Verified
 

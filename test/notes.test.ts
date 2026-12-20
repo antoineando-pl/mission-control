@@ -120,6 +120,11 @@ describe('sticky notes: held by a card (v91)', () => {
     expect(notePlace(low, { description: { left: 0, top: 324, right: 1000, bottom: 900 } })).toEqual({ x: 20, y: 776 })
   })
 
+  it('is put on whole px, as it is drawn (a new note opens under a card whose edge can sit between two)', () => {
+    expect(placed({ x: 760.4, y: 139.5 }, 100, cards)).toEqual({ x: 760, y: 140, anchor: { card: 'summary', side: 'right', dx: 16, edge: 'top', dy: 40 } })
+    expect(placed({ x: 5.6, y: 6.2 }, 100, {})).toEqual({ x: 6, y: 6 })
+  })
+
   it('shows where it was put while its card isn’t there, and so does a note put before (no anchor)', () => {
     const note = { x: 760, y: 140, anchor: { card: 'stack', side: 'left' as const, dx: 0, edge: 'top' as const, dy: 0 } }
     expect(notePlace(note, cards)).toEqual({ x: 760, y: 140 })

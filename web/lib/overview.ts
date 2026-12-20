@@ -7,7 +7,7 @@ import { ago } from './format.ts'
 import { changeLine, type ChangeLine } from './stages.ts'
 
 // The reviews Home, the rail and the sidebar list (v20; v79: Home's board replaces the overview): the reviews still
-// to do and OpenCode's review of each in words, when "new" counts from, the review worktrees. Pure, tested in
+// to do and the agent's review of each in words, when "new" counts from, the review worktrees. Pure, tested in
 // test/overview.test.ts.
 
 // ---- Reviews ----
@@ -61,24 +61,24 @@ export function askedLine(pr: ReviewRequest, now: number): string {
   return `Asked ${ago(at, now)} ago${via}`
 }
 
-/** OpenCode's review of a PR as its avatar badge shows it: the arc while reviewing, its mark once findings are ready */
-export const opencodeBadge = (pr: Pick<ReviewRequest, 'opencodeReview'>): 'reviewing' | 'findings' | null =>
-  pr.opencodeReview.state === 'reviewing' ? 'reviewing' : pr.opencodeReview.state === 'findings' ? 'findings' : null
+/** The agent's review of a PR as its avatar badge shows it: the arc while reviewing, its mark once findings are ready */
+export const agentBadge = (pr: Pick<ReviewRequest, 'agentReview'>): 'reviewing' | 'findings' | null =>
+  pr.agentReview.state === 'reviewing' ? 'reviewing' : pr.agentReview.state === 'findings' ? 'findings' : null
 
 const findingsWords = (n: number) => `${n} finding${n === 1 ? '' : 's'}`
 
 /**
- * OpenCode's review in words, for Home's review cards (v21, from the snapshot's status): "OpenCode reviewing ·
- * 6m" (its terminal's age), "OpenCode review ready · 4 findings", "OpenCode reviewed an older commit · 4 findings",
- * "OpenCode review ended" (without findings), "OpenCode: not started".
+ * The agent's review in words, for Home's review cards (v21, from the snapshot's status): "Agent reviewing · 6m"
+ * (its terminal's age), "Agent review ready · 4 findings", "Agent reviewed an older commit · 4 findings", "Agent
+ * review ended" (without findings), "Agent: not started".
  */
-export function opencodeReviewText(pr: Pick<ReviewRequest, 'opencodeReview' | 'headRefOid'>, terminal: TerminalInfo | null, now: number): string {
-  const { state, findings } = pr.opencodeReview
-  if (state === 'reviewing') return terminal && !terminal.exited ? `OpenCode reviewing · ${ago(terminal.createdAt, now)}` : 'OpenCode reviewing'
+export function agentReviewText(pr: Pick<ReviewRequest, 'agentReview' | 'headRefOid'>, terminal: TerminalInfo | null, now: number): string {
+  const { state, findings } = pr.agentReview
+  if (state === 'reviewing') return terminal && !terminal.exited ? `Agent reviewing · ${ago(terminal.createdAt, now)}` : 'Agent reviewing'
   if (state === 'findings' && findings)
-    return `${findingsOnOlderCommit(findings, pr.headRefOid) ? 'OpenCode reviewed an older commit' : 'OpenCode review ready'} · ${findingsWords(findings.count)}`
-  if (state === 'ended') return 'OpenCode review ended'
-  return 'OpenCode: not started'
+    return `${findingsOnOlderCommit(findings, pr.headRefOid) ? 'Agent reviewed an older commit' : 'Agent review ready'} · ${findingsWords(findings.count)}`
+  if (state === 'ended') return 'Agent review ended'
+  return 'Agent: not started'
 }
 
 // ---- Since when ----

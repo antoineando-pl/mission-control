@@ -10,7 +10,7 @@ import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { STAGE_LABELS, type ChangeKind, type Stage } from '../../shared/attention.ts'
-import { OpenCodeIcon } from './Buttons.tsx'
+import { AgentIcon } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
 
 // A worktree's stage as a shape (Linear-style, from the approved mockup), the unseen dot, and each change's icon.
@@ -57,7 +57,7 @@ export function UnseenDot() {
   return <span className="unseen-dot" title="New since you last looked" role="img" aria-label="New since you last looked" />
 }
 
-const CHANGE_ICONS: Record<Exclude<ChangeKind, 'opencode-findings'>, PhosphorIcon> = {
+const CHANGE_ICONS: Record<Exclude<ChangeKind, 'agent-findings'>, PhosphorIcon> = {
   'session-finished': ChatCircleDotsIcon,
   'new-worktree': PlusCircleIcon,
   'review-requested': GitPullRequestIcon,
@@ -79,4 +79,4 @@ const CHANGE_ICONS: Record<Exclude<ChangeKind, 'opencode-findings'>, PhosphorIco
 
 /** A change's icon: decorative, its words follow. OpenCode's findings get its mark */
 export const ChangeIcon = ({ kind, size = 'xs' }: { kind: ChangeKind; size?: 'xs' | 'sm' }) =>
-  kind === 'opencode-findings' ? <OpenCodeIcon /> : <Icon of={CHANGE_ICONS[kind]} size={size} />
+  kind === 'agent-findings' ? <AgentIcon /> : <Icon of={CHANGE_ICONS[kind]} size={size} />

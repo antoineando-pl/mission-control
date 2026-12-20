@@ -431,15 +431,17 @@ function Note({
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement
     if (e.button !== 0 || gone || target.closest('button, textarea, input, .note-when')) return
-    const r = root.current!.getBoundingClientRect()
-    const grabY = e.clientY - r.top
+    // Held from where it sits on the page, not from where it is drawn: raised (being written, focused from the
+    // keyboard) or still being put down, it shows up to 2 px up-left of it, and a drop would land it that far off
+    const page = root.current!.parentElement!.getBoundingClientRect()
+    const grabY = e.clientY - (page.top + shownAt.y)
     drag.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      grabX: e.clientX - r.left,
+      grabX: e.clientX - (page.left + shownAt.x),
       grabY,
-      high: grabY <= r.height * 0.6,
+      high: grabY <= root.current!.offsetHeight * 0.6,
       moved: false,
       fromBand: !!target.closest('.note-band'),
       armed: false,

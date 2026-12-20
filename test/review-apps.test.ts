@@ -3,12 +3,13 @@ import { answerOf, ReviewAppWaker } from '../server/actions/reviewApp.ts'
 import { kubeErrorMessage, parseReviewAppPods } from '../server/collectors/reviewApps.ts'
 import { mapPullRequest } from '../server/collectors/prs.ts'
 import { buildSnapshot } from '../server/snapshot.ts'
+import { OPENCODE } from '../shared/harness.ts'
 import { detectNotifications } from '../shared/notifications.ts'
 import { canWake, PODS_STALE_MS, qaWakeTargets, qaWaking, REVIEW_APP_LABELS, reviewAppState } from '../shared/reviewApp.ts'
 import type { ReviewApp, ReviewAppPods, ReviewAppWake, SourceStatus } from '../shared/types.ts'
 import { REVIEW_APP_GLYPHS, reviewAppWhy } from '../web/lib/reviewApp.ts'
 import { GLYPH_SHAPES } from '../web/lib/stickers.ts'
-import { pr, repoInfo, repoInput, row, worktree } from './fixtures.ts'
+import { harness, pr, repoInfo, repoInput, row, worktree } from './fixtures.ts'
 
 const T = Date.parse('2026-12-08T09:00:00Z')
 const HOUR = 3_600_000
@@ -336,12 +337,13 @@ describe('the PR list and the snapshot', () => {
           sources: { worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, reviewApps: failing, stacks: ok },
         },
       ],
-      opencodeReviews: new Map(),
+      agentReviews: new Map(),
       reviewAppKept: new Set([key]),
       sessions: [],
       stuckAfterMs: 600_000,
       terminals: null,
-      sources: { sessions: ok, opencodeReviews: ok },
+      sources: { sessions: ok, agentReviews: ok },
+      harness: OPENCODE,
       now: T,
     })
     const snap = build('repo#7')
@@ -361,7 +363,7 @@ describe('the PR list and the snapshot', () => {
 
 describe('review app notifications', () => {
   const ok: SourceStatus = { updatedAt: null, error: null, running: false }
-  const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, opencodeReviews: ok, reviewApps: ok, stacks: ok }
+  const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, agentReviews: ok, reviewApps: ok, stacks: ok }
   const snap = (w: ReviewAppWake | null) => ({
     generatedAt: T,
     repos: [repoInfo({ id: 'r', path: '/r', name: 'r', github: 'o/r', defaultBranch: 'main' })],
@@ -370,6 +372,8 @@ describe('review app notifications', () => {
     prerequisites: [],
     commands: { global: [], repos: {} },
     appUpdate: null,
+    harness,
+    home: '',
     rows: [row({ pr: pr({ number: 7, title: 'Feature' }), reviewApp: app({ wake: w }) })],
     orphanPrs: [],
     reviewRequests: [],

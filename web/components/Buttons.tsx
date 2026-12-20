@@ -9,8 +9,8 @@ import { Icon } from './Icon.tsx'
 import { AsteriskSpinner, InkAsterisk } from './Stickers.tsx'
 
 // The app's buttons. `Button` (v59) is any action button, with its busy state built in; the others have a meaning
-// of their own: the "AI" variant for any action OpenCode performs (address all issues, OpenCode review, start
-// OpenCode…), so those read apart from plain actions, and the icon-only refresh.
+// of their own: the "AI" variant for any action the agent performs (address all issues, Agent review, Start
+// agent…), so those read apart from plain actions, and the icon-only refresh.
 
 type NativeProps = Omit<ComponentPropsWithRef<'button'>, 'type'>
 
@@ -128,18 +128,18 @@ export function Button({
   )
 }
 
-/** OpenCode's mark in the app: angle brackets ("code"), in OpenCode's colour */
-export function OpenCodeIcon() {
-  return <Icon of={BracketsAngleIcon} className="opencode-icon" />
+/** The agent's mark in the app: angle brackets ("code"), in the agent's colour (orange) */
+export function AgentIcon() {
+  return <Icon of={BracketsAngleIcon} className="agent-icon" />
 }
 
 /**
- * An action OpenCode performs: secondary look with OpenCode's icon. v72: off while opencode is missing (Settings ›
+ * An action the agent performs: secondary look with the agent's mark. v72: off while its program is missing (Settings ›
  * Prerequisites), the reason in its tooltip
  */
-export function OpenCodeButton({ disabled, title, ...props }: Omit<ButtonProps, 'variant' | 'icon'>) {
-  const blocked = useBlocked('opencode')
-  return <Button variant="ai" icon={<OpenCodeIcon />} disabled={disabled || !!blocked} title={blocked ? blockedTitle(blocked) : title} {...props} />
+export function AgentButton({ disabled, title, ...props }: Omit<ButtonProps, 'variant' | 'icon'>) {
+  const blocked = useBlocked('agent')
+  return <Button variant="ai" icon={<AgentIcon />} disabled={disabled || !!blocked} title={blocked ? blockedTitle(blocked) : title} {...props} />
 }
 
 /** Icon-only refresh; while `loading`, the ink asterisk turns in the arrow's place (v59) */

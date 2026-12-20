@@ -8,11 +8,11 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
  */
 export function restoredNews(r: TerminalsRestored | undefined): { key: string; title: string; detail: string } | null {
   if (!r) return null
-  const opened = r.resumed + r.opencode + r.shells
+  const opened = r.resumed + r.started + r.shells
   if (!opened && !r.skipped && !r.failed) return null
   const parts = [
-    r.resumed && `${count(r.resumed, 'OpenCode session', 'OpenCode sessions')} resumed`,
-    r.opencode && `${count(r.opencode, 'new OpenCode tab', 'new OpenCode tabs')}`,
+    r.resumed && `${count(r.resumed, 'agent session', 'agent sessions')} resumed`,
+    r.started && `${count(r.started, 'new agent tab', 'new agent tabs')}`,
     r.shells && `${count(r.shells, 'shell', 'shells')} reopened`,
     r.skipped && `${count(r.skipped, 'tab', 'tabs')} left out (folder gone)`,
     r.failed && `${count(r.failed, 'tab', 'tabs')} couldn't start`,

@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
-import { BUILTIN_COMMANDS, COMMAND_KINDS, commandListError, defaultCommands, defaultRepoCommands } from '../shared/commands.ts'
-import type { CommandAction, PaletteCommand, RepoId, RepoSettings, Settings } from '../shared/types.ts'
+import { DEFAULT_HARNESS, HARNESS_IDS, harnessCommands, isHarnessId } from '../shared/harness.ts'
+import { COMMAND_KINDS, commandListError, defaultCommands, defaultRepoCommands } from '../shared/commands.ts'
+import type { BuiltinCommand, CommandAction, PaletteCommand, RepoId, RepoSettings, Settings } from '../shared/types.ts'
 import { hookError } from '../shared/worktrees.ts'
 
 /**
@@ -24,6 +25,7 @@ export const emptySettings = (): Settings => ({
   commands: defaultCommands(),
   editor: 'code',
   artifactsDir: 'tmp/artifacts',
+  harness: DEFAULT_HARNESS,
   legacyRepo: null,
 })
 
@@ -60,6 +62,8 @@ const str = (v: unknown): v is string => typeof v === 'string'
 const bool = (v: unknown): v is boolean => typeof v === 'boolean'
 const strOrNull = (v: unknown): v is string | null => v === null || typeof v === 'string'
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every(str)
+/** v94: what an unknown coding agent is refused with ("one of opencode") */
+const HARNESS_KIND = `one of ${HARNESS_IDS.join(', ')}`
 
 function section(o: Raw, key: string, where: string): Raw {
   if (o[key] === undefined) return {}
@@ -71,6 +75,13 @@ function section(o: Raw, key: string, where: string): Raw {
  * v82: a list of ⌘K commands, validated (shared/commands.ts `commandErrors`: names unique, known variables, links);
  * `fallback` when it is missing
  */
+/**
+ * ⌘K actions as files before v94 name them: the agent's kind and built-in review were named for OpenCode. Read as
+ * the new names; the file keeps the old ones until the user's next save writes it
+ */
+const RENAMED_KINDS: Record<string, CommandAction['kind']> = { opencode: 'agent' }
+const RENAMED_BUILTINS: Record<string, BuiltinCommand> = { 'opencode-review': 'agent-review' }
+
 function parseCommands(o: Raw, where: string, fallback: () => PaletteCommand[]): PaletteCommand[] {
   if (o.commands === undefined) return fallback()
   if (!Array.isArray(o.commands)) throw new Error(`${where}.commands must be a list`)
@@ -78,16 +89,20 @@ function parseCommands(o: Raw, where: string, fallback: () => PaletteCommand[]):
     const at = `${where}.commands[${i}]`
     if (!isObject(raw) || !isObject(raw.action)) throw new Error(`${at} must be { name, description, action }`)
     const a = raw.action
-    const kind = a.kind as CommandAction['kind']
+    const kind = (typeof a.kind === 'string' && RENAMED_KINDS[a.kind]) || (a.kind as CommandAction['kind'])
     if (!(COMMAND_KINDS as readonly unknown[]).includes(kind)) throw new Error(`${at}.action.kind must be one of ${COMMAND_KINDS.join(', ')}`)
     const text = (key: string) => field(a, key, `${at}.action`, str, '', 'a string')
+    const builtin = () => {
+      const b = text('builtin')
+      return RENAMED_BUILTINS[b] ?? (b as BuiltinCommand)
+    }
     const action: CommandAction =
       kind === 'url'
         ? { kind, url: text('url') }
         : kind === 'terminal'
           ? { kind, command: text('command') }
           : kind === 'builtin'
-            ? { kind, builtin: text('builtin') as (typeof BUILTIN_COMMANDS)[number] }
+            ? { kind, builtin: builtin() }
             : { kind, prompt: text('prompt') }
     return { name: field(raw, 'name', at, str, '', 'a string'), description: field(raw, 'description', at, str, '', 'a string'), action }
   })
@@ -188,6 +203,7 @@ export function parseSettings(raw: unknown, home: string): Settings {
     commands: parseCommands(raw, 'settings', defaultCommands),
     editor: field(raw, 'editor', 'settings', str, d.editor, 'a string'),
     artifactsDir: field(raw, 'artifactsDir', 'settings', str, d.artifactsDir, 'a string'),
+    harness: field(raw, 'harness', 'settings', isHarnessId, d.harness, HARNESS_KIND),
     legacyRepo,
   }
 }
@@ -236,13 +252,17 @@ export function withRepoMoved(settings: Settings, id: RepoId, index: number): Se
   return { ...settings, repos: [...rest.slice(0, at), repo, ...rest.slice(at)] }
 }
 
-/** v71: the app-wide preferences changed (validated: an editor command, a relative artifacts directory) */
+/**
+ * v71: the app-wide preferences changed (validated: an editor command, a relative artifacts directory, v94: a coding
+ * agent the app has)
+ */
 export function withGeneral(settings: Settings, general: unknown): Settings {
   const g = isObject(general) ? general : {}
   if (!str(g.editor) || !g.editor.trim()) throw new Error('The editor must be a command, e.g. cursor or code')
   if (!str(g.artifactsDir) || !g.artifactsDir.trim() || isAbsolute(g.artifactsDir) || g.artifactsDir.split(/[\\/]/).includes('..'))
     throw new Error('The artifacts directory must be a path inside the worktree, e.g. tmp/artifacts')
-  return { ...settings, editor: g.editor.trim(), artifactsDir: g.artifactsDir.trim().replace(/\/+$/, '') }
+  if (!isHarnessId(g.harness)) throw new Error(`The coding agent must be one of ${HARNESS_IDS.map((id) => harnessCommands(id).name).join(', ')}`)
+  return { ...settings, editor: g.editor.trim(), artifactsDir: g.artifactsDir.trim().replace(/\/+$/, ''), harness: g.harness }
 }
 
 /** v82: the global ⌘K commands replaced by `commands` (validated like the file's) */

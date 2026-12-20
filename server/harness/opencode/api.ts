@@ -1,11 +1,12 @@
-import { readFile, realpath } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { PendingTool, SessionRun, SessionWaiting } from '../../shared/types.ts'
+import type { PendingTool, SessionRun, SessionWaiting } from '../../../shared/types.ts'
+import { asksYou, oneLine, prUrlPattern, toolDetail } from '../text.ts'
 
 // opencode keeps every session in one background service (`opencode serve --service`, started by the first `opencode`
 // run): the TUI in a terminal is only a client of it. Its HTTP API (OpenAPI at /openapi.json) is how this app reads
 // sessions, their status and their messages. Read-only: only GET requests leave this file. All knowledge of
-// opencode's API shapes stays here and in sessions.ts; parsing tolerates missing fields.
+// opencode's API shapes stays here and in server/harness/opencode/; parsing tolerates missing fields.
 
 export interface OpencodeServer {
   url: string
@@ -148,12 +149,6 @@ export async function serverVersion(server: OpencodeServer): Promise<string> {
 export const touchedAt = (s: OcSession) =>
   Math.max(s.time?.updated ?? 0, s.time?.viewed ?? 0, s.time?.busy ?? 0, s.time?.idle ?? 0, s.time?.created ?? 0)
 
-/** opencode stores canonical paths (`/private/var/…` for `/var/…`): compare directories through this */
-export async function canonical(path: string): Promise<string> {
-  return realpath(path).catch(() => path)
-}
-
-
 // ---- Messages -> what the dashboard shows ----
 
 export interface MessagesInfo {
@@ -168,25 +163,7 @@ export interface MessagesInfo {
   lastRun: SessionRun | null
 }
 
-const DETAIL_KEYS = ['command', 'description', 'filePath', 'file_path', 'path', 'pattern', 'url', 'skill', 'query'] as const
-
-/** What a tool call is about, on one short line: a shell command, a file path, a skill… */
-export function toolDetail(input: unknown): string | null {
-  if (!input || typeof input !== 'object') return null
-  const rec = input as Record<string, unknown>
-  for (const k of DETAIL_KEYS) {
-    const v = rec[k]
-    if (typeof v === 'string' && v.trim()) {
-      const line = v.trim().split('\n')[0]!.replace(/\s+/g, ' ')
-      return line.length > 120 ? `${line.slice(0, 119)}…` : line
-    }
-  }
-  return null
-}
-
 const RUNNING = new Set(['pending', 'streaming', 'running'])
-
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Every text of a message: the user's, the assistant's replies, tool outputs */
 function textsOf(m: OcMessage): string[] {
@@ -203,7 +180,7 @@ function textsOf(m: OcMessage): string[] {
 export function parseMessages(messages: OcMessage[], githubRepo: string | null): MessagesInfo {
   const info: MessagesInfo = { lastPrompt: null, lastActivityAt: null, prNumbers: [], pendingTool: null, lastRun: null }
   const prs = new Set<number>()
-  const prUrl = new RegExp(`https://github\\.com/${escapeRe(githubRepo ?? '')}/pull/(\\d+)`, 'g')
+  const prUrl = prUrlPattern(githubRepo ?? '')
   for (const m of messages) {
     const at = Math.max(m.time?.completed ?? 0, m.time?.created ?? 0)
     if (at && (info.lastActivityAt === null || at > info.lastActivityAt)) info.lastActivityAt = at
@@ -244,30 +221,6 @@ function runReply(messages: OcMessage[]): string | null {
     if (text) return text
   }
   return null
-}
-
-/** How many closing lines of a reply are read for a question */
-const CLOSING_LINES = 3
-
-/**
- * v80: whether a reply ends on a question to you ("Want me to open the PR?", "Should I go with A or B? Once you've
- * decided…", a closing list of questions): a `?` ending a sentence in its last lines, code and URLs left out. A guess:
- * opencode marks no reply as waiting for an answer (its `question` tool, which does, keeps the session busy).
- */
-export function asksYou(text: string | null): boolean {
-  if (!text) return false
-  const prose = text
-    .replace(/```[\s\S]*?(```|$)/g, '')
-    .replace(/`[^`\n]*`/g, '')
-    .replace(/https?:\/\/\S+/g, '')
-  const lines = prose.split('\n').filter((l) => l.trim())
-  return lines.slice(-CLOSING_LINES).some((l) => /\?(?=[\s*_)"'’”»]|$)/.test(l))
-}
-
-/** One short line: the first line of `text`, cut at `max` characters */
-const oneLine = (text: string, max = 160) => {
-  const line = text.trim().split('\n')[0]!.replace(/\s+/g, ' ')
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line
 }
 
 /**

@@ -9,7 +9,7 @@ describe('stored route', () => {
     const routes: Route[] = [
       OVERVIEW,
       { kind: 'worktree', path: '/r/repo.feat', view: 'files', terminalId: 't1' },
-      { kind: 'worktree', path: '/r/repo.feat', view: 'opencode', terminalId: null },
+      { kind: 'worktree', path: '/r/repo.feat', view: 'agent', terminalId: null },
       // v47: the stacked PR its PR tab shows
       { kind: 'worktree', path: '/r/repo.feat', view: 'pr', terminalId: null, pr: 190850 },
       { kind: 'review', repo: 'repo', number: 186170, view: 'submit' },
@@ -33,13 +33,27 @@ describe('stored route', () => {
     expect(parseRoute({ kind: 'worktree', path: '/p', view: 'terminal', terminalId: 3, pr: -2 })).toEqual({
       kind: 'worktree',
       path: '/p',
-      view: 'opencode',
+      view: 'agent',
       terminalId: null,
     })
     expect(parseRoute({ kind: 'review', number: 7, view: 'diff' })).toEqual({ kind: 'review', number: 7, view: 'overview' })
     expect(parseRoute({ kind: 'review', repo: 3, number: 7, view: 'files' })).toEqual({ kind: 'review', number: 7, view: 'files' })
     expect(parseRoute({ kind: 'settings', repo: '' })).toEqual(SETTINGS)
     expect(parseRoute({ kind: 'settings', repo: 4 })).toEqual(SETTINGS)
+  })
+})
+
+describe('older view names', () => {
+  it("reads the agent's tab under its older names: 'claude' (before v37), 'opencode' (v37 until v94)", () => {
+    for (const old of ['claude', 'opencode']) {
+      expect(parseRoute({ kind: 'worktree', path: '/r/repo.feat', view: old, terminalId: 't1' })).toEqual({
+        kind: 'worktree',
+        path: '/r/repo.feat',
+        view: 'agent',
+        terminalId: 't1',
+      })
+      expect(parseRoute({ kind: 'review', repo: 'repo', number: 7, view: old })).toEqual({ kind: 'review', repo: 'repo', number: 7, view: 'agent' })
+    }
   })
 })
 
@@ -83,8 +97,8 @@ describe('what the pane shows', () => {
   })
   it('keys a route by what it shows, not by its tab or terminal', () => {
     expect(routeKey(wt)).toBe(routeKey({ ...wt, view: 'files', terminalId: 't2' }))
-    const review = (repo: string, number: number, view: 'files' | 'opencode' = 'files'): Route => ({ kind: 'review', repo, number, view })
-    expect(routeKey(review('a', 1))).toBe(routeKey(review('a', 1, 'opencode')))
+    const review = (repo: string, number: number, view: 'files' | 'agent' = 'files'): Route => ({ kind: 'review', repo, number, view })
+    expect(routeKey(review('a', 1))).toBe(routeKey(review('a', 1, 'agent')))
     expect(new Set([routeKey(OVERVIEW), routeKey({ kind: 'reviews' }), routeKey(wt), routeKey(review('a', 1)), routeKey(review('b', 1)), routeKey(SETTINGS)]).size).toBe(6)
     // v73: each repo's Settings page is a view of its own
     expect(new Set([routeKey(SETTINGS), routeKey(repoSettings('a')), routeKey(repoSettings('b'))]).size).toBe(3)

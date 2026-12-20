@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import type { OcForm, OcMessage, OcPermission, OcSession } from '../server/collectors/opencode.ts'
+import type { OcForm, OcMessage, OcPermission, OcSession } from '../server/harness/opencode/api.ts'
 
 // A fake opencode service for the tests and the smoke test: the few GET endpoints Mission Control reads, over
 // synthetic sessions, so nothing ever reads (or writes) the user's real opencode sessions. Mutable: change `state`

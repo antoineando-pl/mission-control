@@ -7,13 +7,13 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 
 | Area | Current sections | History |
 | --- | --- | --- |
-| The look, tokens, motion | [Look (v56)](#look-v56-neo-brutalism) and its subsections v57–v64, [Click again to confirm (v87)](#click-again-to-confirm-v87), [The app's alerts as toasts (v78)](#the-apps-alerts-as-toasts-v78), [The update toast (v89)](#the-update-toast-v89) | Look (v17), Look (v14): superseded where they conflict |
+| The look, tokens, motion | [Look (v56)](#look-v56-neo-brutalism) and its subsections v57–v64, [Click again to confirm (v87)](#click-again-to-confirm-v87), [The agent in words (v94)](#the-agent-in-words-vnext), [The app's alerts as toasts (v78)](#the-apps-alerts-as-toasts-v78), [The update toast (v89)](#the-update-toast-v89) | Look (v17), Look (v14): superseded where they conflict |
 | Window layout: rail and list column | [The rail (v79)](#the-rail-v79) (also v81: the open entry stays in view), the list's rows and groupings in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection) ("Your work's groupings (v24)" and below) | Layout (v20)'s top bar, "Since you last looked" button and footer: superseded by v79 |
 | ⌘K: search and commands | "Search (v52)" and "⌘K commands (v82)" in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection), keyboard navigation (v51) next to them | |
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
 | Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
-| Stages, "what changed", OpenCode's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
-| A worktree: PR, OpenCode and Files tabs | [Open worktree](#open-worktree), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
+| Stages, "what changed", the agent's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
+| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
 | Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
 | Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Commands cards (v82)](#the-commands-cards-v82) | |
 | Notifications | [Notifications (v39)](#notifications-v39) | |
@@ -38,7 +38,7 @@ behaviour changed; the token names stayed, so the area stylesheets kept their vo
   saturated with a **black** label (`--text-on-solid`): the main blue for primary buttons and the chosen toggle,
   green for merge and approve, red for delete and "changes requested", OpenCode's orange tint on its buttons, the
   reviews' violet. Those fills are too light for text, so every hue also has a deep text tone (`--accent-text`,
-  `--green`, `--red`, `--amber`, `--review-text`, `--opencode-text`) and a `-subtle` tint (neobrutalism's theme
+  `--green`, `--red`, `--amber`, `--review-text`, `--agent-text`) and a `-subtle` tint (neobrutalism's theme
   backgrounds). New: `--red-solid`, since `--red` is now the text tone. Every text pair is 4.5:1 or more
   (`--text-3` `#555` on `--selected` 4.6).
 - **Type**: DM Sans (neobrutalism.dev's font), weight 500 for text, 700–800 for headings; bundled
@@ -159,7 +159,7 @@ are toasts at the bottom right of the main pane, over its content, on every view
   A lasting failure is hidden until it changes: App remembers its key (the backend, settings, the daemon, the set of
   sources failing) from view to view, and forgets it once the failure is gone, so it shows again if it comes back or
   another source fails. A long outage then doesn't sit over the terminal.
-- **The OpenCode tab**: every toast sits over the terminal, at the panel's bottom right like on the other tabs; the
+- **The Agent tab**: every toast sits over the terminal, at the panel's bottom right like on the other tabs; the
   frame keeps its height. Turned down: keeping them under the frame (v57), which resizes the terminal (and the TUI in
   it redraws) each time an alert comes or goes, which is what Antoine asked to stop.
 - In-view errors (a PR tab's failed load, a dialog's, a card's) stay `<Banner>`s: they say what failed where it did.
@@ -198,11 +198,11 @@ Also (v89): a toast's × sits on its first line, with its icon, however many lin
 
 When the terminal daemon was a new one (killed, crashed, a reboot), the app reopens the tabs it had
 ([terminals.md](terminals.md#reopening-the-terminals-after-a-daemon-restart-v90)) and says so in a toast with the app's
-alerts, first of the stack: "12 terminals reopened", then "The terminal daemon restarted: 9 OpenCode sessions resumed, 3
+alerts, first of the stack: "12 terminals reopened", then "The terminal daemon restarted: 9 agent sessions resumed, 3
 shells reopened. A tab that ran a command (a setup, a dev server) is back as a shell: its command was not run again."
 (`web/lib/terminalRestore.ts` `restoredNews`; a folder gone and a failed start are counted too). `toast-good` with the
 `TerminalWindow` icon: something done for you, nothing to do. Its × closes it until the next restore. Turned down: a
-"Restore N terminals" button (Antoine asked for it to happen by itself; nothing is lost by doing it, OpenCode tabs
+"Restore N terminals" button (Antoine asked for it to happen by itself; nothing is lost by doing it, agent tabs
 come back on their session, nothing else runs); no toast (a tab with a new id and an empty shell would be a mystery).
 The open tab's id is gone, so each worktree shows its first tab, in the old order.
 
@@ -287,7 +287,7 @@ for a refresh, and v58's "Queuing…" look for every busy button. The conflictin
     their greyed or faded look.
   - Built on it: the merge queue's three buttons ("…" became "Removing…"), Re-request, Re-run failed jobs, Post /
     Reply, Resolve / Unresolve, "Look for OpenCode's findings", the review's Submit, the worktree dialogs' Create and
-    Delete, and "Start a new review". `OpenCodeButton` is `Button variant="ai"`; `RefreshButton` is a `Button` whose
+    Delete, and "Start a new review". `AgentButton` is `Button variant="ai"`; `RefreshButton` is a `Button` whose
     busy icon is the ink asterisk, and a ghost refresh stays flat while busy (only the asterisk turns).
 - **Reduced motion**: all of it is CSS, so the global rule stops it: the hatch and the tape stay as static stripes, the
   asterisks stand still, the skeleton and the page show without fading or waiting.
@@ -423,6 +423,9 @@ worktrees' PR tab (not the Reviews tab's PRs, nor a review worktree's).
   sidebar, the tabs, the header) its frame turns dashed while it is over it, and it glides back to where it was
   (`RETURN_MS`, none under reduced motion). Held near the tab's top or bottom edge, the page scrolls under it, once the
   pointer has left both edges in that drag (a note sitting by an edge, grabbed, must not scroll the page at once).
+  v94: it is held from where it sits on the page (its `left` / `top`), not from where it is drawn: a note raised
+  (being written, focused from the keyboard) or still being put down shows 2 px up-left of that, and measured from its
+  drawn box it landed 2 px up-left of where it was let go. Its place is stored on whole px, as it is drawn.
   **Superseded (v91)**: the arrow keys moved a focused note by 8 px (⇧: 40 px); Antoine dropped it (no one moves a
   note that way, and a note's Enter is enough from the keyboard).
 - **Where it stays**: px from the top left of the PR page (`.pr-page`, centred and capped), so a note **scrolls with
@@ -621,6 +624,36 @@ only asks for reviews, nothing is lost); the other six still do.
   starts in a context menu. Submit review, Discard changes and Remove repo were dialogs already. No backend change:
   queue, merge and ready still re-read the PR and pin the head.
 
+### The agent in words (v94)
+
+The coding agent behind the app is a harness (`shared/harness.ts`, `Snapshot.harness`), OpenCode for now, Claude
+Code next. Antoine decided the screen says **"Agent"** for it, everywhere, not the harness's own name: one set of
+words whatever runs, and no label to change when the choice comes. Lower case mid-sentence ("Since 9:12 · Agent
+finished 12m ago · new thread"; the since toast's first part keeps its capital, the rest are lower-cased, with no
+exception for a name any more), "Agent" at a label's start, short labels without "the agent" piled up.
+
+- Before → after: the worktree's and the review view's tab "OpenCode" → **Agent**; "New OpenCode" / "Start OpenCode"
+  → **New agent** / **Start agent**; "OpenCode review" / "Open OpenCode review" / "Start OpenCode review" → **Agent
+  review** / **Open agent review** / **Start agent review**; Home's review cards "OpenCode reviewing · 6m", "OpenCode
+  review ready · 2 findings", "OpenCode: not started" → **Agent reviewing · 6m**, **Agent review ready · 2
+  findings**, **Agent: not started** (and the avatar badge's names); "Send to OpenCode" / "Send path to OpenCode" →
+  **Send to agent** / **Send path to agent**; the grouping "Dev | OpenCode", "By OpenCode status" → **Dev | Agent**,
+  **By agent status**; change lines and notifications "OpenCode finished", "OpenCode asks you", "OpenCode has a
+  question", "OpenCode needs your approval" → **Agent …**; the New worktree dialog's **Agent prompt** ("What should the
+  agent start working on?"); Settings' hints, ⌘K's kind ("Agent") and default commands' descriptions, the terminal
+  restore toast ("9 agent sessions resumed"), the sync status's "Agent reviews", the prerequisite's "Needed for:
+  Agent status, Agent reviews, Start agent". "In the background" says "The agent runs it with no terminal open"
+  (v94: a session of `kind: 'background'`, OpenCode's service or a `claude --bg` one; such a session is never
+  "External").
+- **The program keeps its name** where the program itself is meant: Settings › Prerequisites' line ("OpenCode
+  v1.2.3, service running", its install link, the `opencode service start` hint), the reasons a missing tool gives
+  ("opencode missing"), error messages naming the program or its service, and New agent's tooltip, which names the
+  command it types ("New terminal running opencode", from the harness's `binary`).
+- The mark (angle brackets) and the orange (`--agent*`) stay: they already meant the agent, not OpenCode's brand.
+- Stored values are not words: a ⌘K command saved with an old default description keeps it (it is the user's data).
+- Turned down: the harness's own name in labels ("Claude review"), proposed in the investigation
+  (`tmp/artifacts/Harness decoupling/report.md`); Antoine picked one neutral word for now.
+
 ### Look (v17)
 
 **Superseded (v56)** where it conflicts: soft grey borders and hairline shadows, the light grey canvas, white
@@ -650,7 +683,8 @@ layouts with no layout or behaviour change; the persistent sidebar, stage groups
   entry (`--review-selected`) and unseen dots, and the overview's "Your reviews" icon tile and count. Never a large
   surface.
 - **Merged / closed PRs are neutral grey** (with a merge or PR icon): violet only ever means "review".
-- **OpenCode orange** (`--opencode*`) only on what OpenCode does: the mark of `OpenCodeButton` and its hover / press tint.
+- **OpenCode orange** (`--agent*`, renamed v94 from `--opencode*`) only on what OpenCode does: the mark of `AgentButton`
+  (v94: was `OpenCodeButton`) and its hover / press tint.
   v37: the tokens were `--claude*`, renamed with the switch to opencode; the hue stays (it is the app's colour for
   the agent, not opencode's brand, which is black and white).
 - **Buttons** are the mockup's: white, 1 px `--border-strong`, a hairline shadow; primary blue, merge and approve
@@ -660,8 +694,8 @@ layouts with no layout or behaviour change; the persistent sidebar, stage groups
   finished since you looked (accent), a ring when idle, a small dot without a session.~~ Superseded (v19): the
   leading glyph is the worktree's **stage** (`StageGlyph`, see Dashboard), and newness is the separate unseen dot;
   OpenCode's state stays in words on the session line ("Busy" in the accent, "Idle" in grey).
-- **Framed terminal**: on a worktree's OpenCode tab and in the review view's OpenCode tab, the terminal toolbar (terminal
-  tabs, New OpenCode, New shell, Kill; in a review: its state and Kill) is dark too, and toolbar + terminal sit in one
+- **Framed terminal**: on a worktree's Agent tab and in the review view's Agent tab, the terminal toolbar (terminal
+  tabs, New agent, New shell, Kill; in a review: its state and Kill) is dark too, and toolbar + terminal sit in one
   rounded frame (`.term-frame`, 1 px near-black border) inset 12 px in the white panel, so the page goes from light
   to dark once, at a clean edge, instead of twice in the middle of the panel. The selected terminal tab is the
   terminal's own colour. Terminal background **`#1b1e24`** (`--term-bg`, was `#15171c`): a slightly lifted dark
@@ -670,7 +704,7 @@ layouts with no layout or behaviour change; the persistent sidebar, stage groups
   theme: OpenCode's own dark colours keep working.
 - **Icons**: Phosphor, regular weight, through `components/Icon.tsx` (`<Icon of={XIcon} size="xs" />`), imported
   one per module (`@phosphor-icons/react/X`). They replace the text glyphs used as icons (▣ ✗ ⚠ ± 💬 ↗ ↑ ↓ ✓ × ← →
-  ⟳ and the 💬 emoji). OpenCode's mark, `OpenCodeIcon`, is Phosphor's angle brackets (`BracketsAngle`, "code") in
+  ⟳ and the 💬 emoji). OpenCode's mark, `AgentIcon`, is Phosphor's angle brackets (`BracketsAngle`, "code") in
   OpenCode's orange (v37; v16–v36 drew Claude's spark as the app's own SVG). Next to a word that says the same, an icon is
   decorative (`aria-hidden`); when it carries the meaning alone (the CI cross next to "CI", the sidebar's CI /
   conflict / thread marks), it gets a label (`role="img"`, a `<title>`), so status is never colour or shape only.
@@ -702,10 +736,10 @@ theme, which a light terminal would garble. Code is highlighted with Shiki's `gi
 v15 on top of it:
 - **Labels in sentence case**: buttons, toggles, tabs, badges, pills, states ("Address all issues", "Approved",
   "Idle"). Running text after a label stays lower case ("opened 3d ago").
-- **OpenCode buttons** (`OpenCodeButton` in `components/Buttons.tsx`, class `ai`): every action OpenCode performs
-  (address all issues, OpenCode review / open OpenCode review, start OpenCode review, new OpenCode, continue last
-  conversation) is a secondary button with OpenCode's mark, so it reads apart from plain actions. Reading OpenCode's
-  findings isn't an action of OpenCode's: a plain button.
+- **Agent buttons** (`AgentButton` in `components/Buttons.tsx`, class `ai`; v94: "OpenCode buttons"): every action
+  the agent performs (address all issues, Agent review / Open agent review, Start agent review, New agent, Start
+  agent) is a secondary button with the agent's mark, so it reads apart from plain actions. Reading the agent's
+  findings isn't an action of the agent's: a plain button.
 - **Refresh is an icon** (`RefreshButton`), spinning while the PR views refetch (Phosphor's arrow since v17).
 - **"Add to merge queue" is green**: the final, positive step (faded while blocked).
 - ~~**Page title**: an h1 "Worktrees" or "Reviews" under the header (not in a review's view, whose title is the PR's);
@@ -758,9 +792,9 @@ labels, the overview's area titles, the panes' eyebrows).
 - **Avatars** (`Avatar`, `web/lib/avatar.ts`): the login's initials ("nina-m" → NM; words split on `- _ .`, digits and
   camelCase) in white on one of seven muted tints (`--avatar-0…6`, 4.8:1 or more), picked by a hash of the login so a
   person keeps their colour. Drawn locally, no image fetched. Decorative (the author is in the text or tooltip next to
-  it); its **badge** is named and carries OpenCode's review state: a turning arc while OpenCode reviews it (its terminal
+  it); its **badge** is named ("Agent reviewing", "Agent review ready") and carries the agent's review state: a turning arc while the agent reviews it (its terminal
   runs), none otherwise. ~~The spark ("findings ready") is the badge's other variant, left for PR C2 to set.~~ (v21)
-  OpenCode's mark once its findings are ready, from the snapshot's OpenCode review status (`opencodeBadge`), in the
+  the agent's mark once its findings are ready, from the snapshot's agent review status (`agentBadge`), in the
   sidebar, the overview, the review cards and the review view's header; the arc while it reviews.
 - **Review worktrees (v32)**: a worktree checked out on someone else's PR ("Create worktree…" from a review's menu, or
   any other way; the rule is in [data-sources.md](data-sources.md), "Joins") was a "Your work" row whose PR tab was
@@ -837,9 +871,9 @@ labels, the overview's area titles, the panes' eyebrows).
   - **As data, all editable**: no command is built into the palette. The global ones are `Settings.commands`, a repo's
     own `RepoSettings.commands`, both edited in Settings (Commands cards, below). A command is a name (typed after
     "/"), what ⌘K says it does, and an action: **open a link**, **run in a terminal** (a new tab of the worktree),
-    **send to OpenCode** (the worktree's running OpenCode, else a new OpenCode tab, like "Address all issues"), **new
-    worktree** (OpenCode starting on the prompt), or one of the app's own actions (address all issues, wake the review
-    app, open the worktree in the editor, OpenCode review of a PR asking for yours, open Settings). Links, commands and
+    **send to agent** (the worktree's running agent, else a new agent tab, like "Address all issues"), **new
+    worktree** (the agent starting on the prompt), or one of the app's own actions (address all issues, wake the review
+    app, open the worktree in the editor, agent review of a PR asking for yours, open Settings). Links, commands and
     prompts take variables (`COMMAND_VARIABLES`): `{arg}` (what is typed after the name), `{pr}`, `{prUrl}`,
     `{branch}`, `{ticket}`, `{ticketUrl}`, `{worktree}`, `{reviewApp}`, `{repo}`.
   - **Scoped by repo, through data**: the open worktree's (or review's) repo's own commands come first, then the
@@ -854,10 +888,10 @@ labels, the overview's area titles, the panes' eyebrows).
   - **What is listed**: "/" lists what can run here (ready, or waiting for something to type); "/rev" the commands
     starting with it, those that can't run included, greyed with the reason ("#4830 has no review app yet: its deploy
     job hasn't linked one"); "/name " (a space) only that one. Matching is by the start of the name, like the search's
-    words (no fuzzy). Each line: an icon of what it does (OpenCode's mark for what OpenCode does), `/name` in mono and
+    words (no fuzzy). Each line: an icon of what it does (the agent's mark for what the agent does), `/name` in mono and
     what it takes (`<prompt>`, `[command]`, `[PR]` while no PR is known), what it does here and on what ("· #4821"),
     its repo's tag where it says something (a repo's own, a new worktree's repo, a PR of another repo), what it does in
-    a word (orange "OpenCode" for OpenCode).
+    a word (orange "Agent" for the agent; v94: was "OpenCode").
   - **A PR after it**: a command that needs a PR and takes no text takes a PR number (`/review-app 4821`, `#` allowed),
     looked for in the worktrees, the reviews, then your PRs checked out nowhere: in its repo for a repo's own command,
     the open repo first then the others for a global one.
@@ -882,9 +916,9 @@ labels, the overview's area titles, the panes' eyebrows).
   - Considered: commands mixed into the search results (no "/"): "review" would find both your reviews and a command;
     actions on a result (→ on a search result, Raycast-like): three steps for what one line does, and nowhere for a
     command like `/wt` that acts on nothing found. Proposals in `tmp/artifacts/Palette commands proposals/`.
-- **Your work's groupings (v24)**: **Dev status** (the default) or **OpenCode status**, a compact toggle that reads
-  "Dev | OpenCode" (the full names are its accessible names and tooltips; longer words pushed out the worktree count) (`mc.sort`:
-  `'dev'` | `'opencode'`; v24–v36 stored `'claude'`, read as OpenCode status; every value stored before v24, `'stage'`, `'name'`, `'attention'`, reads as Dev status once).
+- **Your work's groupings (v24)**: **Dev status** (the default) or **agent status** (v94: "OpenCode status"), a
+  compact toggle that reads "Dev | Agent" ("By agent status"; the full names are its accessible names and tooltips; longer words pushed out the worktree count) (`mc.sort`:
+  `'dev'` | `'agent'`; v24–v36 stored `'claude'` and v37 until v94 `'opencode'`, both read as agent status; every value stored before v24, `'stage'`, `'name'`, `'attention'`, reads as Dev status once).
   - **Dev status** says where the PR stands on its way to main (`devStatusOf`, `shared/devStatus.ts`, from the PR
     alone: no seen state, no sessions), first match wins: **Merged / closed** (no open PR, the latest one merged or
     closed), **In queue** (the open PR has a merge queue entry; checked before Approved, a queued PR is approved too),
@@ -976,7 +1010,7 @@ on screen together, only their counts on the rail.
   red), closed by a click outside or Esc. The prerequisites warning ("git missing", amber) sits above it and still opens
   Settings. The footer's spinning refresh icon is gone: sources refresh every few seconds, and it blinked.
 - **The list column** (`Sidebar`, 300 px as before) shows one card at full height, its rows scrolling inside it: **Your
-  work** exactly as before (repo sections, groups, the pinned main checkout, Dev | OpenCode, Wake N apps), or **Your
+  work** exactly as before (repo sections, groups, the pinned main checkout, Dev | Agent, Wake N apps), or **Your
   reviews**: every review to do (`SIDEBAR_REVIEWS` and "+N more to do" are gone), then the review worktrees none of them
   stands for (`unlistedReviewWorktrees`, now against the whole list), "All N ›" in its header, "Nothing to review" when
   empty. Tab order: the rail, the list, the pane.
@@ -1148,11 +1182,11 @@ sidebar while Home is open).
   sidebar's lists, not boxed. Behind it, `--surface-subtle`.
   - **Your reviews** first: the violet band (`--review`), its icon, the count of reviews to do, "All N ›" (All
     reviews). Every review to do (`listedReviews`, the rail's list), each a card (`HomeReviewCard`): the author's
-    `<Avatar>` with OpenCode's badge, the title on two lines at most (semibold while new), the violet dot and its age;
-    "#N · author · +a −d" ("· draft"); then what changed (`reviewChangesSince`), else OpenCode's review in words
-    ("OpenCode reviewing · 6m", "OpenCode review ready · 4 findings", "OpenCode review ended"), and **nothing while
-    OpenCode hasn't started**: "OpenCode: not started" on every card was noise. "Asked 3d ago via frontend-infra" and
-    the files count are in its tooltip. One action on hover or focus (OpenCode review, Watch, Read findings; browser
+    `<Avatar>` with the agent's badge, the title on two lines at most (semibold while new), the violet dot and its
+    age; "#N · author · +a −d" ("· draft"); then what changed (`reviewChangesSince`), else the agent's review in words
+    ("Agent reviewing · 6m", "Agent review ready · 4 findings", "Agent review ended"), and **nothing while the agent
+    hasn't started**: "Agent: not started" on every card was noise. "Asked 3d ago via frontend-infra" and the files
+    count are in its tooltip. One action on hover or focus (Agent review, Watch, Read findings; browser
     mode: Copy review command), over the end of the "#N" line so it takes no room and leaves what changed readable.
     A click opens the review (its worktree when checked out); its context menu as before. Loading and error lines as
     before, "No review to do" when empty.
@@ -1201,7 +1235,7 @@ and **Mark all seen** (every worktree and review request).
   **Watch** while OpenCode reviews it, or (v21) **Read findings** once they are ready (a plain button: reading isn't an
   action of OpenCode's), which opens the review on Submit review, its findings loaded. The item opens the review view.
 - **OpenCode's findings are a your-turn moment** (v21): findings reported after the review was last opened are a
-  change of their own, `opencode-findings` (first in `CHANGE_KINDS`, OpenCode's tone): "OpenCode review ready · 4 findings",
+  change of their own, `agent-findings` (first in `CHANGE_KINDS`, OpenCode's tone): "OpenCode review ready · 4 findings",
   or "OpenCode reviewed an older commit" when they name another commit than the head. The review gets its dot; opening
   it (or findings arriving while it is open) marks them seen. Findings older than the last look flag nothing.
 - **Your work N** ("· 6 new", Mark seen): the groups Stuck (v35), Your turn, Changed and Ready to merge in full (`stageOf`, v19's
@@ -1269,7 +1303,7 @@ has no Settings: a stored Settings route shows the overview there (`shownRoute`)
   ("New worktree is off: git missing. See Settings › Prerequisites", `blockedTitle`). The window reads the last check
   through a context (`web/hooks/usePrerequisites.ts`, `useBlocked(action, repo?)`), so no view threads it:
   - git (v85; wt before): the sidebar's "+" and the New worktree dialog's Create (its hint says why), the worktree menu's Delete (v71);
-  - opencode: every `<OpenCodeButton>` (Start OpenCode, Continue, OpenCode review, Address all issues, Restack);
+  - opencode: every `<AgentButton>` (New agent, Start agent, Agent review, Address all issues, Restack);
   - gh (missing or signed out): Add to / Remove from merge queue, Ready for review, Re-request, Re-run failed jobs,
     the three submit buttons, Write a reply / Reply, Resolve / Unresolve, and the conversation's Comment (a draft can
     still be written);
@@ -1342,7 +1376,7 @@ the left and the field on the right (one column on a narrow pane):
   workspace and ticket keys, the kube context and namespace both or neither; a switched-off one is never checked)
   shows under each field after a Save, and the focus goes to the first one; the backend's refusal shows in the bar.
 - **"Remove from Mission Control"** (danger, in its own card at the end): a `<Modal>` saying it leaves the sidebar and
-  that nothing on disk changes (its folder, worktrees, terminals, OpenCode reviews and stored data stay; adding it
+  that nothing on disk changes (its folder, worktrees, terminals, agent reviews and stored data stay; adding it
   again finds them), then `removeRepo` and back to Settings.
 - **Leaving with changes not saved asks first** (v74): "Discard changes?" in a `<Modal>` ("Your changes to
   jeancaisse's settings aren't saved…"), **Keep editing** (focused, also Esc and a click outside) or **Discard**
@@ -1355,7 +1389,7 @@ the left and the field on the right (one column on a narrow pane):
 
 Settings' **Commands** card (after General) holds the global ⌘K commands, a repo page's **Commands** card (before
 Remove) that repo's own. One line per command: its name (a "/" drawn in its field), what ⌘K says it does, then what it
-does (a select: Open a link, Run in a terminal, Send to OpenCode, New worktree, Mission Control action) and its link,
+does (a select: Open a link, Run in a terminal, Send to agent, New worktree, Mission Control action) and its link,
 command or prompt in mono (or, for an app action, which one); a trash button removes it. **Add command** adds an empty
 line and puts the focus in its name; the variables are listed next to it. Nothing is written until Save: the global
 card has its own Save / Cancel (`saveCommands`, the whole list), a repo's commands save with the rest of its page
@@ -1366,10 +1400,23 @@ as saved (`Snapshot.commands`), so ⌘K offers them at once.
 
 ### The General card (v73)
 
-For every repo: the editor CLI ("Open in editor"), with its prerequisite's line under the field (sticker and what
-was found, "Checked once saved" while the field holds another command), and the artifacts directory (a path inside
-each worktree). Validated like the backend (`checkGeneral`), saved with `saveGeneral` (Save / Cancel in its foot, the
-same status words); the save checks the editor again. The editor-not-found message elsewhere says "see Settings".
+For every repo: v94: the **Coding agent** first, then the editor CLI ("Open in editor"), with its prerequisite's
+line under the field (sticker and what was found, "Checked once saved" while the field holds another command), and the
+artifacts directory (a path inside each worktree). Validated like the backend (`checkGeneral`), saved with
+`saveGeneral` (Save / Cancel in its foot, the same status words); the save checks the editor and the agent again. The
+editor-not-found message elsewhere says "see Settings".
+
+- **Coding agent** (v94): a `<SegmentedControl>` of the harnesses the app can drive (`harnessOptions`, from
+  `HARNESS_IDS`: OpenCode and Claude Code, v94), the chosen one filled, its hint "What the Agent tabs, new
+  worktrees and Agent review start; only its sessions show" (with Claude Code picked, it adds that Claude Code asks
+  once to trust each new folder: every new worktree, and its review folder at the first review), and under it the chosen agent's prerequisite
+  line like the editor's ("OpenCode 1.2.3, service running", "Claude Code 2.1.352"; "Checked once saved" while
+  another agent is picked).
+  The harness's own name is right here: the program is what is picked. A segmented control rather than a select:
+  the choice is two names side by side. Saved like the other fields; the change takes effect without a restart
+  (overview.md, "One coding agent at a time"). The trust dialog is said here, once, rather than on each review: it
+  is Claude Code's own screen, shown in the Agent tab, and a review waiting on it reads "Agent reviewing" (its
+  terminal runs) until it is answered.
 
 ## Dashboard (v7–v19)
 
@@ -1469,8 +1516,8 @@ persistent sidebar and the overview.
 - **Changes** (`changesSince(row, seen, now)`, `reviewChangesSince`): compared with what was seen (not with times,
   so a review submitted just before a look at 90 s-old data still shows), each `{ kind, at?, by?, count?, detail?,
   pr? }` with when it happened when GitHub or the disk says. Kinds, in priority order (`CHANGE_KINDS`, the first is
-  what a row leads with): OpenCode finished (the session's status time; v80: "OpenCode asks you" when its last reply
-  asks you something, "OpenCode failed" when its run failed, from `Session.lastRun`), new worktree (first sight), review requested
+  what a row leads with): Agent finished (the session's status time; v80: "Agent asks you" when its last reply
+  asks you something, "Agent failed" when its run failed, from `Session.lastRun`), new worktree (first sight), review requested
   (when you were asked), CI failed (newest failing check; again on a new head), conflicts, changes requested by X,
   N new threads, new commits since your review, approved by X (people only: bot approvals aren't counted, as in the
   badges), CI fixed, conflicts resolved (not while GitHub says UNKNOWN), PR merged / closed (since seen open, or
@@ -1497,7 +1544,10 @@ persistent sidebar and the overview.
      only the notification told. Seen or not: it stays Your turn until answered. The state line leads with it over
      what changed ("#186012 · Asks for approval", "Asks a question", "Asks 3 questions"; the command or the question
      in the tooltip), and Home's card says it in the accent with the command or question (`cardSession`; a session
-     listed elsewhere too, `SessionInfo`).
+     listed elsewhere too, `SessionInfo`). v94: a third kind, a **dialog** open in the TUI (Claude Code's `dialog
+     open`, also any wait a later release adds): "Shows a dialog", the text "A dialog is open in its terminal". It
+     follows "Asks …" in form but says what is on screen, not what it asks: Claude Code doesn't say which dialog (a
+     release-notes one was seen after a run), so the words promise no question; the terminal shows it.
   2. **Working**: a session is active (any status but idle), or (v45) one of its subagents is (`isWorking`,
      `Session.subagentsRunning`): opencode runs subagents in the background, so the session's own turn often ends
      while they work, and it wakes up when they report. Until v45 that read as Your turn, with no working arc, while
@@ -1545,11 +1595,13 @@ of your teams", most recently updated first, as cards.
   `reviewChangesSince` ("Review requested · 5h", "New commits since you looked · 3h", "New commits since your
   review"; "+1 more" and the tooltip as on worktree rows). Opening the card's review view marks it seen (v18).
   Keyboard: the title acts as a button (Tab, then Enter or Space opens the review view), the ring goes around the
-  card; Open and OpenCode review follow.
+  card; Open and Agent review follow.
 - ~~Cards are not clickable yet; their one button is Review~~. Superseded (v11): reviewing needed github.com for
   everything but OpenCode's opinion. A card now opens the PR's **review view** (click anywhere but a link, or **Open**);
-  **OpenCode review** (was "Review"; "Open OpenCode review" while its terminal is open) starts OpenCode reviewing locally
-  ([actions.md](actions.md)) and opens the view on its OpenCode tab (v12; v10–v11 opened the main checkout's panel). Right-click: Create worktree…, Open on GitHub, Copy branch, Copy PR URL.
+  **Agent review** (was "Review", then "OpenCode review" until v94; "Open agent review" while its terminal is open)
+  starts the agent reviewing locally ([actions.md](actions.md)) and opens the view on its Agent tab (v12; v10–v11 opened the main checkout's panel).
+  v94, with Claude Code: the first review shows its "Do you trust this folder?" in that tab, once for every review
+  (they share one folder); a review session's notification is named by its session, "review-pr-12". Right-click: Create worktree…, Open on GitHub, Copy branch, Copy PR URL.
 - **Filters** (v11, remembered): sort by recently updated, waiting longest (opened first) or smallest (+/− lines);
   "to do only" (never reviewed, or new commits since my review); "hide drafts". The count of hidden PRs shows.
 
@@ -1559,7 +1611,7 @@ Everything a review needs without github.com, for one PR (open PR id remembered,
 ~~"← reviews" goes back~~ superseded (v20): it opens in the main pane next to the sidebar, which is the way back, its
 tab remembered in the route). Refreshed every 30 s like the PR tab, and shown from the same cache when opened again
 (v13). Header: (v20) the eyebrow "Reviewing · author's PR · asked of you 3d ago" and the author's avatar, then number,
-title, author, branches, size, labels, refresh, OpenCode review, GitHub ↗ (the fallback). Status line: approval pill, CI, conflicts, unresolved threads, my
+title, author, branches, size, labels, refresh, Agent review, GitHub ↗ (the fallback). Status line: approval pill, CI, conflicts, unresolved threads, my
 last review (and "new commits since"), a pending github.com review, the approvers. Four tabs:
 
 - **Overview**: the description (open: a reviewer reads it first), every check, and the conversation's timeline
@@ -1588,7 +1640,7 @@ last review (and "new commits since"), a pending github.com review, the approver
   **Comment / Approve / Request changes**, disabled with the reason when they can't apply (own PR: comment only; a
   change request needs a body). Each opens a confirmation with the commit, the number of comments and the body.
 - **OpenCode** (v12): the terminal of OpenCode's review of this PR (its status in the tab name: working / waiting for
-  you; v21: "Findings ready" in OpenCode's colour once its latest review reported them, `reviewOpenCodeTabState`), with
+  you; v21: "Findings ready" in OpenCode's colour once its latest review reported them, `reviewAgentTabState`), with
   kill; the last screen of an ended one, with "start a new review"; else what it does and a start button.
 - **The draft** (body + line comments) lives in localStorage per PR until submitted or discarded: nothing reaches
   GitHub before that click, and it survives reloads. It remembers the head it was written on; if the PR moved, Submit
@@ -1635,11 +1687,11 @@ last review (and "new commits since"), a pending github.com review, the approver
 ## Open worktree
 
 ~~Sidebar with the worktree rows, and a panel~~ (v20: the main pane next to the persistent sidebar) with three tabs:
-~~**OpenCode | Files | PR**~~ (v23: **PR | OpenCode | Files**). Opening a worktree (sidebar, overview, its context menu)
+~~**OpenCode | Files | PR**~~ (v23: **PR | OpenCode | Files**; v94: **PR | Agent | Files**). Opening a worktree (sidebar, overview, its context menu)
 lands on its PR tab when the branch has a PR (open, or its latest merged / closed one; v47: or the worktree is on a
 stack, [Stacked PRs](#stacked-prs-v47)), since the PR's state is what
 I open a worktree to check; without one the PR tab stays in place, disabled ("No PR for this branch yet"), and the
-worktree opens on OpenCode. Starting a terminal or sending something to OpenCode still shows the OpenCode tab, and the
+worktree opens on Agent. Starting a terminal or sending something to the agent still shows the Agent tab, and the
 "Since" toast's links their own tab. Another directory (outside the repo's worktrees) has no PR tab at all. Its header (v20): the eyebrow "Your work · FRO-1880 · Your turn" ("Terminal · outside the
 repo's worktrees" for another directory), the stage glyph, the name, the branch (monospace, truncated, full in its
 tooltip), and at the right GitHub ↗, the Linear ticket ↗ and copy PR link, always in that place; the tabs below it,
@@ -1671,57 +1723,57 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   toast at the bottom right of the worktree panel, on each of its tabs, as the strip was; Antoine asked for it, since
   the strip pushed the PR down and didn't look like the rest of the app. Same words, links and ×; see "The sidebar in
   the style"): what changed since I last looked at the
-  worktree, on one line, "Since 9:12 · OpenCode finished 12m ago · 3 files saved in QA 2nd round · new commit a3f91c2,
+  worktree, on one line, "Since 9:12 · Agent finished 12m ago · 3 files saved in QA 2nd round · new commit a3f91c2,
   CI running · 2 new threads" (`web/lib/since.ts`, `SinceToast`). The **baseline** is the seen state captured when
   the worktree is opened, *before* opening marks it seen: taken while rendering the new route, like the stage pin; an
   overview click, which marks the row seen before it opens, hands over the state from before the click. It is kept
   while the worktree stays open (the row is marked seen at every snapshot meanwhile), so the toast doesn't vanish
   under me, and grows if something else happens. It is `changesSince(row, baseline)` in its priority order ("New
   worktree" left out: the header says so), parts in `sinceLabel`'s time format, each a link where there is one:
-  OpenCode finished → OpenCode tab, files → Files tab scrolled to their folder, PR changes (CI, threads, commits,
+  Agent finished → Agent tab, files → Files tab scrolled to their folder, PR changes (CI, threads, commits,
   approvals, conflicts) → PR tab. The new commit says its short SHA and CI on it (running / passed) unless a CI change
   already does. × hides it until the worktree is opened again (the dismissal is the open worktree's, in App's
   baseline: switching tabs keeps it, opening another worktree drops it with the baseline); nothing changed, no toast.
   It never closes by itself. Reopening after a restart compares with the last look before quitting.
-- **Tab labels** (v21): **OpenCode** says "Working" while a session there is active (v45: or its subagents are), "Waiting for you" (accent) when
+- **Tab labels** (v21): **Agent** (v94: was "OpenCode") says "Working" while a session there is active (v45: or its subagents are), "Waiting for you" (accent) when
   one is idle and finished since the baseline. (v80) Antoine asked for it: a session waiting on him said "Working",
   and every finished one "Waiting for you", whether it asked something or not. Now, first, what a session waits for
   you to answer ("Asks for approval", "Asks a question", accent); a finished one says how its run ended
   (`runEndLabel`): "Waiting for you" (accent) only when its last reply asks you something (`SessionRun.asks`, a guess
   from its closing lines, [data-sources.md](data-sources.md)), else "Done" (faint), "Failed" (accent) on an error,
-  "Interrupted". The review view's OpenCode tab says the same of its live session (`liveState`, "OpenCode · Done"
+  "Interrupted". The review view's Agent tab says the same of its live session (`liveState`, "Agent · Done"
   in its terminal bar), and Home's cards' session line ("Done", "Idle" before any run ended); **Files** says "3 new" (accent pill) for the files saved since the
   baseline (`newFilesSince`, from the 50 newest of the artifacts summary), else its file count, faint. On the Files
   tab, those files' tiles carry a "New" tag and an accent border.
-- **OpenCode**: the worktree's terminals, with "New OpenCode / New shell" and kill; when empty, Start OpenCode and
-  Shell. ~~"Continue last conversation" (`opencode --continue`), also while a session runs there from elsewhere (herdr,
+- **Agent** (v94: was "OpenCode"): the worktree's terminals, with "New agent / New shell" and kill; when empty,
+  Start agent and Shell. ~~"Continue last conversation" (`opencode --continue`), also while a session runs there from elsewhere (herdr,
   iTerm, a Mission Control terminal opened in another directory that `cd`'d here, opencode's service with no TUI):
   since v37 both TUIs show the one session the service holds.~~ Superseded (v84): every way a worktree is made opens
-  it with its OpenCode tab (the dialog, a PR's "Create worktree…", `/wt`, an agent's `npm run worktree`), so its
+  it with its Agent tab (the dialog, a PR's "Create worktree…", `/wt`, an agent's `npm run worktree`), so its
   session runs there from the start and nothing is attached by hand; Antoine asked for it once all his work moved into
   Mission Control. A session from elsewhere is still named under the empty tab's buttons. Superseded (v37): v6–v36 hid
   it then (two Claude Code processes would write one transcript).
-- **Files** (v16): what OpenCode saved for me in the worktree, to look at right after it says it's done (a visual QA's
-  screenshots, a report, an HTML page). OpenCode saves them in `tmp/artifacts/<intent>/` (`config.artifactsDir`,
+- **Files** (v16): what the agent saved for me in the worktree, to look at right after it says it's done (a visual QA's
+  screenshots, a report, an HTML page). The agent saves them in `tmp/artifacts/<intent>/` (`config.artifactsDir`,
   [data-sources.md](data-sources.md)); the tab shows them as a grid of thumbnails, one section per subfolder titled
-  with its name as OpenCode wrote it ("QA 1st round", "Video comparison"), newest section and newest file first; files
+  with its name as the agent wrote it ("QA 1st round", "Video comparison"), newest section and newest file first; files
   saved directly in the directory form an "Other files" section. Re-listed every 3 s while the tab is open. Empty: the
-  tab says where OpenCode should save files.
+  tab says where the agent should save files.
   - **Thumbnails**: macOS Quick Look (`nativeImage.createThumbnailFromPath`), so every type macOS previews (images,
     PDF, HTML, markdown, video…) gets a real one with no code per format; the extension when there is none. Cached in
     the main process by path, size and mtime (a rewritten file gets a new one), at most 4 Quick Look runs at once.
     Cropped to the top: a screenshot's first screen says the most.
   - **Lightbox** (`yet-another-react-lightbox`, MIT, no dependencies): a click opens the file over the app in the
     existing viewer (below), ←/→ through every file in grid order, Esc or a click beside it closes. Swipe navigation
-    is off so text can be selected; only the shown file is read. Its header: position (3 / 8), **Send to OpenCode**,
+    is off so text can be selected; only the shown file is read. Its header: position (3 / 8), **Send to agent**,
     Quick Look, Open in editor, ×. Like WhatsApp's media view: chosen over a viewer pane next to a list because a
     screenshot is only useful big.
-  - **Send to OpenCode**: closes the lightbox, switches to the OpenCode tab and types the file's path (relative to the
-    worktree, quoted if it has spaces, then a space) into the prompt of the worktree's running OpenCode (the same
+  - **Send to agent**: closes the lightbox, switches to the Agent tab and types the file's path (relative to the
+    worktree, quoted if it has spaces, then a space) into the prompt of the worktree's running agent (the same
     terminal "address all issues" uses), **without Enter**: I finish the sentence ("the button overlaps its label
-    here") and send it. Disabled, with the reason, when no OpenCode runs in the worktree's terminals.
+    here") and send it. Disabled, with the reason, when no agent runs in the worktree's terminals.
   - **Right-click** a thumbnail: Open, Quick Look (macOS's own preview, for PDF, video…: the viewer only shows text
-    and images), Open in editor, Send path to OpenCode, Reveal in Finder, Copy path, Copy relative path. The editor is a
+    and images), Open in editor, Send path to agent, Reveal in Finder, Copy path, Copy relative path. The editor is a
     VS Code-family CLI, `MC_EDITOR` (default `cursor`): `<editor> <worktree> -g <file>` opens the worktree's
     window with the file.
   - **Viewer** (v7, now inside the lightbox): read-only, text with line numbers and Shiki highlighting (github-light
@@ -1865,12 +1917,13 @@ macOS notifications for what needs you right now, from the Electron main process
 and shows what is new with Electron's `Notification` (title, the worktree as subtitle, a body). v75: with more than one
 repo set up the subtitle names the repo first ("mission-control · dev-server", `notifySubtitle`; see "Repos").
 
-- **What notifies**: OpenCode **asks a question** ("OpenCode has a question", the first question, "(+2 more)") or
-  **asks for approval** ("OpenCode needs your approval", the command), once per question or request (by opencode's
-  ID); a run **finished** ("OpenCode finished", the session's title; v80: "OpenCode asks you" when its last reply
-  asks you something) or **failed** ("OpenCode stopped on an error",
+- **What notifies**: the agent **asks a question** ("Agent has a question", the first question, "(+2 more)") or
+  **asks for approval** ("Agent needs your approval", the command), once per question or request (by the agent's
+  ID); v94: **shows a dialog** ("Agent shows a dialog", "A dialog is open in its terminal": Claude Code's TUI waits
+  on it like on a question, so it is told under the same toggle, "Agent asks a question"); a run **finished** ("Agent finished", the session's title; v80: "Agent asks you" when its last reply
+  asks you something) or **failed** ("Agent stopped on an error",
   its error), once per run end (`Session.lastRun`, [data-sources.md](data-sources.md)), told once the session stopped
-  working (v45: while its subagents still run, the run's end waits, else "OpenCode finished" came while they worked);
+  working (v45: while its subagents still run, the run's end waits, else "Agent finished" came while they worked);
   your open **PR approved**:
   its review decision became APPROVED, every required approval in, not each approval ("PR approved", "#123 title · by
   alice, bob"); again if a push dismissed the approvals and they came back; (v46) a **review app you woke** is up
@@ -1882,17 +1935,18 @@ repo set up the subtitle names the repo first ("mission-control · dev-server", 
   `parseReminderNotice`), which shows them like the others (toggle "Note reminders"). Each is told once, marked
   `notified` on the note, so one that came due while the app was closed is told when it opens. Opens the worktree's PR
   tab, where the note is.
-- **What doesn't**: an interrupted run (Esc: you were there); OpenCode sessions outside Mission Control's terminals
-  (herdr, iTerm, the service in the background, OpenCode reviews started elsewhere), the user's choice: those are
+- **What doesn't**: an interrupted run (Esc: you were there); agent sessions outside Mission Control's terminals
+  (herdr, iTerm, the service in the background, agent reviews started elsewhere), the user's choice: those are
   not what this app watches; a PR you review; anything already there at startup. The first snapshot with sessions
   and terminals loaded (resp. PRs) only records what it shows, and a session seen for the first time (just linked,
   `--continue`) records its latest run end without notifying: no burst of old news when the app starts.
 - **The worktree you are looking at** doesn't notify while the window is focused: the page reports the directory its
   main pane shows (`app:shown`); others still do.
-- **Clicking one** brings the window up and opens its worktree (`app:open`): the OpenCode tab on the session's
+- **Clicking one** brings the window up and opens its worktree (`app:open`): the Agent tab on the session's
   terminal, the PR tab for an approval (on the terminal opening the worktree would pick, `worktreeTerminalId`). A PR
   without a worktree opens on GitHub.
-- **Toggles**: the app menu's **Notifications** menu, a checkbox per kind, all on by default, remembered in
+- **Toggles**: the app menu's **Notifications** menu, a checkbox per kind ("Agent asks a question", "Agent asks for
+  approval", "Agent finished", "Agent error", …), all on by default, remembered in
   `<userData>/notifications.json`. macOS's own settings still apply (the app's notifications can be muted there).
 - **State in memory**, nothing stored: notifications are about what happens while the app runs; a restart starts
   from what it sees then. It is not the seen state (`mc.seen`, what changed since you looked), which lives in the page.

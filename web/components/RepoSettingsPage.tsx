@@ -218,7 +218,7 @@ export function RepoSettingsPage({
           <FeatureCard
             id="repo-setup"
             title="New worktrees"
-            sub="A setup tab next to OpenCode's"
+            sub="A setup tab next to the agent's"
             on={form.setupTab}
             onToggle={(on) => set({ setupTab: on })}
             switchLabel="Setup tab"
@@ -377,7 +377,7 @@ function RemoveRepoDialog({ repo, name, onCancel, onRemoved }: { repo: RepoSetti
         <h2 id="remove-repo-title">Remove {name} from Mission Control?</h2>
         <p className="muted">
           It leaves the sidebar and Mission Control stops reading it. Nothing on disk changes: <code>{shortenHome(repo.path)}</code>, its worktrees,
-          their terminals, its OpenCode reviews and what Mission Control remembers about it all stay. Adding it again finds them.
+          their terminals, its agent reviews and what Mission Control remembers about it all stay. Adding it again finds them.
         </p>
         {error && <div className="banner">{error}</div>}
         <div className="modal-actions">

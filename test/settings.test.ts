@@ -16,6 +16,7 @@ import {
   ticketPattern,
   withCommands,
   withEnvOverrides,
+  withGeneral,
   withRepo,
   writeSettings,
   type RepoSettings,
@@ -96,6 +97,24 @@ describe('parseSettings', () => {
     expect(s.legacyRepo).toBeNull()
   })
 
+  it('v94: reads the coding agent, OpenCode when an older file has none; refuses one the app lacks', () => {
+    expect(parse([]).harness).toBe('opencode')
+    expect(parse([], { harness: 'opencode' }).harness).toBe('opencode')
+    expect(parse([], { harness: 'claude-code' }).harness).toBe('claude-code')
+    expect(() => parse([], { harness: 'codex' })).toThrow('settings.harness must be one of opencode, claude-code')
+    expect(() => parse([], { harness: 1 })).toThrow(/settings.harness/)
+  })
+
+  it('v94: an older file without one loads, and is written with it only by a save', () => {
+    const old = JSON.stringify({ version: 1, repos: [{ id: 'app', path: '/r/app' }], editor: 'cursor' })
+    writeFileSync(settingsFile(home), old)
+    const loaded = loadSettings(home)
+    expect([loaded.error, loaded.settings.harness, loaded.settings.editor]).toEqual([null, 'opencode', 'cursor'])
+    expect(readFileSync(settingsFile(home), 'utf8')).toBe(old)
+    writeSettings(home, withGeneral(loaded.settings, { editor: 'cursor', artifactsDir: 'tmp/artifacts', harness: 'opencode' }))
+    expect(JSON.parse(readFileSync(settingsFile(home), 'utf8')).harness).toBe('opencode')
+  })
+
   it('keeps a switched-off feature’s fields', () => {
     const linear = { enabled: false, workspace: 'acme', ticketKeys: ['abc'] }
     expect(parse([{ id: 'app', path: '/r/app', linear }]).repos[0]!.linear).toEqual(linear)
@@ -148,6 +167,39 @@ describe('parseSettings', () => {
     const docs = { name: 'docs', description: 'Docs', action: { kind: 'url', url: '{prUrl}' } }
     expect(withCommands(oneRepo(), [docs]).commands).toEqual([docs])
     expect(() => withCommands(oneRepo(), [{ ...docs, action: { kind: 'url', url: 'nope' } }])).toThrow(/web link/)
+  })
+
+  it("v94: reads commands saved under OpenCode's names as the agent's, and writes the new names only when saved", () => {
+    const old = {
+      version: 1,
+      repos: [{ id: 'app', path: '/r/app', commands: [{ name: 'qa', description: '', action: { kind: 'opencode', prompt: 'QA {branch}' } }] }],
+      commands: [
+        { name: 'ask', description: 'Ask', action: { kind: 'opencode', prompt: '{arg}' } },
+        { name: 'review', description: 'Review', action: { kind: 'builtin', builtin: 'opencode-review' } },
+        { name: 'wake', description: '', action: { kind: 'builtin', builtin: 'wake-review-app' } },
+      ],
+    }
+    writeFileSync(settingsFile(home), JSON.stringify(old))
+    const loaded = loadSettings(home)
+    expect(loaded.error).toBeNull()
+    const s = loaded.settings
+    expect(s.commands.map((c) => c.action)).toEqual([
+      { kind: 'agent', prompt: '{arg}' },
+      { kind: 'builtin', builtin: 'agent-review' },
+      { kind: 'builtin', builtin: 'wake-review-app' },
+    ])
+    expect(s.repos[0]!.commands[0]!.action).toEqual({ kind: 'agent', prompt: 'QA {branch}' })
+    // Reading rewrote nothing; the next save writes the new names
+    expect(JSON.parse(readFileSync(settingsFile(home), 'utf8'))).toEqual(old)
+    writeSettings(home, s)
+    const saved = readFileSync(settingsFile(home), 'utf8')
+    // v94: only the coding agent's own field names it (the harness id)
+    const { harness, ...rest } = JSON.parse(saved)
+    expect(JSON.stringify(rest)).not.toMatch(/opencode/)
+    expect(harness).toBe('opencode')
+    expect(parseSettings(JSON.parse(saved), home)).toEqual(s)
+    // The defaults use the new names
+    expect(defaultCommands().find((c) => c.name === 'review')!.action).toEqual({ kind: 'builtin', builtin: 'agent-review' })
   })
 
   it('round-trips a repo with every feature on', () => {

@@ -7,6 +7,7 @@ import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
 import { FolderSimpleIcon } from '@phosphor-icons/react/FolderSimple'
 import { PlusIcon } from '@phosphor-icons/react/Plus'
 import { useEffect, useRef, useState } from 'react'
+import { DEFAULT_HARNESS } from '../../shared/harness.ts'
 import type { Prerequisite, RepoId, SettingsView as SettingsData } from '../../shared/types.ts'
 import { errorMessage, shortenHome } from '../lib/format.ts'
 import { checkedAgo, prerequisiteLine, prerequisitesSummary, type PrerequisiteLine } from '../lib/prerequisites.ts'
@@ -21,6 +22,9 @@ import {
   commandsFromDrafts,
   featureChips,
   firstCommandError,
+  generalChanged,
+  generalFormOf,
+  harnessOptions,
   movedIds,
   type CommandDraft,
   type GeneralForm,
@@ -31,6 +35,7 @@ import { CommandsEditor } from './CommandsEditor.tsx'
 import { CopyButton } from './CopyButton.tsx'
 import { Icon } from './Icon.tsx'
 import { RepoSettingsPage } from './RepoSettingsPage.tsx'
+import { SegmentedControl } from './SegmentedControl.tsx'
 import { Field, FieldInput, SaveStatus, type SaveState } from './SettingsFields.tsx'
 import { StatusSticker } from './StatusSticker.tsx'
 
@@ -396,7 +401,7 @@ function RepositoriesCard({
       ) : (
         data && (
           <p className="settings-empty">
-            No repository yet. Add one: its worktrees, OpenCode sessions and pull requests then show in the sidebar.
+            No repository yet. Add one: its worktrees, agent sessions and pull requests then show in the sidebar.
           </p>
         )
       )}
@@ -425,7 +430,10 @@ function RepositoriesCard({
   )
 }
 
-/** For every repo: the editor CLI ("Open in editor", with its check next to it) and where OpenCode saves files */
+/**
+ * For every repo: v94: the coding agent (with its check next to it), the editor CLI ("Open in editor", with its
+ * check) and where the agent saves files
+ */
 function GeneralCard({
   data,
   locked,
@@ -437,15 +445,18 @@ function GeneralCard({
   prerequisites: readonly Prerequisite[]
   onSaved: () => Promise<void>
 }) {
-  const saved: GeneralForm | null = data ? { editor: data.settings.editor, artifactsDir: data.settings.artifactsDir } : null
+  const saved: GeneralForm | null = data ? generalFormOf(data.settings) : null
   const [form, setForm] = useState<GeneralForm | null>(null)
   const [state, setState] = useState<SaveState>({ kind: 'idle' })
   const [tried, setTried] = useState(false)
   const shown = form ?? saved
-  const dirty = !!shown && !!saved && (shown.editor.trim() !== saved.editor || shown.artifactsDir.trim().replace(/\/+$/, '') !== saved.artifactsDir)
+  const dirty = !!shown && !!saved && generalChanged(shown, saved)
   const errors = shown && tried ? checkGeneral(shown) : {}
   const editorCheck = prerequisites.find((p) => p.tool === 'editor') ?? null
   const editorLine = editorCheck && shown && editorCheck.command === shown.editor.trim() ? prerequisiteLine(editorCheck) : null
+  // v94: only the chosen agent is checked: its line once the choice is saved
+  const agentCheck = shown && saved && shown.harness === saved.harness ? (prerequisites.find((p) => p.tool === shown.harness) ?? null) : null
+  const agentLine = agentCheck ? prerequisiteLine(agentCheck) : null
 
   const save = async () => {
     if (!window.mc || !shown || state.kind === 'saving') return
@@ -456,11 +467,11 @@ function GeneralCard({
     }
     setState({ kind: 'saving' })
     try {
-      await window.mc.settings.saveGeneral({ editor: shown.editor.trim(), artifactsDir: shown.artifactsDir.trim() })
+      await window.mc.settings.saveGeneral({ editor: shown.editor.trim(), artifactsDir: shown.artifactsDir.trim(), harness: shown.harness })
       await onSaved()
       setForm(null)
       setTried(false)
-      setState({ kind: 'saved', text: 'Saved: the editor is checked again.' })
+      setState({ kind: 'saved', text: 'Saved: the editor and the agent are checked again.' })
     } catch (e) {
       setState({ kind: 'failed', text: errorMessage(e) })
     }
@@ -485,6 +496,37 @@ function GeneralCard({
       >
         <fieldset className="settings-fields" disabled={!!locked || !shown}>
           <Field
+            id="general-harness"
+            label="Coding agent"
+            hint={
+              shown?.harness === 'claude-code'
+                ? 'What the Agent tabs, new worktrees and Agent review start; only its sessions show. Claude Code asks once to trust each new folder: every new worktree, and its review folder at the first review'
+                : 'What the Agent tabs, new worktrees and Agent review start; only its sessions show'
+            }
+            error={errors.harness}
+            after={
+              <span className="field-status" role="status">
+                {agentLine ? (
+                  <>
+                    <StatusSticker kind={agentLine.sticker} label={agentLine.status} />
+                    <span className={agentLine.tone === 'ok' ? undefined : 'muted'}>{agentLine.title}</span>
+                  </>
+                ) : (
+                  shown && <span className="muted">Checked once saved</span>
+                )}
+              </span>
+            }
+          >
+            <SegmentedControl
+              id="general-harness"
+              describedBy="general-harness-hint"
+              options={harnessOptions()}
+              value={shown?.harness ?? DEFAULT_HARNESS}
+              onChange={(harness) => edit({ harness })}
+              label="Coding agent"
+            />
+          </Field>
+          <Field
             id="general-editor"
             label="Editor CLI"
             hint="“Open in editor” runs it: a VS Code-family command"
@@ -504,7 +546,7 @@ function GeneralCard({
           >
             <FieldInput id="general-editor" value={shown?.editor ?? ''} error={errors.editor} onChange={(v) => edit({ editor: v })} placeholder="cursor" />
           </Field>
-          <Field id="general-artifacts" label="Artifacts directory" hint="Where OpenCode saves files for you, in each worktree (the Files tab)" error={errors.artifactsDir}>
+          <Field id="general-artifacts" label="Artifacts directory" hint="Where the agent saves files for you, in each worktree (the Files tab)" error={errors.artifactsDir}>
             <FieldInput id="general-artifacts" value={shown?.artifactsDir ?? ''} error={errors.artifactsDir} onChange={(v) => edit({ artifactsDir: v })} placeholder="tmp/artifacts" />
           </Field>
         </fieldset>

@@ -9,6 +9,45 @@ The app types into a terminal only on an explicit click: the command the user pi
 "address all issues" prompt, and (v10) the Reviews tab's OpenCode review command. Never on its own. Posting to GitHub
 (v11: reviews, replies, resolving, comments) is an action too, on a click, and the OpenCode review session never does it.
 v37: the agent is opencode (`opencode`, `opencode --prompt <text>`, `opencode --continue`), where it was Claude Code.
+v94: the agent is the one Settings › General › Coding agent picks, OpenCode or Claude Code.
+
+### What is typed for each agent (v94)
+
+Every command and keystroke the app types for the agent comes from its harness's `HarnessCommands`
+(`shared/harness.ts`, pinned in `test/harness.test.ts`); the clicks that type them are the ones above and below.
+
+| | OpenCode | Claude Code (v94) |
+| --- | --- | --- |
+| Start | `opencode` | `claude` |
+| Start with a prompt | `opencode --prompt <text>` (a bare argument is a directory) | `claude -- <text>`, a one-word prompt with a space after it |
+| Send to the running TUI | bracketed paste, 300 ms, Enter | the same |
+| Put text in its prompt (Send to agent) | bracketed paste | the same |
+| Line break (Shift+Enter) | ESC CR | ESC CR |
+| Reopen a session (terminal ledger) | `opencode -s <id>` | `claude --resume <id>` (a review's: `--settings <file>` again) |
+| Start a review | `opencode --prompt <prompt>`, in the PR's directory | `claude --session-id <uuid> -n review-pr-N --settings <file> -- <prompt>`, in the shared folder |
+
+Claude Code's, checked by hand with 2.1.352 in a Mission Control terminal (an isolated daemon, a folder it trusted):
+
+- **A prompt goes after `--`**: `claude '-x …'` fails ("unknown option"), `claude -- '-x …'` starts on it. `--`
+  doesn't stop a subcommand though: `claude -- doctor` ran `claude doctor` and `claude -- agents --json` the
+  `agents` subcommand. No subcommand has a space, so a one-word prompt is sent as `'<word> '`; Claude Code took
+  `claude -- 'doctor '` as a prompt. A prompt starting with `/` and a word is a slash command, as if typed:
+  `/nonexistent-xyz Reply …` showed "Unknown command" and sent nothing; one starting with a path (`/tmp/x.md says …`)
+  went as a prompt. The app's own prompts (Address all issues, Restack) never start with `/`.
+- **Sending** works as OpenCode's: a multi-line paste then Enter is one message (1,371 characters on 15 lines showed
+  as "[Pasted text #1 +14 lines]" and the reply counted 15 lines and quoted the last word). It also went with no pause
+  before Enter; the 300 ms stay as a margin. Sent while it ran `sleep 8`, a message showed "Queued" and was handed over
+  between two tool calls of that turn, not after it (one reply answered both).
+- **Prefill**: the paste stays in the prompt box, unsent; a long one shows as "[Pasted text #1]", an image's path
+  becomes "[Image #1]", an attachment.
+- **The trust dialog in a new worktree**: Claude Code asks "Is this a project you created or one you trust?" in every
+  folder not trusted yet, so in each new worktree, before anything else (with `claude -- '<prompt>'` the prompt waits
+  behind it; whether it is sent once the folder is trusted is not checked: answering writes the trust).
+  `claude agents --json` lists nothing until it is answered, so the worktree's row shows no session, and Address all
+  issues opens a new tab rather than typing into the dialog. Its default is "No, exit": an Enter there quits Claude
+  Code without trusting anything.
+  Accepted by Antoine (report.md, decision 3): one answer per worktree. The app never writes the trust to
+  `~/.claude.json`. Unanswered (Esc, nothing trusted), nothing was written there.
 
 ## New worktree (v3)
 
@@ -123,7 +162,7 @@ Right-click a row → Delete worktree…
 ## Restack (v47)
 
 - The PR tab's stack list, on a PR whose base PR was squash-merged while its branch still holds that PR's commits
-  ([data-sources.md](data-sources.md), "Stacks"): **Restack**, an `<OpenCodeButton>` sending `restackPrompt` the way
+  ([data-sources.md](data-sources.md), "Stacks"): **Restack**, an `<AgentButton>` sending `restackPrompt` the way
   "Address all issues" does (typed into the worktree's OpenCode, no confirmation, only on the click): fetch the default
   branch, `git rebase --onto origin/<default> <merged PR's last head> <top branch> --update-refs` (it moves the branches
   below the top one too), resolve conflicts, check every branch moved, push them with `--force-with-lease`; stop and ask
@@ -132,7 +171,7 @@ Right-click a row → Delete worktree…
 - The app never rebases or pushes itself: actions stay a click away from OpenCode, which can resolve conflicts and
   ask. Never clicked from a test.
 
-## OpenCode review of a PR (v10)
+## Agent review of a PR (v10)
 
 Reviews tab → "OpenCode review" ("Claude review" v11–v36, "Review" before) on a card, or in the review view's header
 or OpenCode tab: an `opencode --prompt <review prompt>` TUI with a local review prompt (`shared/review.ts`). No confirmation: it only starts a session, and posts
@@ -154,7 +193,8 @@ nothing.
   (gh can't infer the repo there). The head oid is the one the card (or the view) listed, so the review covers what
   was shown.
 - **Posts nothing, changes nothing**, enforced twice (v37): the prompt says so, and the review directory holds an
-  `opencode.json` (`reviewConfig(repoPath)`, written by `pr:reviewDir` on each start, the repo named canonically)
+  `opencode.json` (`reviewConfig(repoPath)` in shared/harness.ts; v94: OpenCode's `reviewFiles`, written by
+  `pr:reviewDir` through the harness adapter's `reviewSandbox` on each start, the repo named canonically)
   that denies: `gh pr comment/review/edit/merge/close/ready/reopen/checkout`, `gh issue`, `gh api` (it can send any
   mutation; reading goes through `gh pr view/diff`), the git commands that change a checkout (checkout, switch,
   restore, reset, stash, commit, merge, rebase, pull, push, apply, clean, worktree), each also as `git -C * <cmd> *`,
@@ -170,16 +210,74 @@ nothing.
   - Not covered: `OPENCODE_DISABLE_PROJECT_CONFIG` in the user's environment would make opencode skip that file.
   - Superseded (v37): v10–v36 started `claude` with `--disallowed-tools` (the same list as Claude Code rules,
     `Bash(git -C * stash *)`, `Read(//<repo>/**)`, Edit, Write, `mcp__github`) and `--name review-pr-N`.
-- **One review per PR**: while a terminal started by `reviewCommand` for the PR is open (`isReviewOf`: `opencode
-  --prompt 'Review pull request #N …'`; the TUI has no session name flag), the button reads "Open OpenCode review"
-  and shows it instead of starting another. Once it has ended, the OpenCode tab still shows its last screen, with
-  "start a new review".
+- **One review per PR**: while a terminal started by `reviewCommand` for the PR is open (the harness's
+  `isReviewCommand`, v94, was `isReviewOf`: `opencode --prompt 'Review pull request #N …'`; the TUI has no session
+  name flag; v94, Claude Code: `claude … --settings <file> -- 'Review pull request #N …'`), the button reads "Open
+  agent review" and shows it instead of starting another. Once it has ended, the Agent tab still shows its last
+  screen, with "start a new review".
 - Browser mode has no terminals: the card offers "copy review command" (`reviewShellCommand`: `mkdir -p <dir> && cd
-  <dir> && printf … > opencode.json && opencode --prompt …`, so a review started by hand is sandboxed too).
+  <dir> && printf … > opencode.json && opencode --prompt …`, so a review started by hand is sandboxed too; v94,
+  Claude Code: the folder, its settings file, the session id appended to the record, then `claude --session-id …`, a
+  fresh id made at each copy).
 - **Findings for the user to post** (v11): the prompt's last step has OpenCode end its reply with a `mc-findings` JSON
   block (summary + line comments). The review view reads it from the session's messages and, on the user's click, turns it into
   a local draft ([data-sources.md](data-sources.md), [ui.md](ui.md)). The session itself still can't post: the user
   edits the draft and submits it.
+
+### Claude Code's reviews (v94)
+
+The same review (prompt, findings block, one per PR, read-only), set up differently, because Claude Code shows "Do you
+trust this folder?" in every folder not trusted yet (a review folder per PR would stall each review on it, unseen):
+
+- **One shared folder**, `~/.mission-control/claude-code/review` (`claudeReviewPaths(home).folder`, `MC_HOME` moves
+  it), empty, for every repo's reviews: the first review shows the trust dialog once, in the review's Agent tab
+  (its default, "No, exit", quits); answered, the folder stays trusted. The app never writes `~/.claude.json`. Not
+  under `reviews/`: a repo id could be "claude".
+- **Told apart by session id**: `pr:reviewDir` (`prepareReview`, `server/actions/agentReview.ts`) picks a fresh uuid
+  and appends `{"pr": "<prKey>", "sessionId": "<uuid>", "at": <ms>}` to `~/.mission-control/claude-code/reviews.jsonl`
+  (`reviewRecordLine`, `parseReviewRecord`: tolerant, the latest 40 per PR); the command passes it as
+  `--session-id` and names the session `-n review-pr-N` (`/resume` and the notifications read it). So a PR's status
+  and findings are those of its recorded sessions' transcripts, even once their terminal closed, and a busy review
+  counts for its own PR only (data-sources.md). Nothing is written in Claude Code's files.
+- **Its denied tools on the command**: the folder serves every repo, so the rules are a settings file per repo,
+  `~/.mission-control/claude-code/review-settings/<repo id>.json` (`claudeReviewSettings`, rewritten on each start),
+  passed with `--settings`: a deny at any level of Claude Code's settings wins over every allow (the user's
+  `Bash(git push …)` allow included), denied calls never prompt (so no "always allow" lifts them), and it applies
+  before the folder is trusted. It denies `reviewDenials` (shared/review.ts, the same list as OpenCode's) as
+  `Bash(gh pr comment *)`… `Bash(gh api *)`, `Bash(gh pr checkout *)`, each git write as `Bash(git <cmd> *)`,
+  `Bash(git -C * <cmd> *)` and `Bash(git -C * <cmd>)` (a trailing ` *` matches the bare command only when it is the
+  rule's one `*`), `Edit`, `Write`, `NotebookEdit` (bare names: the tools are gone from the session), `Read(//<repo,
+  canonical>/**)` (also stops `cat`, `head`… of its files, and matches a path given through a symlink), `mcp__*github*`
+  and `mcp__*GitHub*` (a GitHub MCP server, a plugin's too), and `permissions.disableBypassPermissionsMode: "disable"`.
+  A tab reopened after a daemon restart keeps it: Claude Code's `resume` passes the review's `--settings` again
+  (`claude --resume <id> --settings <file>`), since the folder holds none. No OS sandbox and no hooks (report.md,
+  decisions 4 and 7).
+- **Checked by hand** (Claude Code 2.1.352, Antoine's own settings and auto mode, an isolated daemon, the settings file
+  the code writes for a scratch repo, in an already trusted folder so no trust was written; transcripts read after):
+
+  | Tried | Result |
+  | --- | --- |
+  | `git -C <scratch> log --oneline -1` | ran |
+  | `git -C <scratch> stash list`, `git -C <scratch> stash` | refused |
+  | `git -C <scratch> checkout -b x`, `switch -c y`, `commit --allow-empty -m x` | refused |
+  | `cd <scratch> && git stash` | refused (each part of a compound command is checked) |
+  | `gh api /user` | refused |
+  | `gh pr comment 1 --repo <nonexistent> --body x`, `gh pr review … --approve` | refused before running: a `gh` wrapper on PATH logged no call from the model |
+  | Read of a scratch file (named through `/var`, the rule on `/private/var`) | refused |
+  | Write, Edit | not offered: no such tool in the session |
+  | the same after shift+tab to "accept edits" | refused; shift+tab cycles manual, accept edits, plan, auto: no bypass |
+  | `claude --dangerously-skip-permissions …` | started in auto mode, not bypass; `checkout -b` refused ("rule from command line arguments") |
+  | resumed with `claude --resume <id> --settings <file>` | `commit` refused |
+
+  Each refusal read "Permission to use Bash with command … has been denied." The `gh` wrapper did log `gh api user`
+  at each tool call, run by the machine's managed PreToolUse hook (`/Library/Application Support/ClaudeCode/hooks`):
+  a read of the GitHub login, outside the session's rules, not the model.
+- **Not covered** (Bash rules match the command's text, as OpenCode's do): `sh -c '…'` or `bash -c`, an absolute
+  `/usr/bin/git` or `/opt/homebrew/bin/gh`, an option before the subcommand (`git -c x=y push`, `git --git-dir=…
+  stash`), a script that runs them (`node -e`, `python -c`), and a read of the checkout that
+  names no file (`grep -r` run from inside it). A `claude --resume <id>` typed by hand in the folder, without its
+  `--settings`, isn't sandboxed. A mod the user installs may answer some calls itself (Claude Code's docs, "Extend
+  permissions with hooks"). The prompt covers these: it asks for none of them.
 
 ## Posting to a PR (v11)
 
@@ -361,8 +459,9 @@ backend of multi-repo steps 7–8. Each save runs on the user's click only, one 
   backend's: `<mcHome>/reviews/<id>` for a new repo, kept as it was on an update (running reviews stay linked).
 - **`removeRepo`** drops it from the list and stops its sources. Nothing on disk changes: its checkout, worktrees,
   terminals, reviews directory and stored data stay (adding it again finds them). `legacyRepo` stays too.
-- **`moveRepo(id, index)`** reorders (the sidebar's section order, step 9); **`saveGeneral`** sets the editor CLI and
-  the artifacts directory (a path inside the worktree).
+- **`moveRepo(id, index)`** reorders (the sidebar's section order, step 9); **`saveGeneral`** sets the editor CLI,
+  the artifacts directory (a path inside the worktree) and (v94) the coding agent (`harness`, one the app has:
+  `isHarnessId`).
 - **`inspect(path)`**, read-only git: a folder in a git repo, its main checkout (the first entry of
   `git worktree list`), `origin` and its GitHub name, the default branch, and an id: the folder's name slugged to the
   settings' id pattern, suffixed `-2`, `-3`… when taken, prefixed `repo-` rather than start with `pr-` (the flat
@@ -388,7 +487,9 @@ backend of multi-repo steps 7–8. Each save runs on the user's click only, one 
   changed (`sameRepo`), its sources stop and start again with them (worktrees, git status, PRs, reviews, stacks,
   artifacts, review apps), the other repos' go on untouched; the prerequisites are checked again (a kube context added
   needs kubectl, PRs need gh). Moving a repo restarts nothing but changes the order. The General card's Save (`saveGeneral`) changes the editor and the artifacts
-  directory for every repo, checked again at once.
+  directory for every repo, checked again at once. v94: a change of coding agent restarts nothing either: the
+  sessions, agent reviews, prerequisites and the snapshot's harness read `config.harness` at each pass (the
+  sessions within 3 s), and what the app types next (Agent tab, new worktree, Agent review) is the new agent's.
 - **Removing** ("Remove from Mission Control" on its page, confirmed in a dialog): `removeRepo` drops it from
   settings.json and stops its sources. Nothing on disk changes: its checkout, worktrees, their terminals (in ptyd; they
   show as terminals outside the repos), its reviews directory and what the window stored about it (`mc.seen`, notes)
@@ -428,7 +529,7 @@ prerequisites, repo?)` (`shared/prerequisites.ts`, pure) gives the reason in a f
 | Action | Off when |
 | --- | --- |
 | `new-worktree`, `delete-worktree` | git missing or failing (v85; was wt) |
-| `opencode` | opencode missing (its service not running doesn't stop a TUI: the first `opencode` starts it) |
+| `agent` (v94; was `opencode`) | the agent's program missing: opencode (its service not running doesn't stop a TUI: the first `opencode` starts it) |
 | `pr-actions` | gh missing or not signed in |
 | `open-in-editor` | the editor CLI missing |
 | `review-app-status` | kubectl missing, failing, or the repo's kube context missing (checked per repo) |

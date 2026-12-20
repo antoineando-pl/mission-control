@@ -4,11 +4,11 @@ import { ago } from './format.ts'
 import { runEndLabel, waitingLabel } from './stages.ts'
 
 // The open worktree against what it looked like when it was opened (v21): the "Since 9:12" strip under its header,
-// the Files tab's "N new" and the OpenCode tab's state. The baseline is the seen state captured just before opening
+// the Files tab's "N new" and the Agent tab's state. The baseline is the seen state captured just before opening
 // marked the worktree seen (App.tsx), kept while it stays open. Pure, tested in test/since.test.ts.
 
 /** The tab a strip part links to; files also say which folder */
-export type SinceTarget = { view: 'opencode' } | { view: 'pr' } | { view: 'files'; group: string | null }
+export type SinceTarget = { view: 'agent' } | { view: 'pr' } | { view: 'files'; group: string | null }
 
 export interface SincePart {
   kind: ChangeKind
@@ -39,14 +39,14 @@ const PR_KINDS: ReadonlySet<ChangeKind> = new Set([
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** Mid-line, words start lower case ("new commit"), names and acronyms don't ("CI failed", "PR merged", "OpenCode") */
-const midLine = (text: string) => (/^[A-Z][a-z]/.test(text) && !text.startsWith('OpenCode') ? text[0]!.toLowerCase() + text.slice(1) : text)
+/** Mid-line, words start lower case ("new commit", v94: "agent finished"), acronyms don't ("CI failed", "PR merged") */
+const midLine = (text: string) => (/^[A-Z][a-z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text)
 
 function partText(c: Change, row: WorktreeRow, all: Change[], now: number): string {
   const n = c.count ?? 1
   switch (c.kind) {
     case 'session-finished':
-      return `${n > 1 ? `${n} sessions finished` : c.failed ? 'OpenCode failed' : c.asks ? 'OpenCode asked you' : 'OpenCode finished'}${c.at !== undefined ? ` ${ago(c.at, now)} ago` : ''}`
+      return `${n > 1 ? `${n} sessions finished` : c.failed ? 'Agent failed' : c.asks ? 'Agent asked you' : 'Agent finished'}${c.at !== undefined ? ` ${ago(c.at, now)} ago` : ''}`
     case 'new-files':
       return `${plural(n, 'file')} saved${c.detail ? ` in ${c.detail}` : ''}`
     // The strip's parts are separated by "·": none inside one
@@ -66,7 +66,7 @@ function partText(c: Change, row: WorktreeRow, all: Change[], now: number): stri
 }
 
 const targetOf = (c: Change): SinceTarget | null => {
-  if (c.kind === 'session-finished') return { view: 'opencode' }
+  if (c.kind === 'session-finished') return { view: 'agent' }
   if (c.kind === 'new-files') return { view: 'files', group: c.detail ?? null }
   return PR_KINDS.has(c.kind) ? { view: 'pr' } : null
 }
@@ -98,12 +98,12 @@ export function newFilesSince(row: WorktreeRow, baseline: SeenState): { count: n
 }
 
 /**
- * The OpenCode tab's state (v21): "Working" while a session there works (v45: or its subagents do), "Waiting for
+ * The Agent tab's state (v21): "Working" while a session there works (v45: or its subagents do), "Waiting for
  * you" when one is done and finished since the baseline, else nothing. v80: what a session waits for you to answer
  * first ("Asks for approval", "Asks a question"); a finished one says how it ended (`runEndLabel`: "Waiting for you"
  * only when its last reply asks you something, else "Done", "Failed"). `accent`: it needs your answer.
  */
-export function opencodeTabState(row: WorktreeRow, baseline: SeenState | null): { text: string; accent: boolean } | null {
+export function agentTabState(row: WorktreeRow, baseline: SeenState | null): { text: string; accent: boolean } | null {
   const waiting = row.sessions.find((s) => s.waiting)?.waiting
   if (waiting) return { text: waitingLabel(waiting), accent: true }
   if (row.sessions.some(isWorking)) return { text: 'Working', accent: false }

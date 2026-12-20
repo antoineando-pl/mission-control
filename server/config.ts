@@ -1,6 +1,7 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { mcHome } from '../ptyd/paths.ts'
+import type { HarnessId } from '../shared/harness.ts'
 import { run } from './lib/exec.ts'
 import {
   envOverrides,
@@ -14,6 +15,9 @@ import {
 } from './settings.ts'
 
 const home = homedir()
+
+/** Where Claude Code keeps its sessions and transcripts when nothing moves them: `$CLAUDE_CONFIG_DIR`, else `~/.claude` */
+export const defaultClaudeConfigDir = (env = process.env) => env.CLAUDE_CONFIG_DIR || join(home, '.claude')
 
 /**
  * What is the same whatever the repo: this machine's tools, timings and the app's own files. Override with env vars.
@@ -42,7 +46,7 @@ export const machineConfig = {
   /**
    * opencode's state directory: its background service (`opencode serve --service`) writes its URL and password in
    * `service.json` there. Every session (TUIs', reviews') is read from that service's API, read-only
-   * (server/collectors/opencode.ts)
+   * (server/harness/opencode/api.ts)
    */
   opencodeStateDir:
     process.env.MC_OPENCODE_STATE_DIR ?? join(process.env.XDG_STATE_HOME || join(home, '.local/state'), 'opencode'),
@@ -52,6 +56,16 @@ export const machineConfig = {
    */
   opencodeUrl: process.env.MC_OPENCODE_URL || null,
   opencodePassword: process.env.MC_OPENCODE_PASSWORD || null,
+  /**
+   * v94: Claude Code's config directory (`~/.claude`, moved by `CLAUDE_CONFIG_DIR`; `MC_CLAUDE_CONFIG_DIR` for tests):
+   * its live sessions' files (`sessions/<pid>.json`) and transcripts (`projects/`), read-only
+   * (server/harness/claude-code/)
+   */
+  claudeConfigDir: process.env.MC_CLAUDE_CONFIG_DIR || defaultClaudeConfigDir(),
+  /** v94: the `claude` program run for `claude agents --json` and `--version` (`MC_CLAUDE_BIN`: the tests' fake) */
+  claudeBin: process.env.MC_CLAUDE_BIN || 'claude',
+  /** v94: how much of the end of a Claude Code transcript is read for a live session (its latest turns) */
+  transcriptTailBytes: 2 * 1024 * 1024,
   /** Collector intervals in ms */
   intervals: {
     sessions: 3_000,
@@ -61,8 +75,8 @@ export const machineConfig = {
     reviews: 120_000,
     /** Artifacts directory of every worktree, for "N new files" (the Files tab rereads its own every 3 s) */
     artifacts: 15_000,
-    /** OpenCode reviews' sessions (one directory per PR asking for your review): findings show within seconds */
-    opencodeReviews: 5_000,
+    /** The agent's review sessions (of each PR asking for your review): findings show within seconds */
+    agentReviews: 5_000,
     /** The review apps' pods (one kubectl call, ~2 s): a wake you asked for shows at once, through its own requests */
     reviewApps: 60_000,
     /** v47: local git about stacked PRs (restack needed, a branch started on a stack): a few ms per check */
@@ -118,7 +132,7 @@ export interface RepoConfig {
   setupCommand: string | null
   /** v85: the commands run in a worktree as it is created / before it is deleted (shared/worktrees.ts); null: none */
   hooks: { afterCreate: string | null; beforeRemove: string | null }
-  /** OpenCode reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`) */
+  /** OpenCode reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`; v94: Claude Code's in one shared folder) */
   reviewsDir: string
 }
 
@@ -135,6 +149,11 @@ export type Config = MachineConfig & {
    * `<editor> <worktree> -g <file>` opens the worktree's window with the file.
    */
   editor: string
+  /**
+   * v94: the coding agent the app starts, drives and reads (`Settings.harness`): `harnessAdapter(config)` picks its
+   * adapter. Read at each call, like the repos: a save changes it in place (`reloadConfig`)
+   */
+  harness: HarnessId
   /** Why settings.json couldn't be used (the app then runs with no repo), null when it could */
   settingsError: string | null
   /** v69: the repo whose data from before multi-repo (bare PR numbers in stored keys) belongs to; null: none */
@@ -208,6 +227,7 @@ export async function loadConfig(env = process.env): Promise<Config> {
     repos,
     editor: settings.editor,
     artifactsDir: settings.artifactsDir,
+    harness: settings.harness,
     settingsError: loaded.error,
     legacyRepo: settings.legacyRepo,
     settings: loaded.settings,

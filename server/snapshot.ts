@@ -25,7 +25,8 @@ import type { PrData } from './collectors/prs.ts'
 import type { StackGit } from './collectors/stacks.ts'
 import { isWorking } from '../shared/attention.ts'
 import { buildStacks, hostedStackPrs } from '../shared/stack.ts'
-import { opencodeReviewStatus, isReviewOf, reviewDirOf, type ReviewSession } from '../shared/review.ts'
+import { harnessInfo, type HarnessCommands, type HarnessInfo } from '../shared/harness.ts'
+import { agentReviewStatus, reviewDirOf, type ReviewSession } from '../shared/review.ts'
 import { isInside } from './lib/paths.ts'
 import { prKey } from '../shared/prKey.ts'
 
@@ -58,8 +59,8 @@ export interface SnapshotInput {
   /** In the settings' order */
   repos: RepoSnapshotInput[]
   sessions: Session[]
-  /** PR key (`prKey`) -> its latest OpenCode review session (opencodeReviews source) */
-  opencodeReviews: Map<PrKey, ReviewSession>
+  /** PR key (`prKey`) -> its latest agent review session (agentReviews source) */
+  agentReviews: Map<PrKey, ReviewSession>
   /** v48: the PRs whose review app is kept awake */
   reviewAppKept?: Set<PrKey>
   /** An active session quiet for this long is stuck (`config.stuckAfterMs`) */
@@ -67,7 +68,7 @@ export interface SnapshotInput {
   /** Mission Control terminals; null when unavailable (browser mode) */
   terminals: TerminalInfo[] | null
   /** The global sources' statuses */
-  sources: Pick<Record<SourceName, SourceStatus>, 'sessions' | 'opencodeReviews'>
+  sources: Pick<Record<SourceName, SourceStatus>, 'sessions' | 'agentReviews'>
   /** Why settings.json couldn't be used; missing: it could */
   settingsError?: string | null
   /** v69: the repo of the data stored before multi-repo (the settings' `legacyRepo`); missing: none */
@@ -78,6 +79,10 @@ export interface SnapshotInput {
   commands?: Snapshot['commands']
   /** v89: the installed app's version against its checkout's (the app only); missing: none */
   appUpdate?: AppUpdate | null
+  /** The coding agent: which terminals run its reviews and the session they name, and (v94) what the UI is told of it */
+  harness: HarnessInfo & Pick<HarnessCommands, 'isReviewCommand' | 'sessionOfCommand'>
+  /** v94: the app's own directory (`config.home`), told to the UI (`Snapshot.home`); missing: none known */
+  home?: string
   now: number
 }
 
@@ -219,19 +224,25 @@ function repoPart(
     rows,
     orphanPrs: prs.open.filter((p) => !branchesWithWorktree.has(p.headRefName) && !stacked.has(prKey(p))),
     reviewRequests: repo.reviewRequests.map((r) => {
-      // Its review runs in its own directory, under its repo's reviews directory: the sessions there, and the terminal started for it
+      // Its review sessions: OpenCode's run in its own directory, under its repo's reviews directory; v94, Claude
+      // Code's all in one shared folder, so they are told apart by session: the latest one found for it, the one its
+      // review terminal names, the one running in that terminal. A busy review counts for its own PR only
       const dirs = reviewsDirs.map((d) => reviewDirOf(d, r.number))
+      const reviewTerminals = terminals.filter((t) => !t.exited && input.harness.isReviewCommand(t.command, r))
+      const latest = input.agentReviews.get(prKey(r)) ?? null
+      const ids = new Set([latest?.sessionId, ...reviewTerminals.map((t) => input.harness.sessionOfCommand(t.command))].filter((id) => !!id))
+      const inTerminal = new Set(reviewTerminals.map((t) => t.id))
+      const own = (s: Session) => dirs.includes(s.cwd) || ids.has(s.sessionId) || (!!s.terminalId && inTerminal.has(s.terminalId))
       // A session whose subagents still work is still reviewing
-      const statuses = sessions.filter((s) => dirs.includes(s.cwd)).map((s) => (isWorking(s) ? 'busy' : s.status))
-      const running = terminals.some((t) => !t.exited && isReviewOf(t.command, r))
-      return { ...r, opencodeReview: opencodeReviewStatus(input.opencodeReviews.get(prKey(r)) ?? null, statuses, running) }
+      const statuses = sessions.filter(own).map((s) => (isWorking(s) ? 'busy' : s.status))
+      return { ...r, agentReview: agentReviewStatus(latest, statuses, reviewTerminals.length > 0) }
     }),
   }
 }
 
 export function buildSnapshot(input: SnapshotInput): Snapshot {
   const terminals = input.terminals ?? []
-  // An OpenCode session belongs to a terminal when the terminal's shell is its parent process
+  // An agent session belongs to a terminal when the terminal's shell is its parent process
   const terminalByPid = new Map(terminals.filter((t) => !t.exited).map((t) => [t.pid, t.id]))
   const sessions = input.sessions.map((s) => ({
     ...s,
@@ -271,5 +282,7 @@ export function buildSnapshot(input: SnapshotInput): Snapshot {
     prerequisites: input.prerequisites ?? [],
     commands: input.commands ?? { global: [], repos: {} },
     appUpdate: input.appUpdate ?? null,
+    harness: harnessInfo(input.harness),
+    home: input.home ?? '',
   }
 }

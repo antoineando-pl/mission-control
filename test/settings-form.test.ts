@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import type { HarnessId } from '../shared/harness.ts'
 import type { RepoInspection, RepoSettings } from '../shared/types.ts'
 import {
   addPlan,
   checkGeneral,
+  generalChanged,
+  generalFormOf,
+  harnessOptions,
   checkRepoForm,
   featureChips,
   firstError,
@@ -12,6 +16,7 @@ import {
   REPO_FIELDS,
   repoFormOf,
   repoFromForm,
+  type GeneralForm,
 } from '../web/lib/settingsForm.ts'
 
 // v73: Settings' Repositories card and a repo's page as pure functions (web/lib/settingsForm.ts). Synthetic repos only
@@ -176,9 +181,22 @@ describe('movedIds', () => {
 })
 
 describe('checkGeneral', () => {
-  it('an editor command and a path inside the worktree, as the backend checks them', () => {
-    expect(checkGeneral({ editor: 'cursor', artifactsDir: 'tmp/artifacts' })).toEqual({})
-    expect(Object.keys(checkGeneral({ editor: ' ', artifactsDir: '/abs' }))).toEqual(['editor', 'artifactsDir'])
-    expect(checkGeneral({ editor: 'code', artifactsDir: 'tmp/../x' }).artifactsDir).toMatch(/inside the worktree/)
+  const general = (patch: Partial<GeneralForm> = {}): GeneralForm => ({ editor: 'cursor', artifactsDir: 'tmp/artifacts', harness: 'opencode', ...patch })
+
+  it('an editor command, a path inside the worktree and a coding agent the app has, as the backend checks them', () => {
+    expect(checkGeneral(general())).toEqual({})
+    expect(Object.keys(checkGeneral(general({ editor: ' ', artifactsDir: '/abs' })))).toEqual(['editor', 'artifactsDir'])
+    expect(checkGeneral(general({ editor: 'code', artifactsDir: 'tmp/../x' })).artifactsDir).toMatch(/inside the worktree/)
+    expect(checkGeneral(general({ harness: 'claude-code' })).harness).toBeUndefined()
+    expect(checkGeneral(general({ harness: 'codex' as HarnessId })).harness).toBe('One of OpenCode, Claude Code')
+  })
+
+  it('v94: offers the harnesses the app drives, by name; a change of agent is a change to save', () => {
+    expect(harnessOptions()).toEqual([{ value: 'opencode', label: 'OpenCode' }, { value: 'claude-code', label: 'Claude Code' }])
+    const saved = generalFormOf({ editor: 'code', artifactsDir: 'tmp/artifacts', harness: 'opencode' })
+    expect(saved).toEqual({ editor: 'code', artifactsDir: 'tmp/artifacts', harness: 'opencode' })
+    expect(generalChanged({ ...saved, artifactsDir: 'tmp/artifacts/ ' }, saved)).toBe(false)
+    expect(generalChanged({ ...saved, editor: 'cursor' }, saved)).toBe(true)
+    expect(generalChanged({ ...saved, harness: 'other' as HarnessId }, saved)).toBe(true)
   })
 })

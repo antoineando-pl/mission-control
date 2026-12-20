@@ -31,7 +31,9 @@ const names = (rows: WorktreeRow[]) => rows.map((r) => r.worktree.name)
 describe('stored settings', () => {
   it('defaults to Dev status, every older stored sort included; OpenCode status once chosen', () => {
     for (const old of ['attention', 'stage', 'name', undefined]) expect(parseSortMode(old)).toBe('dev')
-    expect(parseSortMode('opencode')).toBe('opencode')
+    expect(parseSortMode('agent')).toBe('agent')
+    // The same grouping as stored before v94 ('opencode') and before v37 ('claude')
+    for (const old of ['opencode', 'claude']) expect(parseSortMode(old)).toBe('agent')
   })
   it('folds Merged / closed by default; any dev status group folds', () => {
     expect(parseDevCollapsed(null)).toEqual({ merged: true })
@@ -123,7 +125,7 @@ describe('state line', () => {
   it('short form: the PR number before a PR change, "+N" for the rest', () => {
     const r = row({ pr: pr({ number: 185931 }) })
     expect(shortChange(changeLine([ci, thread], NOW)!, r)).toMatchObject({ text: '#185931 · CI failed · 3 checks +1', tone: 'bad', at: NOW - 2 * H })
-    expect(shortChange(changeLine([{ kind: 'session-finished', at: 5 }], NOW)!, r).text).toBe('OpenCode finished')
+    expect(shortChange(changeLine([{ kind: 'session-finished', at: 5 }], NOW)!, r).text).toBe('Agent finished')
   })
 
   it('short form (v57): the PR tag, the lead change as a chip with its kind, the count of the others', () => {
@@ -239,6 +241,8 @@ describe('sessions and names', () => {
     const run = { id: 'i', outcome: 'succeeded', error: null, at: 1, asks: false }
     const waiting = { kind: 'permission' as const, id: 'p', text: 'bash git push', count: 1 }
     expect(sessionState(session({ status: 'busy', waiting }))).toBe('Asks for approval')
+    // v94: Claude Code's TUI holding a dialog open
+    expect(sessionState(session({ status: 'busy', waiting: { kind: 'dialog', id: 'd', text: 'A dialog is open in its terminal', count: 1 } }))).toBe('Shows a dialog')
     expect(sessionState(session({ status: 'busy' }))).toBe('Busy')
     expect(sessionState(session({ lastRun: null }))).toBe('Idle')
     expect(sessionState(session({ lastRun: run }))).toBe('Done')

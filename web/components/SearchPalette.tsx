@@ -14,7 +14,7 @@ import { parseCommandQuery, type CommandResult, type CommandRun } from '../lib/c
 import { errorMessage } from '../lib/format.ts'
 import { moveActive, searchResults, type GithubRepo, type SearchItem, type SearchTarget } from '../lib/search.ts'
 import { Avatar } from './Avatar.tsx'
-import { OpenCodeIcon } from './Buttons.tsx'
+import { AgentIcon } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
 import { Modal } from './Modal.tsx'
 import { RepoTag } from './RepoTag.tsx'
@@ -51,13 +51,13 @@ function detail(item: SearchItem): string {
   return [item.number !== null ? `#${item.number}` : null, item.ticket, rest].filter(Boolean).join(' · ')
 }
 
-const isOpenCode = ({ action: a }: PaletteCommand) =>
-  a.kind === 'opencode' || (a.kind === 'builtin' && (a.builtin === 'address-issues' || a.builtin === 'opencode-review'))
+const isAgent = ({ action: a }: PaletteCommand) =>
+  a.kind === 'agent' || (a.kind === 'builtin' && (a.builtin === 'address-issues' || a.builtin === 'agent-review'))
 
-/** v82: a command's leading mark, by what it does (OpenCode's own mark for what OpenCode does) */
+/** v82: a command's leading mark, by what it does (the agent's mark for what the agent does) */
 function CommandLead({ command }: { command: PaletteCommand }) {
   const a = command.action
-  if (isOpenCode(command)) return <OpenCodeIcon />
+  if (isAgent(command)) return <AgentIcon />
   const of =
     a.kind === 'url'
       ? ArrowSquareOutIcon
@@ -80,7 +80,7 @@ function commandKind({ action: a }: PaletteCommand): string {
   if (a.kind === 'url') return 'Opens a link'
   if (a.kind === 'terminal') return 'Terminal'
   if (a.kind === 'worktree') return 'New worktree'
-  if (a.kind === 'opencode') return 'OpenCode'
+  if (a.kind === 'agent') return 'Agent'
   switch (a.builtin) {
     case 'wake-review-app':
       return 'Review app'
@@ -91,7 +91,7 @@ function commandKind({ action: a }: PaletteCommand): string {
     case 'rebuild-app':
       return 'Mission Control'
     default:
-      return 'OpenCode'
+      return 'Agent'
   }
 }
 
@@ -248,7 +248,7 @@ export function SearchPalette({
                   </span>
                   {/* Its repo where it says something: a repo's own command, which repo a new worktree goes in, a PR of another repo */}
                   {r.repo && repoName(r.repo) && (r.owner || r.command.action.kind === 'worktree' || r.repo !== openRepo) && <RepoTag name={repoName(r.repo)!} />}
-                  <span className={`search-kind ${isOpenCode(r.command) ? 'is-opencode' : ''}`}>{commandKind(r.command)}</span>
+                  <span className={`search-kind ${isAgent(r.command) ? 'is-agent' : ''}`}>{commandKind(r.command)}</span>
                 </li>
               )
             })}
@@ -288,7 +288,7 @@ export function SearchPalette({
         {!parsed && !results.length && <p className="search-empty">No worktree, review or PR matches “{query.trim()}”</p>}
         {running ? (
           <footer className="search-hints" role="status">
-            <span>{activeCommand?.run?.kind === 'worktree' ? 'Creating the worktree, then opening OpenCode in it…' : 'Running…'}</span>
+            <span>{activeCommand?.run?.kind === 'worktree' ? 'Creating the worktree, then starting the agent in it…' : 'Running…'}</span>
           </footer>
         ) : parsed ? (
           <footer className="search-hints" aria-hidden="true">

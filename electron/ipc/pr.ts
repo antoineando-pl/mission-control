@@ -3,16 +3,13 @@ import type { PastedImage, PrMenuAction } from '../../shared/bridge.ts'
 import type { PrRef, SubmitReview } from '../../shared/types.ts'
 import { prKey, resolvePrRef } from '../../shared/prKey.ts'
 import { dequeuePr, enqueuePr, markPrReady, mergePr, rerequestReview, rerunFailedJobs } from '../../server/actions/pr.ts'
+import { prepareReview } from '../../server/actions/agentReview.ts'
 import { commentOnPr, replyToThread, setThreadResolved, submitReview } from '../../server/actions/review.ts'
 import { fetchConflicts } from '../../server/collectors/conflicts.ts'
 import { fetchPrDetail } from '../../server/collectors/prDetail.ts'
 import { fetchPrDiff } from '../../server/collectors/prDiff.ts'
 import { findReviewFindings } from '../../server/collectors/reviewFindings.ts'
-import { REVIEW_CONFIG_FILE, reviewConfig, reviewDirOf } from '../../shared/review.ts'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { serverOf } from '../../server/collectors/sessions.ts'
-import { canonical } from '../../server/collectors/opencode.ts'
+import { reviewDirOf } from '../../shared/review.ts'
 import type { RepoConfig } from '../../server/config.ts'
 import { attachImage } from '../githubWeb.ts'
 import { popupMenu } from '../menu.ts'
@@ -81,25 +78,21 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   ipcMain.handle('pr:keepReviewAppAwake', (_, pr: unknown, on: boolean) => {
     sources.keepReviewAppAwake(resolve(pr).ref, on === true)
   })
-  // Reviews tab. Reads: the diff (fetches origin like pr:conflicts), OpenCode's findings (its review sessions, from opencode's service)
+  // Reviews tab. Reads: the diff (fetches origin like pr:conflicts), the agent's findings (its review sessions, through the harness)
   ipcMain.handle('pr:diff', (_, pr: unknown, base: string, head: string, since: string | null) => {
     const { ref, repo } = resolve(pr)
     return fetchPrDiff(repo, ref.number, base, head, since)
   })
   ipcMain.handle('pr:findings', async (_, pr: unknown) => {
     const { ref, repo } = resolve(pr)
-    return findReviewFindings(await serverOf(config), [reviewDirOf(repo.reviewsDir, ref.number)], ref.number)
+    return findReviewFindings(sources.harness(), { key: prKey(ref), dir: reviewDirOf(repo.reviewsDir, ref.number), number: ref.number })
   })
-  // The empty directory an OpenCode review runs in, created on the user's click (in the app's own state directory),
-  // with the opencode.json that denies posting, writing and reading the checkout (rewritten each time: it is ours)
-  ipcMain.handle('pr:reviewDir', async (_, pr: unknown) => {
+  // What an agent review needs before it starts, created on the user's click in the app's own directory: its directory
+  // and the harness's files that deny posting, writing and reading the checkout (OpenCode: the PR's directory and its
+  // opencode.json; v94, Claude Code: the shared folder, the repo's settings file and a session id recorded for the PR)
+  ipcMain.handle('pr:reviewDir', (_, pr: unknown) => {
     const { ref, repo } = resolve(pr)
-    const dir = reviewDirOf(repo.reviewsDir, ref.number)
-    await mkdir(dir, { recursive: true })
-    // opencode matches a read against the file's canonical path: the rule names the repo the same way
-    const checkout = await canonical(repo.path)
-    await writeFile(join(dir, REVIEW_CONFIG_FILE), `${JSON.stringify(reviewConfig(checkout), null, 2)}\n`)
-    return dir
+    return prepareReview(sources.harness(), config.home, repo, ref)
   })
   // Posting, each on the user's click (a review after a confirmation); lists refreshed so cards and badges follow
   ipcMain.handle('pr:submitReview', async (_, req: SubmitReview) => {

@@ -51,7 +51,7 @@ a glance and never tire the eye.
 - **The structure is loud so the content can be quiet.** Ink frames and hard shadows say what's a card, what's a
   button and what's raised. Inside them, text is plain black on white, with generous space and few weights.
 - **Colour is information, never decoration.** Most of the screen is black, white and the canvas's light blue. A fill
-  or a tone always means something: a status, an action, a territory (violet = reviews, orange = OpenCode). If you
+  or a tone always means something: a status, an action, a territory (violet = reviews, orange = the agent). If you
   can't say what a colour means, it shouldn't be there.
 - **Play is a reward, and rare.** Stickers, bursts and pops mark a step the user finished (the merge queue). Everyday
   states (loading, refreshing, idle) are calm: one small thing moving at most.
@@ -109,13 +109,16 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
   - No gradients other than hard-stop stripes.
 - **Meanings, never broken:**
   - Violet (`--review*`) only means reviewing someone else's PR.
-  - Orange (`--opencode*`) only means OpenCode.
+  - Orange (`--agent*`, renamed v94 from `--opencode*`) only means the agent (OpenCode or Claude Code, v94).
   - Green: merge and approve. Red: delete and failures. Amber: warning, and "working" (the asterisk, the tape).
   - Status is never colour alone: an icon or a word goes with it.
 - **Type:**
   - DM Sans, bundled and never fetched: weight 500 for text, 700–800 for headings.
   - Monospace for code, branches and paths.
   - Labels in sentence case.
+  - The coding agent is **"Agent"** on screen (v94, `docs/ui.md` "The agent in words"): "Agent" tab, "New agent",
+    "Agent review", "Send to agent", lower case mid-sentence. The harness's own name (OpenCode, Claude Code) only where the
+    program is meant (Settings › Prerequisites, errors naming it).
 - **Corners:** 5 px on frames, 4 px on the smallest pieces.
 - **Graph paper** (40 px grey grid) behind the PR tab only.
 - **Icons** (v64, `docs/ui.md` "Icons in the new look"):
@@ -139,7 +142,7 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
 - **Buttons** (`components/Buttons.tsx`):
   - Use the shared button with its variants (primary, merge/approve, danger, ghost, small, icon) and its busy state:
     pressed in, colour kept, amber asterisk, label width held.
-  - `<OpenCodeButton>` for anything OpenCode performs, `<RefreshButton>` for refresh.
+  - `<AgentButton>` (v94: was `OpenCodeButton`) for anything the agent performs, `<RefreshButton>` for refresh.
   - **An action that needs a confirmation asks by itself: click again to confirm** (v87, `docs/ui.md`):
     `<Button confirm={{ label, resetKey }}>` (`hooks/useConfirmArm.ts`, rules in `web/lib/confirmArm.ts`). `label` is
     its accessible name while armed ("Confirm: add #12 to the merge queue"); a PR button's `resetKey` is the head

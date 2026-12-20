@@ -1,5 +1,6 @@
 // Types shared by the server (which builds the snapshot) and the web UI (which renders it).
 // Keep this file free of runtime imports so both sides can use it.
+import type { HarnessId, HarnessInfo } from './harness.ts'
 import type { TerminalInfo } from './ptyd-protocol.ts'
 
 /** A repo's stable id, from its settings (server/settings.ts): chosen when it is added, never changed */
@@ -20,25 +21,30 @@ export type PrKey = `${RepoId}#${number}`
 export type SessionStatus = 'idle' | 'busy' | (string & {})
 
 /**
- * A live OpenCode session (server/collectors/sessions.ts): an `opencode` TUI running on this machine and the session
- * it shows in opencode's service, or a session the service works on with no TUI open.
+ * A live session of the coding agent, normalised by its harness's reader (server/harness/<id>/): OpenCode's
+ * (server/harness/opencode/sessions.ts: an `opencode` TUI and the session it shows in opencode's service, or a session
+ * the service works on with no TUI open), Claude Code's (v94, server/harness/claude-code/: a session `claude agents
+ * --json` lists, its transcript read for the rest).
  */
 export interface Session {
   /** The TUI's process; null for a session only the service runs (no TUI shows it) */
   pid: number | null
-  /** opencode's session ID; `new-<pid>` for a TUI that shows no session yet */
+  /** The agent's session ID; `new-<pid>` for an OpenCode TUI that shows no session yet */
   sessionId: string
   name: string
   /** The TUI's directory, else the session's */
   cwd: string
-  /** busy while the service works on it, else idle */
+  /** busy while the agent works on it (or waits for your answer, `waiting`), else idle */
   status: SessionStatus
   /** ms since epoch of its last busy/idle switch */
   statusUpdatedAt: number
   startedAt: number
-  /** 'tui' or 'service' */
-  kind: string
-  /** opencode's version (its service's) */
+  /**
+   * 'tui': a TUI shows it; 'background' (v94, was 'service'): it runs with no TUI (OpenCode's service, Claude Code's
+   * `--bg` sessions)
+   */
+  kind: 'tui' | 'background'
+  /** The agent's version (OpenCode: its service's; Claude Code: the session's), '' when unknown */
   version: string
   /** The session's title; null before opencode named it */
   title: string | null
@@ -74,20 +80,26 @@ export interface Session {
   lastRun: SessionRun | null
 }
 
-/** A question (opencode's form) or a permission request, pending in a session */
+/**
+ * A question (opencode's form, Claude Code's AskUserQuestion), a permission request, or (v94) a dialog open in the
+ * TUI (Claude Code's `dialog open`), pending in a session
+ */
 export interface SessionWaiting {
-  kind: 'question' | 'permission'
-  /** opencode's form or permission request ID: a new one is a new question */
+  kind: 'question' | 'permission' | 'dialog'
+  /**
+   * Stable per request, so a new one is a new question: opencode's form or permission request ID; Claude Code's
+   * pending tool call ID, else one made of the session, what it waits for and since when
+   */
   id: string
   /** What it asks, on one short line: the first question, the command to approve */
   text: string
-  /** How many questions the form holds (1 for a permission) */
+  /** How many questions the form holds (1 for a permission or a dialog) */
   count: number
 }
 
 /** The end of a session's run: it finished, failed on an error, or the user interrupted it */
 export interface SessionRun {
-  /** The `idle` message's ID: a new one is a new run's end */
+  /** Stable per run end (OpenCode: its `idle` message's ID; Claude Code: the transcript entry's uuid): a new one is a new run's end */
   id: string
   outcome: 'succeeded' | 'failed' | 'interrupted' | (string & {})
   /** The error a failed run stopped on */
@@ -306,25 +318,25 @@ export interface ReviewRequest {
   /** Your latest review, when you already reviewed it and were asked again */
   yourLastReview: YourReview | null
   /**
-   * OpenCode's latest local review of it (v21): joined in the snapshot from its review directory's sessions, their
-   * sessions and terminals (`opencodeReviewStatus`, shared/review.ts); 'none' as the collector returns it
+   * The agent's latest local review of it (v21): joined in the snapshot from its review sessions (v94: told apart by
+   * session id, Claude Code's sharing one folder) and terminals (`agentReviewStatus`, shared/review.ts); 'none' as the collector returns it
    */
-  opencodeReview: OpenCodeReviewStatus
+  agentReview: AgentReviewStatus
 }
 
 /**
- * OpenCode's latest local review of a PR (v21): none, reviewing (its session is busy, or its terminal runs without
+ * The agent's latest local review of a PR (v21): none, reviewing (its session is busy, or its terminal runs without
  * findings yet), findings ready (its latest session has a findings block), or ended without findings.
  */
-export interface OpenCodeReviewStatus {
+export interface AgentReviewStatus {
   state: 'none' | 'reviewing' | 'findings' | 'ended'
   /** The latest review's findings: always set when 'findings'; while 'reviewing', the ones it may be revising */
-  findings: OpenCodeFindingsSummary | null
+  findings: AgentFindingsSummary | null
   /** Last update of the latest review's session (ms), null without one */
   at: number | null
 }
 
-export interface OpenCodeFindingsSummary {
+export interface AgentFindingsSummary {
   /** Line comments */
   count: number
   /** Commit it reviewed, when it said */
@@ -349,9 +361,9 @@ export interface SourceStatus {
   running: boolean
 }
 
-export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews' | 'artifacts' | 'opencodeReviews' | 'reviewApps' | 'stacks'
-/** v70: the sources each repo runs for itself (server/sources.ts `RepoSources`); `sessions` and `opencodeReviews` are global */
-export type RepoSourceName = Exclude<SourceName, 'sessions' | 'opencodeReviews'>
+export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews' | 'artifacts' | 'agentReviews' | 'reviewApps' | 'stacks'
+/** v70: the sources each repo runs for itself (server/sources.ts `RepoSources`); `sessions` and `agentReviews` are global */
+export type RepoSourceName = Exclude<SourceName, 'sessions' | 'agentReviews'>
 
 /** v70: one repo of the settings as the snapshot shows it, in the settings' order */
 export interface RepoInfo {
@@ -362,7 +374,7 @@ export interface RepoInfo {
   /** owner/name on GitHub; null: no PRs nor reviews */
   github: string | null
   defaultBranch: string
-  /** Parent of the empty per-PR directories its OpenCode reviews run in */
+  /** Parent of the empty per-PR directories its OpenCode reviews run in (v94: Claude Code's share one folder instead) */
   reviewsDir: string
   /** The command a new worktree's setup tab runs; null: no setup tab */
   setupCommand: string | null
@@ -501,6 +513,13 @@ export interface Snapshot {
    * record yet, or not read yet
    */
   appUpdate: AppUpdate | null
+  /** v94: the coding agent the app starts and drives, and whose sessions it reads (server/harness/) */
+  harness: HarnessInfo
+  /**
+   * v94: the app's own directory (`~/.mission-control`, `MC_HOME`): where a harness's shared review folder is
+   * (`sharedReviewDir`), and the files a copied review command writes; empty: not known
+   */
+  home: string
   /**
    * v90: the terminals the app reopened when the terminal daemon it connected to was a new one (server/terminalLedger.ts);
    * set by the Electron app only (electron/ipc/index.ts), absent until it has reopened any
@@ -512,10 +531,10 @@ export interface Snapshot {
 export interface TerminalsRestored {
   /** When, ms since epoch: what the window's toast is remembered by */
   at: number
-  /** OpenCode tabs reopened on the session they showed (`opencode -s <id>`) */
+  /** Agent tabs reopened on the session they showed (the harness's `resume`: `opencode -s <id>`) */
   resumed: number
-  /** OpenCode tabs that showed no session yet, reopened as a new one */
-  opencode: number
+  /** Agent tabs that showed no session yet, reopened as a new one (v94: was `opencode`) */
+  started: number
   /** Every other tab, reopened as a shell in its folder (its command not run again) */
   shells: number
   /** Tabs whose folder is gone (a worktree deleted since) */
@@ -550,7 +569,8 @@ export interface AppUpdate {
 
 // ---- Prerequisites (v71): the tools the app runs, checked read-only (server/prerequisites.ts) ----
 
-export type PrerequisiteTool = 'git' | 'gh' | 'opencode' | 'kubectl' | 'editor'
+/** v94: the coding agent's line is its harness id (only the chosen harness's is checked) */
+export type PrerequisiteTool = 'git' | 'gh' | HarnessId | 'kubectl' | 'editor'
 
 /**
  * ok; missing (not on PATH); signed-out (gh); skipped (not needed, or optional, and missing: the editor CLI); error
@@ -981,7 +1001,7 @@ export interface RepoSettings {
    * Empty: none. In place of Worktrunk's project hooks
    */
   hooks: { afterCreate: string; beforeRemove: string }
-  /** Where its OpenCode reviews run, one empty directory per PR */
+  /** Where its OpenCode reviews run, one empty directory per PR (v94: Claude Code's share one folder instead) */
   reviewsDir: string
   /** v82: its own ⌘K commands, offered while one of its worktrees or PRs is open; one named like a global one replaces it */
   commands: PaletteCommand[]
@@ -1008,13 +1028,13 @@ export type CommandAction =
   /** A new terminal tab in the worktree, running the command (a shell when it is empty) */
   | { kind: 'terminal'; command: string }
   /** Sent to the worktree's OpenCode, like "Address all issues" (a new OpenCode tab when none runs) */
-  | { kind: 'opencode'; prompt: string }
+  | { kind: 'agent'; prompt: string }
   /** A new worktree from the default branch, its branch made from the text typed, OpenCode starting on the prompt */
   | { kind: 'worktree'; prompt: string }
   /** One of the app's own actions */
   | { kind: 'builtin'; builtin: BuiltinCommand }
 
-export type BuiltinCommand = 'address-issues' | 'wake-review-app' | 'open-editor' | 'opencode-review' | 'settings' | 'rebuild-app'
+export type BuiltinCommand = 'address-issues' | 'wake-review-app' | 'open-editor' | 'agent-review' | 'settings' | 'rebuild-app'
 
 export interface Settings {
   version: 1
@@ -1024,8 +1044,13 @@ export interface Settings {
   commands: PaletteCommand[]
   /** Editor CLI for "Open in editor" (a VS Code-family CLI) */
   editor: string
-  /** Where OpenCode saves files for the user, relative to a worktree */
+  /** Where the agent saves files for the user, relative to a worktree */
   artifactsDir: string
+  /**
+   * v94: the coding agent the app starts, drives and reads (Settings › General › Coding agent): only its sessions
+   * and reviews show. Missing in older files: OpenCode
+   */
+  harness: HarnessId
   /** The repo whose data from before multi-repo (keys holding a bare PR number) belongs to; null when there is none */
   legacyRepo: RepoId | null
 }

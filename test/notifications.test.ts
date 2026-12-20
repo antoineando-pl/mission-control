@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { detectNotifications, notifySubtitle, parseReminderNotice, reminderNotification, type NotifyState } from '../shared/notifications.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { Session, Snapshot, SourceStatus, WorktreeRow } from '../shared/types.ts'
-import { pr, repoInfo, row, session } from './fixtures.ts'
+import { harness, pr, repoInfo, row, session } from './fixtures.ts'
 
 const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
 const never: SourceStatus = { updatedAt: null, error: null, running: false }
-const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, opencodeReviews: ok, reviewApps: ok, stacks: ok }
+const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, agentReviews: ok, reviewApps: ok, stacks: ok }
 
-const terminal = (id: string): TerminalInfo => ({ id, pid: 1, cwd: '/r/repo.feat', command: 'opencode', createdAt: 0, exited: false }) as TerminalInfo
+const terminal = (id: string): TerminalInfo => ({ id, pid: 1, cwd: '/r/repo.feat', command: 'agent', createdAt: 0, exited: false }) as TerminalInfo
 
 const snap = (rows: WorktreeRow[], over: Partial<Snapshot> = {}): Snapshot => ({
   generatedAt: 1,
@@ -18,6 +18,8 @@ const snap = (rows: WorktreeRow[], over: Partial<Snapshot> = {}): Snapshot => ({
   prerequisites: [],
   commands: { global: [], repos: {} },
   appUpdate: null,
+  harness,
+  home: '',
   rows,
   orphanPrs: [],
   reviewRequests: [],
@@ -40,9 +42,9 @@ function run(...snapshots: Snapshot[]) {
 }
 
 const ended = (id: string, outcome: string, error: string | null = null) => ({ lastRun: { id, outcome, error, at: 5, asks: false } })
-const asking = (id: string, kind: 'question' | 'permission' = 'question', count = 1) => ({
+const asking = (id: string, kind: 'question' | 'permission' | 'dialog' = 'question', count = 1) => ({
   status: 'busy',
-  waiting: { kind, id, text: kind === 'question' ? 'Which one?' : 'bash git push', count },
+  waiting: { kind, id, text: kind === 'question' ? 'Which one?' : kind === 'dialog' ? 'A dialog is open in its terminal' : 'bash git push', count },
 })
 
 describe('detectNotifications: OpenCode', () => {
@@ -52,26 +54,30 @@ describe('detectNotifications: OpenCode', () => {
     expect(run(idle, q)).toEqual([
       {
         kind: 'question',
-        title: 'OpenCode has a question',
+        title: 'Agent has a question',
         subtitle: 'feat',
         body: 'Which one? (+2 more)',
-        target: { kind: 'worktree', path: '/r/repo.feat', view: 'opencode', terminalId: 't1' },
+        target: { kind: 'worktree', path: '/r/repo.feat', view: 'agent', terminalId: 't1' },
       },
     ])
     expect(run(idle, q, q)).toEqual([])
     expect(run(idle, q, snap([withSession(asking('p1', 'permission'))]))).toMatchObject([
-      { kind: 'permission', title: 'OpenCode needs your approval', body: 'bash git push' },
+      { kind: 'permission', title: 'Agent needs your approval', body: 'bash git push' },
+    ])
+    // v94: a dialog open in Claude Code's TUI waits for you like a question, under its switch
+    expect(run(idle, snap([withSession(asking('d1', 'dialog'))]))).toMatchObject([
+      { kind: 'question', title: 'Agent shows a dialog', body: 'A dialog is open in its terminal' },
     ])
   })
 
   it('notifies when a run ends: finished, or failed on an error; not when interrupted', () => {
     const busy = snap([withSession({ status: 'busy', ...ended('i1', 'succeeded') })])
-    expect(run(busy, snap([withSession(ended('i2', 'succeeded'))]))).toMatchObject([{ kind: 'done', title: 'OpenCode finished', body: 'Fix the spec' }])
+    expect(run(busy, snap([withSession(ended('i2', 'succeeded'))]))).toMatchObject([{ kind: 'done', title: 'Agent finished', body: 'Fix the spec' }])
     // v80: its last reply asks you something
     const asks = { lastRun: { ...ended('i2', 'succeeded').lastRun, asks: true } }
-    expect(run(busy, snap([withSession(asks)]))).toMatchObject([{ kind: 'done', title: 'OpenCode asks you' }])
+    expect(run(busy, snap([withSession(asks)]))).toMatchObject([{ kind: 'done', title: 'Agent asks you' }])
     expect(run(busy, snap([withSession(ended('i2', 'failed', 'AWS token expired'))]))).toMatchObject([
-      { kind: 'error', title: 'OpenCode stopped on an error', body: 'AWS token expired' },
+      { kind: 'error', title: 'Agent stopped on an error', body: 'AWS token expired' },
     ])
     expect(run(busy, snap([withSession(ended('i2', 'interrupted'))]))).toEqual([])
     // A session's first run end
@@ -114,6 +120,14 @@ describe('detectNotifications: OpenCode', () => {
     expect(run(other({ status: 'busy' }), other(asking('f1')))).toMatchObject([
       { subtitle: 'notes', target: { kind: 'worktree', path: '/Users/me/notes', terminalId: 't9' } },
     ])
+  })
+
+  it("v94: names a Claude Code review by its session's name, its shared folder being every review's", () => {
+    const shared = '/h/.mission-control/claude-code/review'
+    const cc = { id: 'claude-code' as const, name: 'Claude Code', shortName: 'Claude', binary: 'claude' }
+    const other = (over: Partial<Session>) =>
+      snap([], { harness: cc, home: '/h/.mission-control', otherSessions: [session({ cwd: shared, name: 'review-pr-12', terminalId: 't9', ...over })] })
+    expect(run(other({ status: 'busy' }), other(asking('f1')))).toMatchObject([{ subtitle: 'review-pr-12', target: { kind: 'worktree', path: shared, terminalId: 't9' } }])
   })
 })
 

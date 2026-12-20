@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { checkPrerequisites, ghAccountOf, kubeContextsOf, versionOf, type Exec, type PrerequisiteInput } from '../server/prerequisites.ts'
+import { opencodePrerequisite } from '../server/harness/opencode/index.ts'
+import type { OpencodeServer } from '../server/harness/opencode/api.ts'
+import { OPENCODE } from '../shared/harness.ts'
 import { blockedBy } from '../shared/prerequisites.ts'
 import type { Prerequisite } from '../shared/types.ts'
 
@@ -38,10 +41,15 @@ const repo = (over: Partial<PrerequisiteInput['repos'][number]> = {}): Prerequis
   reviewApps: { bodyBlock: 'review_app', deployCheck: null, kube: { context: 'ra', namespace: 'apps' }, signInHint: null },
   ...over,
 })
+/** OpenCode as the harness, its service found by `service` */
+const opencodeWith = (service: () => Promise<OpencodeServer | null>): PrerequisiteInput['harness'] => ({
+  commands: OPENCODE,
+  prerequisite: (x) => opencodePrerequisite(x, service),
+})
 const input = (over: Partial<PrerequisiteInput> = {}): PrerequisiteInput => ({
   repos: [repo()],
   editor: 'cursor',
-  service: async () => ({ url: 'http://127.0.0.1:4096', password: null }),
+  harness: opencodeWith(async () => ({ url: 'http://127.0.0.1:4096', password: null })),
   ...over,
 })
 const check = (answers: Record<string, string | Error>, over: Partial<PrerequisiteInput> = {}, calls?: { line: string; cwd?: string }[]) =>
@@ -120,7 +128,7 @@ describe('checkPrerequisites', () => {
   })
 
   it("opencode found without its service is an error saying so", async () => {
-    const oc = line(await check(allOk, { service: async () => null }), 'opencode')
+    const oc = line(await check(allOk, { harness: opencodeWith(async () => null) }), 'opencode')
     expect(oc).toMatchObject({ state: 'error', found: 'v2.4.4' })
     expect(oc.detail).toMatch(/service/)
   })
@@ -143,7 +151,7 @@ describe('blockedBy', () => {
   it('nothing is off before the first check, nor when every tool is ok', () => {
     expect(blockedBy('delete-worktree', [])).toBeNull()
     const ok = (['git', 'gh', 'opencode', 'kubectl', 'editor'] as const).map((t) => p(t, 'ok'))
-    for (const a of ['new-worktree', 'delete-worktree', 'opencode', 'pr-actions', 'open-in-editor', 'review-app-status'] as const)
+    for (const a of ['new-worktree', 'delete-worktree', 'agent', 'pr-actions', 'open-in-editor', 'review-app-status'] as const)
       expect(blockedBy(a, ok)).toBeNull()
   })
 
@@ -152,7 +160,7 @@ describe('blockedBy', () => {
     expect(blockedBy('new-worktree', [p('git', 'missing')])).toBe('git missing')
     expect(blockedBy('delete-worktree', [p('git', 'missing')])).toBe('git missing')
     expect(blockedBy('delete-worktree', [p('git', 'error')])).toBe('git not working')
-    expect(blockedBy('opencode', [p('opencode', 'missing')])).toBe('opencode missing')
+    expect(blockedBy('agent', [p('opencode', 'missing')])).toBe('opencode missing')
     expect(blockedBy('pr-actions', [p('gh', 'signed-out')])).toBe('gh not signed in')
     expect(blockedBy('pr-actions', [p('gh', 'missing')])).toBe('gh missing')
     expect(blockedBy('open-in-editor', [p('editor', 'skipped', { command: 'cursor' })])).toBe('cursor missing')
@@ -162,7 +170,7 @@ describe('blockedBy', () => {
   })
 
   it("opencode's service not running doesn't stop starting OpenCode; gh not needed (skipped) stops nothing", () => {
-    expect(blockedBy('opencode', [p('opencode', 'error')])).toBeNull()
+    expect(blockedBy('agent', [p('opencode', 'error')])).toBeNull()
     expect(blockedBy('pr-actions', [p('gh', 'skipped')])).toBeNull()
   })
 

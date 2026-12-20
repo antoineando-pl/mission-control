@@ -1,4 +1,5 @@
 // API the Electron preload exposes to the UI as `window.mc`. Absent in browser mode.
+import type { ReviewRun } from './harness.ts'
 import type { NotifyTarget, ReminderNotice } from './notifications.ts'
 import type { TerminalInfo } from './ptyd-protocol.ts'
 import type {
@@ -18,6 +19,7 @@ import type {
   RepoInspection,
   RepoSettings,
   ReviewFindings,
+  Settings,
   SettingsView,
   Snapshot,
   SubmitReview,
@@ -60,7 +62,7 @@ export type WorktreeMenuAction = 'open' | 'copy-path' | 'copy-branch' | 'delete'
 /** Right-click menu of an open PR without a worktree; copying and opening on GitHub happen in the menu itself */
 export type PrMenuAction = 'create-worktree'
 /** Right-click menu of a file in the Files tab */
-export type FileMenuAction = 'open' | 'open-in-editor' | 'send-to-opencode'
+export type FileMenuAction = 'open' | 'open-in-editor' | 'send-to-agent'
 
 export interface MissionControlBridge {
   snapshot(): Promise<Snapshot>
@@ -105,7 +107,8 @@ export interface MissionControlBridge {
     removeRepo(id: RepoId): Promise<void>
     /** Moves it to `index` in the list (the sidebar's order) */
     moveRepo(id: RepoId, index: number): Promise<void>
-    saveGeneral(general: { editor: string; artifactsDir: string }): Promise<void>
+    /** The General card's preferences (v94: the coding agent too); validated like the file's */
+    saveGeneral(general: Pick<Settings, 'editor' | 'artifactsDir' | 'harness'>): Promise<void>
     /** v82: replaces the global ⌘K commands (validated: refused with the first thing wrong) */
     saveCommands(commands: PaletteCommand[]): Promise<void>
     /** The last prerequisites check, or (`recheck`) a new one; read-only commands only */
@@ -152,9 +155,12 @@ export interface MissionControlBridge {
      * https://github.com/user-attachments/… URL. Opens a github.com sign-in window first if needed (once).
      */
     uploadImage(pr: PrRef, image: PastedImage): Promise<string>
-    /** Creates (if needed) and returns the empty directory the PR's OpenCode review runs in */
-    reviewDir(pr: PrRef): Promise<string>
-    /** The findings OpenCode's local review of the PR reported last, read from its session's messages; null if none */
+    /**
+     * Prepares the PR's agent review (its directory, the files denying it posting and writing; v94: Claude Code's
+     * session id, recorded) and returns where it runs and what its command takes
+     */
+    reviewDir(pr: PrRef): Promise<ReviewRun>
+    /** The findings the agent's local review of the PR reported last, read from its session's replies; null if none */
     findings(pr: PrRef): Promise<ReviewFindings | null>
     /**
      * v46: wakes these open PRs' review apps (requests to the URL their body links to, until they answer); resolves
@@ -194,8 +200,8 @@ export interface MissionControlBridge {
     /** Opens the worktree in the editor of the settings (`editor` in settings.json; `MC_EDITOR` overrides it) with the file `path` */
     openInEditor(root: string, path: string): Promise<void>
     /** Native context menu of an artifact (reveal, copy and Quick Look happen in the menu); resolves with the chosen
-     * action. "Send path to OpenCode" is only offered with `canSendToOpenCode` (an OpenCode runs in the worktree's terminals). */
-    contextMenu(root: string, path: string, canSendToOpenCode: boolean): Promise<FileMenuAction | null>
+     * action. "Send path to OpenCode" is only offered with `canSendToAgent` (the agent runs in the worktree's terminals). */
+    contextMenu(root: string, path: string, canSendToAgent: boolean): Promise<FileMenuAction | null>
   }
   pty: {
     /** Starts a login shell in `cwd`, optionally typing `command` (e.g. "opencode") into it */

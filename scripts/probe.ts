@@ -1,18 +1,21 @@
 // Prints what each collector returns, with timings. Debugging aid:
-// `npm run probe [sessions|worktrees|prs|reviews|artifacts|opencodeReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]`.
-// v70: over each repo of the settings (or the one named), then the global sources (sessions, OpenCode reviews).
+// `npm run probe [sessions|worktrees|prs|reviews|artifacts|agentReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]
+// [--harness <id>]`. v70: over each repo of the settings (or the one named), then the global sources (sessions, the
+// agent's reviews). v94: `--harness claude-code` reads another agent than the settings'.
 import { join } from 'node:path'
 import { mcHome } from '../ptyd/paths.ts'
 import { collectAppUpdate } from '../server/collectors/appUpdate.ts'
 import { collectArtifactSummaries } from '../server/collectors/artifacts.ts'
-import { collectOpenCodeReviews, type ReviewedPr } from '../server/collectors/opencodeReviews.ts'
+import { collectAgentReviews } from '../server/collectors/agentReviews.ts'
 import { collectPrs } from '../server/collectors/prs.ts'
 import { collectReviewAppPods } from '../server/collectors/reviewApps.ts'
 import { collectReviewRequests } from '../server/collectors/reviews.ts'
-import { collectSessions, serverOf } from '../server/collectors/sessions.ts'
 import { collectStackGit } from '../server/collectors/stacks.ts'
 import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from '../server/collectors/worktrees.ts'
 import { loadConfig, type RepoConfig } from '../server/config.ts'
+import { harnessAdapter } from '../server/harness/index.ts'
+import { KNOWN_HARNESS_IDS, type HarnessId } from '../shared/harness.ts'
+import type { ReviewedPr } from '../server/harness/types.ts'
 import { limiter } from '../server/lib/exec.ts'
 import { checkPrerequisites } from '../server/prerequisites.ts'
 import { worktreeFor } from '../server/snapshot.ts'
@@ -23,12 +26,21 @@ import { buildStacks } from '../shared/stack.ts'
 
 const config = await loadConfig()
 const args = process.argv.slice(2)
-const repoFlag = args.indexOf('--repo')
-const repoId = repoFlag >= 0 ? args[repoFlag + 1] : undefined
-const only = args.filter((_, i) => repoFlag < 0 || (i !== repoFlag && i !== repoFlag + 1))[0]
+/** A flag's value (the argument after it) */
+const flag = (name: string) => {
+  const i = args.indexOf(name)
+  return i >= 0 ? args[i + 1] : undefined
+}
+const repoId = flag('--repo')
+const harnessId = flag('--harness')
+const named = args.filter((a, i) => !['--repo', '--harness'].includes(a) && !['--repo', '--harness'].includes(args[i - 1]!))[0]
+// v94: `opencodeReviews` is the old name of `agentReviews`, still accepted
+const only = named === 'opencodeReviews' ? 'agentReviews' : named
 const repos = repoId ? config.repos.filter((r) => r.id === repoId) : config.repos
 if (repoId && !repos.length) throw new Error(`No repo "${repoId}" in the settings (${config.repos.map((r) => r.id).join(', ') || 'none'})`)
 const gitLimit = limiter(config.gitStatusConcurrency)
+if (harnessId && !KNOWN_HARNESS_IDS.includes(harnessId as HarnessId)) throw new Error(`No harness "${harnessId}" (${KNOWN_HARNESS_IDS.join(', ')})`)
+const harness = harnessAdapter({ ...config, harness: (harnessId as HarnessId | undefined) ?? config.harness })
 const timed = async <T>(label: string, fn: () => Promise<T>): Promise<T> => {
   const t = Date.now()
   const result = await fn()
@@ -86,9 +98,9 @@ async function probeRepo(repo: RepoConfig) {
     const summaries = await timed(label('artifacts'), () => collectArtifactSummaries(worktrees.map((w) => w.path), config.artifactsDir))
     console.log(JSON.stringify(Object.fromEntries(summaries), null, 2))
   }
-  if (repo.github && (!only || only === 'reviews' || only === 'opencodeReviews')) {
+  if (repo.github && (!only || only === 'reviews' || only === 'agentReviews')) {
     const reviews = await timed(label('reviews'), () => collectReviewRequests(repo))
-    if (only !== 'opencodeReviews') console.log(JSON.stringify(reviews, null, 2))
+    if (only !== 'agentReviews') console.log(JSON.stringify(reviews, null, 2))
     reviewed.push(...reviews.map((r) => ({ key: prKey(r), dir: reviewDirOf(repo.reviewsDir, r.number), number: r.number })))
   }
 }
@@ -100,17 +112,17 @@ if (!only || only === 'sessions') {
     const w = worktreeFor(cwd, allWorktrees)
     return (w && config.repos.find((r) => r.id === w.repo)?.github) || null
   }
-  console.log(JSON.stringify(await timed('sessions', () => collectSessions(config, githubAt)), null, 2))
+  console.log(JSON.stringify(await timed('sessions', () => harness.collectSessions(githubAt)), null, 2))
 }
-if (!only || only === 'opencodeReviews') {
-  const found = await timed('opencodeReviews', async () => collectOpenCodeReviews(await serverOf(config), reviewed))
+if (!only || only === 'agentReviews') {
+  const found = await timed('agentReviews', () => collectAgentReviews(harness, reviewed))
   // Again: what each 5 s refresh costs once the sessions' messages are cached
-  await timed('opencodeReviews (cached)', async () => collectOpenCodeReviews(await serverOf(config), reviewed))
+  await timed('agentReviews (cached)', () => collectAgentReviews(harness, reviewed))
   console.log(JSON.stringify(Object.fromEntries(found), null, 2))
 }
 if (!only || only === 'prerequisites') {
   // v71: read-only checks of the tools (versions, gh's sign-in without refresh, kube contexts)
-  const input = { repos: config.repos, editor: config.editor, service: () => serverOf(config) }
+  const input = { repos: config.repos, editor: config.editor, harness }
   console.log(JSON.stringify(await timed('prerequisites', () => checkPrerequisites(input)), null, 2))
 }
 if (!only || only === 'appUpdate') {

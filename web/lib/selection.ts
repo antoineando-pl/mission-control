@@ -12,13 +12,13 @@ import type { Session, Snapshot } from '../../shared/types.ts'
 export const sessionsElsewhere = (sessions: Session[], terminals: TerminalInfo[]) =>
   sessions.filter((s) => !s.terminalId || !terminals.some((t) => t.id === s.terminalId))
 
-/** Where "address all issues" sends its prompt: the live terminal running OpenCode here, most recently active first. */
-export interface OpenCodeTarget {
+/** Where "address all issues" sends its prompt: the live terminal running the agent here, most recently active first. */
+export interface AgentTarget {
   terminalId: string
   status: Session['status']
 }
 
-export function opencodeTarget(sessions: Session[], terminals: TerminalInfo[]): OpenCodeTarget | null {
+export function agentTarget(sessions: Session[], terminals: TerminalInfo[]): AgentTarget | null {
   const live = new Set(terminals.filter((t) => !t.exited).map((t) => t.id))
   const hosted = sessions.filter((s) => s.terminalId && live.has(s.terminalId))
   const s = hosted.sort((a, b) => b.statusUpdatedAt - a.statusUpdatedAt)[0]
@@ -35,7 +35,7 @@ export function selectedTarget(snapshot: Snapshot, path: string) {
       terminals: row.terminals,
       pr: row.pr ?? row.closedPr,
       externalSessions: sessionsElsewhere(row.sessions, row.terminals),
-      opencode: opencodeTarget(row.sessions, row.terminals),
+      agent: agentTarget(row.sessions, row.terminals),
     }
   const terminals = (snapshot.otherTerminals ?? []).filter((t) => t.cwd === path)
   const name = path.split('/').pop() ?? path
@@ -45,7 +45,7 @@ export function selectedTarget(snapshot: Snapshot, path: string) {
     terminals,
     pr: null,
     // No PR outside the repo's worktrees, so nothing to send
-    opencode: null,
+    agent: null,
     externalSessions: sessionsElsewhere(
       snapshot.otherSessions.filter((s) => s.cwd === path),
       terminals,

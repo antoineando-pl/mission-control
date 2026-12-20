@@ -1,9 +1,10 @@
 import { isWorking } from './attention.ts'
+import { harnessCommands } from './harness.ts'
 import { prKey } from './prKey.ts'
 import { stackRows } from './stack.ts'
 import type { PullRequest, RepoId, RepoInfo, Session, Snapshot, WorktreeRow } from './types.ts'
 
-// macOS notifications (v39): what needs you right now. OpenCode asking a question or for an approval, finishing its
+// macOS notifications (v39): what needs you right now. The agent asking a question or for an approval, finishing its
 // work or stopping on an error (only sessions in Mission Control's terminals), your PR becoming approved, and (v46) a
 // review app you woke being up. Pure: the Electron main process keeps the state between snapshots (in memory, nothing
 // stored) and shows the result. v63: a sticky note's reminder coming due is the one kind not read from the snapshot:
@@ -14,10 +15,10 @@ export type NotifyKind = (typeof NOTIFY_KINDS)[number]
 
 /** The app menu's toggles (Notifications ▸ …) */
 export const NOTIFY_LABELS: Record<NotifyKind, string> = {
-  question: 'OpenCode asks a question',
-  permission: 'OpenCode asks for approval',
-  done: 'OpenCode finished',
-  error: 'OpenCode error',
+  question: 'Agent asks a question',
+  permission: 'Agent asks for approval',
+  done: 'Agent finished',
+  error: 'Agent error',
   approved: 'PR approved',
   reviewApp: 'Review app woke up',
   reminder: 'Note reminders',
@@ -25,7 +26,7 @@ export const NOTIFY_LABELS: Record<NotifyKind, string> = {
 
 /** Where clicking a notification leads: a worktree's tab (or another directory's terminal; v47: a stacked PR), or a URL */
 export type NotifyTarget =
-  | { kind: 'worktree'; path: string; view: 'opencode' | 'pr'; terminalId: string | null; pr?: number }
+  | { kind: 'worktree'; path: string; view: 'agent' | 'pr'; terminalId: string | null; pr?: number }
   | { kind: 'url'; url: string }
 
 export interface AppNotification {
@@ -79,7 +80,10 @@ function watchedSessions(snap: Snapshot): Watched[] {
     for (const s of row.sessions)
       if (s.terminalId)
         out.push({ session: s, path: row.worktree.path, name: notifySubtitle(snap.repos, row.worktree.repo, row.worktree.name) })
-  for (const s of snap.otherSessions) if (s.terminalId) out.push({ session: s, path: s.cwd, name: lastSegment(s.cwd) })
+  // v94: one in the harness's shared review folder (Claude Code's) by its own name, "review-pr-12": the folder is every review's
+  const shared = snap.home ? harnessCommands(snap.harness.id).sharedReviewDir(snap.home) : null
+  for (const s of snap.otherSessions)
+    if (s.terminalId) out.push({ session: s, path: s.cwd, name: shared && s.cwd === shared ? s.name : lastSegment(s.cwd) })
   return out
 }
 
@@ -123,8 +127,8 @@ export const reminderNotification = (n: ReminderNotice): AppNotification => ({
 /** The terminal a worktree opens on: its running opencode terminal if any, else its first live one, else its first */
 export function worktreeTerminalId(row: WorktreeRow): string | null {
   const live = row.terminals.filter((t) => !t.exited)
-  const withOpenCode = live.find((t) => row.sessions.some((s) => s.terminalId === t.id))
-  return (withOpenCode ?? live[0] ?? row.terminals[0])?.id ?? null
+  const withAgent = live.find((t) => row.sessions.some((s) => s.terminalId === t.id))
+  return (withAgent ?? live[0] ?? row.terminals[0])?.id ?? null
 }
 
 /**
@@ -151,15 +155,18 @@ export function detectNotifications(prev: NotifyState | null, snap: Snapshot): {
     const runs = { ...state.runs }
     const asked = new Set(state.asked)
     for (const { session: s, path, name } of watchedSessions(snap)) {
-      const target: NotifyTarget = { kind: 'worktree', path, view: 'opencode', terminalId: s.terminalId }
+      const target: NotifyTarget = { kind: 'worktree', path, view: 'agent', terminalId: s.terminalId }
       const w = s.waiting
       if (w && !asked.has(w.id)) {
         asked.add(w.id)
         if (!first)
           out.push(
             w.kind === 'question'
-              ? { kind: 'question', title: 'OpenCode has a question', subtitle: name, body: w.text + more(w.count), target }
-              : { kind: 'permission', title: 'OpenCode needs your approval', subtitle: name, body: w.text, target },
+              ? { kind: 'question', title: 'Agent has a question', subtitle: name, body: w.text + more(w.count), target }
+              : w.kind === 'dialog'
+                ? // v94: a dialog waits for you like a question does, under the same switch
+                  { kind: 'question', title: 'Agent shows a dialog', subtitle: name, body: w.text, target }
+                : { kind: 'permission', title: 'Agent needs your approval', subtitle: name, body: w.text, target },
           )
       }
       const run = s.lastRun
@@ -171,9 +178,9 @@ export function detectNotifications(prev: NotifyState | null, snap: Snapshot): {
       if (first || seen === undefined || !run || run.id === seen) continue
       // v80: a last reply asking you something says so
       if (run.outcome === 'succeeded')
-        out.push({ kind: 'done', title: run.asks ? 'OpenCode asks you' : 'OpenCode finished', subtitle: name, body: sessionLabel(s), target })
+        out.push({ kind: 'done', title: run.asks ? 'Agent asks you' : 'Agent finished', subtitle: name, body: sessionLabel(s), target })
       else if (run.outcome === 'failed')
-        out.push({ kind: 'error', title: 'OpenCode stopped on an error', subtitle: name, body: run.error ?? sessionLabel(s), target })
+        out.push({ kind: 'error', title: 'Agent stopped on an error', subtitle: name, body: run.error ?? sessionLabel(s), target })
     }
     state.runs = runs
     state.asked = [...asked].slice(-ASKED_KEPT)

@@ -10,14 +10,14 @@ import { Icon } from './Icon.tsx'
 const PLACEHOLDERS: Record<Exclude<CommandKind, 'builtin'>, string> = {
   url: 'e.g. {reviewApp}/admin',
   terminal: 'e.g. npm test, or {arg}',
-  opencode: 'e.g. Run the QA checklist on {branch}. {arg}',
+  agent: 'e.g. Run the QA checklist on {branch}. {arg}',
   worktree: 'e.g. {arg}',
 }
 
 const TEMPLATE_LABELS: Record<Exclude<CommandKind, 'builtin'>, string> = {
   url: 'Link',
   terminal: 'Command',
-  opencode: 'Prompt',
+  agent: 'Prompt',
   worktree: 'Prompt',
 }
 

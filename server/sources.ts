@@ -1,3 +1,4 @@
+import type { HarnessId } from '../shared/harness.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type {
   AppUpdate,
@@ -23,25 +24,26 @@ import { KeepAwake } from './actions/keepAwake.ts'
 import { PODS_STALE_MS } from '../shared/reviewApp.ts'
 import { collectArtifactSummaries } from './collectors/artifacts.ts'
 import { collectAppUpdate } from './collectors/appUpdate.ts'
-import { collectOpenCodeReviews, type ReviewedPr } from './collectors/opencodeReviews.ts'
+import { collectAgentReviews } from './collectors/agentReviews.ts'
 import { collectPrs, type PrData } from './collectors/prs.ts'
 import { collectReviewAppPods } from './collectors/reviewApps.ts'
 import { collectReviewRequests } from './collectors/reviews.ts'
 import { collectStackGit, emptyStackGit, type StackGit } from './collectors/stacks.ts'
-import { collectSessions, serverOf } from './collectors/sessions.ts'
-import { canonical } from './collectors/opencode.ts'
 import { existsSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { collectGitStatus, defaultBranch, gitUserEmail, listWorktrees } from './collectors/worktrees.ts'
 import type { Config, RepoConfig } from './config.ts'
+import { harnessAdapter } from './harness/index.ts'
+import type { HarnessAdapter, ReviewedPr } from './harness/types.ts'
 import { limiter, type Limiter } from './lib/exec.ts'
+import { canonical } from './lib/paths.ts'
 import { Source } from './lib/source.ts'
 import { checkPrerequisites } from './prerequisites.ts'
 import { buildSnapshot, worktreeFor, type RepoSnapshotInput } from './snapshot.ts'
 
 const emptyPrs = (): PrData => ({ viewer: null, open: [], byBranch: new Map(), mergedBases: new Map() })
 
-/** A path as opencode names it (realpath), for one that may not exist yet: its nearest existing parent's */
+/** `canonical`, for a path that may not exist yet: its nearest existing parent's, then the rest */
 async function canonicalPath(path: string): Promise<string> {
   const parent = dirname(path)
   if (existsSync(path) || parent === path) return canonical(path)
@@ -204,7 +206,7 @@ export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter)
       ) as Partial<Record<RepoSourceName, SourceStatus>>,
     }),
     worktrees: () => worktrees.value,
-    /** Its review requests' OpenCode review directories (`reviewDirOf`, under its own reviews directory) */
+    /** Its review requests, each with its per-PR review directory (`reviewDirOf`, under its own reviews directory) */
     reviewedPrs: (): ReviewedPr[] => (reviews?.value ?? []).map((r) => ({ key: prKey(r), dir: reviewDirOf(repo.reviewsDir, r.number), number: r.number })),
     /** Every PR listed, once its PRs have loaded; null before (or without GitHub) */
     listedPrs: (): PullRequest[] | null => (prs?.status.updatedAt ? [...prs.value.open, ...prs.value.byBranch.values()] : null),
@@ -234,10 +236,25 @@ const sameRepo = (a: RepoConfig, b: RepoConfig) =>
  * Starts every collector on its own schedule. Used by both the Electron app and the browser server;
  * `snapshot()` only joins cached values, so it is cheap to call often. `keepAwake` (v48, the app only): keeps the
  * review apps switched on awake. v70: one `RepoSources` per repo (`setRepos`), started `repoStartStaggerMs` apart,
- * sharing one `git status` limiter; sessions, OpenCode reviews and the kept review apps are global
+ * sharing one `git status` limiter; sessions, the agent's reviews and the kept review apps are global. v94: the
+ * coding agent read is the one the settings pick at each pass (`config.harness`, changed in place by a save)
  */
 export async function startSources(config: Config, options: { keepAwake?: boolean; appBuildFile?: string } = {}) {
   const gitLimit = limiter(config.gitStatusConcurrency)
+  // v94: the coding agent whose sessions and reviews are read, and whose prerequisite is checked: the one the settings
+  // pick now. Its adapter is made again only when the choice changes, so a change of agent needs no restart
+  let picked: { id: HarnessId; adapter: HarnessAdapter } = { id: config.harness, adapter: harnessAdapter(config) }
+  const harness = (): HarnessAdapter => {
+    if (picked.id !== config.harness) picked = { id: config.harness, adapter: harnessAdapter(config) }
+    return picked.adapter
+  }
+  // What a pass read, with the agent it read: only the chosen agent's shows, so a pass of the agent picked before
+  // shows nothing (until the next pass, a few seconds)
+  const ofHarness = async <T>(read: (h: HarnessAdapter) => Promise<T>) => {
+    const h = harness()
+    return { harness: h.commands.id, value: await read(h) }
+  }
+  const current = <T>(read: { harness: HarnessId; value: T }, none: T): T => (read.harness === config.harness ? read.value : none)
   let repos: RepoSources[] = []
   const repoById = (id: RepoId) => repos.find((r) => r.repo.id === id) ?? null
 
@@ -266,14 +283,19 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     const w = worktreeFor(cwd, repos.flatMap((r) => r.worktrees()))
     return w ? (repoById(w.repo)?.repo.github ?? null) : null
   }
-  const sessions = new Source<Session[]>('sessions', [], () => collectSessions(config, githubAt), config.intervals.sessions)
+  const sessions = new Source<{ harness: HarnessId; value: Session[] }>(
+    'sessions',
+    { harness: config.harness, value: [] },
+    () => ofHarness((h) => h.collectSessions(githubAt)),
+    config.intervals.sessions,
+  )
   // Its own local source rather than part of `reviews`: that one polls GitHub every 2 min, findings must show within
-  // seconds of OpenCode writing them. Only the PRs asking for your review are looked at, in every repo
-  const opencodeReviews = new Source<Map<PrKey, ReviewSession>>(
-    'opencodeReviews',
-    new Map(),
-    async () => collectOpenCodeReviews(await serverOf(config), repos.flatMap((r) => r.reviewedPrs())),
-    config.intervals.opencodeReviews,
+  // seconds of the agent writing them. Only the PRs asking for your review are looked at, in every repo
+  const agentReviews = new Source<{ harness: HarnessId; value: Map<PrKey, ReviewSession> }>(
+    'agentReviews',
+    { harness: config.harness, value: new Map() },
+    () => ofHarness((h) => collectAgentReviews(h, repos.flatMap((r) => r.reviewedPrs()))),
+    config.intervals.agentReviews,
   )
   // v48: review apps kept awake (the PR tab's switch); only the Electron app requests them. One file and one timer
   // over every repo's PRs, each requested through its repo's waker
@@ -302,14 +324,14 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
   // v89: the installed app's version against its checkout's default branch (the app only: its build record)
   const buildFile = options.appBuildFile
   const appUpdate = buildFile ? new Source<AppUpdate | null>('appUpdate', null, () => collectAppUpdate(buildFile), config.intervals.appUpdate) : null
-  const globals = [sessions, opencodeReviews, ...(appUpdate ? [appUpdate] : [])]
+  const globals = [sessions, agentReviews, ...(appUpdate ? [appUpdate] : [])]
   setRepos(config.repos)
   globals.forEach((s) => s.start())
   // v71: the tools the app runs, checked at start and when asked (a settings change, "Check again"); never polled
   const prerequisites = new Source<Prerequisite[]>(
     'prerequisites',
     [],
-    () => checkPrerequisites({ repos: repos.map((r) => r.repo), editor: config.editor, service: () => serverOf(config) }),
+    () => checkPrerequisites({ repos: repos.map((r) => r.repo), editor: config.editor, harness: harness() }),
     0,
   )
   void prerequisites.refresh()
@@ -319,8 +341,8 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     snapshot: (terminals: TerminalInfo[] | null = null): Snapshot =>
       buildSnapshot({
         repos: repos.map((r) => r.input()),
-        sessions: sessions.value,
-        opencodeReviews: opencodeReviews.value,
+        sessions: current(sessions.value, []),
+        agentReviews: current(agentReviews.value, new Map()),
         reviewAppKept: keepAwake?.keys(),
         settingsError: config.settingsError,
         legacyRepo: config.legacyRepo,
@@ -328,12 +350,16 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
         // v82: from the settings as saved, not from the repos' configs: a command edited restarts no source
         commands: { global: config.settings.commands, repos: Object.fromEntries(config.settings.repos.map((r) => [r.id, r.commands])) },
         appUpdate: appUpdate?.value ?? null,
+        harness: harness().commands,
+        home: config.home,
         stuckAfterMs: config.stuckAfterMs,
         terminals,
-        sources: { sessions: sessions.status, opencodeReviews: opencodeReviews.status },
+        sources: { sessions: sessions.status, agentReviews: agentReviews.status },
         now: Date.now(),
       }),
     setRepos,
+    /** The coding agent's adapter, the one the settings pick now (its review findings and review directories, for the IPC) */
+    harness,
     /** The repos read, in the settings' order */
     repos: () => repos.map((r) => r.repo),
     /** Re-runs every collector now (one repo's and the global ones, with `repo`). Read-only: it only re-reads local files, git and GitHub. */

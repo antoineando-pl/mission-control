@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { HarnessId } from '../shared/harness.ts'
 import { inspectRepo, readOnlyReason, repoStatus, settingsActions } from '../server/actions/settings.ts'
 import { loadConfig, type RepoConfig } from '../server/config.ts'
 import { defaultRepo, emptySettings, settingsFile, writeSettings } from '../server/settings.ts'
@@ -154,12 +155,23 @@ describe('settingsActions', () => {
     rmSync(home, { recursive: true, force: true })
   })
 
-  it('saves the editor and the artifacts directory, validated', async () => {
-    const { home, config, actions } = await setup()
-    await actions.saveGeneral({ editor: 'code', artifactsDir: 'out/files/' })
-    expect([config.editor, config.artifactsDir]).toEqual(['code', 'out/files'])
-    await expect(actions.saveGeneral({ editor: '', artifactsDir: 'x' })).rejects.toThrow(/editor/)
-    await expect(actions.saveGeneral({ editor: 'code', artifactsDir: '../x' })).rejects.toThrow(/inside the worktree/)
+  it('saves the editor, the artifacts directory and (v94) the coding agent, validated', async () => {
+    const { home, config, rechecks, actions } = await setup()
+    expect(config.harness).toBe('opencode')
+    expect(file(home).harness).toBe('opencode')
+    await actions.saveGeneral({ editor: 'code', artifactsDir: 'out/files/', harness: 'opencode' })
+    expect([config.editor, config.artifactsDir, config.harness]).toEqual(['code', 'out/files', 'opencode'])
+    expect(file(home)).toMatchObject({ editor: 'code', artifactsDir: 'out/files', harness: 'opencode' })
+    // The chosen agent's line is checked again
+    expect(rechecks()).toBe(1)
+    await expect(actions.saveGeneral({ editor: '', artifactsDir: 'x', harness: 'opencode' })).rejects.toThrow(/editor/)
+    await expect(actions.saveGeneral({ editor: 'code', artifactsDir: '../x', harness: 'opencode' })).rejects.toThrow(/inside the worktree/)
+    await expect(actions.saveGeneral({ editor: 'code', artifactsDir: 'x', harness: 'codex' as HarnessId })).rejects.toThrow('The coding agent must be one of OpenCode, Claude Code')
+    await expect(actions.saveGeneral({ editor: 'code', artifactsDir: 'x' })).rejects.toThrow(/coding agent/)
+    expect(file(home).artifactsDir).toBe('out/files')
+    // v94: Claude Code is a choice too
+    await actions.saveGeneral({ editor: 'code', artifactsDir: 'out/files', harness: 'claude-code' })
+    expect([config.harness, file(home).harness]).toEqual(['claude-code', 'claude-code'])
     rmSync(home, { recursive: true, force: true })
   })
 
@@ -171,7 +183,7 @@ describe('settingsActions', () => {
     expect(view.settings.repos.map((r) => r.path)).toEqual([app])
     expect(view.readOnly).toMatch(/Saving is off while MC_REPO_PATH is set/)
     await expect(actions.removeRepo('gitlab')).rejects.toThrow(/MC_REPO_PATH/)
-    await expect(actions.saveGeneral({ editor: 'code', artifactsDir: 'x' })).rejects.toThrow(/MC_REPO_PATH/)
+    await expect(actions.saveGeneral({ editor: 'code', artifactsDir: 'x', harness: 'opencode' })).rejects.toThrow(/MC_REPO_PATH/)
     expect(readFileSync(settingsFile(home), 'utf8')).toBe(before)
     rmSync(home, { recursive: true, force: true })
   })
@@ -182,7 +194,7 @@ describe('settingsActions', () => {
     const config = await loadConfig({ MC_HOME: home })
     expect(readOnlyReason(config)).toMatch(/Couldn't read .*Saving is off/)
     const actions = settingsActions(config, { setRepos: () => undefined, prerequisites: async () => [] }, { MC_HOME: home })
-    await expect(actions.saveGeneral({ editor: 'code', artifactsDir: 'x' })).rejects.toThrow(/Saving is off/)
+    await expect(actions.saveGeneral({ editor: 'code', artifactsDir: 'x', harness: 'opencode' })).rejects.toThrow(/Saving is off/)
     expect(readFileSync(settingsFile(home), 'utf8')).toBe('{ not json')
     rmSync(home, { recursive: true, force: true })
   })

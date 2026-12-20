@@ -190,8 +190,10 @@ export function notePlace(note: Pick<StickyNote, 'x' | 'y' | 'anchor'>, cards: C
   }
 }
 
-/** v91: a note put at `p` (page coordinates): there, held by the card nearest to it */
+/** v91: a note put at `p` (page coordinates): there, on whole px as it is drawn, held by the card nearest to it */
 export function placed(p: { x: number; y: number }, height: number, cards: Cards): Pick<StickyNote, 'x' | 'y' | 'anchor'> {
-  const anchor = anchorFor({ left: p.x, top: p.y, right: p.x + NOTE_WIDTH, bottom: p.y + height }, cards)
-  return anchor ? { x: p.x, y: p.y, anchor } : { x: p.x, y: p.y }
+  const x = Math.round(p.x)
+  const y = Math.round(p.y)
+  const anchor = anchorFor({ left: x, top: y, right: x + NOTE_WIDTH, bottom: y + height }, cards)
+  return anchor ? { x, y, anchor } : { x, y }
 }

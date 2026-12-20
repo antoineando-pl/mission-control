@@ -1,25 +1,27 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { harnessCommands, type HarnessCommands } from '../../shared/harness.ts'
 import { worktreeTerminalId } from '../../shared/notifications.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewCommand, type ReviewContext, type ReviewTarget } from '../../shared/review.ts'
 import { prRef } from '../../shared/prKey.ts'
 import type { PrRef, PullRequest, RemovalResult, RepoId, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
 import type { NewWorktreeForm, NewWorktreeInitial, PrForWorktree } from '../components/NewWorktreeDialog.tsx'
-import { errorMessage, shellQuote } from '../lib/format.ts'
+import { errorMessage } from '../lib/format.ts'
 import { emptyHistory, samePlace, travel, visit, type NavHistory } from '../lib/navigation.ts'
 import { LEGACY_ROUTE_KEYS, legacyRoute, OVERVIEW, parseRoute, type Route } from '../lib/route.ts'
 import { useLocalStorage } from './useLocalStorage.ts'
 import { forgetNotes } from './useNotes.ts'
 
 /** Shows a directory's terminals in the main pane (a worktree, or another directory), on its OpenCode tab */
-const terminalRoute = (path: string, terminalId: string | null): Route => ({ kind: 'worktree', path, view: 'opencode', terminalId })
+const terminalRoute = (path: string, terminalId: string | null): Route => ({ kind: 'worktree', path, view: 'agent', terminalId })
 
 /**
  * What the user does from the sidebar and the main pane: where the main pane is (the route, remembered in
  * `mc.route`), opening a worktree, starting and killing terminals, the native context menus and the dialogs they
- * lead to. `reload` re-reads the snapshot after an action so the UI follows at once.
+ * lead to. `reload` re-reads the snapshot after an action so the UI follows at once. `harness`: the coding agent the app
+ * starts and sends prompts to (the snapshot's)
  */
-export function useAppActions(reload: () => Promise<void>) {
+export function useAppActions(reload: () => Promise<void>, harness: HarnessCommands) {
   // v19's open review reopens on the first run of v20 (legacyRoute); its keys go once read
   const [route, storeRoute] = useLocalStorage<Route>('mc.route', () => legacyRoute((k) => localStorage.getItem(k)), parseRoute)
   useEffect(() => {
@@ -81,7 +83,7 @@ export function useAppActions(reload: () => Promise<void>) {
     setRoute({
       kind: 'worktree',
       path: row.worktree.path,
-      view: row.pr || row.closedPr || row.stack ? 'pr' : 'opencode',
+      view: row.pr || row.closedPr || row.stack ? 'pr' : 'agent',
       terminalId: worktreeTerminalId(row),
       pr: row.offBranch ? (row.pr?.number ?? null) : null,
     })
@@ -139,18 +141,18 @@ export function useAppActions(reload: () => Promise<void>) {
    * running OpenCode; while it works, OpenCode queues it for when it finishes its turn) or, without one, a new
    * `opencode` tab started with it. Then shows that terminal.
    */
-  const sendToOpenCode = (path: string, terminalId: string | null, prompt: string) =>
+  const sendToAgent = (path: string, terminalId: string | null, prompt: string) =>
     act(async () => {
       const mc = window.mc!
       if (!terminalId) {
-        await start(path, `opencode --prompt ${shellQuote(prompt)}`)
+        await start(path, harness.start(prompt))
         return
       }
-      // A bracketed paste, so no character is read as a shortcut ("?", "!", "/" at the start…), then Enter on
-      // its own: in the same write, OpenCode would take the Enter as part of the pasted text
-      mc.pty.input(terminalId, `\x1b[200~${prompt}\x1b[201~`)
-      await new Promise((r) => setTimeout(r, 300))
-      mc.pty.input(terminalId, '\r')
+      // As typed, then sent (OpenCode: a bracketed paste, then Enter on its own)
+      for (const w of harness.sendSequence(prompt)) {
+        mc.pty.input(terminalId, w.data)
+        if (w.delayMs) await new Promise((r) => setTimeout(r, w.delayMs))
+      }
       setRoute(terminalRoute(path, terminalId))
     })
 
@@ -158,22 +160,23 @@ export function useAppActions(reload: () => Promise<void>) {
    * Files tab, on the user's click: types `text` (an artifact's path) into OpenCode's prompt in `terminalId`
    * without Enter, and shows that terminal, for the user to finish the message and send it.
    */
-  const prefillOpenCode = (path: string, terminalId: string, text: string) =>
+  const prefillAgent = (path: string, terminalId: string, text: string) =>
     act(async () => {
-      // A bracketed paste, so no character is read as a shortcut (see sendToOpenCode)
-      window.mc!.pty.input(terminalId, `\x1b[200~${text}\x1b[201~`)
+      for (const w of harness.prefillSequence(text)) window.mc!.pty.input(terminalId, w.data)
       setRoute(terminalRoute(path, terminalId))
     })
 
   /**
-   * On the user's click (a review's "OpenCode review"): starts OpenCode reviewing the PR locally (`reviewCommand`: nothing posted), in
-   * the PR's own empty review directory. No panel opens: the review view shows the terminal in its OpenCode tab.
+   * On the user's click (a review's "Agent review"): starts the agent reviewing the PR locally (`reviewCommand`: nothing
+   * posted), where the main process prepared it (OpenCode: the PR's own empty directory; v94, Claude Code: the shared
+   * folder, with the session id it recorded). No panel opens: the review view shows the terminal in its Agent tab.
    */
-  const startReview = (pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo'>) =>
+  const startReview = (pr: ReviewTarget, ctx: Pick<ReviewContext, 'repoPath' | 'githubRepo' | 'harness'>) =>
     act(async () => {
       const mc = window.mc!
-      const dir = await mc.pr.reviewDir(prRef(pr))
-      await mc.pty.create(dir, 120, 40, reviewCommand(pr, ctx))
+      const run = await mc.pr.reviewDir(prRef(pr))
+      // The command of the agent it was prepared for: its sandbox is that one's (the choice may have just changed)
+      await mc.pty.create(run.dir, 120, 40, reviewCommand(pr, { ...ctx, harness: harnessCommands(run.harness) }, run))
       await reload()
     })
 
@@ -186,9 +189,9 @@ export function useAppActions(reload: () => Promise<void>) {
     const { path, hookError } = await mc.worktree.create({ repo, branch: form.branch, base: form.base, folder: form.folder, pr: form.pr })
     setCreatingWorktree(null)
     await act(async () => {
-      const opencode = await mc.pty.create(path, 120, 40, form.prompt.trim() ? `opencode --prompt ${shellQuote(form.prompt.trim())}` : 'opencode')
+      const agent = await mc.pty.create(path, 120, 40, harness.start(form.prompt.trim()))
       if (form.setup && form.setupCommand) await mc.pty.create(path, 120, 40, form.setupCommand)
-      setRoute(terminalRoute(path, opencode.id))
+      setRoute(terminalRoute(path, agent.id))
       await reload()
       // v85: the worktree is made and open all the same; the failure goes to the alerts
       if (hookError) throw new Error(`The worktree is made, but its after-create hook failed: ${hookError}`)
@@ -281,8 +284,8 @@ export function useAppActions(reload: () => Promise<void>) {
     prContextMenu,
     reviewContextMenu,
     start,
-    sendToOpenCode,
-    prefillOpenCode,
+    sendToAgent,
+    prefillAgent,
     startReview,
     createWorktree,
     deleted,

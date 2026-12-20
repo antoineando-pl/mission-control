@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { aggregateSources, buildSnapshot, linearFor, stuckSince, worktreeFor, type RepoSnapshotInput } from '../server/snapshot.ts'
 import type { StackGit } from '../server/collectors/stacks.ts'
+import { OPENCODE } from '../shared/harness.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { ReviewSession } from '../shared/review.ts'
 import type { ArtifactSummary, PrKey, PullRequest, ReviewRequest, Session, SourceStatus } from '../shared/types.ts'
@@ -20,7 +21,7 @@ const build = (over: {
   terminals?: TerminalInfo[] | null
   artifacts?: Map<string, ArtifactSummary>
   reviewRequests?: ReviewRequest[]
-  opencodeReviews?: Map<PrKey, ReviewSession>
+  agentReviews?: Map<PrKey, ReviewSession>
   viewer?: string | null
   /** Your commits on feat's branch (v34) */
   mine?: number
@@ -43,10 +44,11 @@ const build = (over: {
       },
     ],
     sessions: over.sessions ?? [],
-    opencodeReviews: over.opencodeReviews ?? new Map(),
+    agentReviews: over.agentReviews ?? new Map(),
     stuckAfterMs: 600_000,
     terminals: over.terminals === undefined ? null : over.terminals,
-    sources: { sessions: ok, opencodeReviews: ok },
+    sources: { sessions: ok, agentReviews: ok },
+    harness: OPENCODE,
     now: 5,
   })
 
@@ -70,6 +72,11 @@ describe('linearFor', () => {
 })
 
 describe('buildSnapshot', () => {
+  it("tells the UI the harness's id, names and program, none of its commands (v94)", () => {
+    expect(build({}).harness).toEqual({ id: 'opencode', name: 'OpenCode', shortName: 'OpenCode', binary: 'opencode' })
+    expect(JSON.parse(JSON.stringify(build({}))).harness).toEqual(build({}).harness)
+  })
+
   it("joins each review request's OpenCode review: its transcript, its sessions and terminal", () => {
     const term = (over: Partial<TerminalInfo>): TerminalInfo => ({
       id: 't', pid: 50, cwd: '/tmp/mc/reviews/pr-1', command: "opencode --prompt 'Review pull request #1 \"x\" by a (https://github.com/o/r/pull/1): a into b'", title: '',
@@ -78,21 +85,21 @@ describe('buildSnapshot', () => {
     const request = (number: number, repo = 'repo') => review({ repo, number, url: `https://github.com/o/${repo === 'repo' ? 'r' : repo}/pull/${number}` })
     const snap = build({
       reviewRequests: [request(1), request(2), request(3)],
-      opencodeReviews: new Map([['repo#2', { sessionId: 's', updatedAt: 9, findings: { count: 3, commit: 'r1', at: 8 } }]]),
+      agentReviews: new Map([['repo#2', { sessionId: 's', updatedAt: 9, findings: { count: 3, commit: 'r1', at: 8 } }]]),
       sessions: [session({ sessionId: 'r', cwd: '/tmp/mc/reviews/pr-3', status: 'busy' })],
       terminals: [term({})],
     })
-    expect(snap.reviewRequests.map((r) => r.opencodeReview.state)).toEqual(['reviewing', 'findings', 'reviewing'])
-    expect(snap.reviewRequests[1]!.opencodeReview.findings).toEqual({ count: 3, commit: 'r1', at: 8 })
+    expect(snap.reviewRequests.map((r) => r.agentReview.state)).toEqual(['reviewing', 'findings', 'reviewing'])
+    expect(snap.reviewRequests[1]!.agentReview.findings).toEqual({ count: 3, commit: 'r1', at: 8 })
     // Its terminal ended: nothing runs any more
-    expect(build({ reviewRequests: [request(1)], terminals: [term({ exited: true })] }).reviewRequests[0]!.opencodeReview.state).toBe('none')
+    expect(build({ reviewRequests: [request(1)], terminals: [term({ exited: true })] }).reviewRequests[0]!.agentReview.state).toBe('none')
     // v68: another repo's #1 and #2 share neither the terminal nor the findings
     const other = build({
       reviewRequests: [request(1, 'other'), request(2, 'other')],
-      opencodeReviews: new Map([['repo#2', { sessionId: 's', updatedAt: 9, findings: { count: 3, commit: 'r1', at: 8 } }]]),
+      agentReviews: new Map([['repo#2', { sessionId: 's', updatedAt: 9, findings: { count: 3, commit: 'r1', at: 8 } }]]),
       terminals: [term({ cwd: '/tmp/x' })],
     })
-    expect(other.reviewRequests.map((r) => r.opencodeReview.state)).toEqual(['none', 'none'])
+    expect(other.reviewRequests.map((r) => r.agentReview.state)).toEqual(['none', 'none'])
   })
 
   it('attaches sessions, git status, open PR and Linear ticket to worktrees', () => {
@@ -255,10 +262,11 @@ describe('buildSnapshot with two repos (v70)', () => {
         },
       ],
       sessions: over.sessions ?? [],
-      opencodeReviews: new Map(),
+      agentReviews: new Map(),
       stuckAfterMs: 600_000,
       terminals: over.terminals ?? [],
-      sources: { sessions: ok, opencodeReviews: ok },
+      sources: { sessions: ok, agentReviews: ok },
+      harness: OPENCODE,
       now: 5,
     })
   const rowAt = (snap: ReturnType<typeof two>, path: string) => snap.rows.find((r) => r.worktree.path === path)!
@@ -300,7 +308,7 @@ describe('buildSnapshot with two repos (v70)', () => {
 
   it("joins each repo's review requests with the sessions of its own reviews directory", () => {
     const snap = two({ sessions: [session({ sessionId: 'rb', cwd: '/mc/reviews/b/pr-9', status: 'busy' })] })
-    expect(snap.reviewRequests.map((r) => r.opencodeReview.state)).toEqual(['none', 'reviewing'])
+    expect(snap.reviewRequests.map((r) => r.agentReview.state)).toEqual(['none', 'reviewing'])
   })
 
   it('lists the repos in order', () => {
@@ -332,7 +340,7 @@ describe('buildSnapshot with two repos (v70)', () => {
 
 describe('aggregateSources (v70)', () => {
   const at = (updatedAt: number | null, error: string | null = null, running = false): SourceStatus => ({ updatedAt, error, running })
-  const global = { sessions: at(1), opencodeReviews: at(1) }
+  const global = { sessions: at(1), agentReviews: at(1) }
 
   it('the errors of every repo, the oldest data, running while one runs', () => {
     const out = aggregateSources(

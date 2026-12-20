@@ -4,6 +4,7 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { useEffect, useRef } from 'react'
+import { useHarness } from '../hooks/useHarness.ts'
 
 // One Dark's ANSI colours (OpenCode's dark theme expects a dark terminal). Background and text come from the
 // --term-bg / --term-text tokens (base.css), so the terminal and the frame around it can't drift apart.
@@ -44,6 +45,12 @@ export type TerminalElement = HTMLDivElement & { mcText?: () => string }
  */
 export function TerminalView({ terminalId }: { terminalId: string }) {
   const ref = useRef<TerminalElement>(null)
+  // The line break of the harness the app drives, read when typed: a change of harness doesn't restart the terminal
+  const harness = useHarness()
+  const lineBreak = useRef(harness.lineBreak)
+  useEffect(() => {
+    lineBreak.current = harness.lineBreak
+  }, [harness])
 
   useEffect(() => {
     const mc = window.mc
@@ -90,14 +97,14 @@ export function TerminalView({ terminalId }: { terminalId: string }) {
     })
     void mc.pty.attach(terminalId)
     const input = term.onData((data) => mc.pty.input(terminalId, data))
-    // Shift/Ctrl/Cmd+Enter: a line break, not a submit. xterm.js sends a bare \r for all of them, so the OpenCode
-    // TUI can't tell them from Enter; send ESC CR instead (Alt+Enter, what Option+Enter sends with macOptionIsMeta,
-    // which opencode reads as a new line). A shell's line editor reads it as Meta+Return.
+    // Shift/Ctrl/Cmd+Enter: a line break, not a submit. xterm.js sends a bare \r for all of them, so the agent's TUI
+    // can't tell them from Enter; send the harness's line break instead (OpenCode and Claude Code: ESC CR, Alt+Enter). A shell's line
+    // editor reads ESC CR as Meta+Return.
     term.attachCustomKeyEventHandler((ev) => {
       if (ev.key !== 'Enter' || ev.altKey || !(ev.shiftKey || ev.ctrlKey || ev.metaKey)) return true
       if (ev.type === 'keydown') {
         ev.preventDefault()
-        mc.pty.input(terminalId, '\x1b\r')
+        mc.pty.input(terminalId, lineBreak.current)
       }
       return false
     })

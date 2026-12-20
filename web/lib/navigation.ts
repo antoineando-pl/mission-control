@@ -33,10 +33,10 @@ export function cycle<T>(items: readonly T[], current: T | null, step: 1 | -1): 
 }
 
 /** A worktree's tabs in the order shown: PR (only while there is one to show), OpenCode, Files */
-export const panelTabs = (hasPr: boolean): PanelView[] => (hasPr ? ['pr', 'opencode', 'files'] : ['opencode', 'files'])
+export const panelTabs = (hasPr: boolean): PanelView[] => (hasPr ? ['pr', 'agent', 'files'] : ['agent', 'files'])
 
 /** A review view's tabs in the order shown */
-export const REVIEW_TABS: readonly ReviewView[] = ['overview', 'files', 'submit', 'opencode']
+export const REVIEW_TABS: readonly ReviewView[] = ['overview', 'files', 'submit', 'agent']
 
 /** The same place: what the pane shows, on the same tab and terminal (v47: and the same stacked PR) */
 export function samePlace(a: Route, b: Route): boolean {

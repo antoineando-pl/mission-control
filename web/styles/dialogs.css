@@ -367,13 +367,13 @@
 .search-result.dimmed {
   opacity: 0.45;
 }
-.search-kind.is-opencode {
-  color: var(--opencode-text);
+.search-kind.is-agent {
+  color: var(--agent-text);
 }
 .palette-banner {
   margin: var(--sp-2) var(--sp-3) 0;
 }
-.search-result.disabled .opencode-icon,
+.search-result.disabled .agent-icon,
 .search-result.disabled .search-kind {
   color: var(--text-disabled);
 }

@@ -409,3 +409,16 @@ One line per version; details live in the topic files.
   → [UI](ui.md) ("Delete all"), [Actions](actions.md#deleting-a-worktree-v4)
 - **v93** (2026-12-19): "Ready for review" (or "Mark as ready") on a draft PR runs on one click, with no
   "Confirm?" step: it only asks for reviews, like github.com. → [Actions](actions.md#ready-for-review-v26)
+- **v94** (2026-12-19): **The UI says "Agent" where it said "OpenCode"**: the worktree's and the review's tab is
+  **Agent**, "New agent", "Agent review", "Send to agent", "By agent status", "Agent finished", the notifications…
+  OpenCode keeps its name where the program is meant (Settings › Prerequisites, errors naming it). Underneath, the
+  coding agent sits behind one seam (`shared/harness.ts`, `server/harness/`), OpenCode its only harness, every
+  command and keystroke typed for it the same as before; the snapshot tells the UI which one it drives, and reopened
+  terminals record theirs. Stored tabs, groupings, ⌘K commands and `terminals.json` carry over. **Settings ›
+  General › Coding agent** picks the agent the app starts and reads, **OpenCode or Claude Code**: only its sessions
+  show, a change takes effect without a restart. With Claude Code: its sessions and their states (working, asks you,
+  a dialog open, done), and its Agent reviews, all in one folder trusted once, each told apart by the session id the
+  app picks, denied posting, git writes, edits and reading the checkout by a settings file on its command (checked by
+  hand; what it doesn't cover: actions.md). A sticky note grabbed while raised lands where it is
+  dropped, no longer 2 px up-left of it.
+  → [UI](ui.md#the-agent-in-words-vnext), [Settings](ui.md#the-general-card-v73), [Overview](overview.md)

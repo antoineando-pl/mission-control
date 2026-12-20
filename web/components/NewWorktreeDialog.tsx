@@ -212,13 +212,13 @@ export function NewWorktreeDialog({
           </label>
         )}
         <label>
-          OpenCode prompt <span className="faint">(optional)</span>
+          Agent prompt <span className="faint">(optional)</span>
           <textarea
             autoFocus={!!pr}
             value={form.prompt}
             onChange={(e) => setForm({ ...form, prompt: e.target.value })}
             rows={4}
-            placeholder="What should OpenCode start working on?"
+            placeholder="What should the agent start working on?"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault()

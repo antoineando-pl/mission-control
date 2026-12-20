@@ -428,7 +428,7 @@ export const markReviewSeen = (seen: SeenState, review: Pick<ReviewRequest, 'rep
 /** In priority order: the first change is the one a row leads with. */
 export const CHANGE_KINDS = [
   'session-finished',
-  'opencode-findings',
+  'agent-findings',
   'new-worktree',
   'review-requested',
   'ci-failed',
@@ -468,12 +468,12 @@ export interface Change {
   failed?: boolean
 }
 
-/** Colour family of a change, for the UI (tokens: accent, red, amber, green, neutral, review violet, OpenCode orange) */
-export type ChangeTone = 'accent' | 'bad' | 'warn' | 'good' | 'neutral' | 'review' | 'opencode'
+/** Colour family of a change, for the UI (tokens: accent, red, amber, green, neutral, review violet, the agent's orange) */
+export type ChangeTone = 'accent' | 'bad' | 'warn' | 'good' | 'neutral' | 'review' | 'agent'
 
 export const CHANGE_TONES: Record<ChangeKind, ChangeTone> = {
   'session-finished': 'accent',
-  'opencode-findings': 'opencode',
+  'agent-findings': 'agent',
   'new-worktree': 'accent',
   'review-requested': 'review',
   'ci-failed': 'bad',
@@ -499,9 +499,9 @@ export function changeLabel(c: Change): string {
   const n = c.count ?? 1
   switch (c.kind) {
     case 'session-finished':
-      return n > 1 ? `${n} sessions finished` : c.failed ? 'OpenCode failed' : c.asks ? 'OpenCode asks you' : 'OpenCode finished'
-    case 'opencode-findings':
-      return c.older ? 'OpenCode reviewed an older commit' : `OpenCode review ready · ${plural(n, 'finding')}`
+      return n > 1 ? `${n} sessions finished` : c.failed ? 'Agent failed' : c.asks ? 'Agent asks you' : 'Agent finished'
+    case 'agent-findings':
+      return c.older ? 'Agent reviewed an older commit' : `Agent review ready · ${plural(n, 'finding')}`
     case 'new-worktree':
       return 'New worktree'
     case 'review-requested':
@@ -656,10 +656,10 @@ export function reviewChangesSince(review: ReviewRequest, seen: SeenState, now: 
   if (sinceReview && (!entry || entry.head !== review.headRefOid)) out.push({ kind: 'review-new-commits-since-review', at })
   else if (entry && entry.head !== review.headRefOid) out.push({ kind: 'review-new-commits', at })
   // Findings reported after the user last opened it (or, never opened, after reviews were first tracked)
-  const opencode = review.opencodeReview
-  const f = opencode?.state === 'findings' ? opencode.findings : null
+  const agent = review.agentReview
+  const f = agent?.state === 'findings' ? agent.findings : null
   if (f && f.at !== null && f.at > (entry?.seenAt ?? since))
-    out.push({ kind: 'opencode-findings', at: f.at, count: f.count, older: findingsOnOlderCommit(f, review.headRefOid) || undefined })
+    out.push({ kind: 'agent-findings', at: f.at, count: f.count, older: findingsOnOlderCommit(f, review.headRefOid) || undefined })
   return clamp(out, now)
 }
 

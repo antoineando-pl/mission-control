@@ -8,7 +8,8 @@ import { blockedTitle, checkedAgo, INSTALL_URLS, prerequisiteLine, prerequisites
 const OFF: Record<Prerequisite['tool'], string[]> = {
   git: ['Every repo', 'Adding a repository', 'New worktree', 'Delete worktree'],
   gh: ['Pull requests', 'Reviews', 'PR tab', 'Merge queue', 'Posting reviews and comments'],
-  opencode: ['OpenCode status', 'OpenCode reviews', 'Start OpenCode'],
+  opencode: ['Agent status', 'Agent reviews', 'Start agent'],
+  'claude-code': ['Agent status', 'Agent reviews', 'Start agent'],
   kubectl: ['Review apps awake / asleep'],
   editor: ['Open in editor'],
 }
@@ -96,7 +97,7 @@ describe('a prerequisite line', () => {
       tone: 'bad',
       title: "OpenCode v2.4.4: its background service isn't running",
       // Nothing is turned off: what it is needed for
-      sub: 'Needed for: OpenCode status, OpenCode reviews, Start OpenCode',
+      sub: 'Needed for: Agent status, Agent reviews, Start agent',
       help: { kind: 'command', command: 'opencode service start' },
     })
     const context = p('kubectl', 'error', { repo: 'app', found: 'v1.33.10', detail: 'No context "ra" in your kubeconfig', neededBy: ['app (review apps)'] })

@@ -14,7 +14,8 @@ import {
 } from '../shared/attention.ts'
 import { devStatusOf, type DevStatus } from '../shared/devStatus.ts'
 import { worktreeTerminalId } from '../shared/notifications.ts'
-import { isReviewDir, isReviewOf, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
+import { DEFAULT_HARNESS, harnessCommands } from '../shared/harness.ts'
+import { isReviewPlace, type ReviewContext, type ReviewTarget } from '../shared/review.ts'
 import { fixPrompt, hasIssues, prIssues } from '../shared/fixPrompt.ts'
 import { blockedBy } from '../shared/prerequisites.ts'
 import { rowKey, stackFixPrompt, stackRows } from '../shared/stack.ts'
@@ -46,6 +47,7 @@ import { commonPrefix } from './components/NewWorktreeDialog.tsx'
 import { WorktreeDialogs } from './components/WorktreeDialogs.tsx'
 import { useAppActions } from './hooks/useAppActions.ts'
 import { useLocalStorage } from './hooks/useLocalStorage.ts'
+import { Harness } from './hooks/useHarness.ts'
 import { Prerequisites } from './hooks/usePrerequisites.ts'
 import { pruneNotes, useAllNotes } from './hooks/useNotes.ts'
 import { useReminderAlerts } from './hooks/useReminderAlerts.ts'
@@ -56,7 +58,7 @@ import { notesToPrune } from './lib/notes.ts'
 import { homeColumns, homeRepoTag, homeSub } from './lib/home.ts'
 import { listForRoute, parseSideList, type SideList } from './lib/rail.ts'
 import { dueTexts, justDueAt, reminderItems } from './lib/reminderList.ts'
-import { opencodeBadge, listedReviews, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
+import { agentBadge, listedReviews, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
 import {
   defaultRepo,
   noPrsReason,
@@ -74,8 +76,8 @@ import { escapeRoute, OVERVIEW, routeKey, SETTINGS, shownRoute, type Route } fro
 import { cycle, panelTabs, REVIEW_TABS, type NavKey } from './lib/navigation.ts'
 import { commandResults, type CommandRun } from './lib/commands.ts'
 import { searchItems, type SearchTarget } from './lib/search.ts'
-import { opencodeTarget, selectedTarget } from './lib/selection.ts'
-import { opencodeTabState, newFilesSince, sinceStrip } from './lib/since.ts'
+import { agentTarget, selectedTarget } from './lib/selection.ts'
+import { agentTabState, newFilesSince, sinceStrip } from './lib/since.ts'
 import {
   changeLine,
   COLLAPSIBLE,
@@ -136,7 +138,11 @@ export function App() {
   // v78: the app's alerts (components/AppAlerts.tsx) closed with their ×, and the height of the pane's toasts
   const [dismissedAlerts, setDismissedAlerts] = useState<ReadonlySet<string>>(() => new Set())
   const [paneToastRoom, setPaneToastRoom] = useState(0)
-  const actions = useAppActions(reload)
+  // v94: the coding agent the app drives, from the snapshot (OpenCode until the first one): it reviews, and its
+  // review terminals are found by its command
+  const harnessId = snapshot?.harness.id ?? DEFAULT_HARNESS
+  const harness = harnessCommands(harnessId)
+  const actions = useAppActions(reload, harness)
   const notes = useAllNotes()
   const { setRoute } = actions
   // What the pane can show of the stored route (browser mode, a deleted worktree: see shownRoute)
@@ -210,7 +216,7 @@ export function App() {
   const viewedNumber = viewedReview?.number ?? null
   const viewedHead = viewedReview?.headRefOid ?? null
   // OpenCode's findings arriving while it is open are seen too
-  const viewedFindings = viewedReview?.opencodeReview.findings?.at ?? null
+  const viewedFindings = viewedReview?.agentReview.findings?.at ?? null
   useEffect(() => {
     if (viewedRepo !== null && viewedNumber !== null && viewedHead !== null)
       setSeen((prev) => markReviewSeen(prev, { repo: viewedRepo, number: viewedNumber, headRefOid: viewedHead }, Date.now()))
@@ -355,23 +361,23 @@ export function App() {
   const repoInfo = (id: RepoId) => snapshot.repos.find((r) => r.id === id) ?? null
   // v75: the open worktree's (or review's) repo: the New worktree dialog's default, ⌘K's first on a tie
   const openRepo = target?.row?.worktree.repo ?? routeReview?.repo ?? null
-  // OpenCode reviews read their repo's main checkout's objects from their own empty directory (shared/review.ts)
+  // Agent reviews read their repo's main checkout's objects from an empty directory (shared/review.ts)
   const reviewCtxOf = (pr: Pick<ReviewRequest, 'repo'>): ReviewContext => {
     const repo = repoInfo(pr.repo)
     const mainRow = snapshot.rows.find((r) => r.worktree.isMain && r.worktree.repo === repo?.id) ?? null
-    return { repoPath: mainRow?.worktree.path ?? repo?.path ?? '', githubRepo: repo?.github ?? '', reviewsDir: repo?.reviewsDir ?? '' }
+    return { repoPath: mainRow?.worktree.path ?? repo?.path ?? '', githubRepo: repo?.github ?? '', reviewsDir: repo?.reviewsDir ?? '', home: snapshot.home, harness }
   }
   const terminals = [...snapshot.rows.flatMap((r) => r.terminals), ...(snapshot.otherTerminals ?? [])]
-  /** The PR's live OpenCode review terminal */
-  const runningReview = (pr: Pick<ReviewRequest, 'number' | 'url'>) => terminals.find((t) => !t.exited && isReviewOf(t.command, pr)) ?? null
+  /** The PR's live agent review terminal */
+  const runningReview = (pr: Pick<ReviewRequest, 'number' | 'url'>) => terminals.find((t) => !t.exited && harness.isReviewCommand(t.command, pr)) ?? null
   /** Its live review terminal, else the last one that ended (its screen stays readable) */
   const reviewTerminal = (pr: Pick<ReviewRequest, 'number' | 'url'>) =>
-    runningReview(pr) ?? terminals.filter((t) => isReviewOf(t.command, pr)).at(-1) ?? null
+    runningReview(pr) ?? terminals.filter((t) => harness.isReviewCommand(t.command, pr)).at(-1) ?? null
   const reviewState = (terminalId: string | undefined) => {
     const s = snapshot.otherSessions.find((x) => x.terminalId === terminalId)
     return s ? liveState(s) : null
   }
-  /** Starts an OpenCode review on the user's click; `startReview` resolves once the snapshot has its terminal */
+  /** Starts an agent review on the user's click; `startReview` resolves once the snapshot has its terminal */
   const startReview = (pr: ReviewTarget) => {
     if (startingReview !== null) return
     setStartingReview(prKey(pr))
@@ -392,9 +398,9 @@ export function App() {
     else window.open(pr.url, '_blank', 'noreferrer')
   }
   /** "OpenCode review": starts it unless one runs, then opens the PR's view on its OpenCode tab */
-  const opencodeReview = (pr: ReviewRequest) => {
+  const agentReview = (pr: ReviewRequest) => {
     if (!runningReview(pr)) startReview(pr)
-    openReview(pr, 'opencode')
+    openReview(pr, 'agent')
   }
   /** ⌘K's result picked: opens it as a click on it would; what the app has no view of opens on GitHub */
   const pickSearch = (picked: SearchTarget) => {
@@ -426,7 +432,7 @@ export function App() {
       const entry = run.row.stack?.entries.find((e) => samePr(e.pr, run.pr)) ?? null
       const prompt = run.row.stack && entry ? stackFixPrompt(fixPrompt(issues), run.row.stack, entry, run.row.worktree.path) : fixPrompt(issues)
       setSearching(false)
-      await actions.sendToOpenCode(run.row.worktree.path, run.terminalId, prompt)
+      await actions.sendToAgent(run.row.worktree.path, run.terminalId, prompt)
       return
     }
     const stay = () => focusBeforeSearch.current?.focus({ preventScroll: true })
@@ -443,15 +449,15 @@ export function App() {
         return stay()
       case 'terminal':
         return actions.start(run.path, run.command || undefined)
-      case 'opencode':
-        return actions.sendToOpenCode(run.path, run.terminalId, run.prompt)
+      case 'agent':
+        return actions.sendToAgent(run.path, run.terminalId, run.prompt)
       case 'worktree-dialog':
         return actions.newWorktree(run.repo, { branch: run.branch, prompt: run.prompt })
       case 'wake':
         stay()
         return actions.wakeReviewApps([run.pr])
       case 'review':
-        return opencodeReview(run.pr)
+        return agentReview(run.pr)
       case 'settings':
         return setRoute(SETTINGS)
       case 'rebuild':
@@ -462,8 +468,10 @@ export function App() {
   }
   // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections (every repo's)
   const reviewsDirs = snapshot.repos.map((r) => r.reviewsDir)
-  const otherSessions = snapshot.otherSessions.filter((s) => !isReviewDir(reviewsDirs, s.cwd))
-  const otherTerminals = snapshot.otherTerminals?.filter((t) => !isReviewDir(reviewsDirs, t.cwd)) ?? null
+  // v94: and the harness's shared review folder (Claude Code's)
+  const sharedReviewDir = snapshot.home ? harness.sharedReviewDir(snapshot.home) : null
+  const otherSessions = snapshot.otherSessions.filter((s) => !isReviewPlace(reviewsDirs, sharedReviewDir, s.cwd))
+  const otherTerminals = snapshot.otherTerminals?.filter((t) => !isReviewPlace(reviewsDirs, sharedReviewDir, t.cwd)) ?? null
   const infoOf = (row: Row) => view.get(rowKey(row))!
   const loaded = loadedSources(snapshot)
   const markSeen = (rows: Row[]) => setSeen((prev) => markRowsSeen(prev, rows, Date.now(), loaded))
@@ -599,7 +607,7 @@ export function App() {
       actions.open(row)
       requestAnimationFrame(() => document.querySelector('.sidebar .side-row.selected')?.scrollIntoView({ block: 'nearest' }))
     } else if (route.kind === 'worktree' && target) {
-      const current = route.view === 'pr' && !shownPr ? 'opencode' : route.view
+      const current = route.view === 'pr' && !shownPr ? 'agent' : route.view
       setRoute({ ...route, view: cycle(panelTabs(!!shownPr), current, step) ?? current })
     } else if (route.kind === 'review') {
       setRoute({ ...route, view: cycle(REVIEW_TABS, route.view, step) ?? route.view })
@@ -625,7 +633,7 @@ export function App() {
     const since = {
       strip: target.row && base && !baseline.dismissed ? sinceStrip(target.row, base, now) : null,
       newFiles: target.row && base ? newFilesSince(target.row, base) : null,
-      opencodeState: target.row ? opencodeTabState(target.row, base) : null,
+      agentState: target.row ? agentTabState(target.row, base) : null,
     }
     const ownPr = target.row?.pr?.number ?? null
     // The row's repo; a path no repo lists (a worktree just deleted) falls back to the first repo
@@ -649,14 +657,14 @@ export function App() {
         terminals={target.terminals}
         pr={shownPr}
         externalSessions={target.externalSessions}
-        opencode={target.opencode}
+        agent={target.agent}
         view={route.view}
         selectedId={route.terminalId}
         onView={(v) => setRoute({ ...route, view: v })}
-        onSelect={(id) => setRoute({ ...route, view: 'opencode', terminalId: id })}
+        onSelect={(id) => setRoute({ ...route, view: 'agent', terminalId: id })}
         onStart={(command) => void actions.start(route.path, command)}
-        onSendToOpenCode={(prompt) => void actions.sendToOpenCode(route.path, target.opencode?.terminalId ?? null, prompt)}
-        onPrefillOpenCode={(terminalId, text) => void actions.prefillOpenCode(route.path, terminalId, text)}
+        onSendToAgent={(prompt) => void actions.sendToAgent(route.path, target.agent?.terminalId ?? null, prompt)}
+        onPrefillAgent={(terminalId, text) => void actions.prefillAgent(route.path, terminalId, text)}
         onKill={(id) => void actions.kill(id)}
         since={since}
         now={now}
@@ -688,10 +696,10 @@ export function App() {
           request={viewedReview}
           view={route.view}
           onView={(v) => setRoute({ kind: 'review', ...routeReview, view: v })}
-          opencodeReview={terminal}
-          opencodeState={reviewState(terminal?.id)}
-          opencodeStarting={startingReview === prKey(routeReview)}
-          onStartOpenCodeReview={startReview}
+          agentReview={terminal}
+          agentState={reviewState(terminal?.id)}
+          agentStarting={startingReview === prKey(routeReview)}
+          onStartAgentReview={startReview}
           legacyRepo={snapshot.legacyRepo}
         />
       </div>
@@ -721,7 +729,7 @@ export function App() {
               legacyRepo={snapshot.legacyRepo}
               runningReview={runningReview}
               onOpen={(pr) => openReview(pr)}
-              onReview={opencodeReview}
+              onReview={agentReview}
               onContextMenu={actions.reviewContextMenu}
             />
           </div>
@@ -784,8 +792,8 @@ export function App() {
             reviewCtx={reviewCtxOf(item.pr)}
             starting={startingReview === prKey(item.pr)}
             onOpen={() => openReview(item.pr)}
-            onOpenCodeReview={() => opencodeReview(item.pr)}
-            onWatch={() => openReview(item.pr, 'opencode')}
+            onAgentReview={() => agentReview(item.pr)}
+            onWatch={() => openReview(item.pr, 'agent')}
             onReadFindings={() => openReview(item.pr, 'submit')}
             onContextMenu={actions.reviewContextMenu(item.pr)}
           />
@@ -801,145 +809,147 @@ export function App() {
 
   return (
     <Prerequisites.Provider value={snapshot.prerequisites}>
-      <div className={`app ${sidebarOpen ? '' : 'side-hidden'}`}>
-        <Rail
-          unseen={unseen}
-          homeSelected={route.kind === 'overview'}
-          onHome={() => setRoute(OVERVIEW)}
-          reviewsToDo={snapshot.sources.reviews.updatedAt ? reviewItems.length : null}
-          reviewsUnseen={unseenReviews.length}
-          worktrees={worktreeCount}
-          workUnseen={unseenRows.length}
-          list={sidebarOpen ? sideList : null}
-          onList={(l) => {
-            setSideList(l)
-            setSidebarOpen(true)
-          }}
-          listOpen={sidebarOpen}
-          onToggleList={() => setSidebarOpen((open) => !open)}
-          onSearch={
-            hasTerminals
-              ? () => {
-                  focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-                  setSearching(true)
-                }
-              : undefined
-          }
-          onNewWorktree={
-            hasTerminals
-              ? () => {
-                  const repo = defaultRepo(snapshot.repos, openRepo)
-                  if (repo) actions.newWorktree(repo)
-                }
-              : undefined
-          }
-          settingsSelected={route.kind === 'settings'}
-          onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
-          sources={snapshot.sources}
-          now={now}
-          onRefresh={() => void refresh()}
-          prerequisites={snapshot.prerequisites}
-        />
-        {sidebarOpen && (
-          <Sidebar
-            list={sideList}
-            reviews={reviewItems}
-            reviewsTotal={snapshot.reviewRequests.length}
-            reviewsSource={snapshot.sources.reviews}
-            allReviewsSelected={route.kind === 'reviews'}
-            onAllReviews={() => setRoute({ kind: 'reviews' })}
-            renderReview={(item) => (
-              <SidebarReviewRow
-                key={prKey(item.pr)}
-                item={item}
-                now={now}
-                badge={opencodeBadge(item.pr)}
-                worktree={worktreeOf(item.pr)?.worktree.name ?? null}
-                selected={
-                  samePr(routeReview, item.pr) ||
-                  (!!selectedPath && worktreeOf(item.pr)?.worktree.path === selectedPath)
-                }
-                onClick={() => openReview(item.pr)}
-                onContextMenu={actions.reviewContextMenu(item.pr)}
-              />
-            )}
-            reviewWorktrees={unlistedReviewWorktrees(snapshot.rows, reviewItems.map((i) => i.pr))}
-            renderReviewWorktree={(row) => (
-              <SidebarReviewWorktreeRow
-                key={row.worktree.path}
-                row={row}
-                selected={row.worktree.path === selectedPath}
-                onClick={() => row.worktree.path !== selectedPath && actions.open(row)}
-                onContextMenu={actions.rowContextMenu(row)}
-              />
-            )}
-            sections={sections}
-            multi={multi}
-            sort={sort}
-            onSort={setSort}
-            isCollapsed={isCollapsed}
-            onToggle={toggle}
-            isDevCollapsed={isDevCollapsed}
-            onDevToggle={devToggle}
-            selectedKey={selectedKey}
-            renderRow={sidebarRow}
-            wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
-            deleteMerged={hasTerminals ? (rows) => <DeleteMergedButton rows={rows} onDelete={actions.deleteMerged} /> : undefined}
-            onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
-            noRepos={snapshot.repos.length === 0}
-          />
-        )}
-        <main
-          className={`pane pane-${route.kind}${!inPanel && paneToastRoom ? ' has-toasts' : ''}`}
-          style={!inPanel ? ({ '--toast-room': `${paneToastRoom}px` } as CSSProperties) : undefined}
-        >
-          {main}
-          {!inPanel && <Toasts onHeight={setPaneToastRoom}>{alerts}</Toasts>}
-        </main>
-        <WorktreeDialogs snapshot={snapshot} actions={actions} />
-        {actions.leaving && <DiscardChangesDialog name={actions.leaving.name} onDiscard={actions.discardAndLeave} onKeep={actions.keepEditing} />}
-        {hasTerminals && <NavigationKeys onKey={onNavKey} />}
-        {hasTerminals && searching && (
-          <SearchPalette
-            items={searchItems({
-              // Your work as the sidebar lists it
-              work: sections.flatMap((s) => [...(s.main ? [s.main] : []), ...(sort === 'dev' ? s.devGroups : s.groups).flatMap((g) => g.rows)]),
-              rows: snapshot.rows,
-              reviews: snapshot.reviewRequests,
-              orphanPrs: snapshot.orphanPrs,
-            })}
-            githubRepos={snapshot.repos.flatMap((r) => (r.github ? [{ id: r.id, github: r.github }] : []))}
-            openRepo={openRepo}
-            repoName={(id) => repoTagOf(snapshot.repos, id)}
-            stageOf={(row) => infoOf(row).stage}
-            onPick={pickSearch}
-            commands={(query) =>
-              commandResults(
-                {
-                  global: snapshot.commands.global,
-                  repoCommands: snapshot.commands.repos,
-                  repos: snapshot.repos,
-                  rows: [...workRows, ...snapshot.rows.filter((r) => r.reviewing)],
-                  reviews: snapshot.reviewRequests,
-                  orphanPrs: snapshot.orphanPrs,
-                  open: { row: shownOffBranch ?? openRow, review: openRow ? null : viewedReview },
-                  opencodeTerminal: (row) => opencodeTarget(row.sessions, row.terminals)?.terminalId ?? null,
-                  branchPrefix: (repo) => commonPrefix(snapshot.rows.filter((r) => r.worktree.repo === repo).map((r) => r.worktree.branch)),
-                  blocked: (action) => blockedBy(action, snapshot.prerequisites),
-                  appUpdate: snapshot.appUpdate,
-                  terminals,
-                },
-                query,
-              )
-            }
-            onRun={runCommand}
-            onCancel={() => {
-              setSearching(false)
-              focusBeforeSearch.current?.focus({ preventScroll: true })
+      <Harness.Provider value={harnessId}>
+        <div className={`app ${sidebarOpen ? '' : 'side-hidden'}`}>
+          <Rail
+            unseen={unseen}
+            homeSelected={route.kind === 'overview'}
+            onHome={() => setRoute(OVERVIEW)}
+            reviewsToDo={snapshot.sources.reviews.updatedAt ? reviewItems.length : null}
+            reviewsUnseen={unseenReviews.length}
+            worktrees={worktreeCount}
+            workUnseen={unseenRows.length}
+            list={sidebarOpen ? sideList : null}
+            onList={(l) => {
+              setSideList(l)
+              setSidebarOpen(true)
             }}
+            listOpen={sidebarOpen}
+            onToggleList={() => setSidebarOpen((open) => !open)}
+            onSearch={
+              hasTerminals
+                ? () => {
+                    focusBeforeSearch.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+                    setSearching(true)
+                  }
+                : undefined
+            }
+            onNewWorktree={
+              hasTerminals
+                ? () => {
+                    const repo = defaultRepo(snapshot.repos, openRepo)
+                    if (repo) actions.newWorktree(repo)
+                  }
+                : undefined
+            }
+            settingsSelected={route.kind === 'settings'}
+            onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
+            sources={snapshot.sources}
+            now={now}
+            onRefresh={() => void refresh()}
+            prerequisites={snapshot.prerequisites}
           />
-        )}
-      </div>
+          {sidebarOpen && (
+            <Sidebar
+              list={sideList}
+              reviews={reviewItems}
+              reviewsTotal={snapshot.reviewRequests.length}
+              reviewsSource={snapshot.sources.reviews}
+              allReviewsSelected={route.kind === 'reviews'}
+              onAllReviews={() => setRoute({ kind: 'reviews' })}
+              renderReview={(item) => (
+                <SidebarReviewRow
+                  key={prKey(item.pr)}
+                  item={item}
+                  now={now}
+                  badge={agentBadge(item.pr)}
+                  worktree={worktreeOf(item.pr)?.worktree.name ?? null}
+                  selected={
+                    samePr(routeReview, item.pr) ||
+                    (!!selectedPath && worktreeOf(item.pr)?.worktree.path === selectedPath)
+                  }
+                  onClick={() => openReview(item.pr)}
+                  onContextMenu={actions.reviewContextMenu(item.pr)}
+                />
+              )}
+              reviewWorktrees={unlistedReviewWorktrees(snapshot.rows, reviewItems.map((i) => i.pr))}
+              renderReviewWorktree={(row) => (
+                <SidebarReviewWorktreeRow
+                  key={row.worktree.path}
+                  row={row}
+                  selected={row.worktree.path === selectedPath}
+                  onClick={() => row.worktree.path !== selectedPath && actions.open(row)}
+                  onContextMenu={actions.rowContextMenu(row)}
+                />
+              )}
+              sections={sections}
+              multi={multi}
+              sort={sort}
+              onSort={setSort}
+              isCollapsed={isCollapsed}
+              onToggle={toggle}
+              isDevCollapsed={isDevCollapsed}
+              onDevToggle={devToggle}
+              selectedKey={selectedKey}
+              renderRow={sidebarRow}
+              wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
+              deleteMerged={hasTerminals ? (rows) => <DeleteMergedButton rows={rows} onDelete={actions.deleteMerged} /> : undefined}
+              onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
+              noRepos={snapshot.repos.length === 0}
+            />
+          )}
+          <main
+            className={`pane pane-${route.kind}${!inPanel && paneToastRoom ? ' has-toasts' : ''}`}
+            style={!inPanel ? ({ '--toast-room': `${paneToastRoom}px` } as CSSProperties) : undefined}
+          >
+            {main}
+            {!inPanel && <Toasts onHeight={setPaneToastRoom}>{alerts}</Toasts>}
+          </main>
+          <WorktreeDialogs snapshot={snapshot} actions={actions} />
+          {actions.leaving && <DiscardChangesDialog name={actions.leaving.name} onDiscard={actions.discardAndLeave} onKeep={actions.keepEditing} />}
+          {hasTerminals && <NavigationKeys onKey={onNavKey} />}
+          {hasTerminals && searching && (
+            <SearchPalette
+              items={searchItems({
+                // Your work as the sidebar lists it
+                work: sections.flatMap((s) => [...(s.main ? [s.main] : []), ...(sort === 'dev' ? s.devGroups : s.groups).flatMap((g) => g.rows)]),
+                rows: snapshot.rows,
+                reviews: snapshot.reviewRequests,
+                orphanPrs: snapshot.orphanPrs,
+              })}
+              githubRepos={snapshot.repos.flatMap((r) => (r.github ? [{ id: r.id, github: r.github }] : []))}
+              openRepo={openRepo}
+              repoName={(id) => repoTagOf(snapshot.repos, id)}
+              stageOf={(row) => infoOf(row).stage}
+              onPick={pickSearch}
+              commands={(query) =>
+                commandResults(
+                  {
+                    global: snapshot.commands.global,
+                    repoCommands: snapshot.commands.repos,
+                    repos: snapshot.repos,
+                    rows: [...workRows, ...snapshot.rows.filter((r) => r.reviewing)],
+                    reviews: snapshot.reviewRequests,
+                    orphanPrs: snapshot.orphanPrs,
+                    open: { row: shownOffBranch ?? openRow, review: openRow ? null : viewedReview },
+                    agentTerminal: (row) => agentTarget(row.sessions, row.terminals)?.terminalId ?? null,
+                    branchPrefix: (repo) => commonPrefix(snapshot.rows.filter((r) => r.worktree.repo === repo).map((r) => r.worktree.branch)),
+                    blocked: (action) => blockedBy(action, snapshot.prerequisites),
+                    appUpdate: snapshot.appUpdate,
+                    terminals,
+                  },
+                  query,
+                )
+              }
+              onRun={runCommand}
+              onCancel={() => {
+                setSearching(false)
+                focusBeforeSearch.current?.focus({ preventScroll: true })
+              }}
+            />
+          )}
+        </div>
+      </Harness.Provider>
     </Prerequisites.Provider>
   )
 }

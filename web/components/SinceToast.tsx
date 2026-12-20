@@ -6,7 +6,7 @@ import { Toast } from './Toast.tsx'
 
 /**
  * What changed since you last looked at the open worktree (v21; v57: a toast at the bottom right of its panel, no
- * longer a strip under its header), on one line ("Since 9:12 · OpenCode finished 12m ago · 3 files saved in QA 2nd
+ * longer a strip under its header), on one line ("Since 9:12 · Agent finished 12m ago · 3 files saved in QA 2nd
  * round · new commit a3f91c2, CI running"), each part a link to its tab where there is one (the files to their
  * folder). Against the state captured when the worktree was opened, so it stays while it is open; × hides it until
  * the next opening.

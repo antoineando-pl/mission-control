@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { dirArg, linkSessions, parseLsofCwds, parseTuiProcesses, runningSubagents, sessionArg, toSession, type TuiProcess } from '../server/collectors/sessions.ts'
+import { parseLsofCwds } from '../server/collectors/processes.ts'
+import { dirArg, linkSessions, parseTuiProcesses, runningSubagents, sessionArg, toSession, type TuiProcess } from '../server/harness/opencode/sessions.ts'
 import { ocSession, prompt, startFakeOpencode, type FakeOpencode } from './fake-opencode.ts'
 
 describe('parseTuiProcesses', () => {
@@ -203,7 +204,7 @@ describe('toSession', () => {
     expect(await toSession(server, { tui: null, session: fake.state.sessions[0]! }, new Set(), '', 'o/r')).toMatchObject({
       pid: null,
       ppid: null,
-      kind: 'service',
+      kind: 'background',
       cwd: '/r/a',
       status: 'idle',
       subagentActivityAt: null,

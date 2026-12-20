@@ -1,7 +1,11 @@
+import { harnessInfo, OPENCODE } from '../shared/harness.ts'
 import type { ArtifactSummary, PullRequest, RepoInfo, ReviewRequest, Session, SourceStatus, Worktree, WorktreeRow } from '../shared/types.ts'
 import type { RepoConfig } from '../server/config.ts'
 
 const loadedSource: SourceStatus = { updatedAt: 1, error: null, running: false }
+
+/** v94: the snapshot's harness (`Snapshot.harness`) */
+export const harness = harnessInfo(OPENCODE)
 
 /** A repo as the snapshot shows it (v70): on GitHub, every source loaded */
 export const repoInfo = (over: Partial<RepoInfo> = {}): RepoInfo => ({
@@ -50,7 +54,7 @@ export const session = (over: Partial<Session> = {}): Session => ({
   status: 'idle',
   statusUpdatedAt: 1_000,
   startedAt: 0,
-  kind: 'interactive',
+  kind: 'tui',
   version: '2.1.0',
   title: 'Feature work',
   lastPrompt: 'go',
@@ -160,6 +164,6 @@ export const review = (over: Partial<ReviewRequest> = {}): ReviewRequest => ({
   direct: true,
   requestedTeams: [],
   yourLastReview: null,
-  opencodeReview: { state: 'none', findings: null, at: null },
+  agentReview: { state: 'none', findings: null, at: null },
   ...over,
 })

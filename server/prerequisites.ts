@@ -1,12 +1,13 @@
 import type { Prerequisite, PrerequisiteState, PrerequisiteTool, RepoId } from '../shared/types.ts'
-import type { OpencodeServer } from './collectors/opencode.ts'
 import type { RepoConfig } from './config.ts'
+import type { HarnessAdapter } from './harness/types.ts'
 import { userEnv } from './lib/env.ts'
 import { run } from './lib/exec.ts'
 
 // v71: the tools the app runs, checked read-only: version commands, `gh auth status --no-refresh` (never rewrites gh's
-// token), `kubectl config get-contexts` and whether opencode's service wrote its state file. Run at start, after a
-// settings change and when asked (Settings' "Check again"), never polled: the sources already show their own failures.
+// token), `kubectl config get-contexts` and the harness's own check (opencode: whether its service wrote its state
+// file). Run at start, after a settings change and when asked (Settings' "Check again"), never polled: the sources
+// already show their own failures.
 
 /** Runs a command, resolving with its stdout; rejects like `run` (stderr in the message, ENOENT when not found) */
 export type Exec = (cmd: string, args: string[], opts?: { cwd?: string }) => Promise<string>
@@ -26,8 +27,8 @@ export interface PrerequisiteInput {
   repos: Pick<RepoConfig, 'id' | 'name' | 'path' | 'github' | 'reviewApps'>[]
   /** The editor CLI of the settings ("cursor") */
   editor: string
-  /** opencode's service as the sessions source finds it (`service.json`, or `MC_OPENCODE_URL`); null: none */
-  service: () => Promise<OpencodeServer | null>
+  /** The coding agent, whose own check this runs */
+  harness: Pick<HarnessAdapter, 'commands' | 'prerequisite'>
 }
 
 /** What the sources say when gh has no valid sign-in, instead of gh's own output */
@@ -61,9 +62,10 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 /** A failure that says nothing about the sign-in: no network, a timeout */
 const isNetwork = (message: string) => /timed? ?out|timeout|dial tcp|no such host|network is unreachable|connection refused/i.test(message)
 
-type Ran = { ok: true; out: string } | { ok: false; missing: boolean; message: string }
+export type Ran = { ok: true; out: string } | { ok: false; missing: boolean; message: string }
 
-async function attempt(x: Exec, cmd: string, args: string[], cwd?: string): Promise<Ran> {
+/** Runs a check's command: its output, or whether it is missing and why it failed */
+export async function attempt(x: Exec, cmd: string, args: string[], cwd?: string): Promise<Ran> {
   try {
     return { ok: true, out: await x(cmd, args, cwd ? { cwd } : {}) }
   } catch (e) {
@@ -71,10 +73,20 @@ async function attempt(x: Exec, cmd: string, args: string[], cwd?: string): Prom
   }
 }
 
+/** A check's outcome, before the line names its tool and what needs it */
+export type ToolCheck = Pick<Prerequisite, 'state' | 'found' | 'detail'>
+
+/** A command that didn't run: not installed, or failed */
+export const notRun = (command: string, r: Ran & { ok: false }): ToolCheck =>
+  r.missing
+    ? { state: 'missing', found: null, detail: `${command} isn't installed, or not on your login shell's PATH` }
+    : { state: 'error', found: null, detail: r.message }
+
 const OFF: Record<PrerequisiteTool, string[]> = {
   git: ['Every repo', 'Adding a repository', 'New worktree', 'Delete worktree'],
   gh: ['Pull requests', 'Reviews', 'PR tab', 'Merge queue', 'Posting reviews and comments'],
-  opencode: ['OpenCode status', 'OpenCode reviews', 'Start OpenCode'],
+  opencode: ['Agent status', 'Agent reviews', 'Start agent'],
+  'claude-code': ['Agent status', 'Agent reviews', 'Start agent'],
   kubectl: ['Review apps awake / asleep'],
   editor: ['Open in editor'],
 }
@@ -90,10 +102,10 @@ export async function checkPrerequisites(input: PrerequisiteInput, x: Exec = exe
     neededBy: string[],
     repo: RepoId | null = null,
   ): Prerequisite => ({ tool, command, repo, state, found, detail, neededBy, off: OFF[tool], checkedAt: now() })
-  const failed = (tool: PrerequisiteTool, command: string, r: Ran & { ok: false }, neededBy: string[], repo: RepoId | null = null) =>
-    r.missing
-      ? result(tool, command, 'missing', null, `${command} isn't installed, or not on your login shell's PATH`, neededBy, repo)
-      : result(tool, command, 'error', null, r.message, neededBy, repo)
+  const failed = (tool: PrerequisiteTool, command: string, r: Ran & { ok: false }, neededBy: string[], repo: RepoId | null = null) => {
+    const c = notRun(command, r)
+    return result(tool, command, c.state, c.found, c.detail, neededBy, repo)
+  }
   const everyRepo = ['every repo']
 
   const simple = async (tool: PrerequisiteTool, command: string, args: string[]) => {
@@ -120,14 +132,10 @@ export async function checkPrerequisites(input: PrerequisiteInput, x: Exec = exe
     return result('gh', 'gh', 'signed-out', v, GH_SIGNED_OUT, neededBy)
   }
 
-  const opencode = async (): Promise<Prerequisite> => {
-    const r = await attempt(x, 'opencode', ['--version'])
-    if (!r.ok) return failed('opencode', 'opencode', r, everyRepo)
-    const v = versionOf(r.out)
-    const service = await input.service().catch(() => null)
-    if (!service)
-      return result('opencode', 'opencode', 'error', v, "Its background service isn't running: start it with `opencode service start`", everyRepo)
-    return result('opencode', 'opencode', 'ok', `${v ?? 'found'} · service running`, null, everyRepo)
+  const harness = async (): Promise<Prerequisite> => {
+    const { id, binary } = input.harness.commands
+    const c = await input.harness.prerequisite(x)
+    return result(id, binary, c.state, c.found, c.detail, everyRepo)
   }
 
   // Run in the repo's checkout: asdf picks kubectl's version from its .tool-versions
@@ -154,5 +162,5 @@ export async function checkPrerequisites(input: PrerequisiteInput, x: Exec = exe
   }
 
   const kube = input.repos.flatMap((r) => (r.github && r.reviewApps?.kube ? [kubectl(r, r.reviewApps.kube.context)] : []))
-  return Promise.all([simple('git', 'git', ['--version']), gh(), opencode(), ...kube, editor()])
+  return Promise.all([simple('git', 'git', ['--version']), gh(), harness(), ...kube, editor()])
 }

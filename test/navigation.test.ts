@@ -53,8 +53,8 @@ describe('cycling through a list', () => {
     expect(cycle([], null, 1)).toBeNull()
   })
   it("lists a worktree's PR tab only while it has a PR", () => {
-    expect(panelTabs(true)).toEqual(['pr', 'opencode', 'files'])
-    expect(panelTabs(false)).toEqual(['opencode', 'files'])
+    expect(panelTabs(true)).toEqual(['pr', 'agent', 'files'])
+    expect(panelTabs(false)).toEqual(['agent', 'files'])
   })
 })
 
@@ -84,7 +84,7 @@ describe('⌥Tab across repo sections (v74)', () => {
 })
 
 describe('history', () => {
-  const a = wt('/r/a', 'opencode', 't1')
+  const a = wt('/r/a', 'agent', 't1')
   const b = wt('/r/b', 'pr')
   const c = wt('/r/c', 'files')
 
