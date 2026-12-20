@@ -893,6 +893,21 @@ button.sync > .ic {
   color: var(--text-3);
   white-space: nowrap;
 }
+/* v95: set up or deleted in the background: line 2 is the amber asterisk and what it does; deleted, its name fades */
+.side-job {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.side-job .asterisk-spinner {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  margin-right: 5px;
+}
+.side-row.job-remove .side-name {
+  color: var(--text-3);
+}
 /* Waiting is quiet; an entry with nothing to say ("Merged · 2d", v57 also "No PR · 7d") is one faint line */
 .side-row.stage-waiting .side-name {
   color: var(--text-2);

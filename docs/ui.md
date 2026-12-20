@@ -13,7 +13,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
 | Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
 | Stages, "what changed", the agent's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
-| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
+| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
 | Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
 | Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Commands cards (v82)](#the-commands-cards-v82) | |
 | Notifications | [Notifications (v39)](#notifications-v39) | |
@@ -962,9 +962,12 @@ labels, the overview's area titles, the panes' eyebrows).
     in #N"): a branch deleted on merge, then pruned, leaves them on no remote, yet GitHub keeps them as the PR's. Those
     with nothing to lose start ticked; one holding work only it has starts unticked, for you to tick; one whose plan
     can't be read can't be ticked (its error shows). Delete (off while a plan is still being read) runs the ticked ones **one after
-    another** through the single delete (`worktree.remove`, its hook and its recheck after the kill included), each
-    line saying Deleting…, Deleted or why not. All deleted, the dialog closes with a notice ("Deleted 4 worktrees,
-    stopped 2 processes"); anything failed, it stays open on the reasons, with Close. Why a dialog rather than click
+    another** through the single delete (`worktree.remove`, its hook and its recheck after the kill included).
+    ~~Each line saying Deleting…, Deleted or why not; all deleted, the dialog closes with a notice ("Deleted 4
+    worktrees, stopped 2 processes"); anything failed, it stays open on the reasons.~~ v95: it hands them to the
+    background and closes at once; their rows say how it goes and one toast what went
+    ([below](#set-up-or-deleted-in-the-background-v95)). One that can't even start keeps it open on its reason, with
+    Close. Worktrees being deleted already are left out of it. Why a dialog rather than click
     again to confirm: it lists what's lost (v87's rule). Why ticks: one worktree with uncommitted work shouldn't block
     deleting the rest, nor go with them unseen. Not a ⌘K command: deleting is confirmed here (v82's rule).
     `web/lib/bulkDelete.ts`, `components/DeleteMergedDialog.tsx`, `DeleteMergedButton.tsx`.
@@ -1110,7 +1113,7 @@ badge (a badge says a status; the tag only says where). With one repo set up not
   the last repo's bare prefix; what was typed stays), the setup checkbox and its command (shown only when that repo
   has a setup tab), and the placeholder's ticket key. The focus still starts in Branch. v85: its foot says what runs,
   `git worktree add` (a PR's: "Fetches the PR's branch, then runs `git worktree add`"), then the repo's after-create
-  hook when it has one; the folder's placeholder is `<repo>.short-description`. A failed hook doesn't keep the dialog:
+  hook when it has one (v95: "in the background"); the folder's placeholder is `<repo>.short-description`. A failed hook doesn't keep the dialog:
   the worktree opens and an alert toast gives the hook's output. The Delete dialog's foot names the before-delete hook,
   then `git worktree remove --force`. A repo whose worktrees can't be
   listed isn't offered (it can't take one). "Create worktree…" from a PR's or a review's menu uses that PR's repo: no
@@ -1909,6 +1912,37 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     still holds for a refresh; a first load, which has no values to show, gets one.
 - Each tab renders inside an error boundary (v6): an unexpected payload shows an error with "retry" in that panel
   instead of blanking the whole window.
+
+### Set up or deleted in the background (v95)
+
+A repo's worktree hooks can take minutes (jeancaisse's before-delete hook: a minute and more), and the New worktree
+and Delete dialogs held the window while they ran. Now only what the dialog can help with waits in it:
+
+- **New worktree** waits for `git worktree add` (a branch taken, a folder already there, show in it with what was
+  typed), then closes and opens the worktree on its Agent tab. With an after-create hook, that runs in the background:
+  the Agent tab says **✱ Running its after-create hook…** "Its agent starts here once it's done. You can leave: it runs
+  in the background." (Start agent hidden, so no second agent starts; Shell stays), then its Agent and setup tabs
+  start by themselves and the first shows. The dialog's foot says so: "Runs `git worktree add`, then `<hook>` in the
+  background."
+- **Delete** (and Delete all) closes at once; the deletion runs in the background, one at a time per repo.
+- **While it runs**: the list's row has line 2 **✱ Deleting…** (or *Waiting to delete*, *Setting up…*) with since when,
+  what it does now in its tooltip ("Running its before-delete hook", "Removing its files"…); one being deleted has its
+  name faded (`--text-3`). Home's card says it on its session line, "✱ **Deleting…** Running its before-delete hook",
+  in ink rather than the accent (it isn't the agent's state), and a deletion hides its blockers. The open worktree's
+  eyebrow says it in place of its stage. The amber asterisk: it is something you asked for, at work. The row's menu has
+  "Delete worktree… (being deleted)" off.
+- **Once ended** (toasts, `AppAlerts`, closed by their ×): one **Done** toast for every deletion done ("Deleted 2
+  worktrees: repo.a, repo.b, stopped 3 processes"; one: "Deleted repo.a. Its branch stayed: …"), one per failure
+  ("Couldn't delete repo.c: Its before-delete hook failed, so nothing was removed: …"), one for a new worktree whose
+  hook or tabs failed ("repo.d is made, but: …"). A new worktree set up well says nothing: its row and its Agent tab
+  show it. A deleted worktree's panel closes and its notes go when its job ends.
+- **Why** the backend holds the jobs (`Snapshot.worktreeJobs`) rather than the window awaiting a promise: they outlive
+  a window reload, and every place that draws a row reads them from the snapshot. Why one toast for the deletions:
+  Delete all can end eight at once. Turned down: a progress toast per job (the row already says it, and toasts are
+  for news); a placeholder row while git runs (the dialog covers those seconds); the hook in a visible terminal tab
+  (it would change what a hook is: its environment, its failure, its order before the agent).
+- `web/lib/worktreeJobs.ts` (`activeJob`, `jobWords`, `jobNews`, test/worktree-jobs.test.ts),
+  `hooks/useWorktreeJobs.ts`; the backend in [actions](actions.md#deleting-a-worktree-v4).
 
 ## Notifications (v39)
 

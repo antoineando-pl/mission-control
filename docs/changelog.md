@@ -422,3 +422,10 @@ One line per version; details live in the topic files.
   hand; what it doesn't cover: actions.md). A sticky note grabbed while raised lands where it is
   dropped, no longer 2 px up-left of it.
   → [UI](ui.md#the-agent-in-words-vnext), [Settings](ui.md#the-general-card-v73), [Overview](overview.md)
+- **v95** (2026-12-20): **Worktrees are set up and deleted in the background**: a repo's hooks no longer hold the
+  window. New worktree waits for `git worktree add` only, then opens the worktree while its after-create hook runs (its
+  Agent tab says so, and its Agent and setup tabs start by themselves after it); Delete and Delete all close at once,
+  the deletions running one at a time per repo. Meanwhile the row (list and Home) says "✱ Deleting…", "Waiting to
+  delete" or "Setting up…", what it does now in its tooltip; once ended, one toast for the deletions done and one per
+  failure.
+  → [UI](ui.md#set-up-or-deleted-in-the-background-v95), [Actions](actions.md#deleting-a-worktree-v4)

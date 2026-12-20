@@ -5,6 +5,7 @@ import { appRoot } from './appEnv.ts'
 import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 import { loadConfig } from '../server/config.ts'
+import { WorktreeJobs } from '../server/actions/worktreeJobs.ts'
 import { startSources } from '../server/sources.ts'
 import { setAppMenu } from './appMenu.ts'
 import { registerIpcHandlers } from './ipc/index.ts'
@@ -57,7 +58,7 @@ void app.whenReady().then(async () => {
   const sources = await startSources(config, { keepAwake: true, appBuildFile: join(appRoot, 'build.json') })
   const ptyd = new PtydConnection((e) => win?.webContents.send('pty:event', e))
   void ptyd.connect()
-  registerIpcHandlers({ config, sources, ptyd })
+  registerIpcHandlers({ config, sources, ptyd, jobs: new WorktreeJobs() })
   const notifier = startNotifications({
     snapshot: () => sources.snapshot(ptyd.snapshotTerminals()),
     window: () => win,

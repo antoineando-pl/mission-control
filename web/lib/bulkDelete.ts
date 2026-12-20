@@ -1,7 +1,8 @@
 // "Delete all" on the Merged / closed group (v92, components/DeleteMergedDialog.tsx): which worktrees it offers, what
-// each would lose, which start ticked, the dialog's states and the notice once done. Pure: test/bulk-delete.test.ts.
+// each would lose, which start ticked, the dialog's states and what it says when some couldn't start. Pure:
+// test/bulk-delete.test.ts. v95: the deletions run in the background (lib/worktreeJobs.ts says how they ended).
 import { devStatusOf } from '../../shared/devStatus.ts'
-import type { RemovalPlan, RemovalResult, WorktreeRow } from '../../shared/types.ts'
+import type { RemovalPlan, WorktreeRow } from '../../shared/types.ts'
 
 /** The worktrees "Delete all" offers: a group's rows whose PR is merged or closed, never a main checkout */
 export const mergedTargets = (rows: WorktreeRow[]): WorktreeRow[] =>
@@ -37,13 +38,15 @@ export function lossOf(plan: RemovalPlan, closedPr: WorktreeRow['closedPr']): Lo
   return { losesWork: files > 0 || commits > 0, lines }
 }
 
-/** One worktree in the dialog: its plan being read, read (`loss`), unreadable, then being deleted, deleted or not */
+/**
+ * One worktree in the dialog: its plan being read, read (`loss`), unreadable, then (v95) its deletion started in the
+ * background, or refused
+ */
 export type ItemState =
   | { kind: 'checking' }
   | { kind: 'ready'; plan: RemovalPlan; loss: Loss }
   | { kind: 'error'; error: string }
-  | { kind: 'deleting'; plan: RemovalPlan; loss: Loss }
-  | { kind: 'deleted'; result: RemovalResult }
+  | { kind: 'started' }
   | { kind: 'failed'; error: string }
 
 /** Ticked when its plan comes in: nothing to lose; a worktree with work only it holds waits for you to tick it */
@@ -52,15 +55,7 @@ export const startsTicked = (state: ItemState): boolean => state.kind === 'ready
 /** Can be ticked: its plan read, not yet run */
 export const tickable = (state: ItemState): boolean => state.kind === 'ready'
 
-/** The notice once the dialog closes after a run: what went, what was stopped, the branches that stayed */
-export function bulkNotice(results: RemovalResult[], failed: number): string | null {
-  if (!results.length && !failed) return null
-  const killed = results.reduce((n, r) => n + r.killed, 0)
-  const kept = results.filter((r) => r.branchKept).length
-  return [
-    `Deleted ${plural(results.length, 'worktree')}`,
-    killed ? `, stopped ${plural(killed, 'process', 'processes')}` : '',
-    failed ? `. ${failed} could not be deleted` : '',
-    kept ? `. ${plural(kept, 'branch', 'branches')} stayed` : '',
-  ].join('')
-}
+/** v95: what the dialog says once some deletions couldn't start (it stays open on them); the others run */
+export const startNotice = (started: number, failed: number): string =>
+  `${started ? `Deleting ${plural(started, 'worktree')} in the background. ` : ''}${plural(failed, 'worktree')} could not be deleted`
+

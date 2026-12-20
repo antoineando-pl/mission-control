@@ -10,7 +10,7 @@ import { hookError, renderHook } from '../shared/worktrees.ts'
 const prHead = vi.hoisted(() => ({ value: null as unknown }))
 vi.mock('../server/collectors/prs.ts', () => ({ ghGraphql: async () => ({ data: { repository: { pullRequest: prHead.value } } }) }))
 
-const { checkWorktreeRequest, createWorktree, forkBranch, hookEnv, newBranchArgs, worktreePath } = await import('../server/actions/worktree.ts')
+const { addWorktree, checkWorktreeRequest, createWorktree, forkBranch, hookEnv, newBranchArgs, runAfterCreate, worktreePath } = await import('../server/actions/worktree.ts')
 const { removeWorktree } = await import('../server/actions/removeWorktree.ts')
 const { commonPrefix, formForRepo } = await import('../web/components/NewWorktreeDialog.tsx')
 const { folderFor } = await import('../shared/worktrees.ts')
@@ -104,6 +104,15 @@ describe('with git, in scratch repos', () => {
     expect(made.hookError).toMatch(/`echo nope >&2; exit 3`: nope/)
   })
 
+  it('v95: makes the worktree without its hook, which runs apart (in the background in the app)', async () => {
+    const repo = { path: main, github: null, hooks: { afterCreate: 'touch hooked.txt', beforeRemove: null } }
+    const made = await addWorktree(repo, { branch: 'me/apart' })
+    expect(existsSync(join(made.path, 'hooked.txt'))).toBe(false)
+    expect(await runAfterCreate(repo, made)).toBeNull()
+    expect(existsSync(join(made.path, 'hooked.txt'))).toBe(true)
+    expect(await runAfterCreate({ path: main, hooks: noHooks }, made)).toBeNull()
+  })
+
   it("checks out a same-repo PR's branch, fetched and tracking origin's", async () => {
     prHead.value = { headRefName: 'alice/pr-branch', headRefOid: 'x', isCrossRepository: false, headRepositoryOwner: { login: 'alice' } }
     const made = await createWorktree({ path: main, github: 'o/app', hooks: noHooks }, { branch: 'alice/pr-branch', pr: 5, folder: 'app.pr-branch' })
@@ -128,8 +137,16 @@ describe('with git, in scratch repos', () => {
     writeFileSync(join(path, 'notes.md'), 'draft')
     const worktree = { path, name: 'app.gone', branch: 'me/gone', isMain: false } as never
     const seen = { head: git(path, 'rev-parse', 'HEAD'), localOnlyCommits: 0, ignoredFiles: [], uncommittedFiles: [{ status: '??', path: 'notes.md' }] }
-    const result = await removeWorktree(repo, worktree, { protectedPids: [], killTerminals: async () => undefined, seen })
+    const steps: string[] = []
+    const result = await removeWorktree(repo, worktree, { protectedPids: [], killTerminals: async () => undefined, seen, onStep: (s) => steps.push(s) })
     expect(result).toEqual({ killed: 0, survivors: [], branchKept: null })
+    expect(steps).toEqual([
+      'Running its before-delete hook',
+      'Stopping its terminals and processes',
+      'Checking nothing changed since you confirmed',
+      'Removing its files',
+      'Deleting its branch',
+    ])
     expect(existsSync(path)).toBe(false)
     expect(git(main, 'branch', '--list', 'me/gone')).toBe('')
     expect(readFileSync(join(main, 'removed.txt'), 'utf8').trim()).toBe('me/gone')

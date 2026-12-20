@@ -790,6 +790,26 @@ button.home-main > .ic {
 .home-session.faint .home-session-text {
   color: inherit;
 }
+/* v95: set up or deleted in the background: the amber asterisk, what it does now; deleted, its name fades */
+.home-session.home-job {
+  align-items: center;
+  gap: 0;
+}
+.home-job .asterisk-spinner {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  margin-right: 5px;
+}
+/* Not the agent's state: in ink, not the accent */
+.home-job .state {
+  margin-right: 6px;
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+.home-card.job-remove .home-name {
+  color: var(--text-3);
+}
 .home-blockers {
   display: flex;
   flex-wrap: wrap;

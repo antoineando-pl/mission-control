@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RemovalPlan } from '../shared/types.ts'
-import { bulkNotice, lossOf, mergedTargets, startsTicked, tickable } from '../web/lib/bulkDelete.ts'
+import { lossOf, startNotice, mergedTargets, startsTicked, tickable } from '../web/lib/bulkDelete.ts'
 import { pr, row, worktree } from './fixtures.ts'
 
 const plan = (over: Partial<RemovalPlan> = {}): RemovalPlan => ({
@@ -60,18 +60,13 @@ describe('tickable', () => {
     expect(tickable({ kind: 'checking' })).toBe(false)
     expect(tickable({ kind: 'error', error: 'git failed' })).toBe(false)
     expect(tickable({ kind: 'ready', plan: plan(), loss: lossOf(plan(), null) })).toBe(true)
-    expect(tickable({ kind: 'deleted', result: { killed: 0, survivors: [], branchKept: null } })).toBe(false)
+    expect(tickable({ kind: 'started' })).toBe(false)
   })
 })
 
-describe('bulkNotice', () => {
-  const ok = (killed = 0, branchKept: string | null = null) => ({ killed, survivors: [], branchKept })
-  it('says what went, what was stopped, what failed and the branches that stayed', () => {
-    expect(bulkNotice([ok(1), ok(2)], 0)).toBe('Deleted 2 worktrees, stopped 3 processes')
-    expect(bulkNotice([ok()], 1)).toBe('Deleted 1 worktree. 1 could not be deleted')
-    expect(bulkNotice([ok(0, 'error: branch is checked out')], 0)).toBe('Deleted 1 worktree. 1 branch stayed')
-  })
-  it('nothing ran: nothing to say', () => {
-    expect(bulkNotice([], 0)).toBeNull()
+describe('startNotice (v95)', () => {
+  it('says how many could not start, and that the others run in the background', () => {
+    expect(startNotice(2, 1)).toBe('Deleting 2 worktrees in the background. 1 worktree could not be deleted')
+    expect(startNotice(0, 2)).toBe('2 worktrees could not be deleted')
   })
 })

@@ -8,6 +8,7 @@ import { ago } from '../lib/format.ts'
 import { updateNews } from '../lib/appUpdate.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { restoredNews } from '../lib/terminalRestore.ts'
+import { jobNews } from '../lib/worktreeJobs.ts'
 import { failingSources, SOURCE_LABELS } from './Freshness.tsx'
 import { Toast } from './Toast.tsx'
 import { UpdateToast } from './UpdateToast.tsx'
@@ -19,7 +20,8 @@ import { UpdateToast } from './UpdateToast.tsx'
  * notice and the last action's error for good, a lasting failure until it changes (another source fails, or it
  * recovers and fails again), so a long outage doesn't sit over the terminal. v73: not settings.json's error in
  * Settings, whose own banner says it with what it turns off (saving). v89: first, a newer version of the app on its
- * checkout's default branch, with the button that rebuilds it (UpdateToast).
+ * checkout's default branch, with the button that rebuilds it (UpdateToast). v95: how the worktrees set up or deleted
+ * in the background ended (the deletions done in one toast, each failure in its own), until their ×.
  */
 export function AppAlerts({
   snapshot,
@@ -98,7 +100,21 @@ export function AppAlerts({
           }}
           onDismiss={() => setDismissed((d) => new Set(d).add(update.key))}
         />
-      )}      {actions.notice && (
+      )}
+      {jobNews(snapshot.worktreeJobs).map((n) => (
+        <Toast
+          key={`job:${n.key}`}
+          of={n.tone === 'good' ? CheckIcon : WarningIcon}
+          tone={n.tone}
+          label={n.label}
+          className={n.tone === 'good' ? 'app-notice' : 'app-alert'}
+          onDismiss={() => void actions.dismissJobs(n.ids)}
+          dismissLabel="Close"
+        >
+          {n.text}
+        </Toast>
+      ))}
+      {actions.notice && (
         <Toast of={CheckIcon} tone="good" label="Done" className="app-notice" onDismiss={actions.dismissNotice} dismissLabel="Close">
           {actions.notice}
         </Toast>

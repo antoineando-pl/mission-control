@@ -1,15 +1,20 @@
 import { ipcMain } from 'electron'
+import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import type { IpcContext } from './context.ts'
 
+/** Starts a terminal in the daemon and lists it at once (the window's `pty:create`, v95: a new worktree's tabs) */
+export async function startTerminal({ sources, ptyd }: Pick<IpcContext, 'sources' | 'ptyd'>, cwd: string, command?: string, cols = 120, rows = 40): Promise<TerminalInfo> {
+  const info = await (await ptyd.require()).create(cwd, cols, rows, command)
+  ptyd.terminals = [...ptyd.terminals.filter((t) => t.id !== info.id), info]
+  // Pick up the agent session it starts as soon as possible
+  setTimeout(() => void sources.refreshSessions(), 2_000)
+  return info
+}
+
 /** Terminals: thin forwarding to the daemon. */
-export function registerPtyHandlers({ sources, ptyd }: IpcContext): void {
-  ipcMain.handle('pty:create', async (_, cwd: string, cols: number, rows: number, command?: string) => {
-    const info = await (await ptyd.require()).create(cwd, cols, rows, command)
-    ptyd.terminals = [...ptyd.terminals.filter((t) => t.id !== info.id), info]
-    // Pick up the agent session it starts as soon as possible
-    setTimeout(() => void sources.refreshSessions(), 2_000)
-    return info
-  })
+export function registerPtyHandlers(ctx: IpcContext): void {
+  const { ptyd } = ctx
+  ipcMain.handle('pty:create', (_, cwd: string, cols: number, rows: number, command?: string) => startTerminal(ctx, cwd, command, cols, rows))
   ipcMain.handle('pty:attach', async (_, id: string) => (await ptyd.require()).attach(id))
   // Detaching a terminal that was just killed is fine
   ipcMain.handle('pty:detach', (_, id: string) => ptyd.client?.detach(id).catch(() => undefined))

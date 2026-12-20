@@ -4,7 +4,7 @@ import { worktreeTerminalId } from '../../shared/notifications.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { reviewCommand, type ReviewContext, type ReviewTarget } from '../../shared/review.ts'
 import { prRef } from '../../shared/prKey.ts'
-import type { PrRef, PullRequest, RemovalResult, RepoId, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
+import type { PrRef, PullRequest, RepoId, ReviewRequest, WorktreeRow as Row } from '../../shared/types.ts'
 import type { NewWorktreeForm, NewWorktreeInitial, PrForWorktree } from '../components/NewWorktreeDialog.tsx'
 import { errorMessage } from '../lib/format.ts'
 import { emptyHistory, samePlace, travel, visit, type NavHistory } from '../lib/navigation.ts'
@@ -181,38 +181,45 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
     })
 
   /**
-   * Creates the worktree, then opens it with an opencode tab (with the prompt, if any) and a setup tab. Rejects
-   * if the worktree can't be created, for the dialog to show; a terminal failure goes to the banner.
+   * Creates the worktree, then opens it on its Agent tab. v95: the backend starts its tabs (Agent with the prompt,
+   * setup); with an after-create hook, in the background once the hook ran, the Agent tab saying so meanwhile. Rejects
+   * if the worktree can't be made, for the dialog to show; its tabs failing to start goes to the alerts.
    */
   const createWorktree = async (repo: RepoId, form: NewWorktreeForm) => {
     const mc = window.mc!
-    const { path, hookError } = await mc.worktree.create({ repo, branch: form.branch, base: form.base, folder: form.folder, pr: form.pr })
-    setCreatingWorktree(null)
-    await act(async () => {
-      const agent = await mc.pty.create(path, 120, 40, harness.start(form.prompt.trim()))
-      if (form.setup && form.setupCommand) await mc.pty.create(path, 120, 40, form.setupCommand)
-      setRoute(terminalRoute(path, agent.id))
-      await reload()
-      // v85: the worktree is made and open all the same; the failure goes to the alerts
-      if (hookError) throw new Error(`The worktree is made, but its after-create hook failed: ${hookError}`)
+    const created = await mc.worktree.create({
+      repo,
+      branch: form.branch,
+      base: form.base,
+      folder: form.folder,
+      pr: form.pr,
+      prompt: form.prompt.trim(),
+      setup: form.setup && !!form.setupCommand,
     })
+    setCreatingWorktree(null)
+    setRoute(terminalRoute(created.path, created.agentTerminalId))
+    if (created.error) setActionError(`The worktree is made, but: ${created.error}`)
+    await reload()
   }
 
   /** A deleted worktree: its notes go, its panel closes if open */
-  const forget = (row: Row) => {
-    forgetNotes(row.worktree.path)
-    setRoute((r) => (r.kind === 'worktree' && r.path === row.worktree.path ? OVERVIEW : r))
+  const forgetWorktree = (path: string) => {
+    forgetNotes(path)
+    setRoute((r) => (r.kind === 'worktree' && r.path === path ? OVERVIEW : r))
   }
 
-  /** After the delete dialog removed `row`: closes it (and its panel if open) and says what was stopped. */
-  const deleted = (row: Row, { killed, branchKept }: Pick<RemovalResult, 'killed' | 'branchKept'>) => {
-    forget(row)
+  /** v95: the delete dialog started the deletion, in the background: it closes, the row says how it goes */
+  const deleteStarted = () => {
     setDeleting(null)
-    setNotice(
-      `Deleted ${row.worktree.name}${killed ? `, stopped ${killed} process${killed > 1 ? 'es' : ''}` : ''}${branchKept ? `. Its branch stayed: ${branchKept}` : ''}`,
-    )
     void reload()
   }
+
+  /** v95: the window said how these background jobs ended (their toast closed): they leave the snapshot */
+  const dismissJobs = (ids: string[]) =>
+    act(async () => {
+      await window.mc!.worktree.dismissJobs(ids)
+      await reload()
+    })
 
   const kill = (id: string) =>
     act(async () => {
@@ -266,15 +273,11 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
     /** v92: opens the Delete all dialog on a Merged / closed group's worktrees */
     deleteMerged: (rows: Row[]) => setDeletingMerged(rows),
     deletingMerged,
-    /** One of the Delete all dialog's worktrees is gone */
-    deletedOne: (row: Row) => {
-      forget(row)
-      void reload()
-    },
-    /** The Delete all dialog closes, with what to say about its run (null: nothing ran) */
+    /** The Delete all dialog closes, with what to say about its run (null: nothing to say) */
     closeDeleteMerged: (said: string | null) => {
       setDeletingMerged(null)
       if (said) setNotice(said)
+      void reload()
     },
     notice,
     dismissNotice: () => setNotice(null),
@@ -288,7 +291,9 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
     prefillAgent,
     startReview,
     createWorktree,
-    deleted,
+    deleteStarted,
+    forgetWorktree,
+    dismissJobs,
     kill,
   }
 }

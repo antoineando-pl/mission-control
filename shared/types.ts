@@ -525,6 +525,8 @@ export interface Snapshot {
    * set by the Electron app only (electron/ipc/index.ts), absent until it has reopened any
    */
   terminalsRestored?: TerminalsRestored
+  /** v95: the worktrees being set up or deleted in the background, and those ended not yet told; the Electron app only */
+  worktreeJobs?: WorktreeJob[]
 }
 
 /** v90: what reopening the terminals of a daemon that went away did */
@@ -916,6 +918,34 @@ export interface RemovalResult {
   survivors: ProcessRef[]
   /** v85: why its branch couldn't be deleted once the worktree was gone (git's words); null: deleted, or none */
   branchKept: string | null
+}
+
+/**
+ * v95: a worktree being set up or deleted in the background (server/actions/worktreeJobs.ts), so the window is never
+ * held by a slow hook: an after-create hook, then its Agent and setup tabs (the worktree itself is made while the New
+ * worktree dialog waits), or a whole deletion (before-delete hook, processes, files, branch). Kept once ended until
+ * the window has said how it went (`worktree.dismissJobs`)
+ */
+export interface WorktreeJob {
+  id: string
+  kind: 'create' | 'remove'
+  repo: RepoId
+  /** The worktree's folder name, as the list names it */
+  name: string
+  branch: string | null
+  /** git's path of the worktree */
+  path: string
+  /** queued: waits for another deletion in its repo to end (they run one at a time: git locks its refs) */
+  state: 'queued' | 'running' | 'done' | 'failed'
+  /** What it does now, in words ("Running its before-delete hook"); null once ended */
+  step: string | null
+  /** ms since epoch */
+  startedAt: number
+  endedAt: number | null
+  /** failed: why, nothing more was done. done: what went wrong on the way (a create's hook, its tabs), else null */
+  error: string | null
+  /** A deletion done: what it stopped, the branch kept */
+  removal: RemovalResult | null
 }
 
 /** One entry of a directory listing, for the Files tab. */

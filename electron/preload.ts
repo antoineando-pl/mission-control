@@ -62,6 +62,7 @@ const bridge: MissionControlBridge = {
     create: (req) => ipcRenderer.invoke('wt:create', req),
     removalPlan: (path) => ipcRenderer.invoke('wt:removalPlan', path),
     remove: (path, seen) => ipcRenderer.invoke('wt:remove', path, seen),
+    dismissJobs: (ids) => ipcRenderer.invoke('wt:dismissJobs', ids),
     contextMenu: (path) => ipcRenderer.invoke('wt:contextMenu', path),
     openInEditor: (path) => ipcRenderer.invoke('wt:openInEditor', path),
   },

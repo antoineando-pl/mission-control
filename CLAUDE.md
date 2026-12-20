@@ -214,7 +214,9 @@ server/index.ts          Browser mode HTTP server (GET /api/snapshot, POST /api/
 server/terminalLedger.ts v90: the record of the daemon's terminals and their agent sessions (`terminals.json`,
                          `ledgerOf`), and reopening them in a new daemon (`needsRestore`, `restorePlan`,
                          `restoreTerminals`); written and read by electron/ptyd.ts, its toast `web/lib/terminalRestore.ts`.
-server/actions/          What the user's clicks run (Rules below): worktree.ts (`createWorktree`), removeWorktree.ts,
+server/actions/          What the user's clicks run (Rules below): worktree.ts (`createWorktree`; v95: `addWorktree`,
+                         `runAfterCreate`), removeWorktree.ts, v95: worktreeJobs.ts (`WorktreeJobs`: a worktree's
+                         hooks and deletion in the background, one deletion at a time per repo, `Snapshot.worktreeJobs`),
                          pr.ts (`enqueuePr`, `mergePr`, `markPrReady`, `rerequestReview`, `rerunFailedJobs`), review.ts
                          (submitting a review, replies, resolving, comments), imageUpload.ts, reviewApp.ts (wake),
                          keepAwake.ts (`KeepAwake`), editor.ts, settings.ts (below), v94: agentReview.ts
@@ -231,7 +233,7 @@ electron/main.ts         Window and startup; ptyd.ts (`PtydConnection`) keeps th
 electron/appEnv.ts       Imported first (v65): the login shell's environment in the installed app, `appRoot` (where
                          dist/ and ptyd/ are). scripts/app.ts builds and installs the app (launcher bundle + copy).
 electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings), each a `register<Area>Handlers(ctx:
-                         IpcContext)` (ipc/context.ts: config, sources, ptyd) registered in ipc/index.ts (which also
+                         IpcContext)` (ipc/context.ts: config, sources, ptyd, v95: jobs) registered in ipc/index.ts (which also
                          answers `mc:snapshot` and `mc:refresh`). The `app:*` channels live with what they drive:
                          appMenu.ts (`app:close`, `app:closeWindow`), notifications.ts (`app:shown`, `app:open`,
                          `app:remind`).
@@ -330,7 +332,9 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          (`hasTerminals`: Electron or browser mode), statusSticker (v64: `checkSticker`,
                          `reviewSticker`), reminderList (v63: Home's reminders, the list's bell), reviewApp (v46: the
                          glyphs, `reviewAppWhy`), reviewDraft (a review's draft: `draftKey`, `mergeFindings`,
-                         `commentableLines`), imagePaste (v22: upload placeholders in a comment box).
+                         `commentableLines`), imagePaste (v22: upload placeholders in a comment box), worktreeJobs (v95:
+                         a row's background job, `jobWords`, the toasts once ended `jobNews`; hooks/useWorktreeJobs.ts
+                         forgets a deleted worktree; test/worktree-jobs.test.ts).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported
                          in this order by main.tsx, which matters (equal-specificity rules of different areas override
                          each other). Where things are: the rail in sidebar.css, Home in overview.css, toasts and
@@ -631,7 +635,9 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   `.config/wt.toml` is not read): a command from the repo would run unapproved. A failed after-create hook leaves the
   worktree made and opened, with an alert; a failed before-delete hook deletes nothing. Superseded (v85): v3–v84 ran
   Worktrunk (`wt switch`, `wt remove`) for its hooks; nothing needs `wt` any more.
-  The new worktree opens with an `opencode` tab (optional prompt) and the repo's setup tab.
+  The new worktree opens with an `opencode` tab (optional prompt) and the repo's setup tab, (v95) started by the main
+  process: at once without an after-create hook, else in the background once the hook ran (`wt:create` resolves when
+  git has made the worktree).
 - **Deleting a worktree** (`server/actions/removeWorktree.ts`, row context menu): the confirmation lists every
   uncommitted file, commits on no remote, every process whose cwd is inside the worktree, and the gitignored files
   (`-f` deletes them too). A git failure makes the plan fail; it never reads as "nothing to lose". After the kill,
@@ -642,7 +648,9 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   removed. The main checkout can't be deleted. Test it only in a scratch repo (`npm run smoke` does). (v92) "Delete
   all…" on Merged / closed (`DeleteMergedDialog`, `web/lib/bulkDelete.ts`) is only this same action run per worktree,
   each with its own plan shown in the dialog; one holding uncommitted files or unpushed commits starts unticked. Never
-  a bulk path that skips a worktree's plan or recheck.
+  a bulk path that skips a worktree's plan or recheck. (v95) It all runs in the background (`wt:remove` returns the
+  job at once), one deletion at a time per repo, never two jobs on one worktree; the window learns how it ended from
+  the snapshot, and its toast's × dismisses the job (`wt:dismissJobs`).
 - **Merge queue** (`server/actions/pr.ts`): adding a PR always passes `expectedHeadOid` = the commit shown in the
   PR tab, and the backend re-reads the PR and checks `queueBlockers` (`shared/merge.ts`) before sending the
   mutation, so neither a moved branch nor stale UI state can queue something the user didn't see. Never use `jump`.

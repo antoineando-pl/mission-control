@@ -298,6 +298,26 @@
   gap: var(--sp-2);
   margin-top: var(--sp-4);
 }
+/* v95: a new worktree's after-create hook running in the background: the amber asterisk and what it does */
+.terminal-setting-up {
+  display: flex;
+  align-items: center;
+  font-weight: var(--fw-semibold);
+}
+/* v95: in the eyebrow, in place of the stage: what its background job does now */
+.eb-job {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--text-2);
+}
+.eb-job .asterisk-spinner {
+  flex-shrink: 0;
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  margin-right: 0;
+}
 
 /* After a tab's name (v21): OpenCode's state ("Working"; in the accent what needs your answer, v80: "Asks for
    approval", "Waiting for you", "Failed"; "Done" faint), the files saved since the worktree was opened ("3 new") */

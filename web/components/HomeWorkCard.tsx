@@ -3,14 +3,16 @@ import { ClockIcon } from '@phosphor-icons/react/Clock'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import type { FocusEvent, MouseEvent } from 'react'
 import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
-import type { WorktreeRow } from '../../shared/types.ts'
+import type { WorktreeJob, WorktreeRow } from '../../shared/types.ts'
 import { ago } from '../lib/format.ts'
 import { cardBlockers, cardContext, cardSession, gitWords, type Blocker } from '../lib/home.ts'
 import { activityOf, rowName, steadyLine, type ChangeLine as Line, type PrsState } from '../lib/stages.ts'
+import { jobWords } from '../lib/worktreeJobs.ts'
 import { ChangeLine } from './ChangeLine.tsx'
 import { Icon } from './Icon.tsx'
 import { RepoTag } from './RepoTag.tsx'
 import { StageGlyph, UnseenDot } from './StageGlyph.tsx'
+import { AsteriskSpinner } from './Stickers.tsx'
 
 function BlockerBadge({ blocker }: { blocker: Blocker }) {
   switch (blocker.kind) {
@@ -48,10 +50,12 @@ function BlockerBadge({ blocker }: { blocker: Blocker }) {
  * looked; the latest session on one line; then only what blocks the PR. Branch, path, the PR's full state and the
  * local git state are in its tooltip. The name is its button (Tab, Enter / Space open it); a click anywhere opens it
  * too, and marks it seen first (`onSeen`, which pins its stage until the pointer leaves, so it doesn't jump under
- * the cursor in browser mode, where it doesn't open).
+ * the cursor in browser mode, where it doesn't open). v95: while it is set up or deleted in the background, that
+ * takes the session's line (the amber asterisk, what it does now), and a deletion hides its blockers.
  */
 export function HomeWorkCard({
   row,
+  job = null,
   stage,
   changes,
   newThreads,
@@ -65,6 +69,8 @@ export function HomeWorkCard({
   onContextMenu,
 }: {
   row: WorktreeRow
+  /** v95: the job setting it up or deleting it in the background; null: none */
+  job?: WorktreeJob | null
   stage: Stage
   /** What changed since you last looked, null when nothing did */
   changes: Line | null
@@ -87,7 +93,8 @@ export function HomeWorkCard({
   const at = changes?.lead.at ?? (activityOf(row) || undefined)
   const context = cardContext(row, prs)
   const session = cardSession(row)
-  const blockers = cardBlockers(row.pr, newThreads)
+  const blockers = job?.kind === 'remove' ? [] : cardBlockers(row.pr, newThreads)
+  const doing = job ? jobWords(job) : null
   const git = gitWords(row)
   const title = [
     name,
@@ -101,7 +108,8 @@ export function HomeWorkCard({
   }
   return (
     <li
-      className={`home-card stage-${stage} ${onOpen ? 'clickable' : ''} ${changes ? 'unseen' : ''} ${moved ? 'moved' : ''}`}
+      className={`home-card stage-${stage} ${onOpen ? 'clickable' : ''} ${changes ? 'unseen' : ''} ${moved ? 'moved' : ''}${job ? ` job job-${job.kind}` : ''}`}
+      aria-busy={job ? true : undefined}
       onClick={() => {
         onSeen()
         onOpen?.()
@@ -131,10 +139,18 @@ export function HomeWorkCard({
         </div>
       )}
       {changes && <ChangeLine line={changes} now={now} />}
-      <div className={`home-session ${session.state ? '' : 'faint'}`}>
-        {session.state && <span className={`state state-${session.tone}`}>{session.state}</span>}
-        <span className="home-session-text">{session.text}</span>
-      </div>
+      {doing ? (
+        <div className="home-session home-job">
+          <AsteriskSpinner />
+          <span className="state">{doing.short}</span>
+          <span className="home-session-text">{doing.step}</span>
+        </div>
+      ) : (
+        <div className={`home-session ${session.state ? '' : 'faint'}`}>
+          {session.state && <span className={`state state-${session.tone}`}>{session.state}</span>}
+          <span className="home-session-text">{session.text}</span>
+        </div>
+      )}
       {blockers.length > 0 && (
         <div className="home-blockers">
           {blockers.map((b) => (

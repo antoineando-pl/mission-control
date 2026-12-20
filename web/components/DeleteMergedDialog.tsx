@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
-import type { RemovalResult, WorktreeRow } from '../../shared/types.ts'
-import { bulkNotice, lossOf, startsTicked, tickable, type ItemState } from '../lib/bulkDelete.ts'
+import type { WorktreeRow } from '../../shared/types.ts'
+import { lossOf, startNotice, startsTicked, tickable, type ItemState } from '../lib/bulkDelete.ts'
 import { errorMessage } from '../lib/format.ts'
 import { Button } from './Buttons.tsx'
 import { FileList } from './DeleteWorktreeDialog.tsx'
 import { Modal } from './Modal.tsx'
 import { RepoTag } from './RepoTag.tsx'
 import { StatusSticker } from './StatusSticker.tsx'
-import { AsteriskSpinner, InkAsterisk } from './Stickers.tsx'
+import { InkAsterisk } from './Stickers.tsx'
 
 /** Plans read at once: each runs two `git status`, slow in a large repo */
 const PLAN_CONCURRENCY = 3
@@ -15,14 +15,13 @@ const PLAN_CONCURRENCY = 3
 /**
  * "Delete all" on the Merged / closed group (v92): every worktree of the group, each with what deleting it loses,
  * read as the single Delete worktree dialog reads it (`removalPlan`). Those with nothing to lose start ticked; one
- * holding uncommitted files or unpushed commits waits for you to tick it. Delete runs them one after another through
- * the single delete (`worktree.remove`, its checks included), each line saying how it went. All deleted, it closes
- * with a notice; anything failed, it stays open on the reasons.
+ * holding uncommitted files or unpushed commits waits for you to tick it. Delete hands them to the single delete
+ * (`worktree.remove`, its checks included), v95: which runs them in the background, one after another, and closes:
+ * their rows say how they go, a toast how they ended. One that can't start keeps it open on its reason.
  */
 export function DeleteMergedDialog({
   rows,
   repoTag,
-  onDeletedOne,
   onDone,
   onCancel,
 }: {
@@ -30,8 +29,6 @@ export function DeleteMergedDialog({
   rows: WorktreeRow[]
   /** A worktree's repo tag, where the rows' repos mix; null otherwise */
   repoTag: (row: WorktreeRow) => string | null
-  /** One is gone: forget it (its panel, its notes) at once, whatever the rest does */
-  onDeletedOne: (row: WorktreeRow) => void
   /** Closes it, with what to say about the run (null: nothing ran) */
   onDone: (notice: string | null) => void
   onCancel: () => void
@@ -71,18 +68,16 @@ export function DeleteMergedDialog({
 
   const run = async () => {
     setPhase('deleting')
-    const results: RemovalResult[] = []
+    let started = 0
     let failed = 0
     for (const row of ticked) {
       const state = stateOf(row)
       if (state.kind !== 'ready') continue
       const path = row.worktree.path
-      set(path, { kind: 'deleting', plan: state.plan, loss: state.loss })
       try {
-        const result = await window.mc!.worktree.remove(path, state.plan)
-        results.push(result)
-        set(path, { kind: 'deleted', result })
-        onDeletedOne(row)
+        await window.mc!.worktree.remove(path, state.plan)
+        started++
+        set(path, { kind: 'started' })
       } catch (e) {
         failed++
         set(path, { kind: 'failed', error: errorMessage(e) })
@@ -90,8 +85,8 @@ export function DeleteMergedDialog({
     }
     if (failed) {
       setPhase('done')
-      setNotice(bulkNotice(results, failed))
-    } else onDone(bulkNotice(results, 0))
+      setNotice(startNotice(started, failed))
+    } else onDone(null)
   }
 
   const busy = phase === 'deleting'
@@ -124,7 +119,7 @@ export function DeleteMergedDialog({
               ? notice
               : checking
                 ? `Checking ${checking} for uncommitted changes and running processes…`
-                : 'Each one: its before-delete hook, its processes stopped, then git worktree remove --force.'}
+                : 'Each one, in the background: its before-delete hook, its processes stopped, then git worktree remove --force.'}
           </span>
           <div className="spacer" />
           {phase === 'done' ? (
@@ -166,7 +161,7 @@ function BulkItem({
   const pr = row.closedPr
   const id = `bulk-${row.worktree.path}`
   // Once run, it stays ticked: the list still says which ones you chose
-  const ran = state.kind === 'deleting' || state.kind === 'deleted' || state.kind === 'failed'
+  const ran = state.kind === 'started' || state.kind === 'failed'
   return (
     <li className={`bulk-item bulk-${state.kind}`}>
       <input
@@ -194,17 +189,7 @@ function BulkItem({
           </span>
         )}
         {state.kind === 'error' && <span className="bad">Can't tell what it would lose: {state.error}</span>}
-        {state.kind === 'deleting' && (
-          <span>
-            <AsteriskSpinner /> Deleting…
-          </span>
-        )}
-        {state.kind === 'deleted' && (
-          <span>
-            <StatusSticker kind="pass" size="xs" /> Deleted
-            {state.result.branchKept && <span className="faint">, its branch stayed: {state.result.branchKept}</span>}
-          </span>
-        )}
+        {state.kind === 'started' && <span>Deleting in the background</span>}
         {state.kind === 'failed' && (
           <span className="bad">
             <StatusSticker kind="fail" size="xs" /> {state.error}

@@ -53,7 +53,9 @@ import { pruneNotes, useAllNotes } from './hooks/useNotes.ts'
 import { useReminderAlerts } from './hooks/useReminderAlerts.ts'
 import { useRevealSelected } from './hooks/useRevealSelected.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
+import { useWorktreeJobs } from './hooks/useWorktreeJobs.ts'
 import { hasTerminals } from './lib/mode.ts'
+import { activeJob } from './lib/worktreeJobs.ts'
 import { notesToPrune } from './lib/notes.ts'
 import { homeColumns, homeRepoTag, homeSub } from './lib/home.ts'
 import { listForRoute, parseSideList, type SideList } from './lib/rail.ts'
@@ -145,6 +147,8 @@ export function App() {
   const actions = useAppActions(reload, harness)
   const notes = useAllNotes()
   const { setRoute } = actions
+  // v95: a worktree deleted in the background is forgotten once its job ends, whatever is shown
+  useWorktreeJobs(snapshot?.worktreeJobs, actions.forgetWorktree)
   // What the pane can show of the stored route (browser mode, a deleted worktree: see shownRoute)
   // v70: every repo's worktrees listed (a route to a worktree of a repo still loading isn't dropped)
   const worktreesLoaded = !!snapshot?.repos.every((r) => r.sources.worktrees?.updatedAt != null)
@@ -522,6 +526,11 @@ export function App() {
   }
   const leaveRow = (row: Row) => setRowPin((p) => (p?.path === rowKey(row) ? null : p))
 
+  // v95: the job setting up or deleting a worktree; a stack's PR checked out nowhere isn't the one it runs on
+  const jobOf = (row: Row) => (row.offBranch ? null : activeJob(snapshot.worktreeJobs, row.worktree.path))
+  // "Delete all…" leaves out those being deleted already
+  const deletable = (rows: Row[]) => rows.filter((r) => !jobOf(r))
+
   const sidebarRow = (row: Row, stage: Stage | null) => {
     const info = infoOf(row)
     const key = rowKey(row)
@@ -529,6 +538,7 @@ export function App() {
       <SidebarRow
         key={key}
         row={row}
+        job={jobOf(row)}
         stage={stage ?? info.stage}
         unseen={!!info.changes}
         changes={info.changes}
@@ -558,6 +568,7 @@ export function App() {
       <HomeWorkCard
         key={key}
         row={row}
+        job={jobOf(row)}
         stage={stage}
         changes={changes}
         newThreads={newThreads}
@@ -653,6 +664,7 @@ export function App() {
         name={target.name}
         path={route.path}
         row={target.row}
+        job={target.row ? jobOf(target.row) : null}
         stage={target.row ? infoOf(target.row).stage : null}
         terminals={target.terminals}
         pr={shownPr}
@@ -801,7 +813,7 @@ export function App() {
         columns={homeColumns(workRows)}
         renderWork={homeCard}
         wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
-        deleteMerged={hasTerminals ? (rows) => <DeleteMergedButton rows={rows} onDelete={actions.deleteMerged} /> : undefined}
+        deleteMerged={hasTerminals ? (rows) => <DeleteMergedButton rows={deletable(rows)} onDelete={actions.deleteMerged} /> : undefined}
         elsewhere={elsewhere}
       />
     )
@@ -893,7 +905,7 @@ export function App() {
               selectedKey={selectedKey}
               renderRow={sidebarRow}
               wakeQa={hasTerminals ? (rows) => <WakeQaButton rows={rows} now={now} onWake={actions.wakeReviewApps} /> : undefined}
-              deleteMerged={hasTerminals ? (rows) => <DeleteMergedButton rows={rows} onDelete={actions.deleteMerged} /> : undefined}
+              deleteMerged={hasTerminals ? (rows) => <DeleteMergedButton rows={deletable(rows)} onDelete={actions.deleteMerged} /> : undefined}
               onSettings={hasTerminals ? () => setRoute(SETTINGS) : undefined}
               noRepos={snapshot.repos.length === 0}
             />

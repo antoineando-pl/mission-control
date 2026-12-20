@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { RemovalPlan, RemovalResult, UncommittedFile } from '../../shared/types.ts'
+import type { RemovalPlan, UncommittedFile } from '../../shared/types.ts'
 import { errorMessage } from '../lib/format.ts'
 import { Button } from './Buttons.tsx'
 import { Modal } from './Modal.tsx'
@@ -28,20 +28,22 @@ export function FileList({ files }: { files: UncommittedFile[] }) {
 
 /**
  * Confirmation for deleting a worktree. Shows everything that will be destroyed: uncommitted files,
- * commits that exist nowhere else, and the processes that will be killed.
+ * commits that exist nowhere else, and the processes that will be killed. v95: Delete starts the deletion in the
+ * background and closes; the row says how it goes, a toast how it ended.
  */
 export function DeleteWorktreeDialog({
   name,
   path,
   keptBranches = [],
-  onDeleted,
+  onStarted,
   onCancel,
 }: {
   name: string
   path: string
   /** v47: the other branches of its stack, which stay (only the branch checked out is deleted) */
   keptBranches?: string[]
-  onDeleted: (result: RemovalResult) => void
+  /** v95: its deletion started, in the background */
+  onStarted: () => void
   onCancel: () => void
 }) {
   const [plan, setPlan] = useState<RemovalPlan | null>(null)
@@ -56,8 +58,8 @@ export function DeleteWorktreeDialog({
     setBusy(true)
     setError(null)
     try {
-      const result = await window.mc!.worktree.remove(path, plan!)
-      onDeleted(result)
+      await window.mc!.worktree.remove(path, plan!)
+      onStarted()
     } catch (e) {
       setError(errorMessage(e))
       setBusy(false)
@@ -155,11 +157,12 @@ export function DeleteWorktreeDialog({
           <span className="hint">
             {plan?.beforeRemove ? (
               <>
-                Runs <code>{plan.beforeRemove}</code>, stops the processes, then <code>git worktree remove --force</code>.
+                Runs <code>{plan.beforeRemove}</code>, stops the processes, then <code>git worktree remove --force</code>, in the
+                background.
               </>
             ) : (
               <>
-                Stops the processes, then runs <code>git worktree remove --force</code>.
+                Stops the processes, then runs <code>git worktree remove --force</code>, in the background.
               </>
             )}
           </span>

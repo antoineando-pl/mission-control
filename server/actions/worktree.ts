@@ -141,29 +141,38 @@ export async function runHook(command: string, cwd: string, values: Record<HookV
   })
 }
 
-/** In `repo`, the one `req.repo` names (looked up by the caller) */
+/**
+ * v95: the worktree itself (`git worktree add`, a PR's fetched first), without its hook: what the New worktree dialog
+ * waits for, so a mistake it can fix (a branch taken, a folder there already) shows in it. In `repo`, the one
+ * `req.repo` names (looked up by the caller)
+ */
+export async function addWorktree(repo: Pick<RepoConfig, 'path' | 'github'>, req: Omit<NewWorktree, 'repo'>): Promise<{ path: string; branch: string }> {
+  checkWorktreeRequest(req)
+  if (req.pr !== undefined) return addPrWorktree(repo, req.pr, req.folder)
+  const branch = req.branch.trim()
+  await git(repo.path, ['check-ref-format', '--branch', branch]).catch(() => {
+    throw new Error(`Invalid branch name: "${branch}"`)
+  })
+  const path = worktreePath(repo.path, req.folder, branch)
+  const base = req.base?.trim() || (await defaultBranch(repo.path))
+  await git(repo.path, newBranchArgs(path, branch, await startPoint(repo.path, base)))
+  return { path, branch }
+}
+
+/** The repo's after-create hook on a worktree just made: its failure (the worktree stays), null when it ran or there is none */
+export const runAfterCreate = (repo: Pick<RepoConfig, 'path' | 'hooks'>, made: { path: string; branch: string }): Promise<string | null> =>
+  repo.hooks.afterCreate
+    ? runHook(repo.hooks.afterCreate, made.path, { mainCheckout: repo.path, worktree: made.path, branch: made.branch }).then(
+        () => null,
+        (e: Error) => e.message,
+      )
+    : Promise.resolve(null)
+
+/** The worktree, then its hook (`npm run worktree`; the app runs the hook in the background, v95) */
 export async function createWorktree(
   repo: Pick<RepoConfig, 'path' | 'github' | 'hooks'>,
   req: Omit<NewWorktree, 'repo'>,
 ): Promise<CreateWorktreeResult> {
-  checkWorktreeRequest(req)
-  let made: { path: string; branch: string }
-  if (req.pr !== undefined) made = await addPrWorktree(repo, req.pr, req.folder)
-  else {
-    const branch = req.branch.trim()
-    await git(repo.path, ['check-ref-format', '--branch', branch]).catch(() => {
-      throw new Error(`Invalid branch name: "${branch}"`)
-    })
-    const path = worktreePath(repo.path, req.folder, branch)
-    const base = req.base?.trim() || (await defaultBranch(repo.path))
-    await git(repo.path, newBranchArgs(path, branch, await startPoint(repo.path, base)))
-    made = { path, branch }
-  }
-  const hook = repo.hooks.afterCreate
-  if (!hook) return { ...made, hookError: null }
-  const hookError = await runHook(hook, made.path, { mainCheckout: repo.path, worktree: made.path, branch: made.branch }).then(
-    () => null,
-    (e: Error) => e.message,
-  )
-  return { ...made, hookError }
+  const made = await addWorktree(repo, req)
+  return { ...made, hookError: await runAfterCreate(repo, made) }
 }

@@ -78,7 +78,8 @@ export function formForRepo(
 }
 
 /**
- * Form to create a worktree (v85: with git, then the repo's after-create hook), then open opencode (and setup) terminals in it. With `pr`, the
+ * Form to create a worktree (v85: with git, then the repo's after-create hook; v95: it waits for git alone, the hook and
+ * the tabs run in the background), then open opencode (and setup) terminals in it. With `pr`, the
  * worktree checks out that PR's existing branch: the branch is fixed and there is no base to pick. `setupCommand`
  * (the repo's setup tab, null: none) and `ticketKey` (its Linear key, for the branch's placeholder) come from the
  * repo's settings. v75: with more than one repo and no `pr`, a repo choice on top (`initialRepo` first, see
@@ -243,7 +244,7 @@ export function NewWorktreeDialog({
               <code>git worktree add</code>
               {afterCreate && (
                 <>
-                  , then <code>{afterCreate}</code>
+                  , then <code>{afterCreate}</code> in the background
                 </>
               )}
               .

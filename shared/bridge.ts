@@ -14,7 +14,6 @@ import type {
   Prerequisite,
   PrRef,
   RemovalPlan,
-  RemovalResult,
   RepoId,
   RepoInspection,
   RepoSettings,
@@ -23,6 +22,7 @@ import type {
   SettingsView,
   Snapshot,
   SubmitReview,
+  WorktreeJob,
 } from './types.ts'
 
 export interface PtyEvent {
@@ -45,6 +45,26 @@ export interface NewWorktree {
   pr?: number
   /** Directory name next to the main checkout, e.g. "acme.my-feature"; `<repo>.<last branch segment>` when empty */
   folder?: string
+  /** v95: the prompt its Agent tab starts with (none: empty); the backend starts its tabs once it is set up */
+  prompt?: string
+  /** v95: also start the repo's setup command, in a second tab */
+  setup?: boolean
+}
+
+/** v95: a worktree made (`worktree.create`) */
+export interface CreatedWorktree {
+  /** git's path of it, as listed */
+  path: string
+  branch: string
+  /**
+   * Its after-create hook, then its tabs, running in the background (`Snapshot.worktreeJobs`); null: the repo has no
+   * hook and its tabs are started already
+   */
+  job: WorktreeJob | null
+  /** Its Agent tab; null while `job` runs, or when it couldn't start (`error`) */
+  agentTerminalId: string | null
+  /** Why its tabs couldn't start (it is made all the same); null */
+  error: string | null
 }
 
 /** An image pasted or dropped into a comment box, sent to the main process to upload */
@@ -174,14 +194,17 @@ export interface MissionControlBridge {
     keepReviewAppAwake(pr: PrRef, on: boolean): Promise<void>
   }
   worktree: {
-    /** v85: `git worktree add` (a new branch, or a PR's), then the repo's after-create hook; resolves with the new
-     * worktree path, its branch and the hook's failure, if any (the worktree is made all the same) */
-    create(req: NewWorktree): Promise<{ path: string; branch: string; hookError: string | null }>
+    /** v85: `git worktree add` (a new branch, or a PR's); v95: resolves once it is made, its after-create hook and its
+     * tabs (Agent with `prompt`, setup) then run in the background (`job`), or are started already (no hook) */
+    create(req: NewWorktree): Promise<CreatedWorktree>
     /** What deleting the worktree would destroy (for the confirmation) */
     removalPlan(path: string): Promise<RemovalPlan>
     /** The repo's before-delete hook, kills its terminals and processes, then `git worktree remove --force` and
-     * `git branch -D`; refused if its git state changed since `seen` */
-    remove(path: string, seen: RemovalPlan): Promise<RemovalResult>
+     * `git branch -D`; refused if its git state changed since `seen`. v95: in the background, after the repo's other
+     * deletions: resolves at once with its job (`Snapshot.worktreeJobs`); rejects only when it can't start */
+    remove(path: string, seen: RemovalPlan): Promise<WorktreeJob>
+    /** v95: the window said how these jobs ended (their toast closed, a setup seen): they leave the snapshot */
+    dismissJobs(ids: string[]): Promise<void>
     /** Native context menu for a worktree row; resolves with the chosen action */
     contextMenu(path: string): Promise<WorktreeMenuAction | null>
     /** v82 (⌘K's /editor): opens the worktree in the editor of the settings; only a worktree of a repo set up */

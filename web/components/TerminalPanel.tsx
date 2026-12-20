@@ -14,11 +14,12 @@ import { Button, AgentButton } from './Buttons.tsx'
 import { hasFailedCi, STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import { prKey } from '../../shared/prKey.ts'
-import type { PrRef, PullRequest, RepoId, ReviewRequest, Session, WorktreeRow } from '../../shared/types.ts'
+import type { PrRef, PullRequest, RepoId, ReviewRequest, Session, WorktreeJob, WorktreeRow } from '../../shared/types.ts'
 import { useHarness } from '../hooks/useHarness.ts'
 import { shortenHome } from '../lib/format.ts'
 import type { AgentTarget } from '../lib/selection.ts'
 import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
+import { jobWords } from '../lib/worktreeJobs.ts'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { FilesView } from './FilesView.tsx'
 import { Icon } from './Icon.tsx'
@@ -29,6 +30,7 @@ import { ReviewDetail, type ReviewView } from './ReviewDetail.tsx'
 import { SinceToast } from './SinceToast.tsx'
 import { StageGlyph } from './StageGlyph.tsx'
 import { StatusSticker } from './StatusSticker.tsx'
+import { AsteriskSpinner } from './Stickers.tsx'
 import { TerminalView } from './TerminalView.tsx'
 import { Toasts } from './Toast.tsx'
 
@@ -42,7 +44,9 @@ const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.
  * threads, checks, merge queue; disabled while the branch has none, absent outside the repo's worktrees), OpenCode (its
  * terminals) and Files (what OpenCode saved for the user in the worktree's artifacts directory). A worktree on someone
  * else's PR (v32, `row.reviewing`) is a review: the eyebrow says "Reviewing · alice's PR" and its PR tab ("Review #N")
- * is the review view (description, diff with line comments, Submit review), not your own PR's.
+ * is the review view (description, diff with line comments, Submit review), not your own PR's. v95: while it is set
+ * up or deleted in the background (`job`), the eyebrow says what it does now in place of its stage, and a new
+ * worktree's Agent tab says its agent starts once its hook ran.
  */
 export function TerminalPanel({
   name,
@@ -60,6 +64,7 @@ export function TerminalPanel({
   onPrefillAgent,
   onKill,
   row,
+  job = null,
   stage,
   since,
   now,
@@ -97,6 +102,8 @@ export function TerminalPanel({
   onKill: (terminalId: string) => void
   /** The worktree, for the header's eyebrow, branch and links; null for another directory */
   row: WorktreeRow | null
+  /** v95: the job setting it up or deleting it in the background; null: none */
+  job?: WorktreeJob | null
   /** Its stage as the sidebar shows it (pinned while open) */
   stage: Stage | null
   /**
@@ -175,7 +182,14 @@ export function TerminalPanel({
             <span className="eb-terr">{reviewing ? 'Reviewing' : row ? 'Your work' : 'Terminal'}</span>
             {reviewing && <span>· {author ? `${author}'s PR` : 'a PR'}</span>}
             {row?.linear && <span>· {row.linear.id}</span>}
-            {stage && !reviewing && <span>· {STAGE_LABELS[stage]}</span>}
+            {job ? (
+              <span className="eb-job">
+                · <AsteriskSpinner />
+                {jobWords(job).short} {job.step && <span className="faint">{job.step}</span>}
+              </span>
+            ) : (
+              stage && !reviewing && <span>· {STAGE_LABELS[stage]}</span>
+            )}
             {!row && <span>· outside the repo's worktrees</span>}
           </div>
           <div className="title-line">
@@ -303,6 +317,7 @@ export function TerminalPanel({
         ) : (
           <AgentTab
             name={name}
+            settingUp={job?.kind === 'create' ? jobWords(job).step : null}
             terminals={terminals}
             selected={selected}
             externalSessions={externalSessions}
@@ -351,6 +366,7 @@ function EmbeddedReview({
 /** Agent tab: one tab per terminal, + agent / + shell / kill, then the selected terminal or the empty state. */
 function AgentTab({
   name,
+  settingUp,
   terminals,
   selected,
   externalSessions,
@@ -359,6 +375,8 @@ function AgentTab({
   onKill,
 }: {
   name: string
+  /** v95: what setting it up does now, in the background; its tabs start once done. null: not being set up */
+  settingUp: string | null
   terminals: TerminalInfo[]
   selected: TerminalInfo | null
   externalSessions: Session[]
@@ -409,8 +427,18 @@ function AgentTab({
           {selected ? (
             <TerminalView key={selected.id} terminalId={selected.id} />
           ) : (
-            <div className="terminal-empty">
-              <p>No Mission Control terminal in {name} yet.</p>
+            <div className="terminal-empty" aria-busy={settingUp ? true : undefined}>
+              {settingUp ? (
+                <>
+                  <p className="terminal-setting-up">
+                    <AsteriskSpinner />
+                    {settingUp}…
+                  </p>
+                  <p className="muted">Its agent starts here once it's done. You can leave: it runs in the background.</p>
+                </>
+              ) : (
+                <p>No Mission Control terminal in {name} yet.</p>
+              )}
               {externalSessions.length > 0 && (
                 <p className="muted">
                   {externalSessions.length === 1 ? 'An agent session runs' : `${externalSessions.length} agent sessions run`}{' '}
@@ -419,7 +447,7 @@ function AgentTab({
                 </p>
               )}
               <div className="terminal-empty-actions">
-                <AgentButton onClick={() => onStart(harness.start())}>Start agent</AgentButton>
+                {!settingUp && <AgentButton onClick={() => onStart(harness.start())}>Start agent</AgentButton>}
                 <button type="button" onClick={() => onStart()}>
                   Shell
                 </button>

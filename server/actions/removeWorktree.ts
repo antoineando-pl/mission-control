@@ -151,15 +151,21 @@ export async function removeWorktree(
     killTerminals: () => Promise<void>
     /** The plan the user confirmed */
     seen: GitLoss
+    /** v95: what it does now, in words, for the list to show while it runs in the background */
+    onStep?: (step: string) => void
   },
 ): Promise<RemovalResult> {
   if (worktree.isMain) throw new Error('The main checkout cannot be deleted')
-  if (repo.hooks.beforeRemove)
+  const step = opts.onStep ?? (() => {})
+  if (repo.hooks.beforeRemove) {
+    step('Running its before-delete hook')
     await runHook(repo.hooks.beforeRemove, worktree.path, { mainCheckout: repo.path, worktree: worktree.path, branch: worktree.branch ?? '' }).catch(
       (e: Error) => {
         throw new Error(`Its before-delete hook failed, so nothing was removed: ${e.message}`)
       },
     )
+  }
+  step('Stopping its terminals and processes')
   await opts.killTerminals()
   // Fresh scan: the list shown in the confirmation may be minutes old
   const procs = await processesIn(worktree.path, opts.protectedPids)
@@ -167,14 +173,17 @@ export async function removeWorktree(
   if (survivors.length)
     throw new Error(`Could not stop ${survivors.map((p) => `${p.command} (${p.pid})`).join(', ')}; worktree not removed`)
   // Nothing runs in it anymore: anything new since the confirmation would be lost unseen
+  step('Checking nothing changed since you confirmed')
   const changes = unseenChanges(opts.seen, await gitLoss(worktree.path))
   if (changes.length)
     throw new Error(
       `Changed since you confirmed, so nothing was removed (its processes are stopped): ${changes.slice(0, 10).join(', ')}${changes.length > 10 ? `, and ${changes.length - 10} more` : ''}. Reopen the dialog to review.`,
     )
   // Deleting node_modules and build output can take a while in a large repo
+  step('Removing its files')
   await git(repo.path, removeArgs(worktree.path), 600_000)
   const branch = branchToDelete(worktree.branch, await defaultBranch(repo.path))
+  if (branch) step('Deleting its branch')
   const branchKept = branch ? await git(repo.path, ['branch', '-D', branch]).then(() => null, (e: Error) => e.message) : null
   return { killed: procs.length, survivors, branchKept }
 }

@@ -8,9 +8,9 @@ import { registerSettingsHandlers } from './settings.ts'
 import { registerWorktreeHandlers } from './worktree.ts'
 
 export function registerIpcHandlers(ctx: IpcContext): void {
-  const { sources, ptyd } = ctx
+  const { sources, ptyd, jobs } = ctx
   ipcMain.handle('mc:snapshot', () => {
-    const snap = sources.snapshot(ptyd.snapshotTerminals())
+    const snap = { ...sources.snapshot(ptyd.snapshotTerminals()), worktreeJobs: jobs.list() }
     return ptyd.restored ? { ...snap, terminalsRestored: ptyd.restored } : snap
   })
   ipcMain.handle('mc:refresh', () => sources.refresh())

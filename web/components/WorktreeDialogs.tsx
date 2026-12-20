@@ -39,7 +39,6 @@ export function WorktreeDialogs({ snapshot, actions }: { snapshot: Snapshot; act
         <DeleteMergedDialog
           rows={deletingMerged}
           repoTag={(row) => (mixed ? repoTagOf(snapshot.repos, row.worktree.repo) : null)}
-          onDeletedOne={actions.deletedOne}
           onDone={actions.closeDeleteMerged}
           onCancel={() => actions.closeDeleteMerged(null)}
         />
@@ -50,7 +49,7 @@ export function WorktreeDialogs({ snapshot, actions }: { snapshot: Snapshot; act
           path={deleting.worktree.path}
           keptBranches={(deleting.stack?.entries ?? []).map((e) => e.pr.headRefName).filter((b) => b !== deleting.worktree.branch)}
           onCancel={actions.cancelDelete}
-          onDeleted={(result) => actions.deleted(deleting, result)}
+          onStarted={actions.deleteStarted}
         />
       )}
       {creatingWorktree && repos.length > 0 && (

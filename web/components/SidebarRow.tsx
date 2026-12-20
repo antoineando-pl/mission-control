@@ -6,14 +6,16 @@ import { Fragment, type MouseEvent } from 'react'
 import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import { REVIEW_APP_LABELS, reviewAppState } from '../../shared/reviewApp.ts'
 import { stackPosition } from '../../shared/stack.ts'
-import type { WorktreeRow } from '../../shared/types.ts'
+import type { WorktreeJob, WorktreeRow } from '../../shared/types.ts'
 import { useExit, useReducedMotion } from '../hooks/useNoteMotion.ts'
 import { ago } from '../lib/format.ts'
 import { CLOSE_MS } from '../lib/noteMotion.ts'
 import { nameBreaks, rowName, shortChange, steadyLine, type ChangeLine, type PrsState } from '../lib/stages.ts'
+import { jobWords } from '../lib/worktreeJobs.ts'
 import { Icon } from './Icon.tsx'
 import { ReviewAppGlyph } from './ReviewAppPower.tsx'
 import { ChangeIcon, StageGlyph, UnseenDot } from './StageGlyph.tsx'
+import { AsteriskSpinner } from './Stickers.tsx'
 
 /** The name, wrapping only after `-` and `_` (CSS clamps it to 2 lines; the full name is in the tooltip) */
 export function WrappedName({ name }: { name: string }) {
@@ -38,9 +40,12 @@ export function WrappedName({ name }: { name: string }) {
  * kept awake (v49), its state in a green pill, whatever it is. v63: an amber bell while one of its sticky notes' reminders is
  * due (the note's text in the tooltip); v91: it pops in when one just came due, and shrinks out when none is any more.
  * v47: a stacked PR says its place ("2/3"); one checked out nowhere is named by its branch, its place dashed.
+ * v95: while it is set up or deleted in the background, line 2 says so (the amber asterisk, "Deleting…", since when),
+ * what it does now in the tooltip; a worktree being deleted has its name faded.
  */
 export function SidebarRow({
   row,
+  job = null,
   stage,
   unseen,
   changes,
@@ -55,6 +60,8 @@ export function SidebarRow({
   onContextMenu,
 }: {
   row: WorktreeRow
+  /** v95: the job setting it up or deleting it in the background; null: none */
+  job?: WorktreeJob | null
   stage: Stage
   unseen: boolean
   changes: ChangeLine | null
@@ -79,7 +86,8 @@ export function SidebarRow({
   const waits = stage === 'your-turn' && row.sessions.some((s) => s.waiting)
   const line = changes && stage !== 'stuck' && !waits ? shortChange(changes, row) : steadyLine(row, stage, prs)
   // v57: with nothing new, a row with nothing to say but "No PR" (or "Merged") is one line too
-  const oneLine = !changes && !worktree.isMain && (stage === 'cleanup' || line.quiet !== null)
+  const oneLine = !job && !changes && !worktree.isMain && (stage === 'cleanup' || line.quiet !== null)
+  const doing = job ? jobWords(job) : null
   // v46: its review app, shown while awake or waking up (asleep is how they usually are); v49: always while kept awake,
   // in a green pill
   const app = row.reviewApp ? reviewAppState(row.reviewApp, now) : null
@@ -102,14 +110,16 @@ export function SidebarRow({
     ...(changes ? [changes.title] : []),
     ...(appLabel ? [appLabel] : []),
     ...dueReminders.map((text) => `Reminder due: ${text}`),
+    ...(doing ? [doing.step] : []),
   ].join('\n')
-  const age = line.at !== undefined ? ago(line.at, now) : null
+  const age = job ? ago(job.startedAt, now) : line.at !== undefined ? ago(line.at, now) : null
   return (
     <li>
       <button
         type="button"
-        className={`side-row stage-${stage} ${selected ? 'selected' : ''} ${unseen ? 'unseen' : ''} ${oneLine ? 'one-line' : ''} ${moved ? 'moved' : ''}`}
+        className={`side-row stage-${stage} ${selected ? 'selected' : ''} ${unseen ? 'unseen' : ''} ${oneLine ? 'one-line' : ''} ${moved ? 'moved' : ''}${job ? ` job job-${job.kind}` : ''}`}
         aria-current={selected ? 'page' : undefined}
+        aria-busy={job ? true : undefined}
         onClick={onClick}
         onMouseLeave={onLeave}
         onBlur={onLeave}
@@ -150,7 +160,16 @@ export function SidebarRow({
           {unseen && <UnseenDot />}
           {oneLine && <span className="side-age">{[line.quiet ?? line.text, age].filter(Boolean).join(' · ')}</span>}
         </span>
-        {!oneLine && (
+        {doing && (
+          <span className="side-sub">
+            <span className="side-job">
+              <AsteriskSpinner />
+              <span className="side-sub-text">{doing.short}</span>
+            </span>
+            {age && <span className="side-age">{age}</span>}
+          </span>
+        )}
+        {!oneLine && !doing && (
           <span className="side-sub">
             {line.tag && <span className="side-tag">{line.tag}</span>}
             {line.chip ? (

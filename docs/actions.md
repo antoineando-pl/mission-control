@@ -69,8 +69,17 @@ Claude Code's, checked by hand with 2.1.352 in a Mission Control terminal (an is
     approval. The catch: when the team changes its `wt.toml`, the settings don't follow.
   - **A failed after-create hook** leaves the worktree made: its tabs open as usual and an alert says the hook failed
     with its last lines of output. Refusing would leave a worktree on disk that a second Create can't make again.
+  - **In the background** (v95, `server/actions/worktreeJobs.ts`): the dialog waits for `git worktree add` alone
+    (`addWorktree`), then closes and opens the worktree; its after-create hook (`runAfterCreate`), then its tabs, run
+    as a job the snapshot lists (`Snapshot.worktreeJobs`), its row saying "Setting up…". Why: jeancaisse's hooks take
+    a minute and more, and the dialog held the window all along. Why not the git part too: a branch taken or a folder
+    already there is a mistake the form can fix, shown in it with the prompt still typed; `git worktree add` takes
+    seconds, the hooks the minutes. A repo without an after-create hook starts its tabs at once, as before.
 - The worktree then opens with an `opencode` tab (optional prompt: `opencode --prompt <text>`, v37) and a setup tab, like the herdr layout it
-  replaces. It is looked up by branch in git's worktree list afterwards (path symlinks differ). v67: the setup tab
+  replaces. v95: the main process starts them (`worktree.create` takes the prompt and the setup tick; the agent's
+  command from the settings' harness), after the hook: a job keeps going when the window reloads, and the window has
+  nothing left to do once it closed the dialog. Before v95 the window started them once `worktree.create` resolved.
+  It is looked up by branch in git's worktree list afterwards (path symlinks differ). v67: the setup tab
   runs the repo's setup command (`newWorktrees.setupCommand` in its settings; v85: for jeancaisse `yarn install &&
   bin/autogenerate`, what the `wt setup` alias ran); a repo with
   the setup tab off gets no checkbox and no second tab. The branch placeholder uses the repo's Linear key, if any.
@@ -119,6 +128,15 @@ Right-click a row → Delete worktree…
   and SIGKILLs those processes (never the app or ptyd), including OpenCode TUIs running in herdr/iTerm, so no stray
   instances are left. Only then does it run `git worktree remove --force <path>` and `git branch -D <branch>`. If a
   process survives, nothing is removed. The dialog names the hook and the git command under its buttons.
+- **In the background** (v95, `server/actions/worktreeJobs.ts`): Delete closes the dialog at once and the whole of the
+  above runs as a job (`wt:remove` resolves with it; it rejects only when it can't start: the main checkout, a job
+  already on that worktree), its row saying what it does now. Deletions run **one at a time per repo**, the next one
+  "Waiting to delete": git locks its refs (`branch -D` rewrites `packed-refs`) and its worktree list, and Delete
+  all ran them one after another already. A job keeps how it ended (`removal`, or the error) until the window's toast
+  is closed (`wt:dismissJobs`); the window forgets the worktree (its notes, its open panel) when its job ends.
+  The menu's "Delete worktree…" is off meanwhile ("being deleted"). Why: jeancaisse's before-delete hook takes a
+  minute and more, during which the dialog held the window. Limit: a job running when the app quits is left
+  unfinished (the hook or git command it started may be cut short), and nothing warns before quitting yet.
 - **Recheck after the kill** (v6): once nothing runs in the worktree anymore, and before the removal, its git state is
   read again and compared with the plan the user confirmed. If HEAD moved or an uncommitted file is new or changed (a busy OpenCode wrote it
   after the dialog opened), nothing is removed and the user is asked to reopen the dialog. Files that disappeared and
@@ -133,7 +151,8 @@ Right-click a row → Delete worktree…
 - **Delete all** (v92, the Merged / closed group's header): a dialog lists the group's worktrees with what each
   loses (their plans, as above), and deletes the ticked ones one after another, each through this same action
   (`wt:remove` with its own confirmed plan: hook, kill, recheck, refusal). No new backend: one failing stops none of
-  the others, and nothing is deleted that its line didn't show. [UI](ui.md) ("Delete all").
+  the others, and nothing is deleted that its line didn't show. [UI](ui.md) ("Delete all"). v95: it hands them all to
+  the background queue and closes; they still run one after another.
 
 ## Address all issues (v8)
 
