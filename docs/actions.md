@@ -130,7 +130,7 @@ prompt, `rename-command-create-rename-command`, and reads badly in the list).
   the branch and folder (`git worktree move`: its terminals, processes and agent sessions are all matched by the old
   path, so they would have to be closed first).
 
-## Dev server (v110)
+## Dev server (v112)
 
 A worktree's local dev server, started from ⌘K's `/dev` (a repo command: Antoine asked for it in jeancaisse only), in
 a terminal of its own. Picks up v32's never-merged branch, rebuilt without Worktrunk (`wt dev`, `wt url`): the repo's
@@ -502,6 +502,31 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
   GitHub would replace every other requested reviewer.
 - Tests mock GitHub (`test/pr-detail.test.ts`, `test/rerequest.test.ts`); the smoke test never clicks it (it would
   notify a real reviewer), it only checks the button sits on the right lines.
+
+## Ask for reviews, or take a request back (v111)
+
+- The Reviewers topic's heading on the PR tab's summary card is a button ("Reviewers ⚙", like github.com's sidebar)
+  opening a picker: a search over the people and teams who can be asked, who is asked now ticked, GitHub's suggested
+  reviewers first. A click (or ↵ on the line picked with ↑ ↓) asks them at once, or takes the request back when they're
+  ticked. No confirmation, like github.com's picker: nothing is lost, and asking again is one click. Not in the review
+  view (asking for reviews is the author's move, like Re-request), on a closed PR, nor in browser mode; off while gh
+  is missing or signed out.
+- **Asking** (`addReviewer`, `server/actions/pr.ts`): the backend re-reads the PR and refuses unless it is open, the
+  person isn't its author and isn't asked already; then `requestReviewsByLogin` with `union: true` written in the query
+  (else GitHub replaces the other requested reviewers), a user by login, a team by slug (`teamSlugs`; the PR detail
+  now reads each team's `slug`). Someone who reviewed is asked again, as on github.com.
+- **Taking a request back** (`removeReviewer`): re-read, refused unless the PR is open and the request is there now
+  (`reviewerOf`, `shared/rerequest.ts`); then GitHub's REST `DELETE /repos/{owner}/{repo}/pulls/{n}/requested_reviewers`
+  through `gh api --input -` (GraphQL has no such mutation). A review they left stays: nothing here dismisses one.
+- Both take a `ReviewerRef` checked in the backend (`isReviewerRef`: a user or a team, a login or slug of GitHub's
+  characters), never a PR id or a URL from the window.
+- **Who is offered** (`server/collectors/reviewerCandidates.ts`, `pr:reviewerCandidates`, read only, on demand while
+  the picker is open, 250 ms after the last key): the PR's `suggestedReviewers` (not its author, not bots; "commented
+  on it" or "changed these files recently"), the repo's `assignableUsers` matching the search (20), and the owner
+  organization's `teams` matching it (20; a repo owned by a user, or a token without read:org, lists none and says
+  why). A team without repo access is refused by GitHub, and the picker says so.
+- Tests mock GitHub (`test/pr-detail.test.ts`, `test/reviewers.test.ts`); the smoke test never opens a real PR's picker
+  to click a line (it would notify a real reviewer).
 
 ## Re-run failed jobs (v53)
 

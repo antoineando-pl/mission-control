@@ -481,9 +481,19 @@ One line per version; details live in the topic files.
   Preview as GitHub renders it, ⌘↵ to save. The draft is kept until saved, and when the description changes on GitHub
   meanwhile (a CI job, a teammate), you're told and their change is added to yours, or you pick when you both changed
   the same lines. → [Actions](actions.md#edit-a-prs-description-v109), [UI](ui.md#the-pr-tabs-cards-on-the-grid-v61)
-- **v110** (2026-12-21): **Dev server**: a repo's page in Settings has a Dev server card (its command, with `{port}`
+- **v110** (2026-12-21): The PR tab's **summary card is a merge box**: the approval pill and the actions on its top
+  line, the main one (Add to merge queue, Squash and merge, Ready for review) always at the top right; then one row per
+  thing between the PR and its merge, Reviewers, Checks, Branch (conflicts, behind master) and Threads, each with its
+  status at the left and its fix at the right (Re-run failed jobs, Update branch, Show them). Reviewers read "0 of 2
+  approvals" with a slot per approval, their columns fit their names, and the bots share one line. The review view's
+  card too. → [UI](ui.md#the-summary-card-as-a-merge-box-v110)
+- **v111** (2026-12-21): **Ask for reviews from the PR tab**: the Reviewers heading opens a picker, like github.com's
+  sidebar. Search people and teams, GitHub's suggestions first; a click asks them at once, and a click on someone
+  ticked takes the request back (a review they left stays). → [Actions](actions.md#ask-for-reviews-or-take-a-request-back-v111),
+  [UI](ui.md#the-reviewers-picker-v111)
+- **v112** (2026-12-21): **Dev server**: a repo's page in Settings has a Dev server card (its command, with `{port}`
   and `{portOffset}`, and its port); `/dev` in ⌘K starts it in the open worktree, in a **Dev server** tab of its own
   (Starting until its port answers, Running with its link, Stop, Force stop, Start again). Each worktree gets its own
   port (the main checkout's, then +10, +20… kept from one run to the next); while one answers, its URL leads the
   header's links and its entry in the list gets a globe. No Worktrunk: v32's `wt dev` branch, rebuilt.
-  → [actions](actions.md#dev-server-v110), [UI](ui.md#the-dev-server-tab-v110), [data sources](data-sources.md)
+  → [actions](actions.md#dev-server-v112), [UI](ui.md#the-dev-server-tab-v112), [data sources](data-sources.md)

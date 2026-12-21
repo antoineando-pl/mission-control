@@ -6,7 +6,7 @@ import { devUrl, renderDevCommand } from '../../shared/devServer.ts'
 import type { IpcContext } from './context.ts'
 import { startTerminal } from './pty.ts'
 
-/** v110: a worktree's dev server: ⌘K's /dev and its tab's Stop, on the user's click. */
+/** v112: a worktree's dev server: ⌘K's /dev and its tab's Stop, on the user's click. */
 export function registerDevHandlers(ctx: IpcContext): void {
   const { sources, ptyd } = ctx
   // With its repo's config as it is now; a repo without a dev server set up refuses

@@ -27,7 +27,7 @@ export type CommandRun =
   | { kind: 'show-terminal'; path: string; terminalId: string }
   /** v101: the worktree's name in the app (`/rename`); null: back to its folder's */
   | { kind: 'rename'; path: string; name: string | null }
-  /** v110: /dev, the worktree's dev server started (`dev:start`); `dev-tab`: the one running shown */
+  /** v112: /dev, the worktree's dev server started (`dev:start`); `dev-tab`: the one running shown */
   | { kind: 'dev-server'; path: string }
   | { kind: 'dev-tab'; path: string }
 

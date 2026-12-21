@@ -63,7 +63,7 @@ async function probeRepo(repo: RepoConfig) {
     console.log(JSON.stringify(worktrees.map((w) => ({ ...w, git: status.get(w.path) ?? null })), null, 2))
   }
   if (!only || only === 'devServers') {
-    // v110: each worktree's port (those given one, read-only) and whether it answers
+    // v112: each worktree's port (those given one, read-only) and whether it answers
     const dev = repo.devServer
     if (!dev) console.error(`${repo.id}: no dev server set up`)
     else {

@@ -1,4 +1,4 @@
-// v110: a worktree's local dev server. The repo's command (`RepoSettings.devServer`, e.g. `bin/start
+// v112: a worktree's local dev server. The repo's command (`RepoSettings.devServer`, e.g. `bin/start
 // --port-offset={portOffset}`), started by ⌘K's /dev in a terminal of its own in the worktree, shown in its "Dev server"
 // tab. Its port is the repo's plus the worktree's offset: 0 for the main checkout, else one the app gives the worktree
 // the first time it is started and keeps (server/actions/devPorts.ts). Pure, tested in test/devServer.test.ts.

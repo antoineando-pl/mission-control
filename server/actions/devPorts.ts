@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DEV_PORT_STEP, nextPortOffset } from '../../shared/devServer.ts'
 
-// v110: each worktree's dev server port offset (⌘K's /dev), by git's path of the worktree: given the first time its
+// v112: each worktree's dev server port offset (⌘K's /dev), by git's path of the worktree: given the first time its
 // dev server starts (the lowest free one: 10, 20…) and kept, so its URL stays the same from one run to the next. The
 // main checkout's is always 0 and isn't stored. One list for every repo: ports are the machine's. Kept in a file of
 // the app's home, written only on /dev and when the app deletes the worktree (its offset is freed).

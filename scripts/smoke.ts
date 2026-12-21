@@ -10,7 +10,8 @@
 //   3. start `opencode` in a scratch folder and check its UI renders (no prompt is sent; its data and state, its
 //      background service included, are in temp dirs, stopped at the end)
 //   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
-//       all issues" is clicked; a conflicting PR does fetch origin to list its files); Esc goes back to Home
+//       all issues" is clicked; a conflicting PR does fetch origin to list its files; v111: the Reviewers picker opened
+//       and closed with Esc, no line picked); Esc goes back to Home
 //   3b'. v62: a sticky note on that PR tab (this profile's localStorage only): ⌘P, its two lines, Esc cancelling an
 //       edit, dragged inside the tab, refused on the sidebar, kept after a reload, deleted with ×
 //   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout pinned above them, then the oldest first,
@@ -463,6 +464,15 @@ try {
   for (const r of await page.locator('.pr-summary .reviewer').all())
     if (!(await r.locator('.reviewer-state').innerText()).trim()) throw new Error('a reviewer without a state in words')
   const reviewersHead = await page.locator('.pr-summary .reviewers-head').innerText().catch(() => 'none')
+  // v111: on an open PR the heading opens the Reviewers picker (read only: its search); Esc closes it, no line picked
+  const picker = page.locator('.pr-summary button.topic-heading-button')
+  if ((await picker.count()) && (await picker.isEnabled())) {
+    await picker.click()
+    await page.locator('.reviewer-picker input').waitFor({ timeout: 5000 })
+    await page.keyboard.press('Escape')
+    if (await page.locator('.reviewer-picker').count()) throw new Error("Esc didn't close the Reviewers picker")
+    step('the Reviewers picker opens from its heading and closes on Esc')
+  }
   step(`reviewers: ${await page.locator('.pr-summary .reviewer').count()}, ${await rerequests.count()} "Re-request"; "${reviewersHead.trim()}"`)
   await page.screenshot({ path: join(shots, 'mc-3b-pr.png') })
   // "Unresolved": only the open threads, in code order (v41)
@@ -568,7 +578,8 @@ try {
   const headingHeights = () => page.locator('.pr-summary h4, .pr-view .card-band').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))
   let busyHeights: number[] | null = null
   if (await page.locator('.pr-summary[aria-busy="true"]').count()) {
-    const busyBadges = await page.locator('.summary-status :is(.badge, .approval) .ic-refreshing').count()
+    // v110: the approval pill's icon and each topic's sticker in the card's gutter
+    const busyBadges = await page.locator(':is(.summary-status .approval, .pr-summary .topic-sticker) .ic-refreshing').count()
     if (!busyBadges) throw new Error('the PR tab refetches with no spinner in its status badges')
     busyHeights = await headingHeights()
     await page.screenshot({ path: join(shots, 'mc-3b-pr-refreshing.png') })
@@ -576,7 +587,7 @@ try {
   }
   await page.waitForSelector('.pr-summary[aria-busy="false"]', { timeout: 30_000 })
   // (the conflicting files are a fetch of their own: their badge may still spin)
-  if (await page.locator(':is(.approval, .reviewers-head, .checks-head) .ic-refreshing').count()) throw new Error('spinners left after the PR tab refetched')
+  if (await page.locator(':is(.approval, .topic-sticker, .checks-head) .ic-refreshing').count()) throw new Error('spinners left after the PR tab refetched')
   if (busyHeights) {
     const after = await headingHeights()
     if (busyHeights.length === after.length && busyHeights.some((h, i) => Math.abs(h - after[i]!) > 0.5))

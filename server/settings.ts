@@ -133,7 +133,7 @@ function parseRepo(raw: unknown, where: string, home: string): RepoSettings {
   const kube = ra.kube === undefined || ra.kube === null ? null : ra.kube
   if (kube !== null && (!isObject(kube) || !str(kube.context) || !str(kube.namespace)))
     throw new Error(`${where}.reviewApps.kube must be null or { context, namespace }`)
-  // v110: checked only once switched on (a switched-off feature keeps its fields as they are)
+  // v112: checked only once switched on (a switched-off feature keeps its fields as they are)
   const dev = section(raw, 'devServer', where)
   const devServer = {
     enabled: field(dev, 'enabled', `${where}.devServer`, bool, d.devServer.enabled, 'true or false'),
@@ -195,7 +195,7 @@ function parseRepo(raw: unknown, where: string, home: string): RepoSettings {
       d.reviewsDir,
       'an absolute path',
     ),
-    // v82: a repo without commands yet gets the review app's, if it has review apps (v110: and /dev, with a dev server)
+    // v82: a repo without commands yet gets the review app's, if it has review apps (v112: and /dev, with a dev server)
     commands: parseCommands(raw, where, () => defaultRepoCommands(ra.enabled === true, devServer.enabled)),
   }
 }

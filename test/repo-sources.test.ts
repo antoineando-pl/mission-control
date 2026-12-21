@@ -59,7 +59,7 @@ describe('repo sources', () => {
       'stacks',
     ])
     expect(repoSources(repoConfig({ github: null }), config(), gitLimit, devPorts).sourceNames()).toEqual(['worktrees', 'gitStatus', 'artifacts'])
-    // v110: its dev servers' ports only with one set up
+    // v112: its dev servers' ports only with one set up
     const dev = repoConfig({ github: null, devServer: { command: 'bin/serve', port: 3000 } })
     expect(repoSources(dev, config(), gitLimit, devPorts).sourceNames()).toEqual(['worktrees', 'gitStatus', 'artifacts', 'devServers'])
   })

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PrCommit, PrDetail, SubmittedReview, PrThread } from '../../shared/types.ts'
 import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
@@ -104,16 +104,38 @@ const itemKey = (i: TimelineItem) =>
 
 /**
  * The conversation: "All" (the box to comment, then the timeline, newest first, like github.com's new layout) or
- * "Unresolved" (the open threads in code order, to address them one by one).
+ * "Unresolved" (the open threads in code order, to address them one by one). v110: each new `showUnresolved` (the
+ * summary card's "Show them", a count) switches it to Unresolved and scrolls it into view.
  */
-export function TimelineSection({ pr, onChanged, onShowFile }: { pr: PrDetail; onChanged: () => Promise<void>; onShowFile?: (path: string) => void }) {
+export function TimelineSection({
+  pr,
+  onChanged,
+  onShowFile,
+  showUnresolved = 0,
+}: {
+  pr: PrDetail
+  onChanged: () => Promise<void>
+  onShowFile?: (path: string) => void
+  showUnresolved?: number
+}) {
   const [filter, setFilter] = useState<'all' | 'unresolved'>('all')
+  const [shownAsk, setShownAsk] = useState(showUnresolved)
+  if (shownAsk !== showUnresolved) {
+    setShownAsk(showUnresolved)
+    setFilter('unresolved')
+  }
+  const section = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!showUnresolved) return
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    section.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  }, [showUnresolved])
   const { items, olderOnGitHub } = buildTimeline(pr)
   const unresolved = unresolvedThreads(pr)
   const shared: Shared = { prAuthor: pr.author, onChanged, onShowFile }
   const canComment = hasTerminals && pr.state === 'OPEN'
   return (
-    <section className="pr-section timeline-section" data-note-anchor="conversation">
+    <section ref={section} className="pr-section timeline-section" data-note-anchor="conversation">
       {/* v61: the heading, the filter and the box to comment are one card; the timeline's own cards follow it */}
       <div className={`pr-card conv-card ${filter === 'all' && canComment ? '' : 'one-line'}`}>
         <div className="card-band timeline-head">

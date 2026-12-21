@@ -79,7 +79,7 @@ export function registerWorktreeHandlers(ctx: IpcContext): void {
           })
           // v101: a worktree made again at that path later starts with its folder's name
           sources.renameWorktree(worktree.path, null)
-          // v110: its dev server's port is free for the next worktree
+          // v112: its dev server's port is free for the next worktree
           sources.forgetDevPort(worktree.path)
           return { removal }
         } finally {

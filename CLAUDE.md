@@ -105,7 +105,8 @@ shared/harness.ts        v94: the coding agent ("harness") the app starts and dr
                          useHarness.ts provides it), `DEFAULT_HARNESS` (the UI's before the first snapshot). Nothing
                          typed into a terminal for the agent is written anywhere else. The UI says "Agent" for it
                          (v94, docs/ui.md "The agent in words"), its own name only where the program is meant.
-shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`).
+shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`); v111: the
+                         Reviewers picker's reviewer (`reviewerOf`, `isReviewerRef`).
 shared/rerun.ts          PR tab's "Re-run failed jobs" (v53): which Actions runs of the head to re-run (`rerunPlan`).
 shared/descriptionMerge.ts  v109: the description editor's three-way line merge (`merge3`) and their change to show
                          (`changedLines`), compared on `\n` (`sameBody`), GitHub's limit `BODY_MAX`. Pure.
@@ -127,7 +128,7 @@ shared/notifications.ts  macOS notifications (v39, `detectNotifications`): what 
 shared/commands.ts       ⌘K commands as data (v82): their action kinds, the app's built-in actions, the template
                          variables (`renderTemplate`), the checks (`commandErrors`, used when reading and saving
                          settings.json and by Settings' forms), `defaultCommands` / `defaultRepoCommands`. Pure.
-shared/devServer.ts      v110: a worktree's dev server (⌘K's /dev): its command filled in (`renderDevCommand`, `{port}`
+shared/devServer.ts      v112: a worktree's dev server (⌘K's /dev): its command filled in (`renderDevCommand`, `{port}`
                          `{portOffset}`, `devCommandError`), the offsets in tens (`nextPortOffset`), its terminal
                          (`devTerminalCommand`: `<command>; exit`, `devServerTerminal`, `withoutDevTerminal`), its
                          state in words (`devServerState`, `devServerStatusText`). Pure.
@@ -187,6 +188,7 @@ server/collectors/       One file per data source; parsing functions are exporte
   prs.ts                 one GraphQL query via `gh api graphql`
   reviews.ts             open PRs asking for my review (`review-requested:@me`: by name or through a team)
   prDetail.ts            the PR tab's data, one PR on demand (`pr:detail`)
+  reviewerCandidates.ts  v111: who the Reviewers picker offers (`pr:reviewerCandidates`): suggestions, people, teams
   prFetch.ts             fetch of a PR's base + head into origin (shared by conflicts.ts and prDiff.ts)
   conflicts.ts           files a conflicting PR conflicts on: fetch base + PR head, `git merge-tree` (`pr:conflicts`)
   prDiff.ts              Reviews tab diff: fetch, then `git diff origin/<base>...<head>` parsed into hunks (`pr:diff`)
@@ -202,7 +204,7 @@ server/collectors/       One file per data source; parsing functions are exporte
                          without a PR sit on a stack (`merge-base --is-ancestor`, `for-each-ref --merged`)
   appUpdate.ts           v89: the installed app's build.json against its main checkout's default branch (global
                          source `appUpdate`, 10 min, the app only: a fetch of that branch, the changelog's version there)
-  devServers.ts          v110: whether each worktree's dev server port answers (per-repo source `devServers`, 4 s,
+  devServers.ts          v112: whether each worktree's dev server port answers (per-repo source `devServers`, 4 s,
                          only with a dev server set up): a TCP connect to localhost, nothing sent
   artifacts.ts           Files tab: what OpenCode saved in `<worktree>/tmp/artifacts/<intent>/` (`config.artifactsDir`),
                          grouped by subfolder (`files:artifacts`); only paths below it can be read. Also the
@@ -237,7 +239,7 @@ server/actions/          What the user's clicks run (Rules below): worktree.ts (
                          keepAwake.ts (`KeepAwake`), editor.ts, settings.ts (below), v94: agentReview.ts
                          (`prepareReview`: `pr:reviewDir`'s directory, files and recorded session id), v101:
                          worktreeNames.ts (`WorktreeNames`: ⌘K's /rename, `worktree-names.json`, joined by
-                         `buildSnapshot` into `Worktree.name`), v110: devServer.ts (`startDevServer`,
+                         `buildSnapshot` into `Worktree.name`), v112: devServer.ts (`startDevServer`,
                          `stopDevServer`: /dev and the Dev server tab's Stop) and devPorts.ts (`DevPorts`: each
                          worktree's port offset, `dev-ports.json`), v103: daemon.ts (`stopDaemon`: Settings' Restart, run
                          by `PtydConnection.restart` in electron/ptyd.ts).
@@ -252,7 +254,7 @@ electron/main.ts         Window and startup; ptyd.ts (`PtydConnection`) keeps th
                          terminal list).
 electron/appEnv.ts       Imported first (v65): the login shell's environment in the installed app, `appRoot` (where
                          dist/ and ptyd/ are). scripts/app.ts builds and installs the app (launcher bundle + copy).
-electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings, v110: dev), each a `register<Area>Handlers(ctx:
+electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings, v112: dev), each a `register<Area>Handlers(ctx:
                          IpcContext)` (ipc/context.ts: config, sources, ptyd, v95: jobs) registered in ipc/index.ts (which also
                          answers `mc:snapshot` and `mc:refresh`). The `app:*` channels live with what they drive:
                          appMenu.ts (`app:close`, `app:closeWindow`), notifications.ts (`app:shown`, `app:open`,
@@ -295,7 +297,9 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          The worktree view: TerminalPanel (its header, tabs and terminals; TerminalView one xterm),
                          PrView (the PR tab: PrHeadCard (v100: the header card, shared with the review view),
                          PrSummary with its merge / queue / ready buttons, PrBadges,
-                         UnresolvedBadges, ApprovalPill, PrChecks, RerunFailedJobs, PrReviewers, PrStack, PrSections,
+                         v110: SummaryTopic (a topic of the merge box, ThreadsTopic, ChecksTopic), v111:
+                         ReviewersPicker (the Reviewers heading's picker), ApprovalPill,
+                         PrChecks, RerunFailedJobs, PrReviewers, PrStack, PrSections,
                          PrComments, PrSkeleton, StickyNotes), FilesView (Files: ArtifactTile, ArtifactLightbox,
                          FileViewer), SinceToast, SessionInfo (OpenCode's state in words, v80), GitState. The review
                          view: ReviewDetail (v100: a worktree panel's header and tabs, its Overview the PR tab's cards,
@@ -356,7 +360,7 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          (`hasTerminals`: Electron or browser mode), statusSticker (v64: `checkSticker`,
                          `reviewSticker`), reminderList (v63: Home's reminders, the list's bell), reviewApp (v46: the
                          glyphs, `reviewAppWhy`), reviewDraft (a review's draft: `draftKey`, `mergeFindings`,
-                         `commentableLines`), descriptionDraft (v109: the description being edited, `againstGithub`;
+                         `commentableLines`), reviewers (v110: the Reviewers topic's words, `approvalsLine`, `whenOf`; v111: the picker's lines, `pickerSections`), descriptionDraft (v109: the description being edited, `againstGithub`;
                          its store hooks/useDescDraft.ts, the editor components/DescriptionEditor.tsx), markdownEdit
                          (v109: the description editor's typing helpers, `MarkdownTextarea`'s `helpers`), imagePaste (v22: upload placeholders in a comment box), worktreeJobs (v95:
                          a row's background job, `jobWords`, the toasts once ended `jobNews`; hooks/useWorktreeJobs.ts
@@ -601,7 +605,7 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   "Rebuild and relaunch" and `/rebuild`: a terminal in the main checkout running `rebuildCommand` (`git pull
   --ff-only`, `npm install`, `npm run app`), only with that checkout on its default branch, and (v90) after the
   terminal daemon restarted, the tabs it had, reopened with no click: an agent tab with its harness's `resume` (`opencode -s <id>`) on its
-  session, any other as a bare shell, never a recorded command or prompt again (`restorePlan`), and (v110) ⌘K's
+  session, any other as a bare shell, never a recorded command or prompt again (`restorePlan`), and (v112) ⌘K's
   `/dev`: the repo's dev server command, its port filled in, then `; exit`, in a new terminal of the worktree, and
   its tab's Stop, Ctrl-C there (Force stop kills that terminal). Never on its own. A
   prompt goes as the harness's `start(prompt)` (OpenCode: `opencode --prompt <text>`, a bare argument is a directory;
@@ -642,6 +646,13 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   backend re-reads the PR and checks `canRerequest` (`shared/rerequest.ts`) first, and always sends `union: true`
   (else GitHub replaces the other requested reviewers). Never click or call it on a real PR from a test:
   `test/pr-detail.test.ts` mocks `ghGraphql`, the smoke test only checks which lines show the button.
+- **Ask for reviews and take requests back only on a click** (v111, the PR tab's Reviewers picker, `addReviewer` /
+  `removeReviewer` in `server/actions/pr.ts`): one person or team per click, no confirmation (like github.com's
+  picker). The backend re-reads the PR first: open only, never its author, never someone asked already, and a removal
+  only of a request that is there now; it always sends `union: true` (else GitHub replaces the other requested
+  reviewers), and a removal is only the REST `DELETE …/requested_reviewers`: never a review dismissed. The reviewer
+  comes as a `ReviewerRef` checked by `isReviewerRef`. Never in the review view. Never click or call it on a real PR
+  from a test: `test/pr-detail.test.ts` mocks `ghGraphql` and `run`, the smoke test never picks a line.
 - **Re-run failed jobs only on a click** (v53, PR tab's failing checks; v61: on the summary card's checks line): `gh run rerun <id> --failed` for each ended
   GitHub Actions run of the head with a failed job, at once (no confirmation, like github.com). The backend re-reads
   the PR, refuses unless it is open and still at the head shown, and takes the run ids from that fresh read
@@ -667,7 +678,7 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   (v101) renaming a worktree in the app (`/rename`, `server/actions/worktreeNames.ts`: only the app's
   `worktree-names.json`, never its folder or branch), (v103) restarting the terminal daemon
   (`server/actions/daemon.ts`, Settings' Restart clicked twice: a SIGTERM to the pid of the socket the app is connected
-  to, never a `pgrep`, refused while a rebuild runs in one of its terminals), (v110) starting and stopping a
+  to, never a `pgrep`, refused while a rebuild runs in one of its terminals), (v112) starting and stopping a
   worktree's dev server (`server/actions/devServer.ts`, ⌘K's `/dev`: refused while its port answers from elsewhere)
   and giving it its port (`devPorts.ts`: only the app's `dev-ports.json`).
   **Worktree hooks** (v85, `RepoSettings.hooks`, shared/worktrees.ts) are the only commands the app runs on its own

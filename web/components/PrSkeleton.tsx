@@ -12,7 +12,8 @@ const LINES = [0, 1, 2]
 /**
  * The PR tab's first load (v59): the page's shapes before its content exists, on the real layout's classes, so nothing
  * moves when the PR arrives. v61: the page's cards, each in its real frame: the header card (and its review app band
- * when the worktree's review app is known, `reviewApp`), the summary card (status, reviewers, the checks' line), the
+ * when the worktree's review app is known, `reviewApp`), the summary card (v110: its head line, the Reviewers and Checks
+ * topics with their gutter stickers), the
  * description card's band and first lines, the conversation card's band. Hatched blocks slide as one pattern; all of
  * it shows only after --skeleton-delay. Inert and hidden from assistive tech: PrView says "Loading PR #N" in a status
  * of its own.
@@ -48,34 +49,43 @@ export function PrSkeleton({ number, reviewApp = false }: { number: number; revi
       </header>
       <div className="pr-section pr-card sk-card sk-summary" data-note-anchor="summary">
         <div className="summary-status">
-          <Block i={4} className="sk-pill" />
-          <span className="badge-sep" />
-          <Block i={5} className="sk-badge" />
-          <div className="spacer" />
-          <Block i={6} className="sk-button" />
-        </div>
-        <div className="reviewers-block">
-          <div className="reviewers-head">
-            <Block i={7} className="sk-line" />
+          <div className="summary-states">
+            <Block i={4} className="sk-pill" />
           </div>
-          <ul className="reviewer-list">
-            {REVIEWERS.map((r) => (
-              <li key={r} className="reviewer">
-                <span className="reviewer-who">
-                  <Block i={8 + r} className="sk-avatar" />
-                  <Block i={8 + r} className="sk-name" />
-                </span>
-                <Block i={8 + r} className="sk-state" />
-                <Block i={8 + r} className="sk-when" />
-              </li>
-            ))}
-          </ul>
+          <div className="summary-actions">
+            <Block i={5} className="sk-button" />
+          </div>
         </div>
-        <div className="summary-block checks-block">
-          <div className="summary-block-head checks-head">
-            <h4>
+        <div className="summary-topic reviewers-block">
+          <span className="topic-sticker">
+            <Block i={6} className="sk-sticker" />
+          </span>
+          <div className="topic-body">
+            <div className="summary-block-head reviewers-head">
+              <Block i={7} className="sk-line" />
+            </div>
+            <ul className="reviewer-list">
+              {REVIEWERS.map((r) => (
+                <li key={r} className="reviewer">
+                  <span className="reviewer-who">
+                    <Block i={8 + r} className="sk-avatar" />
+                    <Block i={8 + r} className="sk-name" />
+                  </span>
+                  <Block i={8 + r} className="sk-state" />
+                  <Block i={8 + r} className="sk-when" />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        <div className="summary-topic">
+          <span className="topic-sticker">
+            <Block i={11} className="sk-sticker" />
+          </span>
+          <div className="topic-body summary-block checks-block">
+            <div className="summary-block-head checks-head">
               <Block i={11} className="sk-checks" />
-            </h4>
+            </div>
           </div>
         </div>
       </div>

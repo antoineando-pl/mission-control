@@ -1,8 +1,8 @@
 import { mergeBlockers, queueBlockers, updateBranchBlockers } from '../../shared/merge.ts'
-import { canRerequest } from '../../shared/rerequest.ts'
+import { canRerequest, isReviewerRef, reviewerOf } from '../../shared/rerequest.ts'
 import { rerunPlan } from '../../shared/rerun.ts'
 import { BODY_MAX, sameBody } from '../../shared/descriptionMerge.ts'
-import type { MergeQueueEntry, UpdateBodyResult } from '../../shared/types.ts'
+import type { MergeQueueEntry, ReviewerRef, UpdateBodyResult } from '../../shared/types.ts'
 import { fetchPrDetail } from '../collectors/prDetail.ts'
 import { ghGraphql } from '../collectors/prs.ts'
 import { githubOf, type RepoConfig } from '../config.ts'
@@ -114,6 +114,48 @@ export async function rerequestReview(repo: RepoConfig, number: number, login: s
   if (reviewer?.state === 'APPROVED') throw new Error(`${login} approved #${number} since you loaded it`)
   if (!reviewer || !canRerequest(reviewer)) throw new Error(`${login} hasn't reviewed #${number}`)
   await ghGraphql(REREQUEST, { id: pr.id, logins: [login] })
+}
+
+// v111: `union: true` here too, else GitHub replaces the PR's requested reviewers with this one
+const REQUEST_REVIEWS = `mutation($id: ID!, $users: [String!], $teams: [String!]) {
+  requestReviewsByLogin(input: { pullRequestId: $id, userLogins: $users, teamSlugs: $teams, union: true }) { pullRequest { id } }
+}`
+
+const who = (r: ReviewerRef) => (r.kind === 'team' ? `the ${r.login} team` : r.login)
+
+/**
+ * v111: asks a person or a team for their review (the Reviewers picker; GitHub notifies them), added to the others.
+ * Re-reads the PR first: only an open PR, never its author, never someone asked already. Asking someone who reviewed
+ * asks them again, like github.com's picker.
+ */
+export async function addReviewer(repo: RepoConfig, number: number, ref: ReviewerRef): Promise<void> {
+  if (!isReviewerRef(ref)) throw new Error('invalid reviewer')
+  const pr = await fetchPrDetail(repo, number)
+  if (pr.state !== 'OPEN') throw new Error(`#${number} is ${pr.state.toLowerCase()}`)
+  if (ref.kind === 'user' && ref.login.toLowerCase() === pr.author.toLowerCase()) throw new Error(`${ref.login} opened #${number}: GitHub doesn't let them review it`)
+  if (reviewerOf(pr.reviewers, ref)?.requested) throw new Error(`${who(ref)} is already asked for a review`)
+  await ghGraphql(REQUEST_REVIEWS, {
+    id: pr.id,
+    users: ref.kind === 'user' ? [ref.login] : [],
+    teams: ref.kind === 'team' ? [ref.login] : [],
+  })
+}
+
+/**
+ * v111: takes back the review request of a person or a team (the Reviewers picker), like unticking them on
+ * github.com: GitHub's REST endpoint, GraphQL has none. Re-reads the PR first: only an open PR and only a request that
+ * is there now. A review they already left stays: nothing here dismisses one.
+ */
+export async function removeReviewer(repo: RepoConfig, number: number, ref: ReviewerRef): Promise<void> {
+  if (!isReviewerRef(ref)) throw new Error('invalid reviewer')
+  const pr = await fetchPrDetail(repo, number)
+  if (pr.state !== 'OPEN') throw new Error(`#${number} is ${pr.state.toLowerCase()}`)
+  if (!reviewerOf(pr.reviewers, ref)?.requested) throw new Error(`${who(ref)} isn't asked for a review on #${number} any more`)
+  const body = ref.kind === 'user' ? { reviewers: [ref.login], team_reviewers: [] } : { reviewers: [], team_reviewers: [ref.login] }
+  await run('gh', ['api', '-X', 'DELETE', `repos/${githubOf(repo)}/pulls/${number}/requested_reviewers`, '--input', '-'], {
+    timeoutMs: 60_000,
+    input: JSON.stringify(body),
+  })
 }
 
 /**

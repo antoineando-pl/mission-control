@@ -219,7 +219,7 @@ describe('commandResults', () => {
     expect(commandResults(inShop, '/review').map((r) => r.command.name)).toEqual(['review', 'review-app'])
   })
 
-  it('v110: /dev starts the open worktree’s dev server, shows the one running, is off without one or while its port is taken', () => {
+  it('v112: /dev starts the open worktree’s dev server, shows the one running, is off without one or while its port is taken', () => {
     const dev = (devServer: WorktreeRow['devServer'], terminals: WorktreeRow['terminals'] = []) =>
       input({ repoCommands: { shop: [devCommand()], tool: [] }, open: { row: { ...shopRow, devServer, terminals }, review: null } })
     expect(one(dev({ url: 'http://localhost:3010', listening: false, terminalId: null }), '/dev')).toMatchObject({
@@ -298,7 +298,7 @@ describe('the Commands editor', () => {
     expect(firstCommandError('global-cmd', lines, errors)).toBe(`global-cmd-${lines[1]!.key}-name`)
   })
 
-  it('v110: switching a repo’s Dev server on adds /dev, unless one starts it already or /dev is taken', () => {
+  it('v112: switching a repo’s Dev server on adds /dev, unless one starts it already or /dev is taken', () => {
     const added = withDevCommand(commandDraftsOf(defaultRepoCommands(true)))
     expect(commandsFromDrafts(added).map((c) => c.name)).toEqual(['review-app', 'wake', 'dev'])
     expect(withDevCommand(added)).toHaveLength(3)

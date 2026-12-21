@@ -31,7 +31,7 @@ const CHECK_CONTEXTS = `
   }`
 
 /** A requested reviewer: user, team or bot */
-const REVIEWER = '__typename ... on User { login name } ... on Team { name } ... on Bot { login }'
+const REVIEWER = '__typename ... on User { login name } ... on Team { name slug } ... on Bot { login }'
 /** Latest review request events read, for when each reviewer was asked (a large repo's PRs can ask 20+ users and teams) */
 const REQUEST_EVENTS = 50
 
@@ -181,9 +181,9 @@ export const yourReview = (r: Raw): YourReview | null =>
     : null
 
 /** A `requestedReviewer` or review author node as a reviewer's identity; null for what isn't one (a mannequin) */
-function identity(r: Raw, botReviewers: string[]): Pick<PrReviewer, 'login' | 'name' | 'kind'> | null {
+function identity(r: Raw, botReviewers: string[]): Pick<PrReviewer, 'login' | 'name' | 'kind' | 'slug'> | null {
   if (!r) return null
-  if (r.__typename === 'Team') return r.name ? { login: r.name, name: null, kind: 'team' } : null
+  if (r.__typename === 'Team') return r.name ? { login: r.name, name: null, kind: 'team', ...(r.slug ? { slug: r.slug } : {}) } : null
   if (!r.login) return null
   return { login: r.login, name: r.name ?? null, kind: isBotAuthor(r, botReviewers) ? 'bot' : 'user' }
 }
@@ -205,6 +205,7 @@ export function mapReviewers(pr: Raw, botReviewers: string[]): PrReviewer[] {
     const prev = byKey.get(key)
     if (prev) {
       prev.name ??= id.name
+      if (id.slug) prev.slug ??= id.slug
       return prev
     }
     const r: PrReviewer = { ...id, requested: false, requestedAt: null, state: null, reviewedAt: null }
