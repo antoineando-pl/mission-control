@@ -86,7 +86,8 @@ shared/merge.ts          What stops a PR from being queued or merged (`queueBloc
                          `mergeBlockers`): read by the UI and again by the backend before it sends anything.
 shared/shell.ts          `shellQuote`: an argument typed into a terminal or copied as a command.
 shared/worktrees.ts      v85: a new worktree's folder (`folderFor`) and the repos' worktree hooks (`HOOK_VARIABLES`,
-                         `renderHook`, `hookError`). Pure; server/actions/worktree.ts runs them.
+                         `renderHook`, `hookError`); v101: a name given in the app (`worktreeNameError`). Pure;
+                         server/actions/worktree.ts runs them.
 shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to OpenCode.
 shared/review.ts         Reviews tab's "Agent review": the local review prompt, its command (`reviewCommand`, the
                          copied `reviewShellCommand`), the denied tools (v94: `reviewDenials`, one neutral list;
@@ -220,7 +221,9 @@ server/actions/          What the user's clicks run (Rules below): worktree.ts (
                          pr.ts (`enqueuePr`, `mergePr`, `markPrReady`, `rerequestReview`, `rerunFailedJobs`), review.ts
                          (submitting a review, replies, resolving, comments), imageUpload.ts, reviewApp.ts (wake),
                          keepAwake.ts (`KeepAwake`), editor.ts, settings.ts (below), v94: agentReview.ts
-                         (`prepareReview`: `pr:reviewDir`'s directory, files and recorded session id).
+                         (`prepareReview`: `pr:reviewDir`'s directory, files and recorded session id), v101:
+                         worktreeNames.ts (`WorktreeNames`: ⌘K's /rename, `worktree-names.json`, joined by
+                         `buildSnapshot` into `Worktree.name`).
 server/lib/              exec (`run`, `limiter`: the shared git status limit), source (Source), env (`userEnv`: strips
                          launch, npm, herdr and OpenCode variables), shellEnv (v65: the login shell's environment for
                          the installed app), paths (`isInside`, v94: `canonical`, the realpath), launchAgent (login
@@ -631,7 +634,9 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   (`server/actions/editor.ts`, `MC_EDITOR`), creating a worktree (v85, `server/actions/worktree.ts`, git itself:
   `git worktree add --no-track -b <branch> <path> <base>`, or for an open PR its branch fetched into `origin/<branch>`
   (a fork's from `refs/pull/N/head`) and checked out; then the repo's after-create hook), waking review apps
-  (v46, `server/actions/reviewApp.ts`, the rule above), keeping them awake (v48, `server/actions/keepAwake.ts`).
+  (v46, `server/actions/reviewApp.ts`, the rule above), keeping them awake (v48, `server/actions/keepAwake.ts`),
+  (v101) renaming a worktree in the app (`/rename`, `server/actions/worktreeNames.ts`: only the app's
+  `worktree-names.json`, never its folder or branch).
   **Worktree hooks** (v85, `RepoSettings.hooks`, shared/worktrees.ts) are the only commands the app runs on its own
   behalf: the user's, written in Settings, run through `/bin/sh -c` in the worktree with `{mainCheckout}` `{worktree}`
   `{branch}` shell-quoted, without the launch's variables (`hookEnv`). Never a repo's own config file (Worktrunk's

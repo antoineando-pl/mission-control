@@ -63,6 +63,8 @@ export interface SnapshotInput {
   agentReviews: Map<PrKey, ReviewSession>
   /** v48: the PRs whose review app is kept awake */
   reviewAppKept?: Set<PrKey>
+  /** v101: the names given to worktrees in the app (/rename), by git's path; missing: none */
+  worktreeNames?: ReadonlyMap<string, string>
   /** An active session quiet for this long is stuck (`config.stuckAfterMs`) */
   stuckAfterMs: number
   /** Mission Control terminals; null when unavailable (browser mode) */
@@ -157,7 +159,12 @@ function repoPart(
   sessions: Session[],
   terminals: TerminalInfo[],
 ): Pick<Snapshot, 'rows' | 'orphanPrs' | 'reviewRequests'> {
-  const { worktrees, prs, info } = repo
+  const { prs, info } = repo
+  // v101: a worktree renamed in the app shows its given name, its folder's kept aside
+  const worktrees = repo.worktrees.map((w) => {
+    const given = input.worktreeNames?.get(w.path)
+    return given && given !== w.name ? { ...w, name: given, folderName: w.name } : w
+  })
   // By branch within this repo only: the same branch name (main, dev-server) exists in several repos
   const openByBranch = new Map<string, PullRequest>(prs.open.map((p) => [p.headRefName, p]))
   const branchesWithWorktree = new Set<string>()

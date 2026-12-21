@@ -28,6 +28,7 @@ const build = (over: {
   stackGit?: StackGit
   /** null: Linear off for the repo */
   linear?: null
+  worktreeNames?: Map<string, string>
 }) =>
   buildSnapshot({
     repos: [
@@ -49,6 +50,7 @@ const build = (over: {
     terminals: over.terminals === undefined ? null : over.terminals,
     sources: { sessions: ok, agentReviews: ok },
     harness: OPENCODE,
+    worktreeNames: over.worktreeNames,
     now: 5,
   })
 
@@ -100,6 +102,15 @@ describe('buildSnapshot', () => {
       terminals: [term({ cwd: '/tmp/x' })],
     })
     expect(other.reviewRequests.map((r) => r.agentReview.state)).toEqual(['none', 'none'])
+  })
+
+  it('v101: a worktree renamed in the app shows its given name, its folder’s kept aside; sessions still found by path', () => {
+    const snap = build({ sessions: [session()], worktreeNames: new Map([['/r/repo.feat', 'VAT per line'], ['/r/gone', 'Old']]) })
+    const row = snap.rows.find((r) => r.worktree.path === '/r/repo.feat')!
+    expect([row.worktree.name, row.worktree.folderName]).toEqual(['VAT per line', 'feat'])
+    expect(row.sessions.map((s) => s.sessionId)).toEqual(['s1'])
+    const main = snap.rows.find((r) => r.worktree.isMain)!
+    expect([main.worktree.name, main.worktree.folderName]).toEqual(['repo', undefined])
   })
 
   it('attaches sessions, git status, open PR and Linear ticket to worktrees', () => {

@@ -69,6 +69,13 @@ describe('searchResults', () => {
     expect(find('export')).toEqual(['review:repo#4800'])
   })
 
+  it('v101: finds a worktree renamed in the app by its new name, and still by its folder’s', () => {
+    const renamed = row({ worktree: worktree({ path: '/r/repo.zq-legacy', name: 'Quarterly report', folderName: 'zq-legacy', branch: 'me/qr' }) })
+    const found = (q: string) => keys(searchResults(searchItems({ work: [renamed], rows: [renamed], reviews: [], orphanPrs: [] }), q, GH))
+    expect(found('quarterly')).toEqual(['worktree:/r/repo.zq-legacy'])
+    expect(found('zq-legacy')).toEqual(['worktree:/r/repo.zq-legacy'])
+  })
+
   it('ranks a name above a PR title or branch', () => {
     const named = wt('export-csv')
     const results = searchResults(searchItems({ work: [named], rows: [named], reviews: [asked], orphanPrs: [] }), 'export', GH)

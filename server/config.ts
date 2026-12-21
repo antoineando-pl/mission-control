@@ -43,6 +43,8 @@ export const machineConfig = {
     tickMs: 60_000,
     file: join(mcHome(), 'keep-awake.json'),
   },
+  /** v101: the names given to worktrees in the app (⌘K's /rename, server/actions/worktreeNames.ts) */
+  worktreeNamesFile: join(mcHome(), 'worktree-names.json'),
   /**
    * opencode's state directory: its background service (`opencode serve --service`) writes its URL and password in
    * `service.json` there. Every session (TUIs', reviews') is read from that service's API, read-only

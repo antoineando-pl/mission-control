@@ -16,7 +16,7 @@ export const COMMAND_KIND_LABELS: Record<CommandKind, string> = {
   builtin: 'Mission Control action',
 }
 
-export const BUILTIN_COMMANDS = ['address-issues', 'wake-review-app', 'open-editor', 'agent-review', 'settings', 'rebuild-app'] as const satisfies readonly BuiltinCommand[]
+export const BUILTIN_COMMANDS = ['address-issues', 'wake-review-app', 'open-editor', 'agent-review', 'settings', 'rebuild-app', 'rename-worktree'] as const satisfies readonly BuiltinCommand[]
 
 export const BUILTIN_LABELS: Record<BuiltinCommand, string> = {
   'address-issues': 'Address all issues (the PR tab’s button)',
@@ -25,7 +25,11 @@ export const BUILTIN_LABELS: Record<BuiltinCommand, string> = {
   'agent-review': 'Agent review of a PR asking for yours',
   settings: 'Open Settings',
   'rebuild-app': 'Rebuild Mission Control from main, reinstall and relaunch it',
+  'rename-worktree': 'Rename the worktree in Mission Control (what you type after it)',
 }
+
+/** v101: the app's actions that take text after their name (`/rename <name>`) rather than a PR number */
+const TEXT_BUILTINS: readonly BuiltinCommand[] = ['rename-worktree']
 
 /** What a template can use, each `{name}` replaced by its value where the command runs */
 export const COMMAND_VARIABLES = ['arg', 'pr', 'prUrl', 'branch', 'ticket', 'ticketUrl', 'worktree', 'reviewApp', 'repo'] as const
@@ -78,7 +82,9 @@ const VARIABLE = /\{(\w+)\}/g
 /** The `{variables}` a template uses, in order, once each */
 export const variablesOf = (template: string): string[] => [...new Set([...template.matchAll(VARIABLE)].map((m) => m[1]!))]
 
-export const usesArg = (action: CommandAction) => variablesOf(templateOf(action) ?? '').includes('arg')
+/** Whether it takes text after its name (`{arg}`, or one of the app's actions that does) */
+export const usesArg = (action: CommandAction) =>
+  action.kind === 'builtin' ? TEXT_BUILTINS.includes(action.builtin) : variablesOf(templateOf(action) ?? '').includes('arg')
 
 /**
  * The template with its variables replaced (`encode` applied to each value: a link's), and those it needs that have no
@@ -147,6 +153,7 @@ export const defaultCommands = (): PaletteCommand[] => [
   { name: 'editor', description: 'Open the worktree in the editor', action: builtin('open-editor') },
   { name: 'terminal', description: 'New terminal tab, running what you type after it', action: { kind: 'terminal', command: '{arg}' } },
   { name: 'wt', description: 'New worktree from the default branch, the agent starting on the prompt', action: { kind: 'worktree', prompt: '{arg}' } },
+  { name: 'rename', description: 'Rename the worktree in Mission Control; its folder and branch stay', action: builtin('rename-worktree') },
   { name: 'review', description: 'Start an agent review of a PR asking for yours', action: builtin('agent-review') },
   { name: 'settings', description: 'Open Settings', action: builtin('settings') },
   { name: 'rebuild', description: 'Rebuild Mission Control from main, reinstall and relaunch it', action: builtin('rebuild-app') },

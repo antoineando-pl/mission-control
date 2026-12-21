@@ -65,6 +65,7 @@ const bridge: MissionControlBridge = {
     dismissJobs: (ids) => ipcRenderer.invoke('wt:dismissJobs', ids),
     contextMenu: (path) => ipcRenderer.invoke('wt:contextMenu', path),
     openInEditor: (path) => ipcRenderer.invoke('wt:openInEditor', path),
+    rename: (path, name) => ipcRenderer.invoke('wt:rename', path, name),
   },
   files: {
     artifacts: (root) => ipcRenderer.invoke('files:artifacts', root),

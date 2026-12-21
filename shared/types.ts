@@ -123,8 +123,13 @@ export interface Worktree {
   /** The repo it is a worktree of (v68) */
   repo: RepoId
   path: string
-  /** Short display name: directory name without the "<repo>." prefix */
+  /**
+   * Short display name: directory name without the "<repo>." prefix; v101: the name given in the app instead, once
+   * renamed (`/rename`, `folderName` then holds the folder's)
+   */
   name: string
+  /** v101: set only when renamed in the app: the short name of its folder, what `name` would be otherwise */
+  folderName?: string
   branch: string | null
   head: string
   isMain: boolean
@@ -1064,7 +1069,7 @@ export type CommandAction =
   /** One of the app's own actions */
   | { kind: 'builtin'; builtin: BuiltinCommand }
 
-export type BuiltinCommand = 'address-issues' | 'wake-review-app' | 'open-editor' | 'agent-review' | 'settings' | 'rebuild-app'
+export type BuiltinCommand = 'address-issues' | 'wake-review-app' | 'open-editor' | 'agent-review' | 'settings' | 'rebuild-app' | 'rename-worktree'
 
 export interface Settings {
   version: 1

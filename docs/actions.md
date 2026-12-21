@@ -112,6 +112,24 @@ Claude Code's, checked by hand with 2.1.352 in a Mission Control terminal (an is
   PR's, not the worktree's it opens in, whose "Delete" would delete the other branch's worktree): "Create worktree…"
   checks its branch out apart, so OpenCode can work on it next to the others.
 
+## Renaming a worktree (v101)
+
+⌘K's `/rename <name>` on the open worktree (Antoine: a global command; a new worktree's folder is made from its
+prompt, `rename-command-create-rename-command`, and reads badly in the list).
+
+- **Only its name in the app changes** (Antoine's pick): the list, Home, ⌘K, its header and notifications show the name
+  given (`Worktree.name`, the folder's kept as `folderName`, still found by ⌘K's search). Its folder, its branch, its
+  terminals, the agent's sessions and its PR stay as they are, so it is safe while the agent works in it.
+- **Where**: `~/.mission-control/worktree-names.json`, by git's path of the worktree (`server/actions/worktreeNames.ts`,
+  written atomically on the click, `wt:rename`), joined into the rows by `buildSnapshot`. `/rename` with nothing after
+  it, or the folder's own name, goes back to the folder's. One line, 60 characters at most (`worktreeNameError`,
+  shared/worktrees.ts, checked by the palette and again by the backend). Deleting the worktree from the app forgets its
+  name, so a worktree made again at that path starts with its folder's; one deleted outside the app leaves a stale line,
+  read for no row.
+- **Turned down**: renaming the branch (`git branch -m`: a pushed branch or an open PR is tied to its remote name), and
+  the branch and folder (`git worktree move`: its terminals, processes and agent sessions are all matched by the old
+  path, so they would have to be closed first).
+
 ## Deleting a worktree (v4)
 
 Right-click a row → Delete worktree…

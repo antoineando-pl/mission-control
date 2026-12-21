@@ -5,6 +5,7 @@ import { GearSixIcon } from '@phosphor-icons/react/GearSix'
 import { GitBranchIcon } from '@phosphor-icons/react/GitBranch'
 import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/MagnifyingGlass'
+import { PencilSimpleIcon } from '@phosphor-icons/react/PencilSimple'
 import { SunIcon } from '@phosphor-icons/react/Sun'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
@@ -71,7 +72,9 @@ function CommandLead({ command }: { command: PaletteCommand }) {
               ? CodeIcon
               : a.kind === 'builtin' && a.builtin === 'rebuild-app'
                 ? ArrowCircleUpIcon
-                : GearSixIcon
+                : a.kind === 'builtin' && a.builtin === 'rename-worktree'
+                  ? PencilSimpleIcon
+                  : GearSixIcon
   return <Icon of={of} size="md" className="search-lead-icon" />
 }
 
@@ -90,6 +93,8 @@ function commandKind({ action: a }: PaletteCommand): string {
       return 'Settings'
     case 'rebuild-app':
       return 'Mission Control'
+    case 'rename-worktree':
+      return 'Worktree'
     default:
       return 'Agent'
   }

@@ -209,6 +209,11 @@ export interface MissionControlBridge {
     contextMenu(path: string): Promise<WorktreeMenuAction | null>
     /** v82 (⌘K's /editor): opens the worktree in the editor of the settings; only a worktree of a repo set up */
     openInEditor(path: string): Promise<void>
+    /**
+     * v101 (⌘K's /rename): the worktree's name in the app (`~/.mission-control/worktree-names.json`), its folder and
+     * branch untouched; null (or its folder's name) goes back to its folder's. Shows in the snapshot (`Worktree.name`)
+     */
+    rename(path: string, name: string | null): Promise<void>
   }
   files: {
     /** The artifacts OpenCode saved in `root` (`config.artifactsDir`), grouped by subfolder. `root` must be an open
