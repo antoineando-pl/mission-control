@@ -21,6 +21,7 @@ import { reviewDirOf, type ReviewSession } from '../shared/review.ts'
 import { prKey, prRefOf } from '../shared/prKey.ts'
 import { ReviewAppWaker } from './actions/reviewApp.ts'
 import { KeepAwake } from './actions/keepAwake.ts'
+import { WorktreeNames } from './actions/worktreeNames.ts'
 import { PODS_STALE_MS } from '../shared/reviewApp.ts'
 import { collectArtifactSummaries } from './collectors/artifacts.ts'
 import { collectAppUpdate } from './collectors/appUpdate.ts'
@@ -321,6 +322,8 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
     }
   }
   const keepAwakeTimer = keepAwake ? setInterval(keepAwakeTick, config.reviewAppKeepAwake.tickMs) : null
+  // v101: the names given to worktrees in the app (/rename), joined into the rows
+  const worktreeNames = new WorktreeNames(config.worktreeNamesFile)
   // v89: the installed app's version against its checkout's default branch (the app only: its build record)
   const buildFile = options.appBuildFile
   const appUpdate = buildFile ? new Source<AppUpdate | null>('appUpdate', null, () => collectAppUpdate(buildFile), config.intervals.appUpdate) : null
@@ -344,6 +347,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
         sessions: current(sessions.value, []),
         agentReviews: current(agentReviews.value, new Map()),
         reviewAppKept: keepAwake?.keys(),
+        worktreeNames: worktreeNames.all(),
         settingsError: config.settingsError,
         legacyRepo: config.legacyRepo,
         prerequisites: prerequisites.value,
@@ -416,6 +420,16 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
       if (!pr) throw new Error(`No review app link on #${ref.number}`)
       keepAwake.set(prKey(ref), true, pr.isDraft, Date.now())
       keepAwakeTick()
+    },
+    /**
+     * v101, on the user's click (/rename): the name the app shows for the worktree at git's `path`; null, or its
+     * folder's name, goes back to its folder's. Nothing on disk but the app's file changes. Null for a worktree no
+     * longer listed (the app deleted it) just forgets its name
+     */
+    renameWorktree: (path: string, name: string | null): void => {
+      const found = repos.flatMap((r) => r.worktrees()).find((w) => w.path === path)
+      if (!found && name !== null) throw new Error(`No worktree at ${path}`)
+      worktreeNames.set(path, name, found?.name ?? '')
     },
     stop: () => {
       globals.forEach((s) => s.stop())

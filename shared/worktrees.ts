@@ -26,3 +26,15 @@ export function hookError(command: string): string | null {
   const unknown = [...command.matchAll(VARIABLE)].map((m) => m[1]!).find((v) => !known(v))
   return unknown ? `{${unknown}} isn’t a variable: ${HOOK_VARIABLES.map((v) => `{${v}}`).join(' ')}` : null
 }
+
+/** v101: the longest name a worktree can be given in the app (`/rename`) */
+export const WORKTREE_NAME_MAX = 60
+
+/** v101: what is wrong with a name given to a worktree in the app (its folder and branch never change), or null */
+export function worktreeNameError(name: string): string | null {
+  const trimmed = name.trim()
+  if (!trimmed) return 'Type its new name'
+  if (trimmed.length > WORKTREE_NAME_MAX) return `At most ${WORKTREE_NAME_MAX} characters`
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return 'One line of text'
+  return null
+}

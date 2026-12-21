@@ -77,6 +77,8 @@ export function registerWorktreeHandlers(ctx: IpcContext): void {
             },
             onStep: step,
           })
+          // v101: a worktree made again at that path later starts with its folder's name
+          sources.renameWorktree(worktree.path, null)
           return { removal }
         } finally {
           await sources.refreshWorktrees(repo.id)
@@ -88,6 +90,11 @@ export function registerWorktreeHandlers(ctx: IpcContext): void {
   })
   ipcMain.handle('wt:dismissJobs', (_, ids: string[]) => jobs.dismiss(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []))
   ipcMain.handle('wt:openInEditor', (_, path: string) => openInEditor(config, worktreeAt(path).worktree.path, ''))
+  // v101: its name in the app only; the window's text is checked again there
+  ipcMain.handle('wt:rename', (_, path: string, name: unknown) => {
+    if (name !== null && typeof name !== 'string') throw new Error('A worktree’s name is text')
+    sources.renameWorktree(worktreeAt(path).worktree.path, name)
+  })
   ipcMain.handle('wt:contextMenu', (event, path: string) => {
     const w = sources.worktreeAt(path)?.worktree
     // v71: off while git is missing, the reason in its label (a native menu item has no tooltip); v95: or while it is

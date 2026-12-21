@@ -887,7 +887,7 @@ labels, the overview's area titles, the panes' eyebrows).
     has no value where it would run is off: `{reviewApp}` is empty without a review app, so `/review-app` can't run on
     a PR with none, and says so. Never a constant naming a repo: a repo gets `/review-app` because its settings list it.
   - **Defaults**: a settings file without commands (every file before v82) gets `defaultCommands()` (`/address`,
-    `/github`, `/linear`, `/editor`, `/terminal`, `/wt`, `/review`, `/settings`; v89: `/rebuild`), and each repo without commands, if its
+    `/github`, `/linear`, `/editor`, `/terminal`, `/wt`, `/review`, `/settings`; v89: `/rebuild`; v101: `/rename`), and each repo without commands, if its
     review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`). Once saved, the lists
     are the user's: an emptied list stays empty.
   - **What is listed**: "/" lists what can run here (ready, or waiting for something to type); "/rev" the commands
@@ -916,6 +916,12 @@ labels, the overview's area titles, the panes' eyebrows).
     before Enter (`branchFromPrompt`: the repo's usual prefix, the Linear ticket the prompt names, its first five words
     that say something), from the default branch (Antoine's call: never asks for a base), with the repo's setup tab.
     `me/branch "the prompt"` names the branch; a prompt with no word left, or none, opens the dialog.
+  - **`/rename <name>`** (v101, the app's action `rename-worktree`): the open worktree's name in the app, its folder
+    and branch untouched ([Actions](actions.md#renaming-a-worktree-v101)). What follows it is the name, never a PR
+    number. Its line says "Renames it “…”; its folder and branch stay"; with nothing after it, "Type its new name after
+    it", or on a renamed one "Back to its folder’s name, …" (Enter does that). Off on Home, on a review or a stacked PR
+    checked out nowhere, for a name it already has or one too long. A pencil, "Worktree" on its right. A failure shows
+    in the palette; done, the palette closes on the new name everywhere (the snapshot is read again at once).
   - Left out on purpose (no action kind for them): merge, add to queue, mark as ready, delete, submit a review,
     re-request. Each has a confirmation or a pinned head in its view, which a quick Enter in a palette would skip.
   - Considered: commands mixed into the search results (no "/"): "review" would find both your reviews and a command;

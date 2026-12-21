@@ -2,7 +2,7 @@ import { renderTemplate, templateOf, usesArg, type CommandVariable } from '../..
 import { prKey } from '../../shared/prKey.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import type { AppUpdate, PaletteCommand, PrRef, PullRequest, RepoId, RepoInfo, ReviewRequest, WorktreeRow } from '../../shared/types.ts'
-import { folderFor } from '../../shared/worktrees.ts'
+import { folderFor, worktreeNameError } from '../../shared/worktrees.ts'
 import { rebuildRun } from './appUpdate.ts'
 
 // v82: ⌘K's commands ("/" first in the field): which apply to what is open, what each would do there, said before
@@ -24,6 +24,8 @@ export type CommandRun =
   /** v89: the rebuild's terminal started in the main checkout (`rebuildCommand`), or the one running shown */
   | { kind: 'rebuild'; path: string; command: string }
   | { kind: 'show-terminal'; path: string; terminalId: string }
+  /** v101: the worktree's name in the app (`/rename`); null: back to its folder's */
+  | { kind: 'rename'; path: string; name: string | null }
 
 /**
  * A command as ⌘K lists it. `ready`: Enter runs it; `needs-arg`: something has to be typed after it (Enter completes
@@ -212,6 +214,7 @@ function wantsTarget(c: PaletteCommand): boolean {
 function argHintOf(c: PaletteCommand): string | null {
   const a = c.action
   if (a.kind === 'worktree') return '<prompt>'
+  if (a.kind === 'builtin' && a.builtin === 'rename-worktree') return '<name>'
   if (a.kind === 'terminal' && usesArg(a)) return '[command]'
   if (usesArg(a)) return a.kind === 'agent' ? '<prompt>' : '<text>'
   return wantsTarget(c) ? '[PR]' : null
@@ -291,6 +294,21 @@ function resolve(input: CommandInput, c: PaletteCommand, t: Target, arg: string)
         if (nothing) return needs('Type the number of a PR asking for your review')
         const review = reviewOf(input, t)
         return review ? ready({ kind: 'review', pr: review }) : off(`${on} isn’t asking for your review`)
+      }
+      case 'rename-worktree': {
+        // The open worktree only: what is typed after it is the name, never a PR number
+        if (nothing) return off('Open a worktree to rename it')
+        if (!t.row) return off(`${on} isn’t checked out in a worktree`)
+        if (t.row.offBranch) return off(`${on} is checked out nowhere`)
+        const w = t.row.worktree
+        const folder = w.folderName ?? w.name
+        const back = { state: 'ready' as const, detail: `Back to its folder’s name, ${folder}`, run: { kind: 'rename' as const, path: w.path, name: null } }
+        if (!arg) return w.folderName ? back : needs('Type its new name after it')
+        if (arg === folder) return w.folderName ? back : off(`Already named ${arg}`)
+        if (arg === w.name) return off(`Already named ${arg}`)
+        const error = worktreeNameError(arg)
+        if (error) return off(error)
+        return { state: 'ready', detail: `Renames it “${arg}”; its folder and branch stay`, run: { kind: 'rename', path: w.path, name: arg } }
       }
     }
   }

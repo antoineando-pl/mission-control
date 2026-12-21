@@ -47,7 +47,7 @@ export function searchItems(input: { work: WorktreeRow[]; rows: WorktreeRow[]; r
   const ofRow = (row: WorktreeRow): SearchItem => {
     const pr = row.pr ?? row.closedPr
     const key = row.offBranch && row.pr ? `stack:${prKey(row.pr)}` : `worktree:${row.worktree.path}`
-    const texts = row.offBranch ? [pr?.headRefName, pr?.title] : [row.worktree.branch, pr?.title]
+    const texts = row.offBranch ? [pr?.headRefName, pr?.title] : [row.worktree.branch, pr?.title, row.worktree.folderName]
     return {
       key,
       target: { kind: 'worktree', row },

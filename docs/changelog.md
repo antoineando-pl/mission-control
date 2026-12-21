@@ -447,3 +447,7 @@ One line per version; details live in the topic files.
   links), a summary card (approval, CI, conflicts, threads, your last review, Agent review, the reviewers, the
   checks' line), the description and the conversation; its first load is the PR tab's skeleton. A review worktree's
   PR tab gets the same cards. → [UI](ui.md#the-review-view-like-the-pr-tab-v100)
+- **v101** (2026-12-21): `/rename <name>` in ⌘K renames the open worktree in Mission Control (the list, Home, its
+  header, notifications); its folder and branch stay. `/rename` alone goes back to the folder's name. A default
+  command: a settings file that has its own commands gets it from Settings › Commands (Mission Control action →
+  Rename the worktree). → [Actions](actions.md#renaming-a-worktree-v101), [UI](ui.md)

@@ -44,6 +44,7 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 | `~/.mission-control/ptyd.sock`, `ptyd.log` | ptyd | The daemon's socket and log. |
 | `~/.mission-control/terminals.json` | `electron/ptyd.ts` (`server/terminalLedger.ts`), while connected | v90: the daemon's terminals (folder, command, the agent session each shows) and which daemon ran them, for reopening them in the next one. v94: each terminal's `agent` is the harness that ran in it (`"opencode"`, `"claude-code"`) or null; v90's `opencode: boolean` is still read. |
 | `~/.mission-control/keep-awake.json` | `server/actions/keepAwake.ts` | The review apps kept awake (v48), keyed by PR key. |
+| `~/.mission-control/worktree-names.json` | `server/actions/worktreeNames.ts`, on ⌘K's `/rename` | v101: the names given to worktrees in the app, `{ "<git's worktree path>": "<name>" }`; an entry goes when the app deletes its worktree or `/rename` sets it back. |
 | `~/.mission-control/reviews/<repo id>/pr-N/` (the legacy repo: `reviews/pr-N/`) | `pr:reviewDir`, on "Agent review" with OpenCode | A review's empty directory, holding only its `opencode.json` (the denied tools). |
 | `~/.mission-control/claude-code/review/` | `pr:reviewDir`, on "Agent review" with Claude Code | v94: the one empty folder every Claude Code review runs in, for every repo (trusted once, in Claude Code's own dialog). |
 | `~/.mission-control/claude-code/reviews.jsonl` | `pr:reviewDir` (`server/actions/agentReview.ts`), the copied review command | v94: one line per Claude Code review started, `{"pr": "<prKey>", "sessionId": "<uuid>", "at": <ms>}`: how a PR's review sessions are found (`parseReviewRecord`, the latest 40 per PR). Appended, never rewritten. |
@@ -89,7 +90,7 @@ The preload forwards `window.mc` (`shared/bridge.ts`) to the main process; the `
 | --- | --- |
 | `mc:snapshot`, `mc:refresh` | `electron/ipc/index.ts` |
 | `pr:*` (detail, conflicts, diff, findings, review dir, submit, threads, comments, queue, merge, ready, re-request, re-run, wake, keep awake, images, context menus) | `electron/ipc/pr.ts`. A PR is passed as a `PrRef`, resolved with `resolvePrRef`. |
-| `wt:*` (create, removal plan, remove, context menu, v82: open in editor, v95: dismiss jobs) | `electron/ipc/worktree.ts` |
+| `wt:*` (create, removal plan, remove, context menu, v82: open in editor, v95: dismiss jobs, v101: rename) | `electron/ipc/worktree.ts` |
 | `files:*` (artifacts, read, thumbnails, Quick Look, open in editor, context menu) | `electron/ipc/files.ts` |
 | `pty:*` (terminals) | `electron/ipc/pty.ts` |
 | `settings:*` (v82: `saveCommands` too) | `electron/ipc/settings.ts` |

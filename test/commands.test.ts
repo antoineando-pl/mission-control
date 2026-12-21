@@ -109,6 +109,7 @@ describe('commandResults', () => {
       'terminal@shop:ready',
       'wt@shop:ready',
       'wt@tool:ready',
+      'rename@shop:needs-arg',
       'settings:ready',
     ])
   })
@@ -212,6 +213,39 @@ describe('commandResults', () => {
 
   it('an exact name first, then the others it starts', () => {
     expect(commandResults(inShop, '/review').map((r) => r.command.name)).toEqual(['review', 'review-app'])
+  })
+
+  it('v101: /rename names the open worktree with what is typed after it, never a PR', () => {
+    expect(one(inShop, '/rename VAT per line')).toMatchObject({
+      state: 'ready',
+      repo: 'shop',
+      argHint: '<name>',
+      detail: 'Renames it “VAT per line”; its folder and branch stay',
+      run: { kind: 'rename', path: '/r/shop.vat', name: 'VAT per line' },
+    })
+    // A number is a name here, not a PR to look for
+    expect(one(inShop, '/rename 7').run).toEqual({ kind: 'rename', path: '/r/shop.vat', name: '7' })
+    expect(one(inShop, '/rename')).toMatchObject({ state: 'needs-arg', detail: 'Type its new name after it' })
+    expect(one(inShop, '/rename vat')).toMatchObject({ state: 'off', detail: 'Already named vat' })
+    expect(one(inShop, `/rename ${'x'.repeat(61)}`)).toMatchObject({ state: 'off', detail: 'At most 60 characters' })
+  })
+
+  it('v101: /rename on a renamed worktree; with nothing after it, back to its folder’s name', () => {
+    const renamed = row({ ...shopRow, worktree: { ...shopRow.worktree, name: 'VAT per line', folderName: 'vat' } })
+    const i = input({ open: { row: renamed, review: null } })
+    const back = { state: 'ready', detail: 'Back to its folder’s name, vat', run: { kind: 'rename', path: '/r/shop.vat', name: null } }
+    expect(one(i, '/rename')).toMatchObject(back)
+    expect(one(i, '/rename vat')).toMatchObject(back)
+    expect(one(i, '/rename VAT per line')).toMatchObject({ state: 'off', detail: 'Already named VAT per line' })
+    expect(one(i, '/rename Credit notes').run).toEqual({ kind: 'rename', path: '/r/shop.vat', name: 'Credit notes' })
+  })
+
+  it('v101: /rename needs a worktree open: off on Home, on a review checked out nowhere, on a stacked PR checked out nowhere', () => {
+    expect(one(input(), '/rename x')).toMatchObject({ state: 'off', detail: 'Open a worktree to rename it' })
+    expect(commandResults(input(), '/').some((r) => r.command.name === 'rename')).toBe(false)
+    expect(one(input({ open: { row: null, review: asked } }), '/rename x')).toMatchObject({ state: 'off', detail: '#9 isn’t checked out in a worktree' })
+    const offBranch = row({ ...bare, offBranch: true })
+    expect(one(input({ open: { row: offBranch, review: null } }), '/rename x')).toMatchObject({ state: 'off', detail: '#42 is checked out nowhere' })
   })
 })
 

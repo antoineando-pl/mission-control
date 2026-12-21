@@ -446,6 +446,13 @@ export function App() {
       setSearching(false)
       return stay()
     }
+    if (run.kind === 'rename') {
+      // v101: its failure shows in the palette; the new name everywhere at once, not at the next poll
+      await mc.worktree.rename(run.path, run.name)
+      await reload()
+      setSearching(false)
+      return stay()
+    }
     setSearching(false)
     switch (run.kind) {
       case 'url':
