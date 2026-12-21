@@ -1,11 +1,11 @@
 import { BellSimpleIcon } from '@phosphor-icons/react/BellSimple'
 import { DotsSixIcon } from '@phosphor-icons/react/DotsSix'
 import { XIcon } from '@phosphor-icons/react/X'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { useExit, useReducedMotion } from '../hooks/useNoteMotion.ts'
 import { saveNotes, updateReminder, useNotes } from '../hooks/useNotes.ts'
 import { clampNote, dropsInside, newNotePosition, notePlace, placed, NOTE_WIDTH, RETURN_MS, type Cards, type Reminder, type StickyNote } from '../lib/notes.ts'
-import { footExit, KNOCK_MS, PEEL_MS, PRESS_MS, STICK_MS, tiltFor, UNDRAW_MS, type Foot } from '../lib/noteMotion.ts'
+import { footExit, impactMarks, IMPACT_AT, IMPACT_MS, KNOCK_MS, markBox, markKeyframes, PEEL_MS, PRESS_MS, STICK_MS, tapeDelay, tapePath, TAPE_HEIGHT, TAPE_WIDTH, tiltFor, UNDRAW_MS, type Foot } from '../lib/noteMotion.ts'
 import { dismissed, isActive, isDue, reminderFor, setAt, snoozed, splitPhrase, underlined, whenLabel } from '../lib/reminders.ts'
 import { Button } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
@@ -29,6 +29,49 @@ const shadow = (px: number) => `${px}px ${px}px 0 0 var(--ink)`
 const lifted = (px: number, tilt = 0) => `translate(${-px}px, ${-px}px)${tilt ? ` rotate(${tilt}deg)` : ''}`
 
 type Bounds = { minX: number; maxX: number; minY: number }
+
+/**
+ * v104: a note added is pressed flat onto the page: ink lines spring from its edges and dust is squeezed out from
+ * under it, at its arrival's dip. Drawn on the notes' layer where the note sits (not on the note, which is still
+ * moving), removed once played; the caller checks reduced motion
+ */
+function impactAround(note: HTMLElement) {
+  const layer = note.parentElement
+  if (!layer) return
+  const box = document.createElement('div')
+  box.className = 'note-impact'
+  box.setAttribute('aria-hidden', 'true')
+  Object.assign(box.style, { left: `${note.offsetLeft}px`, top: `${note.offsetTop}px` })
+  layer.append(box)
+  const played = impactMarks(note.offsetWidth, note.offsetHeight).map((m) => {
+    const mark = document.createElement('span')
+    mark.className = `note-impact-${m.kind}`
+    const b = markBox(m)
+    Object.assign(mark.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px`, transformOrigin: b.origin })
+    box.append(mark)
+    return mark.animate(markKeyframes(m), { duration: IMPACT_MS, delay: IMPACT_AT, easing: 'linear', fill: 'forwards' }).finished
+  })
+  void Promise.allSettled(played).then(() => box.remove())
+}
+
+/**
+ * v104: the strip of tape holding a note onto the page. `on` with a `play` count unrolls it left to right (after
+ * `delay` ms), off rolls it back up right to left; a new count restarts its animation. At rest (no count) it just is
+ */
+type Tape = { on: boolean; play: number; delay: number }
+
+function NoteTape({ tape }: { tape: Tape }) {
+  const motion = !tape.on ? ' rollup' : tape.play ? ' unroll' : ''
+  return (
+    <span key={tape.play} className={`note-tape${motion}`} style={{ '--tape-delay': `${tape.delay}ms` } as CSSProperties} aria-hidden="true">
+      <svg viewBox={`0 0 ${TAPE_WIDTH} ${TAPE_HEIGHT}`}>
+        <path d={TAPE_D} />
+      </svg>
+      <span className="note-tape-roll" />
+    </span>
+  )
+}
+const TAPE_D = tapePath(0.75)
 
 /** The cards a note can be held by (`data-note-anchor`), in the coordinates of `layer` (the page) */
 function measureCards(layer: HTMLElement): Cards {
@@ -265,6 +308,8 @@ function Note({
   const dropped = useRef<number | null>(null)
   const [draft, setDraft] = useState(note.text)
   const [gone, setGone] = useState(false)
+  // v104: its tape, unrolled once it is stuck down (added: after its arrival), rolled up while it is carried
+  const [tape, setTape] = useState<Tape>(() => (arriving ? { on: true, play: 1, delay: tapeDelay('added') } : { on: true, play: 0, delay: 0 }))
   // While dragged: where it is in the window (it floats over everything, the sidebar included), and whether a drop there is refused
   const [floating, setFloating] = useState<{ left: number; top: number; refused: boolean } | null>(null)
 
@@ -348,7 +393,7 @@ function Note({
     if (!el) return
     if (inView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     if (reduced) return
-    if (arriving)
+    if (arriving) {
       el.animate(
         [
           { transform: lifted(6), boxShadow: shadow(10), opacity: 0, easing: EASE_OUT },
@@ -357,7 +402,8 @@ function Note({
         ],
         STICK_MS,
       )
-    else if (isDue(note.reminder, Date.now()))
+      impactAround(el)
+    } else if (isDue(note.reminder, Date.now()))
       el.animate(
         [
           { offset: 0, easing: EASE_OUT },
@@ -463,6 +509,7 @@ function Note({
       d.moved = true
       root.current?.style.setProperty('--grab', `${d.grabX}px ${d.grabY}px`)
       frame.current = requestAnimationFrame(eachFrame)
+      setTape((t) => ({ on: false, play: t.play + 1, delay: 0 }))
     } else if (at > d.lastAt) d.speed = d.speed * 0.6 + ((e.clientX - d.lastX) / (at - d.lastAt)) * 0.4
     d.lastX = e.clientX
     d.lastAt = at
@@ -488,8 +535,11 @@ function Note({
     const page = root.current?.parentElement?.getBoundingClientRect()
     const left = e.clientX - d.grabX
     const top = e.clientY - d.grabY
-    if (!cancelled && t && page && dropsInside({ x: e.clientX, y: e.clientY }, t.getBoundingClientRect())) onMove({ x: left - page.left, y: top - page.top }, root.current?.offsetHeight ?? NOTE_HEIGHT)
+    const inside = !cancelled && !!t && !!page && dropsInside({ x: e.clientX, y: e.clientY }, t.getBoundingClientRect())
+    if (inside) onMove({ x: left - page!.left, y: top - page!.top }, root.current?.offsetHeight ?? NOTE_HEIGHT)
     else returnFrom.current = new DOMRect(left, top)
+    // Put down (or back where it was), it is taped on again
+    setTape((tp) => ({ on: true, play: tp.play + 1, delay: tapeDelay(inside ? 'dropped' : 'returned') }))
     setFloating(null)
   }
 
@@ -640,6 +690,7 @@ function Note({
       <span id={hintId} className="sr-only">
         {editing ? 'Enter saves, Shift+Enter for a new line, Esc cancels' : 'Enter to edit'}
       </span>
+      <NoteTape tape={tape} />
     </div>
   )
 }

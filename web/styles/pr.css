@@ -1509,6 +1509,123 @@ button.stack-entry:hover {
   cursor: no-drop;
 }
 
+/* v104: a note added is pressed flat (StickyNotes.tsx `impactAround`): ink lines from its edges, dust from under
+   it. Drawn on the notes' layer where the note sits, each mark moved by its animation, unseen until it plays */
+.note-impact {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.note-impact-line,
+.note-impact-speck {
+  position: absolute;
+  opacity: 0;
+}
+.note-impact-line {
+  background: var(--ink);
+  border-radius: var(--r-pill);
+}
+.note-impact-speck {
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--r-pill);
+}
+/* v104: the strip of tape across the middle of its top, half on the page. Unrolled left to right, its roll leading
+   (once stuck down: added, or put down after a drag); rolled back up right to left as it is picked up. It lets
+   the pointer through: the band under it is still what you hold the note by */
+.note-tape {
+  position: absolute;
+  left: calc(50% - var(--note-tape-width) / 2);
+  top: calc(var(--note-tape-height) / -2 - var(--bw) / 2);
+  width: var(--note-tape-width);
+  height: var(--note-tape-height);
+  pointer-events: none;
+}
+.note-tape svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.note-tape path {
+  fill: var(--note-tape);
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+}
+/* The roll, at the edge being unrolled */
+.note-tape-roll {
+  position: absolute;
+  left: -4px;
+  top: -2px;
+  width: 8px;
+  height: calc(100% + 4px);
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--r-sm);
+  opacity: 0;
+}
+.note-tape.rollup svg {
+  clip-path: inset(0 100% 0 0);
+  animation: tape-rollup var(--dur-base) var(--ease-in) both;
+}
+.note-tape.unroll svg {
+  animation: tape-unroll var(--dur-slow) var(--ease-out) var(--tape-delay) both;
+}
+.note-tape.unroll .note-tape-roll {
+  animation:
+    tape-roll-out var(--dur-slow) var(--ease-out) var(--tape-delay) both,
+    tape-roll-shown var(--dur-slow) linear var(--tape-delay) both;
+}
+.note-tape.rollup .note-tape-roll {
+  animation:
+    tape-roll-back var(--dur-base) var(--ease-in) both,
+    tape-roll-shown var(--dur-base) linear both;
+}
+@keyframes tape-unroll {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes tape-rollup {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes tape-roll-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--note-tape-width));
+  }
+}
+@keyframes tape-roll-back {
+  from {
+    transform: translateX(var(--note-tape-width));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes tape-roll-shown {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  8%,
+  80% {
+    opacity: 1;
+  }
+}
+
 /* v63: a note's reminder (components/NoteReminder.tsx). The words its time was read from get a 2 px ink underline,
    drawn left to right when they are just found while writing (on a copy of the text behind the transparent
    textarea, which can't style a part of its text); its time sits in a small chip at the foot of the note */

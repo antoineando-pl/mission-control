@@ -456,6 +456,7 @@ worktrees' PR tab (not the Reviews tab's PRs, nor a review worktree's).
   on the same paper, no line under it; no tilt. Its own yellow, not amber's tint, which means a warning; violet and
   orange keep their meanings. No placeholder, and no focus ring on a note, focused or being written (Antoine's call
   after the first round: the rings and the strip's own colour and line made it busy); the caret shows where you type.
+  v104: a strip of paper tape across the middle of its top, half on the page ("Sticky note motion" below).
 - **Accessibility**: a saved note is a button named "Note: <text>", described as "Enter to edit" (v91: no more
   "arrow keys to move it"); being written, its field is described as "Enter saves, Shift+Enter for a new line, Esc
   cancels"; × is "Delete the note". Saving or cancelling gives the focus back to the note. Without a ring, a note
@@ -521,7 +522,20 @@ the rest happened in one frame and the note jumped a line taller or shorter. One
 lines and fills **draw** left to right; a value that changes **rolls** in its place; the note **grows** to what it
 holds (`interpolate-size`).
 
-- **Added** (⌘P): it arrives raised 6 px, faded in, and is stuck onto the page (220 ms, Web Animations).
+- **Added** (⌘P): it arrives raised 6 px, faded in, and is stuck onto the page (220 ms, Web Animations). v104: as it
+  touches the page (its dip, 132 ms in) it is **pressed flat**: two short ink lines spring from each edge and four
+  specks of dust are squeezed out from under it (320 ms, ink only, drawn on the notes' layer where it sits:
+  `impactMarks`, `impactAround`); then its tape is unrolled (below).
+- **Taped on** (v104): a strip of paper tape (`--note-tape`, white letting the paper through, torn ends, 84 × 22 px)
+  holds every note onto the page, across the middle of its top, half on the page. It is **unrolled left to right**,
+  its roll leading (280 ms, `--ease-out`), once the note is stuck down: after it arrives, after it is put down from a
+  drag, after a refused drop glided back (`tapeDelay`); it is **rolled back up, right to left**, as the note is picked
+  up (200 ms, `--ease-in`), so a carried note has none. It lets the pointer through (the band under it is still what
+  you hold the note by). Antoine picked B (pressed flat) and F (taped on) from `tmp/artifacts/Sticky note particles
+  proposals/`, F changed from a strip slapped on once to one rolled up and unrolled with every move. Turned down:
+  sparkles from its corners on the first save (A, recommended), a confetti puff (C, the merge queue's reward), a
+  starburst behind it (D, the stamp kept for a bigger moment), a sticker staying on it (E). Not the hatched tape: that
+  one means fetching.
 - **Written, or focused from the keyboard**: raised, put back down once saved or left (140 ms, a CSS transition).
 - **A time read while typing**: the foot opens (140 ms), the chip pops in as before. A new time **rolls** in the chip
   ("Tomorrow 9:00" up and out, "Tomorrow 15:00" in, 200 ms) instead of popping again, the bell swinging. The words gone,
@@ -548,7 +562,8 @@ holds (`interpolate-size`).
   where they can, the Web Animations API for the rest (sizes measured, moves); a note being written is no longer
   remounted when the PR arrives (one element under the skeleton and the page).
 - **Reduced motion**: nothing moves and nothing waits: the CSS rule stops the animations, and everything played from
-  code checks `useReducedMotion` (no lean, no exits held).
+  code checks `useReducedMotion` (no lean, no exits held). v104: no impact; the tape is simply there, and gone while
+  the note is carried.
 
 ### Icons in the new look (v64)
 

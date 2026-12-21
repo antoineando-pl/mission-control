@@ -208,6 +208,11 @@
   --dur-ring: 650ms;
   /* v91, sticky notes raised (being written, focused, carried): the paper this far up-left, its shadow --shadow-3 */
   --note-lift: 2px;
+  /* v104, the strip of paper tape holding a note onto the page (white letting the paper through; never the hatched
+     tape, which means fetching), as TAPE_WIDTH / TAPE_HEIGHT (web/lib/noteMotion.ts) */
+  --note-tape: rgb(255 255 255 / 0.72);
+  --note-tape-width: 84px;
+  --note-tape-height: 22px;
   /* v72, Settings' Prerequisites card: the command column, as wide as the longest one ("opencode") with room */
   --prereq-command-width: 88px;
   /* v73, the on/off switch (Settings' feature cards): its framed track and knob */
