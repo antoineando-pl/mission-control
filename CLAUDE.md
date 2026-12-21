@@ -128,7 +128,7 @@ shared/notifications.ts  macOS notifications (v39, `detectNotifications`): what 
 shared/commands.ts       ⌘K commands as data (v82): their action kinds, the app's built-in actions, the template
                          variables (`renderTemplate`), the checks (`commandErrors`, used when reading and saving
                          settings.json and by Settings' forms), `defaultCommands` / `defaultRepoCommands`. Pure.
-shared/devServer.ts      v112: a worktree's dev server (⌘K's /dev): its command filled in (`renderDevCommand`, `{port}`
+shared/devServer.ts      v113: a worktree's dev server (⌘K's /dev): its command filled in (`renderDevCommand`, `{port}`
                          `{portOffset}`, `devCommandError`), the offsets in tens (`nextPortOffset`), its terminal
                          (`devTerminalCommand`: `<command>; exit`, `devServerTerminal`, `withoutDevTerminal`), its
                          state in words (`devServerState`, `devServerStatusText`). Pure.
@@ -204,7 +204,7 @@ server/collectors/       One file per data source; parsing functions are exporte
                          without a PR sit on a stack (`merge-base --is-ancestor`, `for-each-ref --merged`)
   appUpdate.ts           v89: the installed app's build.json against its main checkout's default branch (global
                          source `appUpdate`, 10 min, the app only: a fetch of that branch, the changelog's version there)
-  devServers.ts          v112: whether each worktree's dev server port answers (per-repo source `devServers`, 4 s,
+  devServers.ts          v113: whether each worktree's dev server port answers (per-repo source `devServers`, 4 s,
                          only with a dev server set up): a TCP connect to localhost, nothing sent
   artifacts.ts           Files tab: what OpenCode saved in `<worktree>/tmp/artifacts/<intent>/` (`config.artifactsDir`),
                          grouped by subfolder (`files:artifacts`); only paths below it can be read. Also the
@@ -239,7 +239,7 @@ server/actions/          What the user's clicks run (Rules below): worktree.ts (
                          keepAwake.ts (`KeepAwake`), editor.ts, settings.ts (below), v94: agentReview.ts
                          (`prepareReview`: `pr:reviewDir`'s directory, files and recorded session id), v101:
                          worktreeNames.ts (`WorktreeNames`: ⌘K's /rename, `worktree-names.json`, joined by
-                         `buildSnapshot` into `Worktree.name`), v112: devServer.ts (`startDevServer`,
+                         `buildSnapshot` into `Worktree.name`), v113: devServer.ts (`startDevServer`,
                          `stopDevServer`: /dev and the Dev server tab's Stop) and devPorts.ts (`DevPorts`: each
                          worktree's port offset, `dev-ports.json`), v103: daemon.ts (`stopDaemon`: Settings' Restart, run
                          by `PtydConnection.restart` in electron/ptyd.ts).
@@ -254,7 +254,7 @@ electron/main.ts         Window and startup; ptyd.ts (`PtydConnection`) keeps th
                          terminal list).
 electron/appEnv.ts       Imported first (v65): the login shell's environment in the installed app, `appRoot` (where
                          dist/ and ptyd/ are). scripts/app.ts builds and installs the app (launcher bundle + copy).
-electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings, v112: dev), each a `register<Area>Handlers(ctx:
+electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings, v113: dev), each a `register<Area>Handlers(ctx:
                          IpcContext)` (ipc/context.ts: config, sources, ptyd, v95: jobs) registered in ipc/index.ts (which also
                          answers `mc:snapshot` and `mc:refresh`). The `app:*` channels live with what they drive:
                          appMenu.ts (`app:close`, `app:closeWindow`), notifications.ts (`app:shown`, `app:open`,
@@ -605,7 +605,7 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   "Rebuild and relaunch" and `/rebuild`: a terminal in the main checkout running `rebuildCommand` (`git pull
   --ff-only`, `npm install`, `npm run app`), only with that checkout on its default branch, and (v90) after the
   terminal daemon restarted, the tabs it had, reopened with no click: an agent tab with its harness's `resume` (`opencode -s <id>`) on its
-  session, any other as a bare shell, never a recorded command or prompt again (`restorePlan`), and (v112) ⌘K's
+  session, any other as a bare shell, never a recorded command or prompt again (`restorePlan`), and (v113) ⌘K's
   `/dev`: the repo's dev server command, its port filled in, then `; exit`, in a new terminal of the worktree, and
   its tab's Stop, Ctrl-C there (Force stop kills that terminal). Never on its own. A
   prompt goes as the harness's `start(prompt)` (OpenCode: `opencode --prompt <text>`, a bare argument is a directory;
@@ -678,7 +678,7 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   (v101) renaming a worktree in the app (`/rename`, `server/actions/worktreeNames.ts`: only the app's
   `worktree-names.json`, never its folder or branch), (v103) restarting the terminal daemon
   (`server/actions/daemon.ts`, Settings' Restart clicked twice: a SIGTERM to the pid of the socket the app is connected
-  to, never a `pgrep`, refused while a rebuild runs in one of its terminals), (v112) starting and stopping a
+  to, never a `pgrep`, refused while a rebuild runs in one of its terminals), (v113) starting and stopping a
   worktree's dev server (`server/actions/devServer.ts`, ⌘K's `/dev`: refused while its port answers from elsewhere)
   and giving it its port (`devPorts.ts`: only the app's `dev-ports.json`).
   **Worktree hooks** (v85, `RepoSettings.hooks`, shared/worktrees.ts) are the only commands the app runs on its own

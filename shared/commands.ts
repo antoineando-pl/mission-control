@@ -160,7 +160,7 @@ export const defaultCommands = (): PaletteCommand[] => [
   { name: 'rebuild', description: 'Rebuild Mission Control from main, reinstall and relaunch it', action: builtin('rebuild-app') },
 ]
 
-/** v112: /dev, what a repo with a dev server gets (and Settings adds when its Dev server is switched on) */
+/** v113: /dev, what a repo with a dev server gets (and Settings adds when its Dev server is switched on) */
 export const devCommand = (): PaletteCommand => ({
   name: 'dev',
   description: 'Start the worktree’s dev server in a terminal tab of its own',
@@ -168,7 +168,7 @@ export const devCommand = (): PaletteCommand => ({
 })
 
 /**
- * A repo's own commands when its settings have none yet: the review app's two with review apps switched on, v112:
+ * A repo's own commands when its settings have none yet: the review app's two with review apps switched on, v113:
  * /dev with a dev server
  */
 export const defaultRepoCommands = (reviewApps: boolean, devServer = false): PaletteCommand[] => [

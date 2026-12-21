@@ -135,7 +135,7 @@ describe('checkRepoForm', () => {
     expect(errors.afterCreate).toMatch(/\{main\} isn’t a variable: \{mainCheckout\} \{worktree\} \{branch\}/)
     expect(repoFromForm(repo(), { ...base, afterCreate: '  bin/link {mainCheckout} ', beforeRemove: ' ' }).hooks).toEqual({ afterCreate: 'bin/link {mainCheckout}', beforeRemove: '' })
   })
-  it('v112: a dev server’s command and port, checked once switched on', () => {
+  it('v113: a dev server’s command and port, checked once switched on', () => {
     const on = { ...base, devServer: true, devCommand: ' bin/serve --offset={portOffset} ', devPort: '3000' }
     expect(checkRepoForm(on, { github: true })).toEqual({})
     expect(repoFromForm(repo(), on).devServer).toEqual({ enabled: true, command: 'bin/serve --offset={portOffset}', port: 3000 })

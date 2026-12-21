@@ -46,7 +46,7 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 | `~/.mission-control/daemon-code.json` | `electron/ptyd.ts` (`server/daemonCode.ts`), when it learns it | v103: the code the daemon runs (`pid`, `startedAt`, `hash`: its code's fingerprint, `version`: the app's whose code it was, or null), for Settings' Terminal daemon card to tell older code once the files are updated. |
 | `~/.mission-control/keep-awake.json` | `server/actions/keepAwake.ts` | The review apps kept awake (v48), keyed by PR key. |
 | `~/.mission-control/worktree-names.json` | `server/actions/worktreeNames.ts`, on ⌘K's `/rename` | v101: the names given to worktrees in the app, `{ "<git's worktree path>": "<name>" }`; an entry goes when the app deletes its worktree or `/rename` sets it back. |
-| `~/.mission-control/dev-ports.json` | `server/actions/devPorts.ts`, on ⌘K's `/dev` | v112: each worktree's dev server port offset, `{ "<git's worktree path>": 10 }` (the main checkout's 0 isn't stored); an entry goes when the app deletes its worktree, or when another offset is given while its worktree is no longer listed. |
+| `~/.mission-control/dev-ports.json` | `server/actions/devPorts.ts`, on ⌘K's `/dev` | v113: each worktree's dev server port offset, `{ "<git's worktree path>": 10 }` (the main checkout's 0 isn't stored); an entry goes when the app deletes its worktree, or when another offset is given while its worktree is no longer listed. |
 | `~/.mission-control/reviews/<repo id>/pr-N/` (the legacy repo: `reviews/pr-N/`) | `pr:reviewDir`, on "Agent review" with OpenCode | A review's empty directory, holding only its `opencode.json` (the denied tools). |
 | `~/.mission-control/claude-code/review/` | `pr:reviewDir`, on "Agent review" with Claude Code | v94: the one empty folder every Claude Code review runs in, for every repo (trusted once, in Claude Code's own dialog). |
 | `~/.mission-control/claude-code/reviews.jsonl` | `pr:reviewDir` (`server/actions/agentReview.ts`), the copied review command | v94: one line per Claude Code review started, `{"pr": "<prKey>", "sessionId": "<uuid>", "at": <ms>}`: how a PR's review sessions are found (`parseReviewRecord`, the latest 40 per PR). Appended, never rewritten. |
@@ -96,7 +96,7 @@ The preload forwards `window.mc` (`shared/bridge.ts`) to the main process; the `
 | `wt:*` (create, removal plan, remove, context menu, v82: open in editor, v95: dismiss jobs, v101: rename) | `electron/ipc/worktree.ts` |
 | `files:*` (artifacts, read, thumbnails, Quick Look, open in editor, context menu) | `electron/ipc/files.ts` |
 | `pty:*` (terminals; v103: `restartDaemon`) | `electron/ipc/pty.ts` |
-| `dev:*` (v112: `start`, ⌘K's `/dev`; `stop`, the Dev server tab's Stop) | `electron/ipc/dev.ts` |
+| `dev:*` (v113: `start`, ⌘K's `/dev`; `stop`, the Dev server tab's Stop) | `electron/ipc/dev.ts` |
 | `settings:*` (v82: `saveCommands` too) | `electron/ipc/settings.ts` |
 | `app:closeWindow` (window to main); `app:close`, `app:openSettings` (main to window) | `electron/appMenu.ts` |
 | `app:shown`, `app:remind` (window to main); `app:open` (main to window) | `electron/notifications.ts` |

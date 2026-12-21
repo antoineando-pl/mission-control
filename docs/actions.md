@@ -130,7 +130,7 @@ prompt, `rename-command-create-rename-command`, and reads badly in the list).
   the branch and folder (`git worktree move`: its terminals, processes and agent sessions are all matched by the old
   path, so they would have to be closed first).
 
-## Dev server (v112)
+## Dev server (v113)
 
 A worktree's local dev server, started from ⌘K's `/dev` (a repo command: Antoine asked for it in jeancaisse only), in
 a terminal of its own. Picks up v32's never-merged branch, rebuilt without Worktrunk (`wt dev`, `wt url`): the repo's

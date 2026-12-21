@@ -33,7 +33,7 @@ export function selectedTarget(snapshot: Snapshot, path: string) {
     return {
       row,
       name: row.worktree.name,
-      // v112: its dev server's terminal has a tab of its own, not the Agent tab's
+      // v113: its dev server's terminal has a tab of its own, not the Agent tab's
       terminals: withoutDevTerminal(row.terminals, row.devServer),
       pr: row.pr ?? row.closedPr,
       externalSessions: sessionsElsewhere(row.sessions, row.terminals),

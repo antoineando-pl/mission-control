@@ -52,7 +52,7 @@ export interface RepoSnapshotInput {
   /** v47: local git about stacked PRs (stacks source); missing: none known */
   stackGit?: StackGit
   /**
-   * v112: its dev server set up (its command and port), the worktrees' port offsets (given at their first /dev; the
+   * v113: its dev server set up (its command and port), the worktrees' port offsets (given at their first /dev; the
    * main checkout's 0) and whether each one's port answers (devServers source); null or missing: none set up
    */
   devServer?: { command: string; port: number; offsets: Map<string, number>; listening: Map<string, boolean> } | null
@@ -208,7 +208,7 @@ function repoPart(
     reviewAppOf,
     linearOf: (p) => linearOf([p.headRefName, p.title]),
   })
-  // v112: a worktree's dev server: its URL once it has a port, whether that answers, the terminal /dev started
+  // v113: a worktree's dev server: its URL once it has a port, whether that answers, the terminal /dev started
   const devServerOf = (path: string, terminals: TerminalInfo[]): DevServer | null => {
     const dev = repo.devServer
     if (!dev) return null

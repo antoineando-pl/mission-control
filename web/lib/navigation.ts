@@ -32,7 +32,7 @@ export function cycle<T>(items: readonly T[], current: T | null, step: 1 | -1): 
   return items[(i + step + items.length) % items.length]
 }
 
-/** A worktree's tabs in the order shown: PR (only while there is one to show), Agent, Files, v112: Dev server (while it has one) */
+/** A worktree's tabs in the order shown: PR (only while there is one to show), Agent, Files, v113: Dev server (while it has one) */
 export const panelTabs = (hasPr: boolean, hasDev = false): PanelView[] => [...(hasPr ? ['pr' as const] : []), 'agent', 'files', ...(hasDev ? ['dev' as const] : [])]
 
 /** A review view's tabs in the order shown */

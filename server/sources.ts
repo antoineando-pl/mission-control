@@ -158,7 +158,7 @@ export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter,
       void reviewApps?.refresh(true)
     },
   })
-  // v112: with a dev server set up, whether each worktree's port answers (those given one: the main checkout always)
+  // v113: with a dev server set up, whether each worktree's port answers (those given one: the main checkout always)
   const devServer = repo.devServer
   const devOffsets = () => {
     const out = new Map<string, number>()
@@ -249,7 +249,7 @@ export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter,
     },
     waker,
     refresh: () => Promise.all(all.map((s) => s.refresh())).then(() => undefined),
-    /** v112: probes its dev servers' ports again now (after a start or a stop) */
+    /** v113: probes its dev servers' ports again now (after a start or a stop) */
     refreshDevServers: () => devServers?.refresh(true),
     refreshWorktrees: async () => {
       await worktrees.refresh(true)
@@ -290,7 +290,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
   }
   const current = <T>(read: { harness: HarnessId; value: T }, none: T): T => (read.harness === config.harness ? read.value : none)
   let repos: RepoSources[] = []
-  // v112: the worktrees' dev server port offsets, one list for every repo (ports are the machine's)
+  // v113: the worktrees' dev server port offsets, one list for every repo (ports are the machine's)
   const devPorts = new DevPorts(config.devPortsFile)
   const repoById = (id: RepoId) => repos.find((r) => r.repo.id === id) ?? null
 
@@ -467,15 +467,15 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
       worktreeNames.set(path, name, found?.name ?? '')
     },
     /**
-     * v112, on /dev: the dev server port offset of the worktree at git's `path`, given now if it has none (those of
+     * v113, on /dev: the dev server port offset of the worktree at git's `path`, given now if it has none (those of
      * worktrees no longer listed are freed)
      */
     assignDevPort: (w: Worktree): number => devPorts.assign(w.path, w.isMain, new Set(repos.flatMap((r) => r.worktrees().map((x) => x.path)))),
-    /** v112: its offset as given (0 for a main checkout); null before its first /dev */
+    /** v113: its offset as given (0 for a main checkout); null before its first /dev */
     devPortOf: (w: Worktree): number | null => devPorts.offsetOf(w.path, w.isMain),
-    /** v112: a deleted worktree's dev server port is free again */
+    /** v113: a deleted worktree's dev server port is free again */
     forgetDevPort: (path: string) => devPorts.forget(path),
-    /** v112: probes the dev servers' ports of `repo` again now */
+    /** v113: probes the dev servers' ports of `repo` again now */
     refreshDevServers: (repo: RepoId) => repoById(repo)?.refreshDevServers(),
     stop: () => {
       globals.forEach((s) => s.stop())

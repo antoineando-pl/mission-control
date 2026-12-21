@@ -491,9 +491,12 @@ One line per version; details live in the topic files.
   sidebar. Search people and teams, GitHub's suggestions first; a click asks them at once, and a click on someone
   ticked takes the request back (a review they left stays). → [Actions](actions.md#ask-for-reviews-or-take-a-request-back-v111),
   [UI](ui.md#the-reviewers-picker-v111)
-- **v112** (2026-12-21): **Dev server**: a repo's page in Settings has a Dev server card (its command, with `{port}`
+- **v112** (2026-12-21): Fix: on a PR with more than 100 review threads, the PR tab and the review view showed the
+  newest reviews without their line comments (an approval with its text alone). Every page of threads is read now.
+  → [Data sources](data-sources.md)
+- **v113** (2026-12-21): **Dev server**: a repo's page in Settings has a Dev server card (its command, with `{port}`
   and `{portOffset}`, and its port); `/dev` in ⌘K starts it in the open worktree, in a **Dev server** tab of its own
   (Starting until its port answers, Running with its link, Stop, Force stop, Start again). Each worktree gets its own
   port (the main checkout's, then +10, +20… kept from one run to the next); while one answers, its URL leads the
   header's links and its entry in the list gets a globe. No Worktrunk: v32's `wt dev` branch, rebuilt.
-  → [actions](actions.md#dev-server-v112), [UI](ui.md#the-dev-server-tab-v112), [data sources](data-sources.md)
+  → [actions](actions.md#dev-server-v113), [UI](ui.md#the-dev-server-tab-v113), [data sources](data-sources.md)
