@@ -1844,7 +1844,7 @@ button.stack-entry:hover {
   border-radius: var(--r-pill);
 }
 /* v104: the strip of tape across the middle of its top, half on the page. Unrolled left to right, its roll leading
-   (once stuck down: added, or put down after a drag); v106: gone at once as it is picked up (was rolled back up). It lets
+   (once stuck down: added, once first saved (v113), or put down after a drag); v106: gone at once as it is picked up (was rolled back up). It lets
    the pointer through: the band under it is still what you hold the note by */
 .note-tape {
   position: absolute;

@@ -628,11 +628,14 @@ holds (`interpolate-size`).
 - **Added** (⌘P): it arrives raised 6 px, faded in, and is stuck onto the page (220 ms, Web Animations). v104: as it
   touches the page (its dip, 132 ms in) it is **pressed flat**: two short ink lines spring from each edge and four
   specks of dust are squeezed out from under it (320 ms, ink only, drawn on the notes' layer where it sits:
-  `impactMarks`, `impactAround`); then its tape is unrolled (below).
+  `impactMarks`, `impactAround`). v113: it arrives **without its tape**, taped on only once it is first saved (Enter
+  or a click away), after it is put back down (`tapeDelay('saved')`, 140 ms); cancelled or saved empty, it peels off
+  having never had one. **Superseded (v113)**: the tape unrolled as soon as it arrived, before a word was written;
+  Antoine wanted it to seal the note once it is validated.
 - **Taped on** (v104): a strip of paper tape (`--note-tape`, white letting the paper through, torn ends, 84 × 22 px)
   holds every note onto the page, across the middle of its top, half on the page. It is **unrolled left to right**,
-  its roll leading (280 ms, `--ease-out`), once the note is stuck down: after it arrives, after it is put down from a
-  drag, after a refused drop glided back (`tapeDelay`). v106: it is **gone at once** as the note is picked up, so a
+  its roll leading (280 ms, `--ease-out`), once the note is stuck down: v113: once a note added is first saved, after
+  it is put down from a drag (a note never saved yet stays without), after a refused drop glided back (`tapeDelay`). v106: it is **gone at once** as the note is picked up, so a
   carried note has none and the hand's move answers straight away. **Superseded (v106)**: it was rolled back up, right
   to left (200 ms, `--ease-in`); Antoine found it slow on pick-up, the unroll on the drop being enough. It lets the
   pointer through (the band under it is still what

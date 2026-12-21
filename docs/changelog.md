@@ -494,3 +494,5 @@ One line per version; details live in the topic files.
 - **v112** (2026-12-21): Fix: on a PR with more than 100 review threads, the PR tab and the review view showed the
   newest reviews without their line comments (an approval with its text alone). Every page of threads is read now.
   → [Data sources](data-sources.md)
+- **v113** (2026-12-21): A sticky note just added gets its tape only once it is saved (Enter or a click away), unrolled
+  as it is put back down; while it is first written it has none. → [UI](ui.md#sticky-note-motion-v91)
