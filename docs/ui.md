@@ -385,6 +385,32 @@ cut when long, the review app in the header card, the same cards in the review v
   changes (a `ResizeObserver`: images loading, the pane resized). Once asked for, it stays whole for that PR until the
   app restarts (in memory, like the query cache). The button goes and the focus moves to the text it showed; tabbing to
   a link under the cut shows the whole description too. No description: "No description." in the card.
+- **Editing the description (v109)**, on your own PR only ([actions](actions.md#edit-a-prs-description-v109)):
+  - **Edit** (a small ghost button with the pencil) sits at the right of the band. No button when you can't edit: a
+    disabled one would have nothing to say.
+  - **The same card turns into the editor**, the same `data-note-anchor="description"` section, so sticky notes keep
+    following it as it grows:
+    - band: "Editing" (a neutral pill, `author-tag`), then the mini `SegmentedControl` Write | Preview on the right;
+    - body: the markdown in a monospace box (tables and HTML in templates line up) that grows with its text,
+      16 lines to 70 vh (`field-sizing: content`), so a usual description has no inner scrollbar;
+    - foot: "Markdown · paste or drop images · ⌘↵ to save" (the comment boxes' words), "kept as a draft until saved"
+      once changed, then Cancel and Save (primary, "Saving…" while busy). Save is off while nothing changed, while an
+      image uploads, or while GitHub has a newer description.
+  - **Typing helpers, no toolbar** (Antoine's pick; `web/lib/markdownEdit.ts`, `MarkdownTextarea`'s `helpers`):
+    `` ` `` `*` `_` `~` typed over a selection wrap it, ⌘B / ⌘I / ⌘E for bold / italic / code, a URL pasted over a
+    selection makes a link, and Enter carries a list or task list on (an empty item ends it). They go through the
+    browser's own editing, so ⌘Z undoes them. ⌘K stays the app's search.
+  - **Preview** is GitHub's rendering, in a dashed frame as tall as the box, so switching doesn't jump: the previous
+    one stays while the new one renders ("Rendering…" with the ink asterisk), and a failed render shows a Banner with
+    Retry.
+  - **GitHub changed it meanwhile**: an amber notice (`.review-notice`) above the box says who and when ("github-actions
+    changed the description 1m ago, while you were editing"), with their lines as a diff (the thread hunk's table):
+    - on other lines: "Add their change to mine", then a green "Their change is in: check the text, then save".
+      "Show their change" also offers "Keep mine over theirs";
+    - on the same lines: "Take theirs, drop mine" or "Keep mine over theirs", each asking for a second click.
+  - **A draft from an earlier visit** reopens the card in edit mode, with one quiet line: "Your draft from 2h ago, not
+    saved yet." A failed save keeps the text and says why in a Banner.
+  - Esc in an editor with no changes closes it. With changes, Cancel asks for a second click.
 - **The conversation card**: the "Conversation" heading and the All | Unresolved `SegmentedControl` in its head band,
   and the box to comment under them (on "All", when one can comment). The timeline's own cards follow it, outside: one
   card holding a long timeline would put cards inside a card and push the comment box away from the first items. The

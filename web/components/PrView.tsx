@@ -154,7 +154,7 @@ export function PrView({
             onChanged={load}
           />
 
-          <DescriptionSection pr={pr} />
+          <DescriptionSection pr={pr} onChanged={load} />
 
           <TimelineSection pr={pr} onChanged={load} />
           {stickyNotes}

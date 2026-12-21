@@ -476,3 +476,8 @@ One line per version; details live in the topic files.
   master" badge and one click merges master into the branch on GitHub, like github.com's (pull it in the worktree
   afterwards). Squash and merge's tooltip says when the base wants the branch up to date first.
   → [Actions](actions.md#update-branch-v108)
+- **v109** (2026-12-21): **Edit your PR's description** from its card on the PR tab: "Edit", then the markdown as
+  typed (images pasted upload to GitHub; a mark typed over a selection wraps it, lists carry on with Enter), Write |
+  Preview as GitHub renders it, ⌘↵ to save. The draft is kept until saved, and when the description changes on GitHub
+  meanwhile (a CI job, a teammate), you're told and their change is added to yours, or you pick when you both changed
+  the same lines. → [Actions](actions.md#edit-a-prs-description-v109), [UI](ui.md#the-pr-tabs-cards-on-the-grid-v61)

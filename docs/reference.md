@@ -80,6 +80,7 @@ number stored before v69 belongs to the settings' `legacyRepo`.
 | `mc.sideList` | `App.tsx` (`parseSideList`) | v79: the list shown, Your reviews or Your work. |
 | `mc.reviewFilters` | `ReviewsView.tsx` | All reviews' filters and sort (no parse function yet). |
 | `mc.reviewDraft.<prKey>` | `web/lib/reviewDraft.ts` (`draftKey`, `storedDraft`) | A review's draft, until it is submitted. Read directly, not through `useLocalStorage`. The legacy `.<N>` key is moved. |
+| `mc.descDraft.<prKey>` | `web/lib/descriptionDraft.ts` (`descDraftKey`, `parseDescDraft`), `web/hooks/useDescDraft.ts` | v109: a PR description being edited (`base`, `body`, `at`), from Edit until saved or cancelled; removed then (not through `useLocalStorage`, which would store a value for every PR looked at). |
 | `mc.notes` | `hooks/useNotes.ts` (`parseNotes`) | v62: the sticky notes and their reminders, per worktree. It has its own store, shared by every view. v91: a note's `anchor`, the card it is held by. |
 | `mc.openReview`, `mc.tab`, `mc.layout` | `LEGACY_ROUTE_KEYS` (`web/lib/route.ts`) | From before `mc.route`: read once into it, then removed. |
 
@@ -90,7 +91,7 @@ The preload forwards `window.mc` (`shared/bridge.ts`) to the main process; the `
 | Channels | Handled (or sent) in |
 | --- | --- |
 | `mc:snapshot`, `mc:refresh` | `electron/ipc/index.ts` |
-| `pr:*` (detail, conflicts, diff, findings, review dir, submit, threads, comments, queue, merge, v108: update branch, ready, re-request, re-run, wake, keep awake, images, context menus) | `electron/ipc/pr.ts`. A PR is passed as a `PrRef`, resolved with `resolvePrRef`. |
+| `pr:*` (detail, conflicts, diff, findings, review dir, submit, threads, comments, queue, merge, v108: update branch, v109: update body, render markdown, ready, re-request, re-run, wake, keep awake, images, context menus) | `electron/ipc/pr.ts`. A PR is passed as a `PrRef`, resolved with `resolvePrRef`. |
 | `wt:*` (create, removal plan, remove, context menu, v82: open in editor, v95: dismiss jobs, v101: rename) | `electron/ipc/worktree.ts` |
 | `files:*` (artifacts, read, thumbnails, Quick Look, open in editor, context menu) | `electron/ipc/files.ts` |
 | `pty:*` (terminals; v103: `restartDaemon`) | `electron/ipc/pty.ts` |

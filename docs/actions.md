@@ -404,6 +404,46 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
   a new commit would take it out.
 - Tests mock GitHub (`test/pr-detail.test.ts`); the smoke test never clicks it.
 
+## Edit a PR's description (v109)
+
+- **Your own PRs only** (`canEditBody`: `viewerDidAuthor` and GitHub's `viewerCanUpdate`): "Edit" in the
+  description card's band turns the card into the editor (`DescriptionEditor`, [UI](ui.md#the-pr-tabs-cards-on-the-grid-v61)).
+  Antoine's pick (2026-12-21): someone else's PR keeps the read-only card, even where GitHub would let you edit it.
+- **Markdown, as typed.** A plain text box (the comment boxes' `MarkdownTextarea`), never a WYSIWYG editor. The
+  investigation loaded a PR template into TipTap (`@tiptap/markdown`), MDXEditor and Milkdown Crepe and saved it
+  back untouched. TipTap escaped the HTML comments into visible text, which breaks the review app block
+  `reviewAppLinks` reads. MDXEditor deleted them. Crepe reformatted tables and blank lines, and weighs 1 MB gzipped.
+  The description is a template filled in by people and CI jobs, and its bytes matter. CodeMirror 6 (syntax colours,
+  about 106 KB gzipped with the GFM grammar alone) stays the upgrade path behind the same props.
+- **Save** (`updatePrBody`, `server/actions/pr.ts`), only on the click, ⌘↵ or ⌘S, with no confirmation, like
+  github.com's. `expectedBody` is the description the edit started from. The backend:
+  1. refuses a body over GitHub's limit (65 536 characters) before reading anything;
+  2. re-reads the PR (`body`, `viewerDidAuthor`, `viewerCanUpdate`, its last editor) and refuses someone else's PR;
+  3. when GitHub's description isn't `expectedBody` (compared on `\n`: github.com stores `\r\n`), sends nothing and
+     answers GitHub's, for the editor to merge;
+  4. else sends `updatePullRequest { body }` and returns the new `bodyHTML`, shown until the PR is read again.
+
+  GitHub's mutation takes no expected version, so the re-read is the only guard. One round trip of window remains,
+  and GitHub keeps every edit in the description's history. Writing over their change ("Keep mine over theirs") sends
+  their body as `expectedBody`: pinned to what you saw too.
+- **While you edit** (`againstGithub`, `web/lib/descriptionDraft.ts`; `merge3`, `shared/descriptionMerge.ts`), the
+  30 s refresh of the PR tab compares GitHub's description with the edit's start:
+  - you changed nothing yet: the editor takes theirs, silently;
+  - both changed, on different lines (a CI job rewriting its block at the bottom): Save waits, and "Add their change
+    to mine" puts the merge in the editor, never saving it by itself;
+  - both changed the same lines (or one inserts where the other changed): their lines are shown, then "Take theirs,
+    drop mine" or "Keep mine over theirs", each asking for a second click (the shared `confirm`).
+
+  A three-way line merge written by hand (an LCS diff, no dependency: `node-diff3` would have done too).
+- **Preview** (`renderMarkdown`): GitHub's own rendering of the draft, `POST /markdown` (`mode: gfm`, the repo as
+  context) through `gh api`, once per switch to Preview. It saves nothing, and its HTML is GitHub's sanitised output,
+  like `bodyHTML`. It sends the draft to GitHub before you save, to the place saving sends it anyway.
+- **The draft** is kept from the click on Edit until saved or cancelled (`mc.descDraft.<prKey>`, `useDescDraft`), so
+  leaving the tab, the route or the app loses nothing, and the card reopens in edit mode on it. So leaving needs no
+  `DiscardChangesDialog` (that one guards Settings' forms, which live in memory). Cancel with changes asks for a second
+  click; Esc closes an editor with no changes.
+- Tests mock GitHub (`test/pr-detail.test.ts`); the smoke test never saves.
+
 ## Ready for review (v26)
 
 - A draft PR's summary card offers "Ready for review" in place of the queue button (a draft can't be queued, and

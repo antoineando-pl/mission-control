@@ -290,6 +290,94 @@
 .desc-none {
   margin: 0;
 }
+/* v109: the description card in edit mode (DescriptionEditor): the markdown in a monospace box that grows with its
+   text (no inner scrollbar for a usual description), Preview in a dashed frame as tall, so switching doesn't jump */
+.desc-card > .card-band > .spacer {
+  min-width: var(--sp-2);
+}
+.desc-editor {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font: var(--fs-base) / var(--lh-base) var(--font-mono);
+  color: var(--text);
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+  padding: var(--sp-3);
+  field-sizing: content;
+  min-height: calc(16lh + 2 * var(--sp-3));
+  max-height: 70vh;
+  resize: vertical;
+}
+.desc-editor:focus {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.desc-preview {
+  box-sizing: border-box;
+  min-height: calc(16 * var(--fs-base) * 1.5 + 2 * var(--sp-3));
+  padding: var(--sp-3);
+  border: var(--bw) dashed var(--divider);
+  border-radius: var(--r-md);
+}
+.desc-preview-busy {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2);
+}
+.desc-preview-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.desc-edit > .banner,
+.desc-edit > .notice,
+.desc-draft-line {
+  margin: 0 0 var(--sp-2);
+}
+.desc-edit > .notice {
+  cursor: default;
+}
+.desc-foot {
+  flex-wrap: wrap;
+}
+/* GitHub changed the description meanwhile: what they did and what to do about it, above the text */
+.desc-conflict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.desc-conflict-head {
+  display: flex;
+  align-items: baseline;
+  margin: 0;
+}
+.desc-conflict-head .lead-ic {
+  flex: none;
+  align-self: center;
+}
+.desc-conflict-head,
+.desc-conflict-actions > span {
+  color: var(--text);
+}
+.desc-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.desc-change {
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+.desc-change-gap > td {
+  border-top: 1px dashed var(--divider);
+}
 .pr-section h3 {
   font-size: var(--fs-base);
   margin: 0 0 var(--sp-3);
