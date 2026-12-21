@@ -432,3 +432,6 @@ One line per version; details live in the topic files.
 - **v96** (2026-12-21): The list column's repos are set apart by a band of the canvas, and a group's whole header
   folds it, not just its label.
   → [UI](ui.md#repos-v74)
+- **v97** (2026-12-21): The list column's repo headers are on the work card's blue, the name a size up, so a repo no
+  longer looks like one of its groups.
+  → [UI](ui.md#repos-v74)

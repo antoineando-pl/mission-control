@@ -434,7 +434,8 @@ button.terr-link.selected {
    it. An ink line under the header and between sections; a folded section's header, with nothing under it and another
    section next, keeps its line's room transparent (the section's own line is there) so every header is as tall.
    v96: a band of the canvas between sections, an ink line on each side, so each repo reads as its own block; the
-   last one runs to the card's foot when the list is short */
+   last one runs to the card's foot when the list is short. v97: its header in the work card's blue, a smaller echo of
+   the card's own header (the tint it had was the groups' and the main checkout's: they ran together) */
 .side-repos {
   --side-repo-head: 34px;
   display: flex;
@@ -464,11 +465,11 @@ h2.side-repo-head {
   z-index: 2;
   height: var(--side-repo-head);
   margin: 0;
-  font-size: var(--fs-base);
+  font-size: var(--fs-md);
   font-weight: var(--fw-bold);
   letter-spacing: 0;
   text-transform: none;
-  background: var(--surface-subtle);
+  background: var(--accent);
   border-bottom: var(--bw) solid var(--border);
 }
 .side-repo:has(> .side-repo-body:empty):has(+ .side-repo) > .side-repo-head {
@@ -483,14 +484,17 @@ h2.side-repo-head {
   padding: 0 10px 0 6px;
   font: inherit;
   text-align: left;
-  color: var(--text);
+  color: var(--text-on-solid);
   background: transparent;
   border: none;
   border-radius: 0;
   box-shadow: none;
 }
 .side-repo-head button.repo-toggle:hover {
-  background: var(--hover);
+  background: var(--accent-hover);
+}
+.side-repo-head button.repo-toggle:active {
+  background: var(--accent-press);
 }
 .side-repo-head button.repo-toggle:focus-visible {
   outline-offset: -4px;
@@ -501,8 +505,12 @@ h2.side-repo-head {
 }
 .repo-toggle .caret {
   width: var(--icon-xs);
-  color: var(--text-3);
+  color: var(--text-on-solid);
   transition: transform var(--dur-fast) var(--ease-out);
+}
+/* The unseen dot is the same blue: white on the band */
+.repo-toggle .unseen-dot {
+  background: var(--surface);
 }
 .repo-toggle .caret.folded {
   transform: rotate(-90deg);

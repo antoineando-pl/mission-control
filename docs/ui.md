@@ -1057,10 +1057,13 @@ two main checkouts can't both be pinned).
   per group name, shared by the sections: folding Merged / closed folds it everywhere. "Wake N apps" on Waiting for QA
   is per section, for that repo's rows. Its group headers are h3 under the repo's h2.
 - **The header**: one button (`aria-expanded`) holding a caret, a folder icon, the repo's name, its worktree count in a
-  pill (its rows minus its main checkout and a stack's PRs checked out nowhere); on the tint of the pinned rows, an ink
-  line under it. Folded, it also shows its rows' most urgent stage glyph (`urgentStage`, `STAGES`
-  order, main checkout included) and the unseen dot when one of them is new, so a folded repo still says it needs
-  you. Card header's count: the total across repos.
+  pill (its rows minus its main checkout and a stack's PRs checked out nowhere); (v97) on the work card's blue
+  (`--accent`, darker on hover), the name at `--fs-md`, a smaller echo of the card's own header, an ink line under it.
+  Until v96 it sat on the tint of the pinned rows and the group headers, and the three ran together; turned down: the
+  canvas tint (still too close to the groups' bands) and an ink band (the loudest thing in the column, and ink fill
+  means "chosen"). Folded, it also shows its rows' most urgent stage glyph (`urgentStage`, `STAGES`
+  order, main checkout included) and the unseen dot when one of them is new (white on the band, v97), so a folded repo
+  still says it needs you. Card header's count: the total across repos.
 - **The fold** (`mc.repoCollapsed`: `Record<RepoId, boolean>`, every repo unfolded until folded): a folded section
   shows only the open entry, wherever it sits (its main checkout, a row of a group, folded or not), like a folded group
   (`sectionRows`). From the keyboard: Tab to the header, Enter or Space.
