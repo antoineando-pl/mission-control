@@ -110,8 +110,8 @@ export function markKeyframes(m: ImpactMark, samples = 8): Keyframe[] {
 
 /**
  * v104: a strip of paper tape holds every note onto the page, across the middle of its top. It is unrolled left to
- * right once the note is stuck down (added, or put down after a drag), and rolled back up, right to left, as the note
- * is picked up. How long it waits before unrolling (ms): after the arrival, the put down's dip, or the glide back of
+ * right once the note is stuck down (added, or put down after a drag); v106: gone at once as the note is picked up
+ * (was rolled back up). How long it waits before unrolling (ms): after the arrival, the put down's dip, or the glide back of
  * a refused drop and its put down
  */
 export function tapeDelay(after: 'added' | 'dropped' | 'returned'): number {

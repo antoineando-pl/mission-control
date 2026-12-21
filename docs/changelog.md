@@ -466,3 +466,6 @@ One line per version; details live in the topic files.
 - **v105** (2026-12-21): ⌘P adds a sticky note with its top under the pointer when it is over the PR tab (else at the
   right of the summary card, as before).
   → [UI](ui.md#sticky-notes-on-the-pr-tab-v62)
+- **v106** (2026-12-21): A sticky note's tape is gone at once as the note is picked up (it rolled back up); it still
+  unrolls when the note is put down.
+  → [UI](ui.md#sticky-note-motion-v91)

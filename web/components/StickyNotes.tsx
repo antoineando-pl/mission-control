@@ -56,12 +56,13 @@ function impactAround(note: HTMLElement) {
 
 /**
  * v104: the strip of tape holding a note onto the page. `on` with a `play` count unrolls it left to right (after
- * `delay` ms), off rolls it back up right to left; a new count restarts its animation. At rest (no count) it just is
+ * `delay` ms); off, it is gone at once (v106: was rolled back up); a new count restarts its animation. At rest (no
+ * count) it just is
  */
 type Tape = { on: boolean; play: number; delay: number }
 
 function NoteTape({ tape }: { tape: Tape }) {
-  const motion = !tape.on ? ' rollup' : tape.play ? ' unroll' : ''
+  const motion = !tape.on ? ' off' : tape.play ? ' unroll' : ''
   return (
     <span key={tape.play} className={`note-tape${motion}`} style={{ '--tape-delay': `${tape.delay}ms` } as CSSProperties} aria-hidden="true">
       <svg viewBox={`0 0 ${TAPE_WIDTH} ${TAPE_HEIGHT}`}>
@@ -338,7 +339,7 @@ function Note({
   const dropped = useRef<number | null>(null)
   const [draft, setDraft] = useState(note.text)
   const [gone, setGone] = useState(false)
-  // v104: its tape, unrolled once it is stuck down (added: after its arrival), rolled up while it is carried
+  // v104: its tape, unrolled once it is stuck down (added: after its arrival); v106: gone at once while it is carried
   const [tape, setTape] = useState<Tape>(() => (arriving ? { on: true, play: 1, delay: tapeDelay('added') } : { on: true, play: 0, delay: 0 }))
   // While dragged: where it is in the window (it floats over everything, the sidebar included), and whether a drop there is refused
   const [floating, setFloating] = useState<{ left: number; top: number; refused: boolean } | null>(null)

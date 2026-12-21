@@ -1532,7 +1532,7 @@ button.stack-entry:hover {
   border-radius: var(--r-pill);
 }
 /* v104: the strip of tape across the middle of its top, half on the page. Unrolled left to right, its roll leading
-   (once stuck down: added, or put down after a drag); rolled back up right to left as it is picked up. It lets
+   (once stuck down: added, or put down after a drag); v106: gone at once as it is picked up (was rolled back up). It lets
    the pointer through: the band under it is still what you hold the note by */
 .note-tape {
   position: absolute;
@@ -1566,9 +1566,8 @@ button.stack-entry:hover {
   border-radius: var(--r-sm);
   opacity: 0;
 }
-.note-tape.rollup svg {
+.note-tape.off svg {
   clip-path: inset(0 100% 0 0);
-  animation: tape-rollup var(--dur-base) var(--ease-in) both;
 }
 .note-tape.unroll svg {
   animation: tape-unroll var(--dur-slow) var(--ease-out) var(--tape-delay) both;
@@ -1578,11 +1577,6 @@ button.stack-entry:hover {
     tape-roll-out var(--dur-slow) var(--ease-out) var(--tape-delay) both,
     tape-roll-shown var(--dur-slow) linear var(--tape-delay) both;
 }
-.note-tape.rollup .note-tape-roll {
-  animation:
-    tape-roll-back var(--dur-base) var(--ease-in) both,
-    tape-roll-shown var(--dur-base) linear both;
-}
 @keyframes tape-unroll {
   from {
     clip-path: inset(0 100% 0 0);
@@ -1591,28 +1585,12 @@ button.stack-entry:hover {
     clip-path: inset(0);
   }
 }
-@keyframes tape-rollup {
-  from {
-    clip-path: inset(0);
-  }
-  to {
-    clip-path: inset(0 100% 0 0);
-  }
-}
 @keyframes tape-roll-out {
   from {
     transform: translateX(0);
   }
   to {
     transform: translateX(var(--note-tape-width));
-  }
-}
-@keyframes tape-roll-back {
-  from {
-    transform: translateX(var(--note-tape-width));
-  }
-  to {
-    transform: translateX(0);
   }
 }
 @keyframes tape-roll-shown {

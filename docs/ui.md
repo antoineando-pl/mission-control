@@ -533,8 +533,10 @@ holds (`interpolate-size`).
 - **Taped on** (v104): a strip of paper tape (`--note-tape`, white letting the paper through, torn ends, 84 × 22 px)
   holds every note onto the page, across the middle of its top, half on the page. It is **unrolled left to right**,
   its roll leading (280 ms, `--ease-out`), once the note is stuck down: after it arrives, after it is put down from a
-  drag, after a refused drop glided back (`tapeDelay`); it is **rolled back up, right to left**, as the note is picked
-  up (200 ms, `--ease-in`), so a carried note has none. It lets the pointer through (the band under it is still what
+  drag, after a refused drop glided back (`tapeDelay`). v106: it is **gone at once** as the note is picked up, so a
+  carried note has none and the hand's move answers straight away. **Superseded (v106)**: it was rolled back up, right
+  to left (200 ms, `--ease-in`); Antoine found it slow on pick-up, the unroll on the drop being enough. It lets the
+  pointer through (the band under it is still what
   you hold the note by). Antoine picked B (pressed flat) and F (taped on) from `tmp/artifacts/Sticky note particles
   proposals/`, F changed from a strip slapped on once to one rolled up and unrolled with every move. Turned down:
   sparkles from its corners on the first save (A, recommended), a confetti puff (C, the merge queue's reward), a
