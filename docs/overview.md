@@ -50,7 +50,8 @@ opencode's local background service ([data-sources.md](data-sources.md)).
     10 min (`appUpdate` source, after a `git fetch` of that branch) and, when it is higher, shows a toast with
     **Rebuild and relaunch**; ⌘K's `/rebuild` does the same at any time. Both open a terminal in the main checkout
     running `git pull --ff-only origin main && npm install && npm run app`: it is v86's relaunch, from a terminal ptyd
-    keeps through the quit, so its output is still there once the app reopens. Why a terminal and not a hidden
+    keeps through the quit, so its output is still there once the app reopens (v107: the reopened app closes it when
+    the rebuild worked; a failed one stays). Why a terminal and not a hidden
     process: the build takes a minute and can fail (a pull that doesn't fast-forward, a type error), and the terminal
     shows it where the user can fix it and run it again. Why the main checkout: it is where work lands on main (v81);
     a feature worktree's build is still `npm run app` there by hand. Why the changelog's number: it is the app's

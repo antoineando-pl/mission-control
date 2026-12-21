@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { changelogVersion, newerVersion, parseAppBuild, rebuildBlocker, rebuildCommand, rebuildTerminal } from '../shared/appUpdate.ts'
+import { changelogVersion, finishedRebuilds, newerVersion, parseAppBuild, rebuildBlocker, rebuildCommand, rebuildTerminal } from '../shared/appUpdate.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { AppUpdate } from '../shared/types.ts'
 import { collectAppUpdate } from '../server/collectors/appUpdate.ts'
@@ -76,6 +76,16 @@ describe('the rebuild', () => {
     expect(rebuildTerminal(update(), [terminal({ exited: true })])).toBeNull()
     expect(rebuildTerminal(update(), [terminal({ command: 'npm test' })])).toBeNull()
     expect(rebuildTerminal(update(), [terminal(), terminal({ id: 't2', createdAt: 1_800 })])?.id).toBe('t2')
+  })
+
+  it('closes, once relaunched, the terminals whose rebuild installed this build, not one that failed', () => {
+    const done = terminal({ createdAt: 500 })
+    expect(finishedRebuilds(update(), [done], 1_200).map((t) => t.id)).toEqual(['t1'])
+    expect(finishedRebuilds(update(), [terminal()], 1_200)).toEqual([])
+    expect(finishedRebuilds(update(), [done], 900)).toEqual([])
+    expect(finishedRebuilds(update(), [terminal({ createdAt: 500, exited: true })], 1_200)).toEqual([])
+    expect(finishedRebuilds(update(), [terminal({ createdAt: 500, command: 'npm run app' })], 1_200)).toEqual([])
+    expect(finishedRebuilds(null, [done], 1_200)).toEqual([])
   })
 })
 

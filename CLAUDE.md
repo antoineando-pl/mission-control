@@ -108,7 +108,8 @@ shared/harness.ts        v94: the coding agent ("harness") the app starts and dr
 shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`).
 shared/rerun.ts          PR tab's "Re-run failed jobs" (v53): which Actions runs of the head to re-run (`rerunPlan`).
 shared/appUpdate.ts      v89: the installed app's version against main (`changelogVersion`, `parseAppBuild`,
-                         `newerVersion`), the rebuild (`rebuildCommand`, `rebuildBlocker`, `rebuildTerminal`). Pure.
+                         `newerVersion`), the rebuild (`rebuildCommand`, `rebuildBlocker`, `rebuildTerminal`; v107:
+                         `finishedRebuilds`, the terminals the relaunched app closes, electron/rebuildTerminals.ts). Pure.
 shared/prerequisites.ts  `blockedBy(action, prerequisites, repo?)` (v71): why an action is off for lack of its tool ("git
                          missing"), or null. Pure; the worktree and Files menus read it, and (v72) the window's buttons
                          through web/hooks/usePrerequisites.ts (`useBlocked`, a context App provides); `blocksActions`.

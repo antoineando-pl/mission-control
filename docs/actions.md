@@ -564,9 +564,14 @@ a terminal tab in the main checkout `npm run app` named in `build.json`, running
   says so with no button and `/rebuild` is off with the reason. Uncommitted changes there are built too, as `npm run
   app` always did.
 - **The relaunch is v86's**: `npm run app` quits the app once built and reopens it. The terminal is in ptyd, so it
-  goes on through the quit; the reopened app shows its end. While it runs (a terminal started with that command since
+  goes on through the quit. While it runs (a terminal started with that command since
   the installed build), the toast says "Rebuilding" and its button shows that terminal, as `/rebuild` does; a
   rebuild that worked installed a newer build, so its terminal no longer counts.
+- **The reopened app closes that terminal** (v107, `finishedRebuilds`, electron/rebuildTerminals.ts): once per
+  launch, as soon as the installed build and the daemon's terminals are known, it kills every live terminal started
+  with the rebuild command before the build it runs was written. Its work is done and the new build is the proof;
+  a rebuild that failed (the pull, the install, the build) wrote no build, so its terminal stays, showing git's or
+  npm's message. Superseded (v107): v89 left it open, for the reopened app to show its end.
 - Tests: `test/app-update.test.ts` (the rules, the toast's words, the collector on scratch repos);
   `test/commands.test.ts` (`/rebuild`). The smoke test never clicks it.
 

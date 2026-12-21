@@ -469,3 +469,6 @@ One line per version; details live in the topic files.
 - **v106** (2026-12-21): A sticky note's tape is gone at once as the note is picked up (it rolled back up); it still
   unrolls when the note is put down.
   → [UI](ui.md#sticky-note-motion-v91)
+- **v107** (2026-12-21): After **Rebuild and relaunch** (or `/rebuild`), the reopened app closes the terminal that
+  rebuilt it; a rebuild that failed keeps its terminal open, showing why.
+  → [Actions](actions.md#rebuild-and-relaunch-the-app-v89)
