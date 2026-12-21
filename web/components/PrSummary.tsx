@@ -28,6 +28,28 @@ export interface ConflictState {
   error: string | null
 }
 
+/** "CI 1 failing", "CI passed", "CI 2 pending", "CI running": the summary cards' CI badge (PR tab and review view) */
+export function CiBadge({ pr, refreshing }: { pr: PrDetail; refreshing: boolean }) {
+  const failing = pr.checks.filter((c) => c.status === 'failure').length
+  const pending = pr.checks.filter((c) => c.status === 'pending').length
+  const tone = pr.ci === 'SUCCESS' ? 'good' : failing || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? 'bad' : 'warn'
+  const text = failing
+    ? `${failing} failing`
+    : pr.ci === 'SUCCESS'
+      ? 'passed'
+      : pending
+        ? `${pending} pending`
+        : pr.ci === 'PENDING' || pr.ci === 'EXPECTED'
+          ? 'running'
+          : '…'
+  return (
+    <span className={`badge ${tone}`}>
+      <StatusIcon of={tone === 'good' ? CheckCircleIcon : tone === 'bad' ? XCircleIcon : ClockIcon} size="xs" refreshing={refreshing} />
+      CI {text}
+    </span>
+  )
+}
+
 /**
  * The PR at a glance: status badges, reviewers, its checks (v61: one line of counts with the failing ones under it, and
  * every check in place on "Show all"), the conflicting files with links, and the
@@ -70,8 +92,6 @@ export function PrSummary({
   const mergeBlocked = direct ? mergeBlockers(pr) : []
   const entry = pr.mergeQueue.entry
   const humans = pr.reviews.filter((r) => !r.isBot)
-  const failing = pr.checks.filter((c) => c.status === 'failure')
-  const pending = pr.checks.filter((c) => c.status === 'pending').length
   const conflictData = conflicts.data?.headOid === pr.headRefOid ? conflicts.data : null
   const issues = prIssues(pr)
   const approval = approvalOf({
@@ -123,18 +143,6 @@ export function PrSummary({
   // No confirmation: one click hands it over (queued if OpenCode is busy)
   const fixAll = () => onSendToAgent(wrapFixPrompt ? wrapFixPrompt(fixPrompt(issues)) : fixPrompt(issues))
   const fixBlocked = !agent && agentElsewhere
-
-  const ciTone = pr.ci === 'SUCCESS' ? 'good' : failing.length || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? 'bad' : 'warn'
-  const ciText = failing.length
-    ? `${failing.length} failing`
-    : pr.ci === 'SUCCESS'
-      ? 'passed'
-      : pending
-        ? `${pending} pending`
-        : pr.ci === 'PENDING' || pr.ci === 'EXPECTED'
-          ? 'running'
-          : '…'
-  const ciIcon = ciTone === 'good' ? CheckCircleIcon : ciTone === 'bad' ? XCircleIcon : ClockIcon
   const conflictsRefreshing = refreshing || conflicts.loading
 
   return (
@@ -145,10 +153,7 @@ export function PrSummary({
         {open && pr.usesReviews && <span className="badge-sep" />}
         {!open && <span className="badge closed">{capitalize(pr.state.toLowerCase())}</span>}
         {pr.isDraft && <span className="badge faint">Draft</span>}
-        <span className={`badge ${ciTone}`}>
-          <StatusIcon of={ciIcon} size="xs" refreshing={refreshing} />
-          CI {ciText}
-        </span>
+        <CiBadge pr={pr} refreshing={refreshing} />
         {issues.conflicts && (
           <span className="badge bad">
             <StatusIcon of={WarningIcon} size="xs" refreshing={conflictsRefreshing} />

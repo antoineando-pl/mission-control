@@ -458,9 +458,6 @@ button.link:hover {
 button.checks-all {
   white-space: nowrap;
 }
-.checks-card .card-band {
-  gap: var(--sp-1) var(--sp-3);
-}
 .checks {
   list-style: none;
   margin: 0;

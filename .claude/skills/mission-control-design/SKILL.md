@@ -122,7 +122,7 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
     "Agent review", "Send to agent", lower case mid-sentence. The harness's own name (OpenCode, Claude Code) only where the
     program is meant (Settings › Prerequisites, errors naming it).
 - **Corners:** 5 px on frames, 4 px on the smallest pieces.
-- **Graph paper** (40 px grey grid) behind the PR tab only.
+- **Graph paper** (40 px grey grid) behind the PR tab only (and the review view's Overview, which is the same page).
 - **Icons** (v64, `docs/ui.md` "Icons in the new look"):
   - Phosphor **bold** through `<Icon of={…Icon} />` (`components/Icon.tsx`), one import per icon. `weight="fill"` only
     says "chosen" (the open tab).

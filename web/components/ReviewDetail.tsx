@@ -1,14 +1,13 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
-import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
-import { CheckIcon } from '@phosphor-icons/react/Check'
-import { ClockIcon } from '@phosphor-icons/react/Clock'
+import { GitBranchIcon } from '@phosphor-icons/react/GitBranch'
+import { FileCodeIcon } from '@phosphor-icons/react/FileCode'
+import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
+import { PaperPlaneTiltIcon } from '@phosphor-icons/react/PaperPlaneTilt'
 import { StopCircleIcon } from '@phosphor-icons/react/StopCircle'
-import { WarningIcon } from '@phosphor-icons/react/Warning'
-import { XCircleIcon } from '@phosphor-icons/react/XCircle'
-import { XIcon } from '@phosphor-icons/react/X'
-import { Button, AgentButton, RefreshButton } from './Buttons.tsx'
+import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
+import { Button, AgentButton } from './Buttons.tsx'
 import { useCallback, useEffect, useState } from 'react'
-import { approvalOf } from '../../shared/approval.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import type { AgentReviewStatus, PrDetail, PrRef, RepoId, ReviewRequest } from '../../shared/types.ts'
 import { useLocalStorage } from '../hooks/useLocalStorage.ts'
@@ -18,24 +17,26 @@ import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { agentBadge } from '../lib/overview.ts'
 import { draftKey, emptyDraft, legacyDraftToDrop, storedDraft, type ReviewDraft } from '../lib/reviewDraft.ts'
-import { ApprovalPill } from './ApprovalPill.tsx'
 import { Avatar } from './Avatar.tsx'
 import { Banner } from './Banner.tsx'
+import { CopyLinkButton } from './CopyButton.tsx'
 import { DiffView } from './DiffView.tsx'
 import { Icon } from './Icon.tsx'
 import { ImageUploadPr } from './MarkdownTextarea.tsx'
-import { Checks } from './PrChecks.tsx'
+import { PrHeadCard } from './PrHeadCard.tsx'
 import { DescriptionSection } from './PrSections.tsx'
+import { PrSkeleton } from './PrSkeleton.tsx'
 import { TimelineSection } from './PrTimeline.tsx'
-import { ReviewAppLinks } from './ReviewAppLinks.tsx'
+import { ReviewAppStrip } from './ReviewAppPower.tsx'
 import { ReviewSubmit } from './ReviewSubmit.tsx'
+import { ReviewSummary } from './ReviewSummary.tsx'
 import { TerminalView } from './TerminalView.tsx'
-import { UnresolvedBadges } from './UnresolvedBadges.tsx'
 
 // A PR asking for your review, opened from its card: everything needed to review it without github.com.
-// Overview (description, status, threads, conversation), Files (the diff, with line comments) and Submit
-// (the review: body, line comments, OpenCode's findings, approve / request changes / comment), and OpenCode, the
-// terminal of OpenCode's local review of it (shared/review.ts), which runs in a directory of its own.
+// v100: laid out like a worktree's panel and its PR tab. Overview (the PR tab's cards on the graph paper: header,
+// summary with the reviewers and checks, description, conversation), Files (the diff, with line comments), Submit
+// (the review: body, line comments, the agent's findings, approve / request changes / comment), and Agent, the
+// terminal of the agent's local review of it (shared/review.ts), which runs in a directory of its own.
 
 const REFRESH_MS = 30_000
 
@@ -82,7 +83,7 @@ function AgentTab({
       </div>
     )
   return (
-    <section className="term-frame review-terminal" aria-label="Agent review terminal">
+    <section className="term-frame" aria-label="Agent review terminal">
       <div className="term-bar">
         <span className={`term-status ${live ? '' : 'ended'}`}>
           {live ? `Agent · ${state ?? 'Running'}` : 'This review ended; its last screen:'}
@@ -107,13 +108,6 @@ function AgentTab({
       <TerminalView key={terminal.id} terminalId={terminal.id} />
     </section>
   )
-}
-
-const STATE_TEXT: Record<string, string> = {
-  APPROVED: 'approved',
-  CHANGES_REQUESTED: 'requested changes',
-  COMMENTED: 'commented',
-  DISMISSED: 'dismissed',
 }
 
 /** "asked of you 3d ago", "asked of frontend-infra 10d ago": who was asked and when (the request, from the snapshot) */
@@ -155,9 +149,9 @@ export function ReviewDetail({
   /** Starts a new OpenCode review of the PR */
   onStartAgentReview: (pr: PrDetail) => void
   /**
-   * Shown as the PR tab of a worktree checked out on the PR (v32): the panel has the heading, the eyebrow and OpenCode,
-   * so no h1 (an h2), no eyebrow, no GitHub button, no OpenCode review (button and tab), and the diff tab says "Changes"
-   * (the panel's Files tab is the artifacts)
+   * Shown as the PR tab of a worktree checked out on the PR (v32): the panel has the heading, the eyebrow, GitHub and
+   * the agent, so no header but the tabs (a level down), no agent review (button and tab), and the diff tab says
+   * "Changes" (the panel's Files tab is the artifacts)
    */
   embedded?: boolean
 }) {
@@ -190,32 +184,111 @@ export function ReviewDetail({
     useCallback(() => window.mc!.pr.detail({ repo, number }), [repo, number]),
     REFRESH_MS,
   )
+  // v59: the page fades in once, when it replaces the skeleton (not when it shows from the cache at once)
+  const [fromSkeleton, setFromSkeleton] = useState(false)
+  if (!pr && !fromSkeleton) setFromSkeleton(true)
 
   const author = pr?.author ?? request?.author ?? null
   const asked = askedOf(request, now)
-  // The eyebrow: whose PR you are reviewing and since when, so a review never reads as your own work
-  const eyebrow = (
-    <div className="eyebrow eb-review">
-      <span className="eb-terr">Reviewing</span>
-      <span>· {author ? `${author}'s PR` : 'a PR'}</span>
-      {asked && <span>· {asked}</span>}
-    </div>
+  const url = pr?.url ?? request?.url ?? null
+  const branch = pr?.headRefName ?? request?.headRefName ?? null
+  const liveReview = agentReview && !agentReview.exited ? agentReview : null
+  /** Shows the running review, or starts one (on the user's click) and shows it */
+  const reviewWithAgent = () => {
+    setView('agent')
+    if (pr && !liveReview && !agentStarting) onStartAgentReview(pr)
+  }
+  const drafted = draft.comments.length + (draft.body.trim() ? 1 : 0)
+  const findings = request?.agentReview.state === 'findings' ? request.agentReview.findings : null
+  // v100: the worktree panel's folder tabs, each with its icon (the open one's filled); embedded, the same tabs a level
+  // down, under the panel's own
+  const tab = (v: ReviewView, icon: PhosphorIcon, label: string, state: string | null = null) => (
+    <button type="button" role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
+      <Icon of={icon} weight={view === v ? 'fill' : 'bold'} />
+      {label}
+      {state && <span className="tab-state agent-state">{state}</span>}
+    </button>
   )
-  if (!pr && embedded)
-    return <p className="muted review-loading review-embedded">{error ? <span className="bad">{error}</span> : `Loading #${number}…`}</p>
+  const files = pr ? ` ${pr.changedFiles}` : ''
+  const tabs = (
+    <nav className={embedded ? 'review-tabs' : 'view-tabs'} role="tablist" aria-label="Review views">
+      {tab('overview', GitPullRequestIcon, 'Overview')}
+      {tab('files', FileCodeIcon, `${embedded ? 'Changes' : 'Files'}${files}`)}
+      {tab(
+        'submit',
+        PaperPlaneTiltIcon,
+        drafted ? `Submit review · ${draft.comments.length} comment${draft.comments.length === 1 ? '' : 's'}` : 'Submit review',
+      )}
+      {!embedded && tab('agent', TerminalWindowIcon, 'Agent', reviewAgentTabState(request?.agentReview ?? null, !!liveReview, agentState))}
+    </nav>
+  )
+
+  // v100: laid out as a worktree's panel: the eyebrow over the avatar, "Review #N" and the branch, GitHub and the link
+  // at the right, the tabs standing on the header's line. Embedded, the panel above has all that but the tabs
+  const header = embedded ? (
+    tabs
+  ) : (
+    <header className="panel-header review-detail-header pane-head">
+      <div className="panel-title">
+        {/* Whose PR you are reviewing and since when, so a review never reads as your own work */}
+        <div className="eyebrow eb-review">
+          <span className="eb-terr">Reviewing</span>
+          <span>· {author ? `${author}'s PR` : 'a PR'}</span>
+          {asked && <span>· {asked}</span>}
+        </div>
+        <div className="title-line">
+          <Avatar login={author} size="sm" badge={request ? agentBadge(request) : liveReview ? 'reviewing' : null} />
+          <h1 className="pane-heading terminal-name" tabIndex={-1} title={pr?.title ?? request?.title}>
+            Review #{number}
+          </h1>
+          {branch && (
+            <span className="branch with-icon" title={branch}>
+              <Icon of={GitBranchIcon} size="xs" />
+              {branch}
+            </span>
+          )}
+        </div>
+      </div>
+      {url && (
+        <div className="panel-links">
+          <a className="ext-link" href={url} target="_blank" rel="noreferrer" title={`Open PR #${number} on GitHub`}>
+            GitHub
+            <Icon of={ArrowSquareOutIcon} size="xs" />
+          </a>
+          <CopyLinkButton url={url} title={`Copy the link to PR #${number}`} />
+        </div>
+      )}
+      {tabs}
+    </header>
+  )
+
+  // The first load: every tab waits for the PR, on the PR tab's skeleton (or its error and Retry)
   if (!pr)
     return (
-      <div className="review-detail">
-        <header className="review-detail-header pane-head">
-          <div className="review-detail-title">
-            {eyebrow}
-            <h1 className="pane-heading" tabIndex={-1}>
-              #{number} {request?.title ?? ''}
-            </h1>
+      <ImageUploadPr.Provider value={null}>
+        <section className={`review-detail ${embedded ? 'review-embedded' : ''}`}>
+          {header}
+          <div className="pr-view" aria-busy={!error}>
+            <div className="pr-page">
+              {error ? (
+                <div className="pr-card pr-load-error">
+                  <Banner>{error}</Banner>
+                  <Button busy={loading} busyLabel="Retrying…" onClick={() => void load()}>
+                    Retry
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <span className="sr-only" role="status">
+                    Loading PR #{number}
+                  </span>
+                  <PrSkeleton number={number} />
+                </>
+              )}
+            </div>
           </div>
-        </header>
-        <p className="muted review-loading">{error ? <span className="bad">{error}</span> : `Loading #${number}…`}</p>
-      </div>
+        </section>
+      </ImageUploadPr.Provider>
     )
 
   const onDraft = (update: (d: ReviewDraft) => ReviewDraft) =>
@@ -224,187 +297,82 @@ export function ReviewDetail({
       // Comments are tied to the head they were written on
       return next.comments.length && !next.headOid ? { ...next, headOid: pr.headRefOid } : next
     })
-  const humans = pr.reviews.filter((r) => !r.isBot)
-  const approval = approvalOf({
-    reviewDecision: pr.reviewDecision,
-    approvers: humans.filter((r) => r.state === 'APPROVED').map((r) => r.author),
-    changesRequestedBy: humans.filter((r) => r.state === 'CHANGES_REQUESTED').map((r) => r.author),
-  })
-  const failing = pr.checks.filter((c) => c.status === 'failure').length
-  const pending = pr.checks.filter((c) => c.status === 'pending').length
-  const last = pr.viewerLatestReview
-  const drafted = draft.comments.length + (draft.body.trim() ? 1 : 0)
-  const liveReview = agentReview && !agentReview.exited ? agentReview : null
-  /** Shows the running review, or starts one (on the user's click) and shows it */
-  const reviewWithAgent = () => {
-    setView('agent')
-    if (!liveReview && !agentStarting) onStartAgentReview(pr)
+  const showFile = (path: string) => {
+    setFile(path)
+    setView('files')
   }
-  const tab = (v: ReviewView, label: string, state: string | null = null) => (
-    <button type="button" role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
-      {label}
-      {state && <span className="tab-state agent-state">{state}</span>}
-    </button>
-  )
-  const findings = request?.agentReview.state === 'findings' ? request.agentReview.findings : null
-  const title = (
+  const notices = (
     <>
-      <a href={pr.url} target="_blank" rel="noreferrer" title="Open on GitHub">
-        #{pr.number}
-      </a>{' '}
-      {pr.title}
+      {error && (
+        <Banner>
+          {error} — showing data from {ago(pr.fetchedAt)} ago
+        </Banner>
+      )}
+      {posted && (
+        <div className="notice">
+          Review posted.{' '}
+          {posted.url && (
+            <a href={posted.url} target="_blank" rel="noreferrer">
+              See it on GitHub <Icon of={ArrowSquareOutIcon} size="xs" />
+            </a>
+          )}
+        </div>
+      )}
     </>
   )
 
   return (
     <ImageUploadPr.Provider value={pr}>
-      <div className={`review-detail ${embedded ? 'review-embedded' : ''}`}>
-        <header className={`review-detail-header ${embedded ? '' : 'pane-head'}`}>
-          <div className="review-detail-title">
-            {!embedded && eyebrow}
-            <div className="title-line">
-              <Avatar login={author} size="lg" badge={request ? agentBadge(request) : liveReview ? 'reviewing' : null} />
-              {embedded ? (
-                <h2 className="review-title">{title}</h2>
-              ) : (
-                <h1 className="pane-heading" tabIndex={-1}>
-                  {title}
-                </h1>
-              )}
-            </div>
-            <div className="muted review-meta">
-              by {pr.author} · <span className="branch" title={pr.headRefName}>{pr.headRefName}</span> → {pr.baseRefName} ·{' '}
-              <span className="good-text">+{pr.additions}</span> <span className="bad">−{pr.deletions}</span> · {pr.changedFiles} files ·
-              opened {ago(Date.parse(pr.createdAt), now)} ago
-              {pr.labels.map((l) => (
-                <span key={l.name} className="label" style={{ borderColor: `#${l.color}` }}>
-                  {l.name}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="spacer" />
-          <span className="faint" title={new Date(pr.fetchedAt).toLocaleString()}>
-            {loading ? 'Refreshing…' : `${ago(pr.fetchedAt)} ago`}
-          </span>
-          <RefreshButton onClick={() => void load()} disabled={loading} loading={loading} />
-          {hasTerminals && !embedded && (
-            <AgentButton
-              onClick={reviewWithAgent}
-              title={
-                liveReview
-                  ? 'Show the agent review running for this PR'
-                  : 'Start an agent review of this PR locally, in a directory of its own. Nothing is posted to GitHub.'
-              }
-            >
-              {liveReview ? 'Open agent review' : 'Agent review'}
-            </AgentButton>
-          )}
-          <ReviewAppLinks links={pr.reviewApp} status={pr.reviewAppStatus} />
-          {/* Embedded, the panel's header has the GitHub link */}
-          {!embedded && (
-            <button type="button" onClick={() => window.open(pr.url)} title="Open the PR in the browser">
-              GitHub
-              <Icon of={ArrowSquareOutIcon} size="xs" className="after" />
-            </button>
-          )}
-        </header>
-        {error && (
-          <Banner>
-            {error} — showing data from {ago(pr.fetchedAt)} ago
-          </Banner>
-        )}
-        {posted && (
-          <div className="notice">
-            Review posted.{' '}
-            {posted.url && (
-              <a href={posted.url} target="_blank" rel="noreferrer">
-                See it on GitHub <Icon of={ArrowSquareOutIcon} size="xs" />
-              </a>
-            )}
-          </div>
-        )}
-
-        <div className="summary-status review-status">
-          {pr.state === 'OPEN' ? (
-            <ApprovalPill approval={approval} requested={pr.requestedReviewers} />
-          ) : (
-            <span className="badge closed">{pr.state.toLowerCase()}</span>
-          )}
-          <span className="badge-sep" />
-          {pr.isDraft && <span className="badge faint">Draft</span>}
-          <span className={`badge ${failing || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? 'bad' : pr.ci === 'SUCCESS' ? 'good' : 'warn'}`}>
-            <Icon of={failing || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? XCircleIcon : pr.ci === 'SUCCESS' ? CheckCircleIcon : ClockIcon} size="xs" />
-            CI {failing ? `${failing} failing` : pr.ci === 'SUCCESS' ? 'passed' : pending ? `${pending} pending` : pr.ci === 'PENDING' || pr.ci === 'EXPECTED' ? 'running' : '…'}
-          </span>
-          {pr.mergeable === 'CONFLICTING' && (
-            <span className="badge bad">
-              <Icon of={WarningIcon} size="xs" />
-              Conflicts
-            </span>
-          )}
-          <UnresolvedBadges pr={pr} />
-          {last && (
-            <span className={`badge ${last.commitOid && last.commitOid !== pr.headRefOid ? 'warn' : 'muted'}`}>
-              you {STATE_TEXT[last.state] ?? last.state.toLowerCase()}
-              {last.submittedAt ? ` ${ago(Date.parse(last.submittedAt), now)} ago` : ''}
-              {last.commitOid && last.commitOid !== pr.headRefOid ? ' · new commits since' : ''}
-            </span>
-          )}
-          {pr.pendingReview && <span className="badge warn">Pending review on github.com</span>}
-          {humans
-            .filter((r) => r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED')
-            .map((r) => (
-              <span key={r.author} className={`badge ${r.state === 'APPROVED' ? 'good' : 'bad'}`}>
-                <Icon of={r.state === 'APPROVED' ? CheckIcon : XIcon} size="xs" label={r.state === 'APPROVED' ? 'approved:' : 'changes requested:'} />
-                {r.author}
-              </span>
-            ))}
-        </div>
-
-        <nav className="review-tabs" role="tablist">
-          {tab('overview', 'Overview')}
-          {tab('files', `${embedded ? 'Changes' : 'Files'} ${pr.changedFiles}`)}
-          {tab('submit', drafted ? `Submit review · ${draft.comments.length} comment${draft.comments.length === 1 ? '' : 's'}` : 'Submit review')}
-          {!embedded && tab('agent', 'Agent', reviewAgentTabState(request?.agentReview ?? null, !!liveReview, agentState))}
-        </nav>
-
+      <section className={`review-detail ${embedded ? 'review-embedded' : ''}`}>
+        {header}
+        {/* v100: the PR tab's page: its cards on the graph paper (header, summary, description, conversation) */}
         {view === 'overview' && (
-          <>
-            <DescriptionSection pr={pr} />
-            <Checks checks={pr.checks} refreshing={loading} card />
-            <TimelineSection
+          <div className={`pr-view ${fromSkeleton ? 'pr-arrived' : ''}`}>
+            <div className="pr-page">
+              <PrHeadCard pr={pr} loading={loading} onRefresh={() => void load()}>
+                <ReviewAppStrip app={null} now={now} links={pr.reviewApp} status={pr.reviewAppStatus} repo={pr.repo} />
+              </PrHeadCard>
+              {notices}
+              <ReviewSummary
+                pr={pr}
+                refreshing={loading}
+                agentReview={hasTerminals && !embedded ? { running: !!liveReview, onClick: reviewWithAgent } : null}
+                onChanged={load}
+              />
+              <DescriptionSection pr={pr} />
+              <TimelineSection pr={pr} onChanged={load} onShowFile={showFile} />
+            </div>
+          </div>
+        )}
+        {view === 'files' && (
+          <div className="review-body">
+            {notices}
+            <DiffView pr={pr} draft={draft} onDraft={onDraft} onChanged={load} file={file} onFile={setFile} />
+          </div>
+        )}
+        {view === 'submit' && (
+          <div className="review-body">
+            {notices}
+            <ReviewSubmit
               pr={pr}
-              onChanged={load}
-              onShowFile={(path) => {
-                setFile(path)
-                setView('files')
+              draft={draft}
+              onDraft={onDraft}
+              findingsAt={findings ? (findings.at ?? 0) : null}
+              onShowComment={showFile}
+              onSubmitted={async (url) => {
+                setPosted({ url })
+                setView('overview')
+                await load()
               }}
             />
-          </>
+          </div>
         )}
         {view === 'agent' && !embedded && (
-          <AgentTab terminal={agentReview} state={agentState} starting={agentStarting} onStart={reviewWithAgent} />
+          <div className="agent-body">
+            <AgentTab terminal={agentReview} state={agentState} starting={agentStarting} onStart={reviewWithAgent} />
+          </div>
         )}
-        {view === 'files' && <DiffView pr={pr} draft={draft} onDraft={onDraft} onChanged={load} file={file} onFile={setFile} />}
-        {view === 'submit' && (
-          <ReviewSubmit
-            pr={pr}
-            draft={draft}
-            onDraft={onDraft}
-            findingsAt={findings ? (findings.at ?? 0) : null}
-            onShowComment={(path) => {
-              setFile(path)
-              setView('files')
-            }}
-            onSubmitted={async (url) => {
-              setPosted({ url })
-              setView('overview')
-              await load()
-            }}
-          />
-        )}
-      </div>
+      </section>
     </ImageUploadPr.Provider>
   )
 }

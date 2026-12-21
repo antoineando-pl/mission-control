@@ -700,21 +700,19 @@ export function App() {
       viewedReview ?? { number: route.number, url: `https://github.com/${repoInfo(routeReview.repo)?.github ?? ''}/pull/${route.number}` },
     )
     main = (
-      <div className="pane-scroll review-pane">
-        <ReviewDetail
-          key={prKey(routeReview)}
-          prRef={routeReview}
-          now={now}
-          request={viewedReview}
-          view={route.view}
-          onView={(v) => setRoute({ kind: 'review', ...routeReview, view: v })}
-          agentReview={terminal}
-          agentState={reviewState(terminal?.id)}
-          agentStarting={startingReview === prKey(routeReview)}
-          onStartAgentReview={startReview}
-          legacyRepo={snapshot.legacyRepo}
-        />
-      </div>
+      <ReviewDetail
+        key={prKey(routeReview)}
+        prRef={routeReview}
+        now={now}
+        request={viewedReview}
+        view={route.view}
+        onView={(v) => setRoute({ kind: 'review', ...routeReview, view: v })}
+        agentReview={terminal}
+        agentState={reviewState(terminal?.id)}
+        agentStarting={startingReview === prKey(routeReview)}
+        onStartAgentReview={startReview}
+        legacyRepo={snapshot.legacyRepo}
+      />
     )
   } else if (route.kind === 'settings') {
     main = <SettingsView route={route} prerequisites={snapshot.prerequisites} now={now} onRoute={setRoute} onUnsaved={actions.setUnsaved} />

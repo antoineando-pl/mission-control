@@ -352,6 +352,6 @@
   text-decoration-color: currentColor;
 }
 /* Room under each tab's content for the toasts, so none hides the end of the page */
-.has-toasts :is(.pr-view, .files-view, .review-detail) {
+.has-toasts :is(.pr-view, .files-view, .review-body) {
   padding-bottom: max(56px, calc(var(--toast-room) + 2 * var(--sp-4)));
 }
