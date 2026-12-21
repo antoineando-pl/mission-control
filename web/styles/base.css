@@ -199,6 +199,8 @@
      long description is cut until "Show the whole description" */
   --card-band-height: 34px;
   --desc-cap: 420px;
+  /* v110, the summary card's topics: a heading line's height (its small buttons'), where the gutter's sticker sits */
+  --topic-line: 24px;
   /* v62, sticky notes on the PR tab: the user's own scratchpad, so a paper of their own (a canary yellow, not amber's
      warning tint); as wide as NOTE_WIDTH (web/lib/notes.ts) */
   --note-paper: #fff7a1;

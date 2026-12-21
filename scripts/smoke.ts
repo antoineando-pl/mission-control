@@ -568,7 +568,8 @@ try {
   const headingHeights = () => page.locator('.pr-summary h4, .pr-view .card-band').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))
   let busyHeights: number[] | null = null
   if (await page.locator('.pr-summary[aria-busy="true"]').count()) {
-    const busyBadges = await page.locator('.summary-status :is(.badge, .approval) .ic-refreshing').count()
+    // v110: the approval pill's icon and each topic's sticker in the card's gutter
+    const busyBadges = await page.locator(':is(.summary-status .approval, .pr-summary .topic-sticker) .ic-refreshing').count()
     if (!busyBadges) throw new Error('the PR tab refetches with no spinner in its status badges')
     busyHeights = await headingHeights()
     await page.screenshot({ path: join(shots, 'mc-3b-pr-refreshing.png') })
@@ -576,7 +577,7 @@ try {
   }
   await page.waitForSelector('.pr-summary[aria-busy="false"]', { timeout: 30_000 })
   // (the conflicting files are a fetch of their own: their badge may still spin)
-  if (await page.locator(':is(.approval, .reviewers-head, .checks-head) .ic-refreshing').count()) throw new Error('spinners left after the PR tab refetched')
+  if (await page.locator(':is(.approval, .topic-sticker, .checks-head) .ic-refreshing').count()) throw new Error('spinners left after the PR tab refetched')
   if (busyHeights) {
     const after = await headingHeights()
     if (busyHeights.length === after.length && busyHeights.some((h, i) => Math.abs(h - after[i]!) > 0.5))

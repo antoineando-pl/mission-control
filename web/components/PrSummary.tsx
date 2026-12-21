@@ -1,26 +1,23 @@
 import { CheckIcon } from '@phosphor-icons/react/Check'
-import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
-import { ClockIcon } from '@phosphor-icons/react/Clock'
-import { WarningIcon } from '@phosphor-icons/react/Warning'
-import { XCircleIcon } from '@phosphor-icons/react/XCircle'
+import { GitBranchIcon } from '@phosphor-icons/react/GitBranch'
 import { Button, AgentButton } from './Buttons.tsx'
 import { useEffect, useRef, useState } from 'react'
-import { approvalOf } from '../../shared/approval.ts'
+import { approvalOfPr } from '../../shared/approval.ts'
 import { prKey, prRef } from '../../shared/prKey.ts'
 import { fixPrompt, hasIssues, prIssues } from '../../shared/fixPrompt.ts'
 import { mergeBlockers, mergesDirectly, queueBlockers, updateBranchBlockers } from '../../shared/merge.ts'
 import type { PrConflicts, PrDetail } from '../../shared/types.ts'
 import { ago, capitalize, errorMessage } from '../lib/format.ts'
 import { blockedTitle } from '../lib/prerequisites.ts'
+import type { StickerKind } from '../lib/statusSticker.ts'
 import { useBlocked } from '../hooks/usePrerequisites.ts'
 import type { AgentTarget } from '../lib/selection.ts'
 import { ApprovalPill } from './ApprovalPill.tsx'
 import { PrReviewers } from './PrReviewers.tsx'
 import { RerunFailedJobs } from './RerunFailedJobs.tsx'
 import { burstFrom } from './Stickers.tsx'
-import { Icon, RefreshingNote, StatusIcon } from './Icon.tsx'
-import { Checks } from './PrChecks.tsx'
-import { UnresolvedBadges } from './UnresolvedBadges.tsx'
+import { Icon, RefreshingNote } from './Icon.tsx'
+import { ChecksTopic, SummaryTopic, ThreadsTopic } from './SummaryTopic.tsx'
 
 /** Conflicting files of the PR head, fetched by the PR tab when GitHub reports conflicts */
 export interface ConflictState {
@@ -29,36 +26,17 @@ export interface ConflictState {
   error: string | null
 }
 
-/** "CI 1 failing", "CI passed", "CI 2 pending", "CI running": the summary cards' CI badge (PR tab and review view) */
-export function CiBadge({ pr, refreshing }: { pr: PrDetail; refreshing: boolean }) {
-  const failing = pr.checks.filter((c) => c.status === 'failure').length
-  const pending = pr.checks.filter((c) => c.status === 'pending').length
-  const tone = pr.ci === 'SUCCESS' ? 'good' : failing || pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? 'bad' : 'warn'
-  const text = failing
-    ? `${failing} failing`
-    : pr.ci === 'SUCCESS'
-      ? 'passed'
-      : pending
-        ? `${pending} pending`
-        : pr.ci === 'PENDING' || pr.ci === 'EXPECTED'
-          ? 'running'
-          : '…'
-  return (
-    <span className={`badge ${tone}`}>
-      <StatusIcon of={tone === 'good' ? CheckCircleIcon : tone === 'bad' ? XCircleIcon : ClockIcon} size="xs" refreshing={refreshing} />
-      CI {text}
-    </span>
-  )
-}
-
 /**
- * The PR at a glance: status badges, reviewers, its checks (v61: one line of counts with the failing ones under it, and
- * every check in place on "Show all"), the conflicting files with links, and the
- * two actions: hand everything to OpenCode, or queue it (v77: or squash it at once, with no merge queue on the default
- * branch). Queuing and merging always target the head commit shown here.
- * While the PR is fetched again (`refreshing`, v50) it keeps showing the previous values, each badge's icon a
- * spinner and one after the headings, so a value that didn't change reads apart from one not checked yet; v59: the
- * spinner is the ink asterisk, and a hatched tape slides along the card's top edge (`aria-busy`, pr.css).
+ * The PR at a glance (v110: a merge box). Its head line holds the approval pill (the bottleneck), the PR's state
+ * (closed, draft, in the queue) and the two actions at its right, the main one last: hand everything to the agent,
+ * and queue it (v77: or squash it at once, with no merge queue on the default branch; a draft: "Ready for review").
+ * Then one topic per thing between the PR and its merge, each with its sticker in the left gutter and its own fix at
+ * its right: Reviewers (Re-request), Checks (v61: one line of counts with the failing ones under it, Re-run failed
+ * jobs, every check in place on "Show all"), Branch (the conflicting files, behind its base: Update branch) and
+ * Threads (Show them). Queuing, merging and updating always target the head commit shown here.
+ * While the PR is fetched again (`refreshing`, v50) it keeps showing the previous values, the pill's icon and each
+ * topic's sticker a spinner, so a value that didn't change reads apart from one not checked yet; v59: the spinner is
+ * the ink asterisk, and a hatched tape slides along the card's top edge (`aria-busy`, pr.css).
  */
 export function PrSummary({
   pr,
@@ -69,6 +47,7 @@ export function PrSummary({
   onSendToAgent,
   wrapFixPrompt,
   onChanged,
+  onShowThreads,
 }: {
   pr: PrDetail
   /** The PR detail is being fetched again */
@@ -81,6 +60,8 @@ export function PrSummary({
   /** v47: the prompt for a stacked PR (its branch, switching to it, the branches stacked on it) */
   wrapFixPrompt?: (prompt: string) => string
   onChanged: () => Promise<void>
+  /** v110: the Threads topic's "Show them": the conversation on Unresolved */
+  onShowThreads?: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -100,14 +81,9 @@ export function PrSummary({
   const direct = mergesDirectly(pr)
   const mergeBlocked = direct ? mergeBlockers(pr) : []
   const entry = pr.mergeQueue.entry
-  const humans = pr.reviews.filter((r) => !r.isBot)
   const conflictData = conflicts.data?.headOid === pr.headRefOid ? conflicts.data : null
   const issues = prIssues(pr)
-  const approval = approvalOf({
-    reviewDecision: pr.reviewDecision,
-    approvers: humans.filter((r) => r.state === 'APPROVED').map((r) => r.author),
-    changesRequestedBy: humans.filter((r) => r.state === 'CHANGES_REQUESTED').map((r) => r.author),
-  })
+  const approval = approvalOfPr(pr)
   const open = pr.state === 'OPEN'
   // v72: off while gh is missing or signed out (Settings › Prerequisites)
   const ghBlocked = useBlocked('pr-actions', pr.repo)
@@ -175,184 +151,211 @@ export function PrSummary({
   // No confirmation: one click hands it over (queued if OpenCode is busy)
   const fixAll = () => onSendToAgent(wrapFixPrompt ? wrapFixPrompt(fixPrompt(issues)) : fixPrompt(issues))
   const fixBlocked = !agent && agentElsewhere
-  const conflictsRefreshing = refreshing || conflicts.loading
+
+  // The main action, the head line's last: what moves the PR on from where it is
+  const primary = entry ? (
+    <Button
+      ref={actionRef}
+      variant="danger"
+      busy={busy}
+      busyLabel="Removing…"
+      disabled={!!ghBlocked}
+      confirm={{ label: `Confirm: remove #${pr.number} from the merge queue`, resetKey: pr.headRefOid }}
+      onClick={dequeue}
+      title={ghBlocked ? blockedTitle(ghBlocked) : `Takes #${pr.number} out of the merge queue`}
+    >
+      Remove from queue
+    </Button>
+  ) : open && pr.isDraft ? (
+    // A draft can't be queued: its next step is review, so that button takes the queue button's place
+    <Button
+      variant="primary"
+      busy={busy}
+      busyLabel="Marking…"
+      disabled={!!ghBlocked}
+      onClick={markReady}
+      title={
+        ghBlocked
+          ? blockedTitle(ghBlocked)
+          : pr.usesReviews
+            ? 'Takes the PR out of draft: GitHub asks its code owners for a review'
+            : 'Takes the PR out of draft'
+      }
+    >
+      {pr.usesReviews ? 'Ready for review' : 'Mark as ready'}
+    </Button>
+  ) : (open && direct) || merged ? (
+    <Button
+      ref={actionRef}
+      variant="merge"
+      busy={busy}
+      busyLabel="Merging…"
+      done={merged}
+      doneLabel="Merged"
+      doneIcon={<Icon of={CheckIcon} />}
+      disabled={mergeBlocked.length > 0 || !!ghBlocked}
+      confirm={{ label: `Confirm: squash and merge #${pr.number} into ${pr.baseRefName}`, resetKey: pr.headRefOid }}
+      onClick={merge}
+      title={
+        merged
+          ? `Squashed into ${pr.baseRefName}`
+          : ghBlocked
+            ? blockedTitle(ghBlocked)
+            : mergeBlocked.length
+              ? `Can't merge: ${mergeBlocked.join('; ')}`
+              : `Squashes ${head} into ${pr.baseRefName} now (no merge queue there)`
+      }
+    >
+      Squash and merge
+    </Button>
+  ) : (
+    open && (
+      <Button
+        ref={actionRef}
+        variant="merge"
+        busy={busy}
+        busyLabel="Queuing…"
+        disabled={blockers.length > 0 || !!ghBlocked}
+        confirm={{ label: `Confirm: add #${pr.number} to the merge queue`, resetKey: pr.headRefOid }}
+        onClick={enqueue}
+        title={
+          ghBlocked
+            ? blockedTitle(ghBlocked)
+            : blockers.length
+              ? `Can't queue: ${blockers.join('; ')}`
+              : `Squashes ${head} into ${pr.baseRefName} via the merge queue`
+        }
+      >
+        Add to merge queue
+      </Button>
+    )
+  )
+
+  // v110: the Branch topic, while the branch conflicts with its base or is behind it (and once updated, until the
+  // refetch shows the new head)
+  const showUpdate = (pr.canUpdateBranch && open && !entry) || updated
+  const branchShown = issues.conflicts || (behind && !updated) || updated
+  const required = pr.mergeStateStatus === 'BEHIND'
+  const branchSticker: StickerKind = issues.conflicts ? 'conflict' : updated ? 'pass' : required ? 'waiting' : 'neutral'
+  const branchWords = issues.conflicts ? (
+    <>
+      Conflicts with {pr.baseRefName}
+      {conflictData && (
+        <span className="faint">
+          {' '}
+          · {conflictData.files.length} file{conflictData.files.length === 1 ? '' : 's'}
+        </span>
+      )}
+      {behind && <span className="faint"> · behind it too</span>}
+    </>
+  ) : updated ? (
+    <>
+      {pr.baseRefName} merged in on GitHub <span className="faint">· pull it in the worktree</span>
+    </>
+  ) : (
+    <>
+      Behind {pr.baseRefName}
+      <span className="faint">
+        {' '}
+        · {required ? 'its rules want it up to date before it merges' : `${pr.baseRefName} has commits this branch lacks`}
+      </span>
+    </>
+  )
 
   return (
     <section className="pr-section pr-summary" aria-busy={refreshing} data-note-anchor="summary">
       <div className="summary-status">
-        {/* Approval first and set apart: it is the bottleneck, the badges after it are easy to fix (v77: none without reviews) */}
-        {open && pr.usesReviews && <ApprovalPill approval={approval} requested={pr.requestedReviewers} refreshing={refreshing} />}
-        {open && pr.usesReviews && <span className="badge-sep" />}
-        {!open && <span className="badge closed">{capitalize(pr.state.toLowerCase())}</span>}
-        {pr.isDraft && <span className="badge faint">Draft</span>}
-        <CiBadge pr={pr} refreshing={refreshing} />
-        {issues.conflicts && (
-          <span className="badge bad">
-            <StatusIcon of={WarningIcon} size="xs" refreshing={conflictsRefreshing} />
-            {conflictData ? `${conflictData.files.length} conflicting` : 'Conflicts'}
-          </span>
-        )}
-        {issues.unresolvedThreads > 0 && <UnresolvedBadges pr={pr} refreshing={refreshing} />}
-        {behind && !updated && (
-          <span
-            className={`badge ${pr.mergeStateStatus === 'BEHIND' ? 'warn' : 'faint'}`}
-            title={
-              pr.mergeStateStatus === 'BEHIND'
-                ? `${pr.baseRefName} has commits this branch lacks, and its rules want them in before it merges`
-                : `${pr.baseRefName} has commits this branch lacks`
-            }
-          >
-            Behind {pr.baseRefName}
-          </span>
-        )}
-        {entry && (
-          <span
-            className={`badge good strong ${justQueued ? 'pop-in' : ''}`}
-            onAnimationEnd={() => setJustQueued(false)}
-            title={entry.enqueuedAt ? `queued ${new Date(entry.enqueuedAt).toLocaleString()}` : undefined}
-          >
-            In queue{entry.position ? ` #${entry.position}` : ''} · {entry.state.toLowerCase().replace('_', ' ')}
-            {entry.estimatedTimeToMerge ? ` · ~${Math.round(entry.estimatedTimeToMerge / 60)} min` : ''}
-          </span>
-        )}
-        <div className="spacer" />
-        {open && hasIssues(issues) && (
-          <AgentButton
-            disabled={fixBlocked}
-            onClick={fixAll}
-            title={
-              fixBlocked
-                ? 'The agent runs in this worktree outside Mission Control (herdr, iTerm): ask it there'
-                : 'Ask the agent to address the review threads, resolve the conflicts and investigate the failing checks'
-            }
-          >
-            Address all issues
-          </AgentButton>
-        )}
-        {((pr.canUpdateBranch && open && !entry) || updated) && (
-          <Button
-            busy={updating}
-            busyLabel="Updating…"
-            done={updated}
-            doneLabel="Updated"
-            doneIcon={<Icon of={CheckIcon} />}
-            disabled={updateBlocked.length > 0 || !!ghBlocked}
-            onClick={() => void updateBranch()}
-            title={
-              updated
-                ? `${pr.baseRefName} merged into ${pr.headRefName} on GitHub: pull it in the worktree`
-                : ghBlocked
-                  ? blockedTitle(ghBlocked)
-                  : updateBlocked.length
-                    ? `Can't update: ${updateBlocked.join('; ')}`
-                    : `Merges ${pr.baseRefName} into ${pr.headRefName} on GitHub (a merge commit, like github.com's "Update branch"); pull it in the worktree afterwards`
-            }
-          >
-            Update branch
-          </Button>
-        )}
-        {/* A draft can't be queued: its next step is review, so that button takes the queue button's place */}
-        {entry ? (
-          <Button
-            ref={actionRef}
-            variant="danger"
-            busy={busy}
-            busyLabel="Removing…"
-            disabled={!!ghBlocked}
-            confirm={{ label: `Confirm: remove #${pr.number} from the merge queue`, resetKey: pr.headRefOid }}
-            onClick={dequeue}
-            title={ghBlocked ? blockedTitle(ghBlocked) : `Takes #${pr.number} out of the merge queue`}
-          >
-            Remove from queue
-          </Button>
-        ) : open && pr.isDraft ? (
-          <Button
-            variant="primary"
-            busy={busy}
-            busyLabel="Marking…"
-            disabled={!!ghBlocked}
-            onClick={markReady}
-            title={
-              ghBlocked
-                ? blockedTitle(ghBlocked)
-                : pr.usesReviews
-                  ? 'Takes the PR out of draft: GitHub asks its code owners for a review'
-                  : 'Takes the PR out of draft'
-            }
-          >
-            {pr.usesReviews ? 'Ready for review' : 'Mark as ready'}
-          </Button>
-        ) : (open && direct) || merged ? (
-          <Button
-            ref={actionRef}
-            variant="merge"
-            busy={busy}
-            busyLabel="Merging…"
-            done={merged}
-            doneLabel="Merged"
-            doneIcon={<Icon of={CheckIcon} />}
-            disabled={mergeBlocked.length > 0 || !!ghBlocked}
-            confirm={{ label: `Confirm: squash and merge #${pr.number} into ${pr.baseRefName}`, resetKey: pr.headRefOid }}
-            onClick={merge}
-            title={
-              merged
-                ? `Squashed into ${pr.baseRefName}`
-                : ghBlocked
-                  ? blockedTitle(ghBlocked)
-                  : mergeBlocked.length
-                    ? `Can't merge: ${mergeBlocked.join('; ')}`
-                    : `Squashes ${head} into ${pr.baseRefName} now (no merge queue there)`
-            }
-          >
-            Squash and merge
-          </Button>
-        ) : (
-          open && (
-            <Button
-              ref={actionRef}
-              variant="merge"
-              busy={busy}
-              busyLabel="Queuing…"
-              disabled={blockers.length > 0 || !!ghBlocked}
-              confirm={{ label: `Confirm: add #${pr.number} to the merge queue`, resetKey: pr.headRefOid }}
-              onClick={enqueue}
+        <div className="summary-states">
+          {/* Approval first: it is the bottleneck (v77: none without reviews) */}
+          {open && pr.usesReviews && <ApprovalPill approval={approval} requested={pr.requestedReviewers} refreshing={refreshing} />}
+          {!open && <span className="badge closed">{capitalize(pr.state.toLowerCase())}</span>}
+          {pr.isDraft && <span className="badge faint">Draft</span>}
+          {entry && (
+            <span
+              className={`badge good strong ${justQueued ? 'pop-in' : ''}`}
+              onAnimationEnd={() => setJustQueued(false)}
+              title={entry.enqueuedAt ? `queued ${new Date(entry.enqueuedAt).toLocaleString()}` : undefined}
+            >
+              In queue{entry.position ? ` #${entry.position}` : ''} · {entry.state.toLowerCase().replace('_', ' ')}
+              {entry.estimatedTimeToMerge ? ` · ~${Math.round(entry.estimatedTimeToMerge / 60)} min` : ''}
+            </span>
+          )}
+        </div>
+        <div className="summary-actions">
+          {open && hasIssues(issues) && (
+            <AgentButton
+              disabled={fixBlocked}
+              onClick={fixAll}
               title={
-                ghBlocked
-                  ? blockedTitle(ghBlocked)
-                  : blockers.length
-                    ? `Can't queue: ${blockers.join('; ')}`
-                    : `Squashes ${head} into ${pr.baseRefName} via the merge queue`
+                fixBlocked
+                  ? 'The agent runs in this worktree outside Mission Control (herdr, iTerm): ask it there'
+                  : 'Ask the agent to address the review threads, resolve the conflicts and investigate the failing checks'
               }
             >
-              Add to merge queue
-            </Button>
-          )
-        )}
+              Address all issues
+            </AgentButton>
+          )}
+          {primary}
+        </div>
       </div>
-
-      {pr.usesReviews && <PrReviewers pr={pr} now={Date.now()} refreshing={refreshing} onChanged={onChanged} />}
 
       {error && <div className="banner">{error}</div>}
 
-      <Checks checks={pr.checks} refreshing={refreshing} action={<RerunFailedJobs pr={pr} onChanged={onChanged} />} />
+      {pr.usesReviews && <PrReviewers pr={pr} now={Date.now()} refreshing={refreshing} onChanged={onChanged} />}
 
-      {issues.conflicts && (
-        <div className="summary-block">
-          <h4>
-            Conflicts with {pr.baseRefName}
-            {conflicts.loading ? (
-              <RefreshingNote>Fetching…</RefreshingNote>
-            ) : (
-              conflictData && <span className="faint"> Fetched {ago(conflictData.fetchedAt)} ago</span>
+      <ChecksTopic checks={pr.checks} refreshing={refreshing} action={<RerunFailedJobs pr={pr} onChanged={onChanged} />} />
+
+      {branchShown && (
+        <SummaryTopic
+          sticker={branchSticker}
+          label={issues.conflicts ? 'Conflicts' : updated ? 'Updated' : 'Behind'}
+          refreshing={refreshing}
+          className="topic-branch"
+        >
+          <div className="summary-block-head">
+            <h4>Branch</h4>
+            <span className="topic-words">
+              <Icon of={GitBranchIcon} size="xs" />
+              {branchWords}
+              {issues.conflicts &&
+                (conflicts.loading ? (
+                  <RefreshingNote>Fetching…</RefreshingNote>
+                ) : (
+                  conflictData && <span className="faint"> · fetched {ago(conflictData.fetchedAt)} ago</span>
+                ))}
+            </span>
+            <span className="spacer" />
+            {showUpdate && (
+              <Button
+                size="small"
+                busy={updating}
+                busyLabel="Updating…"
+                done={updated}
+                doneLabel="Updated"
+                doneIcon={<Icon of={CheckIcon} />}
+                disabled={updateBlocked.length > 0 || !!ghBlocked}
+                onClick={() => void updateBranch()}
+                title={
+                  updated
+                    ? `${pr.baseRefName} merged into ${pr.headRefName} on GitHub: pull it in the worktree`
+                    : ghBlocked
+                      ? blockedTitle(ghBlocked)
+                      : updateBlocked.length
+                        ? `Can't update: ${updateBlocked.join('; ')}`
+                        : `Merges ${pr.baseRefName} into ${pr.headRefName} on GitHub (a merge commit, like github.com's "Update branch"); pull it in the worktree afterwards`
+                }
+              >
+                Update branch
+              </Button>
             )}
-          </h4>
-          {conflicts.error && <div className="bad">Couldn't list the files: {conflicts.error}</div>}
-          {conflictData && conflictData.files.length === 0 && (
-            <p className="faint">
+          </div>
+          {issues.conflicts && conflicts.error && <div className="bad">Couldn't list the files: {conflicts.error}</div>}
+          {issues.conflicts && conflictData && conflictData.files.length === 0 && (
+            <p className="faint topic-note">
               None after fetching: GitHub may not have rechecked yet, or the base moved. Refresh in a minute.
             </p>
           )}
-          {conflictData && conflictData.files.length > 0 && (
+          {issues.conflicts && conflictData && conflictData.files.length > 0 && (
             <ul className="summary-list">
               {conflictData.files.map((f) => (
                 <li key={f} className="path">
@@ -361,8 +364,10 @@ export function PrSummary({
               ))}
             </ul>
           )}
-        </div>
+        </SummaryTopic>
       )}
+
+      <ThreadsTopic pr={pr} refreshing={refreshing} onShow={onShowThreads} />
     </section>
   )
 }

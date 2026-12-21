@@ -155,9 +155,8 @@
 .sk-meta {
   width: min(460px, 90%);
 }
-/* The approval pill, a badge and the queue button: their size and corners, a thin frame */
+/* The approval pill and the queue button: their size and corners, a thin frame */
 .sk-pill,
-.sk-badge,
 .sk-button {
   border: var(--bw) solid var(--divider);
 }
@@ -167,10 +166,6 @@
   height: calc(14px * 1.5 + 2 * var(--sp-0-5) + 2 * var(--bw));
   border-radius: var(--r-pill);
 }
-.sk-badge {
-  width: 104px;
-  height: 22px;
-}
 .sk-button {
   width: 156px;
   height: 28px;
@@ -178,6 +173,12 @@
 }
 .sk-line {
   width: min(360px, 80%);
+}
+/* A summary topic's gutter sticker (v110) */
+.sk-sticker {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  border-radius: 50%;
 }
 .sk-avatar {
   width: 18px;
@@ -420,12 +421,27 @@
     background-position: var(--hatch-size) 0;
   }
 }
-.summary-status,
-.reviewers {
+/* v110: the summary card as a merge box. Its head line: the PR's state (the approval pill first) at the left, wrapping
+   on itself, and the actions at the top right, the main one last, never pushed to a line of their own */
+.summary-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--sp-2) var(--sp-3);
+}
+.summary-states,
+.summary-actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2);
+  /* As tall as the buttons, so a pill alone sits on their line */
+  min-height: calc(var(--fs-base) * 1.5 + 2 * var(--sp-0-5) + 2 * var(--bw));
+}
+.summary-states {
+  flex-wrap: wrap;
+}
+.summary-actions {
+  white-space: nowrap;
 }
 .summary-status .badge {
   font-size: var(--fs-base);
@@ -436,25 +452,75 @@
   padding: 2px 12px;
   border-radius: var(--r-pill);
 }
-.reviewers {
-  margin-top: 8px;
-}
-.reviewers:empty {
-  display: none;
-}
 .pr-summary .banner {
   margin: var(--sp-3) 0 0;
 }
-.summary-block {
+/* Then one topic per thing between the PR and its merge (reviewers, checks, branch, threads), below a divider: its
+   status sticker in a gutter at the left, on its heading's line, then the heading, its words and its fix at the right */
+.summary-topic {
+  display: grid;
+  grid-template-columns: var(--icon-sm) minmax(0, 1fr);
+  column-gap: var(--sp-3);
   margin-top: var(--sp-4);
   padding-top: var(--sp-3);
   border-top: 1px solid var(--divider);
 }
-.summary-block h4 {
-  margin: 0 0 var(--sp-2);
-  font-size: var(--fs-sm);
+.topic-sticker {
+  display: flex;
+  align-items: center;
+  height: var(--topic-line);
+}
+.topic-body {
+  min-width: 0;
+}
+.summary-topic .summary-block {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.summary-topic h4,
+.summary-topic .summary-block h4 {
+  margin: 0;
+  font-size: var(--fs-base);
   font-weight: var(--fw-semibold);
-  color: var(--text-2);
+  color: var(--text);
+}
+/* The heading line stays one line: its words wrap in their room, its actions keep the right edge */
+.summary-topic .summary-block-head {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  min-height: var(--topic-line);
+}
+.summary-topic .summary-block-head > * {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--topic-line);
+}
+/* The skeleton's blocks keep their own height */
+.summary-topic .summary-block-head > .sk {
+  min-height: 0;
+}
+.summary-topic .summary-block-head > .topic-words,
+.summary-topic .summary-block-head > .check-counts {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.summary-topic .summary-block-head:last-child {
+  margin-bottom: 0;
+}
+.topic-words {
+  flex-wrap: wrap;
+  gap: 0 var(--sp-1);
+}
+.topic-words > .ic {
+  margin-right: 2px;
+}
+.topic-note {
+  margin: 0;
+}
+button.topic-link {
+  white-space: nowrap;
 }
 .summary-list {
   list-style: none;
@@ -1138,38 +1204,47 @@ button.reply-field {
   color: var(--syn-variable);
 }
 
-/* Reviewers (v21): when review was asked and how far approval is, then one line per reviewer and "Re-request" (v44) */
-.reviewers-block {
-  margin-top: var(--sp-4);
-  padding-top: var(--sp-3);
-  border-top: 1px solid var(--divider);
-}
-.reviewers-head {
-  display: flex;
-  align-items: center;
+/* Reviewers (v21; v110 a topic of the summary card): how far approval is, then one line per person and team, and
+   "Re-request" (v44); the bots on one line after them */
+.approvals {
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: var(--sp-2);
+  align-items: center;
+  gap: 0 6px;
 }
-.reviewers-head strong {
-  color: var(--text);
-  font-weight: var(--fw-semibold);
+/* One slot per approval needed: dashed and pale amber while empty, like "Needs approval"; a pass sticker once given */
+.approval-slots {
+  display: inline-flex;
+  gap: 3px;
+}
+.approval-slot {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  border: 1.5px dashed var(--ink);
+  border-radius: 50%;
+  background: var(--amber-subtle);
 }
 .reviewers-none {
-  margin: 8px 0 0;
+  margin: 0;
 }
 .reviewer-list {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: grid;
+  /* v110: one grid for every line (each line a subgrid of it), so the columns line up and are as wide as their
+     longest entry; the name and the time give way first on a narrow pane. Was fixed 220 / 170 px tracks, wide gaps
+     on a wide pane and the time cut on a narrow one */
+  grid-template-columns: minmax(0, max-content) max-content minmax(0, max-content) auto;
+  justify-content: start;
+  column-gap: var(--sp-6);
 }
 .reviewer {
   display: grid;
-  /* Fixed tracks, so every line (each its own grid) lines up, with or without a re-request */
-  grid-template-columns: minmax(0, 220px) 170px minmax(0, 1fr) 116px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--sp-3);
-  min-height: 32px;
+  min-height: 30px;
 }
 .reviewer-who {
   display: flex;
@@ -1183,7 +1258,17 @@ button.reply-field {
   white-space: nowrap;
   font-weight: var(--fw-medium);
 }
-/* A team's or a bot's mark (v64): an avatar disc like a person's (`--avatar-0`), its glyph in ink */
+/* "team", next to its name (v110: was the time column's first word) */
+.reviewer-kind {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border: 1px solid var(--divider);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--text-3);
+}
+/* A team's mark (v64): an avatar disc like a person's (`--avatar-0`), its glyph in ink */
 .reviewer-mark {
   display: inline-flex;
   align-items: center;
@@ -1195,13 +1280,11 @@ button.reply-field {
   background: var(--avatar-0);
   color: var(--ink);
 }
-.reviewer-bot .reviewer-name {
-  color: var(--text-2);
-}
 .reviewer-state {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
 }
 .reviewer-when {
   min-width: 0;
@@ -1209,15 +1292,34 @@ button.reply-field {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.reviewer-action {
-  justify-self: end;
-}
 .reviewer-action button.rerequest {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
   font-size: var(--fs-sm);
+}
+/* v110: "Bots, not counted: review-bot ○ commented 40h ago · lint-bot ✓ approved 3d ago" */
+.reviewer-bots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-4);
+  margin-top: var(--sp-1);
+  font-size: var(--fs-sm);
+}
+.reviewer-bots-label,
+.reviewer-bot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.reviewer-bot-name {
+  color: var(--text-2);
+  font-weight: var(--fw-medium);
+}
+.reviewers-block .banner {
+  margin: var(--sp-2) 0 0;
 }
 /* The review app's buttons among a PR header's actions (v31; v27: faint links in the meta line). Accent outline when
    it runs the head commit, amber while deploying or on an older commit, red when the deploy failed: always clickable */

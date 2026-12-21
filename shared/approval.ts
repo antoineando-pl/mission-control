@@ -28,3 +28,16 @@ export function approvalOf(pr: {
         : 'needs-approval'
   return { state, approvers, changesRequestedBy }
 }
+
+/** A PR's approval from its latest reviews (humans only: bots never count), as the summary cards show it */
+export function approvalOfPr(pr: {
+  reviewDecision: string | null
+  reviews: { author: string; state: string; isBot: boolean }[]
+}): Approval {
+  const humans = pr.reviews.filter((r) => !r.isBot)
+  return approvalOf({
+    reviewDecision: pr.reviewDecision,
+    approvers: humans.filter((r) => r.state === 'APPROVED').map((r) => r.author),
+    changesRequestedBy: humans.filter((r) => r.state === 'CHANGES_REQUESTED').map((r) => r.author),
+  })
+}

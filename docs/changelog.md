@@ -481,3 +481,9 @@ One line per version; details live in the topic files.
   Preview as GitHub renders it, ⌘↵ to save. The draft is kept until saved, and when the description changes on GitHub
   meanwhile (a CI job, a teammate), you're told and their change is added to yours, or you pick when you both changed
   the same lines. → [Actions](actions.md#edit-a-prs-description-v109), [UI](ui.md#the-pr-tabs-cards-on-the-grid-v61)
+- **v110** (2026-12-21): The PR tab's **summary card is a merge box**: the approval pill and the actions on its top
+  line, the main one (Add to merge queue, Squash and merge, Ready for review) always at the top right; then one row per
+  thing between the PR and its merge, Reviewers, Checks, Branch (conflicts, behind master) and Threads, each with its
+  status at the left and its fix at the right (Re-run failed jobs, Update branch, Show them). Reviewers read "0 of 2
+  approvals" with a slot per approval, their columns fit their names, and the bots share one line. The review view's
+  card too. → [UI](ui.md#the-summary-card-as-a-merge-box-v110)

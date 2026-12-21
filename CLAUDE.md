@@ -287,7 +287,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          The worktree view: TerminalPanel (its header, tabs and terminals; TerminalView one xterm),
                          PrView (the PR tab: PrHeadCard (v100: the header card, shared with the review view),
                          PrSummary with its merge / queue / ready buttons, PrBadges,
-                         UnresolvedBadges, ApprovalPill, PrChecks, RerunFailedJobs, PrReviewers, PrStack, PrSections,
+                         v110: SummaryTopic (a topic of the merge box, ThreadsTopic, ChecksTopic), ApprovalPill,
+                         PrChecks, RerunFailedJobs, PrReviewers, PrStack, PrSections,
                          PrComments, PrSkeleton, StickyNotes), FilesView (Files: ArtifactTile, ArtifactLightbox,
                          FileViewer), SinceToast, SessionInfo (OpenCode's state in words, v80), GitState. The review
                          view: ReviewDetail (v100: a worktree panel's header and tabs, its Overview the PR tab's cards,
@@ -348,7 +349,7 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          (`hasTerminals`: Electron or browser mode), statusSticker (v64: `checkSticker`,
                          `reviewSticker`), reminderList (v63: Home's reminders, the list's bell), reviewApp (v46: the
                          glyphs, `reviewAppWhy`), reviewDraft (a review's draft: `draftKey`, `mergeFindings`,
-                         `commentableLines`), descriptionDraft (v109: the description being edited, `againstGithub`;
+                         `commentableLines`), reviewers (v110: the Reviewers topic's words, `approvalsLine`, `whenOf`), descriptionDraft (v109: the description being edited, `againstGithub`;
                          its store hooks/useDescDraft.ts, the editor components/DescriptionEditor.tsx), markdownEdit
                          (v109: the description editor's typing helpers, `MarkdownTextarea`'s `helpers`), imagePaste (v22: upload placeholders in a comment box), worktreeJobs (v95:
                          a row's background job, `jobWords`, the toasts once ended `jobNews`; hooks/useWorktreeJobs.ts

@@ -23,6 +23,15 @@ export function checkCounts(checks: PrCheck[]): CheckCounts {
   }
 }
 
+/** v110: the Checks topic's sticker in the summary card's gutter: failing, else pending, else passed (or all skipped) */
+export function checksSticker(checks: PrCheck[]): { kind: 'fail' | 'pending' | 'pass' | 'skipped'; label: string } {
+  const n = checkCounts(checks)
+  if (n.failing) return { kind: 'fail', label: 'Checks failing' }
+  if (n.pending) return { kind: 'pending', label: 'Checks pending' }
+  if (n.passed) return { kind: 'pass', label: 'Checks passed' }
+  return { kind: 'skipped', label: 'Checks skipped' }
+}
+
 const ORDER: Record<PrCheck['status'], number> = { failure: 0, pending: 1, success: 2, skipped: 3, neutral: 3 }
 
 /**

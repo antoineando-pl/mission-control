@@ -80,6 +80,8 @@ export function PrView({
 
   // v59: the page fades in once, when it replaces the skeleton (not when it shows from the cache at once)
   const [fromSkeleton, setFromSkeleton] = useState(false)
+  // v110: the summary card's "Show them" (unresolved threads): each click opens the conversation on Unresolved
+  const [showThreads, setShowThreads] = useState(0)
   if (!pr && !fromSkeleton) setFromSkeleton(true)
 
   // v62: over the page, the skeleton's too, so the notes don't pop in once the PR arrives. v91: the same element in
@@ -152,11 +154,12 @@ export function PrView({
             onSendToAgent={onSendToAgent}
             wrapFixPrompt={wrapFixPrompt}
             onChanged={load}
+            onShowThreads={() => setShowThreads((n) => n + 1)}
           />
 
           <DescriptionSection pr={pr} onChanged={load} />
 
-          <TimelineSection pr={pr} onChanged={load} />
+          <TimelineSection pr={pr} onChanged={load} showUnresolved={showThreads} />
           {stickyNotes}
         </div>
       </div>

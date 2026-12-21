@@ -187,6 +187,8 @@ export function ReviewDetail({
   // v59: the page fades in once, when it replaces the skeleton (not when it shows from the cache at once)
   const [fromSkeleton, setFromSkeleton] = useState(false)
   if (!pr && !fromSkeleton) setFromSkeleton(true)
+  // v110: the summary card's "Show them" (unresolved threads): each click opens the conversation on Unresolved
+  const [showThreads, setShowThreads] = useState(0)
 
   const author = pr?.author ?? request?.author ?? null
   const asked = askedOf(request, now)
@@ -338,9 +340,10 @@ export function ReviewDetail({
                 refreshing={loading}
                 agentReview={hasTerminals && !embedded ? { running: !!liveReview, onClick: reviewWithAgent } : null}
                 onChanged={load}
+                onShowThreads={() => setShowThreads((n) => n + 1)}
               />
               <DescriptionSection pr={pr} onChanged={load} />
-              <TimelineSection pr={pr} onChanged={load} onShowFile={showFile} />
+              <TimelineSection pr={pr} onChanged={load} onShowFile={showFile} showUnresolved={showThreads} />
             </div>
           </div>
         )}

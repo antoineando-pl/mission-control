@@ -13,7 +13,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
 | Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
 | Stages, "what changed", the agent's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
-| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
+| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above; its summary card in [The summary card as a merge box (v110)](#the-summary-card-as-a-merge-box-v110) | |
 | Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11), [The review view like the PR tab (v100)](#the-review-view-like-the-pr-tab-v100) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
 | Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Terminal daemon card (v103)](#the-terminal-daemon-card-v103), [The Commands cards (v82)](#the-commands-cards-v82) | |
 | Notifications | [Notifications (v39)](#notifications-v39) | |
@@ -435,7 +435,58 @@ cut when long, the review app in the header card, the same cards in the review v
 - New tokens: `--card-band-height` (34 px: a band holding a heading or a mini segmented control is as tall as one
   holding the other) and `--desc-cap` (420 px).
 - Not done (option B, a later step): a right column for the summary on a wide pane. Nothing here is in its way: B is
-  this layout plus a rail. Still open: at 700 px the reviewers' "when" column gets cut ("5h a…").
+  this layout plus a rail. ~~Still open: at 700 px the reviewers' "when" column gets cut ("5h a…").~~ Fixed (v110).
+
+### The summary card as a merge box (v110)
+
+v108's "Update branch" joined the badges and buttons on the summary card's one wrapping row, and pushed "Add to merge
+queue" to a line of its own, at its left. Each issue also showed twice, as a badge on that row and as its section
+below ("CI 4 failing" and the checks' line), and "Update branch" sat with the card's actions, far from the "Behind
+master" badge it fixes. The reviewers' block had fixed column widths (wide gaps on a wide pane, the time cut on a
+narrow one), a head line that repeated the pill in other words ("nobody approved yet · 2 approvals needed"), a full
+row per bot each saying "not counted", and "team" in the time column. Three layouts were prototyped
+(`tmp/artifacts/PR info rework/`: the actions pinned over the badges, a merge box, a side rail like github.com's);
+Antoine picked the **merge box**.
+
+- **The head line** (`.summary-status`, a grid): the PR's state at the left (the approval pill, then Closed / Merged,
+  Draft, "In queue #3 · …"), wrapping on itself; the actions at the top right (`.summary-actions`), "Address all
+  issues" then the main one last: Add to merge queue, Squash and merge, Ready for review or Remove from queue. Nothing
+  else ever competes for that line, so the main button stays at the top right at every width. The divider after the
+  pill is gone with the badges it set apart.
+- **Then one topic per thing between the PR and its merge** (`SummaryTopic`, `components/SummaryTopic.tsx`), always
+  in this order, each under a 1 px divider: its **status sticker in a left gutter** on its heading's line, then the
+  heading, its words, and **its own fix at its right**:
+  - **Reviewers** (`PrReviewers`): the sticker is the approval (pass, fail on changes requested, waiting); "Reviewers
+    ◌◌ 0 of 2 approvals · first asked 3d ago", one slot per approval required (dashed and pale amber while empty, like
+    the pill; a pass sticker once given; none when GitHub doesn't say how many: "2 approved", "nobody approved yet").
+    One line per person and team, on **one grid whose columns are as wide as their longest entry** (each line a
+    subgrid: they still line up), the name and the time giving way first on a narrow pane; "team" a tag next to its
+    name; Re-request (v44) after the time. **The bots on one line after them**: "Bots, not counted: review-bot ○
+    commented 40h ago · lint-bot ✓ approved 3d ago".
+  - **Checks**: v61's line, its sticker failing, else pending, else passed (`checksSticker`). Re-run failed jobs and
+    Show all stay at its right.
+  - **Branch**, only while it conflicts with its base or is behind it: "Conflicts with master · 2 files · fetched 1m
+    ago" (red), the files under it (was a block of its own), "· behind it too" when both; else "Behind master · its
+    rules want it up to date before it merges" (amber, GitHub's `BEHIND`) or "· master has commits this branch lacks"
+    (an empty ring: news only). **Update branch** (v108) is its fix, at its right; "Updated" then "master merged in on
+    GitHub · pull it in the worktree" until the refetch shows the new head.
+  - **Threads**, only while some are unresolved: "3 unresolved · 2 from bots" (amber while people opened some, an
+    empty ring when only bots did: they can wait, v42), and **Show them**, which opens the conversation on Unresolved
+    and scrolls it into view (`TimelineSection`'s `showUnresolved`).
+- **The badges went** (CI, conflicts, unresolved, Behind; `CiBadge` and `UnresolvedBadges` are gone): each topic says
+  what its badge said, once. Home's cards and the list keep their badges.
+- **Refreshing** (v50): the pill's icon and each topic's sticker turn into the ink asterisk while the PR is fetched
+  again; the checks' line no longer adds its own. The conflicting files' listing keeps its "Fetching…" note.
+- **The review view** (`ReviewSummary`) has the same box: your last review and a pending review on github.com after the
+  pill, "Agent review" at the right, then Reviewers (no Re-request), Checks, Branch (conflicts, no Update branch) and
+  Threads.
+- The skeleton (v59) has the head line's pill and button, and the Reviewers and Checks topics with their gutter
+  stickers. New token: `--topic-line` (24 px, a heading line holding a small button, where the sticker sits).
+- What it costs: the card is a line taller when everything is wrong, and a failing Checks line shows its red sticker
+  twice (the gutter's, the count's). Turned down: **pinning the actions over the wrapping badges** (each issue still
+  shown twice, the badges still crowding the buttons' line on a narrow pane) and **a side rail** holding the actions
+  and the reviewers (the checks lose 300 px, the rail's rows wrap at 700 px, and the rail would stack under on a
+  narrower pane, taking the main button from the top right).
 
 ### Sticky notes on the PR tab (v62)
 
@@ -1808,7 +1859,7 @@ card, the conversation) on white. Reading a review and your own PR meant two lay
   ago · new commits since", "Pending review on github.com", and **Agent review** where the PR tab has Address all
   issues; the reviewers list (`PrReviewers`, which replaces the approvers' badges, without Re-request: asking a
   reviewer again is the author's move); the checks' line (the checks card of v61 is gone). Then the description and
-  the conversation, unchanged.
+  the conversation, unchanged. (v110: a merge box like the PR tab's, [its section](#the-summary-card-as-a-merge-box-v110).)
 - **The first load is the PR tab's skeleton** (`PrSkeleton`) under the header, which shows at once (from the route:
   "Review #N", the request's branch), or its error card with Retry. The page fades in when it replaces the skeleton,
   not when it shows from the cache.
@@ -1976,7 +2027,8 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     base, fetched for it ([data-sources.md](data-sources.md)). Buttons: "address all issues"
     ([actions.md](actions.md)) and the merge queue, or "Ready for review" in its place on a draft (v26). The "Not
     queueable yet: …" line is gone: the badges already say it, and the disabled queue button's tooltip lists the
-    reasons.
+    reasons. **Superseded (v110)** by [the merge box](#the-summary-card-as-a-merge-box-v110): the badges are gone, one
+    topic per issue says it, each with its fix; the actions keep the head line's top right.
   - **Squash and merge (v77)** takes the queue button's place, green too, on a PR into the default branch when that
     branch has no merge queue (`mergesDirectly`, `shared/merge.ts`): a repo merged by hand, like Mission Control's own.
     Confirmed like the queue, "Merging…" while it runs, then (v102) the button stays where it was and says "Merged"
@@ -1988,7 +2040,8 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     up to date, GitHub's `BEHIND`).
   - **Update branch (v108)**: when GitHub says the head is behind its base and you may update it
     (`viewerCanUpdateBranch`), a "Behind master" badge (amber when the base's rules hold the merge back for it, `BEHIND`;
-    faint grey otherwise, where it is only news) and a plain "Update branch" button left of the queue / merge button,
+    faint grey otherwise, where it is only news) and a plain "Update branch" button left of the queue / merge button
+    (v110: the Branch topic's words and its fix, at its right, [merge box](#the-summary-card-as-a-merge-box-v110)),
     like github.com's ([actions.md](actions.md#update-branch-v108)). One click (a merge commit, nothing lost),
     "Updating…" while it runs, "Updated" (`done`) until the refetch shows the new head, then both go. Disabled with the
     reason in its tooltip on a conflicting PR (Address all issues resolves those), absent while queued. A plain
@@ -2005,8 +2058,9 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     and the summary card: filled green "✓ approved" only once the approval is complete (review decision
     APPROVED; one human approval when no review is required), filled red "✗ changes requested", else a dashed yellow
     "needs approval" with the partial approvers or the number asked. Bot approvals stay a faint badge after the
-    divider.
-  - **Unresolved threads, people apart from bots** (v42, `UnresolvedBadges`, also in the review view's status line):
+    divider. (v110: no divider on the summary card, nothing follows it there but the PR's state.)
+  - **Unresolved threads, people apart from bots** (v42, ~~`UnresolvedBadges`~~ v110: the summary card's Threads topic,
+    `ThreadsTopic`, also in the review view's):
     "3 unresolved" in amber for the threads people opened, then a grey robot badge "2 from bots" ("2 unresolved from
     bots" alone) for those a bot opened. A thread is a bot's when its first comment is (a GitHub app or a
     `botReviewers` (repo settings) login): a person replying doesn't change who asked. Bot remarks (linters, AI reviewers)
@@ -2017,6 +2071,8 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     who reviewed: avatar (initials from their name), name, their latest review in words with its icon (Approved,
     Changes requested, Commented, Dismissed, else "No response", for a team "Nobody picked it up"), when ("25m ago",
     "asked 6d ago", "asked again 2d ago", "team · asked 6d ago"), bots last, "bot · 6d ago · not counted".
+    **Superseded in part (v110)**, [the Reviewers topic](#the-summary-card-as-a-merge-box-v110): "Reviewers ◌◌ 0 of 2
+    approvals · first asked 3d ago", "team" a tag by its name, columns as wide as their content, the bots on one line.
     ~~**Copy nudge** for every person and team asked who hasn't approved, on an open PR: copies a Slack-ready message
     to the clipboard (`config.nudgeTemplate`, `shared/nudge.ts`).~~ Superseded (v44) by **Re-request**, on an open PR,
     for each person who reviewed without approving and isn't asked already: asks them again on GitHub at once (like
