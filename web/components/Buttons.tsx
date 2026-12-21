@@ -26,6 +26,10 @@ export interface ButtonProps extends NativeProps {
   busyLabel?: string
   /** What turns while busy: the amber asterisk sticker, unless the button says otherwise (refresh: the ink one) */
   busyIcon?: ReactNode
+  /** Its action is done for good ("Merged"): kept in place, pressed in at full colour, `doneLabel` in the label's cell */
+  done?: boolean
+  doneLabel?: string
+  doneIcon?: ReactNode
   type?: 'button' | 'submit'
   /**
    * v87: it asks first. The first click arms it ("Confirm?", its fill draining as the timer), the second runs
@@ -45,7 +49,8 @@ export interface ConfirmOptions {
  * An action button (v59). While `busy` it can't be clicked again and says it is working, not blocked: pressed into
  * its shadow at full colour, `busyIcon` in place of `icon`, `busyLabel` in place of the label (centred in a cell as
  * wide as the longer of the two, the other one hidden, so nothing around it moves). v87: with `confirm`, the same
- * cell holds "Confirm?", which rolls in on the first click.
+ * cell holds "Confirm?", which rolls in on the first click. With `done` and its `doneLabel` ("Merged"), it stays in
+ * place once its action is over for good, pressed in, the done label popping into the same cell.
  */
 export function Button({
   variant,
@@ -54,6 +59,9 @@ export function Button({
   busy = false,
   busyLabel,
   busyIcon = <AsteriskSpinner />,
+  done = false,
+  doneLabel,
+  doneIcon,
   type = 'button',
   className,
   disabled,
@@ -65,14 +73,16 @@ export function Button({
   ...props
 }: ButtonProps) {
   // Anything it would confirm changing disarms it: another action in its place, another PR head
-  const arm = useConfirmArm({ enabled: !!confirm && !disabled && !busy, resetKey: confirm && `${confirm.label}\n${confirm.resetKey ?? ''}` })
+  const arm = useConfirmArm({ enabled: !!confirm && !disabled && !busy && !done, resetKey: confirm && `${confirm.label}\n${confirm.resetKey ?? ''}` })
+  const isDone = done && doneLabel !== undefined
   const button = (
     <button
       type={type}
       className={buttonClass({ variant, size, className })}
-      disabled={disabled || busy}
-      aria-busy={busy || undefined}
+      disabled={disabled || busy || done}
+      aria-busy={(busy && !isDone) || undefined}
       data-armed={arm.armed || undefined}
+      data-done={isDone || undefined}
       {...props}
       aria-label={arm.armed ? confirm!.label : props['aria-label']}
       onClick={(e) => {
@@ -89,27 +99,33 @@ export function Button({
     >
       {/* First, so the labels paint over it: the button's colour, draining from its right edge */}
       {arm.armed && <span className={`arm-fill ${arm.timed ? 'timed' : ''}`} aria-hidden="true" />}
-      {busyLabel === undefined && !confirm ? (
+      {busyLabel === undefined && !confirm && doneLabel === undefined ? (
         <>
           {busy ? busyIcon : icon}
           {children}
         </>
       ) : (
         <span className={`btn-labels ${confirm ? 'rolls' : ''}`}>
-          <span className={busy && busyLabel !== undefined ? 'off' : arm.armed ? 'roll-up' : undefined}>
+          <span className={isDone || (busy && busyLabel !== undefined) ? 'off' : arm.armed ? 'roll-up' : undefined}>
             {busy && busyLabel === undefined ? busyIcon : icon}
             {children}
           </span>
           {confirm && (
-            <span className={busy ? 'off' : arm.armed ? undefined : 'roll-down'}>
+            <span className={busy || isDone ? 'off' : arm.armed ? undefined : 'roll-down'}>
               {icon}
               Confirm?
             </span>
           )}
           {busyLabel !== undefined && (
-            <span className={busy ? undefined : 'off'}>
+            <span className={busy && !isDone ? undefined : 'off'}>
               {busyIcon}
               {busyLabel}
+            </span>
+          )}
+          {doneLabel !== undefined && (
+            <span className={isDone ? 'done-in' : 'off'}>
+              {doneIcon}
+              {doneLabel}
             </span>
           )}
         </span>
@@ -122,7 +138,7 @@ export function Button({
       {button}
       {/* Outside the button, whose content isn't read as such */}
       <span className="sr-only" role="status">
-        {arm.armed ? 'Click again to confirm' : ''}
+        {arm.armed ? 'Click again to confirm' : isDone ? doneLabel : ''}
       </span>
     </>
   )

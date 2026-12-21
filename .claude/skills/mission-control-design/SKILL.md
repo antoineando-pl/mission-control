@@ -185,6 +185,9 @@ Motion explains something. It is never decoration.
 - **Success on a final step the user took** (queue a PR; later maybe approve, ready for review): a sticker burst plus a
   `pop-in` (`web/lib/stickers.ts`, `components/Stickers.tsx`; the prototype, if this checkout has it, is in
   `tmp/artifacts/Merge queue animations/`).
+  - It plays once the button has left busy (an effect after that render, v102), never out of a "Merging…" button.
+    A button whose action is over for good stays in place and says so (`<Button done doneLabel="Merged">`: pressed
+    in, full colour, the word popping in as the stickers burst), rather than vanishing under the burst.
   - Never on refreshes, nor on what the app sees happen by itself. Rare by design.
   - Sticker colours are status fills plus `--sticker-pink`, never violet nor orange.
   - A "Queued!"-style stamp is kept in reserve for a bigger moment (a PR merging).

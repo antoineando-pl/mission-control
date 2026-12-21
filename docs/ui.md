@@ -221,7 +221,8 @@ spinner with the second's burst.
 - **Once GitHub took it** (after `enqueue` and the refetch resolve, never on the click: the confirmation comes first
   and the backend can refuse): ten stickers (`BURST`, `web/lib/stickers.ts`: starburst, sparkle, asterisk, flower,
   star, squiggle, triangle, blob, plus, circle) burst out of the button, tumble, fall under gravity and shrink away in
-  ~1 s; the "In queue" badge pops in (`.pop-in`, `--ease-pop`). Each sticker is its shape in a fill colour with a 2 px
+  ~1 s; the "In queue" badge pops in (`.pop-in`, `--ease-pop`). v102: the burst plays from an effect after the render
+  that took the button out of busy, so it never comes out of a button still saying "Queuing…" / "Merging…". Each sticker is its shape in a fill colour with a 2 px
   ink outline and a hard ink shadow; colours are the status fills plus `--sticker-pink`, never violet nor orange
   (reviews', OpenCode's).
 - **How**: shapes drawn in code (no assets), motion as pure functions (`stickerAt`, `stickerKeyframes`: the fall is
@@ -1905,8 +1906,11 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     reasons.
   - **Squash and merge (v77)** takes the queue button's place, green too, on a PR into the default branch when that
     branch has no merge queue (`mergesDirectly`, `shared/merge.ts`): a repo merged by hand, like Mission Control's own.
-    Confirmed like the queue, "Merging…" while it runs, the queue's sticker burst once GitHub merged it, then the card
-    says Merged. A stacked PR keeps the disabled queue button (it goes in once the PR below it merged). Its disabled
+    Confirmed like the queue, "Merging…" while it runs, then (v102) the button stays where it was and says "Merged"
+    (`Button`'s `done`: pressed in at full colour, a check, the word popping into the label's cell so the width holds)
+    as the queue's sticker burst comes out of it; it stays after the refetch, next to the card's Merged badge, for as
+    long as that PR's tab is shown. Before v102 the burst played while the button still said "Merging…" (the refetch
+    still running), then the button vanished. A stacked PR keeps the disabled queue button (it goes in once the PR below it merged). Its disabled
     tooltip lists `mergeBlockers`.
   - **A repo without reviews (v77, its page's Reviews switch, `PullRequest.usesReviews`)**: no approval pill (summary
     card, sidebar and overview badges) and no reviewers' block, a draft's button says "Mark as ready" (nobody is asked

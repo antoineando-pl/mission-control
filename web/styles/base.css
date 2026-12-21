@@ -774,18 +774,18 @@ button.danger-solid:hover {
 }
 /* Disabled: flat (no shadow to press into), greyed; solid ones keep their fill, faded ("Add to merge queue" while
    blocked). Not a busy button (below): it is working, not blocked */
-button:disabled:not(:where([aria-busy='true'])),
-button:disabled:not(:where([aria-busy='true'])):hover {
+button:disabled:not(:where([aria-busy='true'], [data-done])),
+button:disabled:not(:where([aria-busy='true'], [data-done])):hover {
   color: var(--text-disabled);
   background: var(--surface-subtle);
   border-color: var(--text-disabled);
   box-shadow: none;
   cursor: default;
 }
-button:disabled:not(:where([aria-busy='true'])) .agent-icon {
+button:disabled:not(:where([aria-busy='true'], [data-done])) .agent-icon {
   opacity: 0.45;
 }
-button:is(.primary, .merge, .approve, .danger-solid):disabled:not(:where([aria-busy='true'])) {
+button:is(.primary, .merge, .approve, .danger-solid):disabled:not(:where([aria-busy='true'], [data-done])) {
   color: var(--text-on-solid);
   border-color: var(--border);
   opacity: 0.45;
@@ -915,6 +915,16 @@ button[aria-busy='true'] {
   transform: translate(var(--shadow-offset), var(--shadow-offset));
   box-shadow: none;
   cursor: progress;
+}
+/* Done for good (Button's `done`: "Merged"): it stays where it was, pressed in at full colour like busy, still; its
+   word pops in as the stickers burst out of it */
+button[data-done] {
+  transform: translate(var(--shadow-offset), var(--shadow-offset));
+  box-shadow: none;
+  cursor: default;
+}
+.btn-labels > .done-in {
+  animation: pop-in var(--dur-slow) var(--ease-pop) both;
 }
 /* A ghost has no shadow to press into: it shows its frame on the pressed tint, in place */
 button.ghost[aria-busy='true'] {

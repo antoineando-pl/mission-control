@@ -1,11 +1,12 @@
+import { CheckIcon } from '@phosphor-icons/react/Check'
 import { CheckCircleIcon } from '@phosphor-icons/react/CheckCircle'
 import { ClockIcon } from '@phosphor-icons/react/Clock'
 import { WarningIcon } from '@phosphor-icons/react/Warning'
 import { XCircleIcon } from '@phosphor-icons/react/XCircle'
 import { Button, AgentButton } from './Buttons.tsx'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
-import { prRef } from '../../shared/prKey.ts'
+import { prKey, prRef } from '../../shared/prKey.ts'
 import { fixPrompt, hasIssues, prIssues } from '../../shared/fixPrompt.ts'
 import { mergeBlockers, mergesDirectly, queueBlockers } from '../../shared/merge.ts'
 import type { PrConflicts, PrDetail } from '../../shared/types.ts'
@@ -17,7 +18,7 @@ import { ApprovalPill } from './ApprovalPill.tsx'
 import { PrReviewers } from './PrReviewers.tsx'
 import { RerunFailedJobs } from './RerunFailedJobs.tsx'
 import { burstFrom } from './Stickers.tsx'
-import { RefreshingNote, StatusIcon } from './Icon.tsx'
+import { Icon, RefreshingNote, StatusIcon } from './Icon.tsx'
 import { Checks } from './PrChecks.tsx'
 import { UnresolvedBadges } from './UnresolvedBadges.tsx'
 
@@ -86,6 +87,14 @@ export function PrSummary({
   // v58: the queue button (or "Remove from queue" in its place), where the burst starts; the badge pops in once
   const actionRef = useRef<HTMLButtonElement>(null)
   const [justQueued, setJustQueued] = useState(false)
+  // The burst plays after the render that took the button out of busy (its new label shown), never during it
+  const [bursts, setBursts] = useState(0)
+  useEffect(() => {
+    if (bursts && actionRef.current) burstFrom(actionRef.current)
+  }, [bursts])
+  // v102: merged from here, the button stays and says so, for this PR only
+  const [mergedKey, setMergedKey] = useState<string | null>(null)
+  const merged = mergedKey === prKey(pr)
   const blockers = queueBlockers(pr)
   // v77: a PR into the default branch with no merge queue merges directly
   const direct = mergesDirectly(pr)
@@ -124,7 +133,7 @@ export function PrSummary({
     void run(
       () => window.mc!.pr.enqueue(prRef(pr), pr.headRefOid),
       () => {
-        if (actionRef.current) burstFrom(actionRef.current)
+        setBursts((n) => n + 1)
         setJustQueued(true)
       },
     )
@@ -132,11 +141,13 @@ export function PrSummary({
   // v93: no confirmation, like github.com: it only asks for reviews, nothing is lost
   const markReady = () => void run(() => window.mc!.pr.markReady(prRef(pr)))
   // v77: no merge queue on the default branch: squashed at once, like github.com's "Squash and merge"
+  // v102: once GitHub merged it the button says "Merged" at once and the stickers burst out of it, while the PR is
+  // fetched again; it stays after the refetch, which says the PR is no longer open
   const merge = () =>
-    // The burst once GitHub merged it, before the refetch takes the button away
     void run(async () => {
       await window.mc!.pr.merge(prRef(pr), pr.headRefOid)
-      if (actionRef.current) burstFrom(actionRef.current)
+      setMergedKey(prKey(pr))
+      setBursts((n) => n + 1)
     })
   const head = pr.headRefOid.slice(0, 8)
 
@@ -216,21 +227,26 @@ export function PrSummary({
           >
             {pr.usesReviews ? 'Ready for review' : 'Mark as ready'}
           </Button>
-        ) : open && direct ? (
+        ) : (open && direct) || merged ? (
           <Button
             ref={actionRef}
             variant="merge"
             busy={busy}
             busyLabel="Merging…"
+            done={merged}
+            doneLabel="Merged"
+            doneIcon={<Icon of={CheckIcon} />}
             disabled={mergeBlocked.length > 0 || !!ghBlocked}
             confirm={{ label: `Confirm: squash and merge #${pr.number} into ${pr.baseRefName}`, resetKey: pr.headRefOid }}
             onClick={merge}
             title={
-              ghBlocked
-                ? blockedTitle(ghBlocked)
-                : mergeBlocked.length
-                  ? `Can't merge: ${mergeBlocked.join('; ')}`
-                  : `Squashes ${head} into ${pr.baseRefName} now (no merge queue there)`
+              merged
+                ? `Squashed into ${pr.baseRefName}`
+                : ghBlocked
+                  ? blockedTitle(ghBlocked)
+                  : mergeBlocked.length
+                    ? `Can't merge: ${mergeBlocked.join('; ')}`
+                    : `Squashes ${head} into ${pr.baseRefName} now (no merge queue there)`
             }
           >
             Squash and merge

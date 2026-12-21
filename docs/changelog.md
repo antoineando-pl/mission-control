@@ -451,3 +451,6 @@ One line per version; details live in the topic files.
   header, notifications); its folder and branch stay. `/rename` alone goes back to the folder's name. A default
   command: a settings file that has its own commands gets it from Settings › Commands (Mission Control action →
   Rename the worktree). → [Actions](actions.md#renaming-a-worktree-v101), [UI](ui.md)
+- **v102** (2026-12-21): **"Squash and merge" says "Merged"**: once GitHub merged the PR the button stays in place,
+  pressed in, with "Merged" and a check, and the stickers burst out of it then, no longer while it still said
+  "Merging…"; the merge queue's burst also waits for "Queuing…" to end. → [UI](ui.md#open-worktree)
