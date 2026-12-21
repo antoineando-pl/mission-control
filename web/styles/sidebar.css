@@ -846,7 +846,7 @@ button.sync > .ic {
   color: var(--text-3);
   font-size: var(--fs-xs);
 }
-/* v107: its dev server answers: a neutral globe (a place you can open), its URL in the tooltip */
+/* v110: its dev server answers: a neutral globe (a place you can open), its URL in the tooltip */
 .side-dev {
   display: inline-flex;
   color: var(--text-2);

@@ -103,7 +103,7 @@ export function SidebarRow({
   // v91: done or snoozed, the bell shrinks out
   const reduced = useReducedMotion()
   const remind = useExit(dueReminders.length > 0 ? 'due' : null, (from) => (from === 'due' && !reduced ? CLOSE_MS : 0))
-  // v107: while its dev server answers, a globe (wherever it was started)
+  // v110: while its dev server answers, a globe (wherever it was started)
   const devLabel = row.devServer?.listening && row.devServer.url ? `Dev server at ${shortDevUrl(row.devServer.url)}` : null
   const title = [
     worktree.isMain ? `${worktree.name} (main checkout)` : name,

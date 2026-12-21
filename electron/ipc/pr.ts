@@ -2,7 +2,7 @@ import { clipboard, ipcMain, shell } from 'electron'
 import type { PastedImage, PrMenuAction } from '../../shared/bridge.ts'
 import type { PrRef, SubmitReview } from '../../shared/types.ts'
 import { prKey, resolvePrRef } from '../../shared/prKey.ts'
-import { dequeuePr, enqueuePr, markPrReady, mergePr, rerequestReview, rerunFailedJobs } from '../../server/actions/pr.ts'
+import { dequeuePr, enqueuePr, markPrReady, mergePr, renderMarkdown, rerequestReview, rerunFailedJobs, updatePrBody, updatePrBranch } from '../../server/actions/pr.ts'
 import { prepareReview } from '../../server/actions/agentReview.ts'
 import { commentOnPr, replyToThread, setThreadResolved, submitReview } from '../../server/actions/review.ts'
 import { fetchConflicts } from '../../server/collectors/conflicts.ts'
@@ -46,6 +46,25 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
     const { ref, repo } = resolve(pr)
     await mergePr(repo, ref.number, head)
     void sources.refresh(repo.id)
+  })
+  // Update the branch with its base (v108): on the user's click, no confirmation (like github.com's "Update branch")
+  ipcMain.handle('pr:updateBranch', async (_, pr: unknown, head: string) => {
+    const { ref, repo } = resolve(pr)
+    await updatePrBranch(repo, ref.number, head)
+    void sources.refresh(repo.id)
+  })
+  // v109: the description card's Save, on the user's click (re-read first: refused when GitHub's description moved)
+  ipcMain.handle('pr:updateBody', async (_, pr: unknown, body: string, expectedBody: string) => {
+    const { ref, repo } = resolve(pr)
+    const result = await updatePrBody(repo, ref.number, body, expectedBody)
+    // The PR list reads the review app links from the description
+    if (result.saved) void sources.refresh(repo.id)
+    return result
+  })
+  // v109: the description editor's Preview, GitHub's rendering of the draft (nothing saved)
+  ipcMain.handle('pr:renderMarkdown', (_, pr: unknown, text: string) => {
+    const { repo } = resolve(pr)
+    return renderMarkdown(repo, text)
   })
   // Draft to ready for review: user-confirmed in the UI
   ipcMain.handle('pr:markReady', async (_, pr: unknown) => {

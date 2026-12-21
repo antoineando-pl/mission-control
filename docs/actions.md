@@ -130,7 +130,7 @@ prompt, `rename-command-create-rename-command`, and reads badly in the list).
   the branch and folder (`git worktree move`: its terminals, processes and agent sessions are all matched by the old
   path, so they would have to be closed first).
 
-## Dev server (v107)
+## Dev server (v110)
 
 A worktree's local dev server, started from ⌘K's `/dev` (a repo command: Antoine asked for it in jeancaisse only), in
 a terminal of its own. Picks up v32's never-merged branch, rebuilt without Worktrunk (`wt dev`, `wt url`): the repo's
@@ -424,6 +424,61 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
   remote one). Only a stacked PR's own merge could need its base kept, and those never merge this way.
 - Tests mock GitHub (`test/pr-detail.test.ts`); the smoke test never clicks it.
 
+## Update branch (v108)
+
+- When GitHub says the PR's head lacks commits of its base and you may update it (`viewerCanUpdateBranch`), the PR
+  tab's summary card offers "Update branch", like github.com's: one click, no confirmation (it adds a merge commit,
+  nothing is lost), sending `expectedHeadOid` = the commit shown.
+- The backend (`updatePrBranch`, `server/actions/pr.ts`) re-reads the PR and refuses if the branch moved or
+  `updateBranchBlockers` (`shared/merge.ts`) finds a reason (closed, in the merge queue, conflicts, up to date), then
+  sends `updatePullRequestBranch` with `updateMethod: MERGE`. A merge rather than github.com's other choice, a rebase:
+  the worktree's commits keep their ids, so a plain `git pull` brings the update in, where a rebase would leave the
+  local branch diverged until it is reset; PRs are squashed anyway, so the merge commit never reaches the base.
+- GitHub makes the commit, not the app: the worktree is left as it is ("The app never rebases or pushes itself"), and
+  the button's tooltip says to pull. Not offered while queued: the queue tests the PR against its base by itself, and
+  a new commit would take it out.
+- Tests mock GitHub (`test/pr-detail.test.ts`); the smoke test never clicks it.
+
+## Edit a PR's description (v109)
+
+- **Your own PRs only** (`canEditBody`: `viewerDidAuthor` and GitHub's `viewerCanUpdate`): "Edit" in the
+  description card's band turns the card into the editor (`DescriptionEditor`, [UI](ui.md#the-pr-tabs-cards-on-the-grid-v61)).
+  Antoine's pick (2026-12-21): someone else's PR keeps the read-only card, even where GitHub would let you edit it.
+- **Markdown, as typed.** A plain text box (the comment boxes' `MarkdownTextarea`), never a WYSIWYG editor. The
+  investigation loaded a PR template into TipTap (`@tiptap/markdown`), MDXEditor and Milkdown Crepe and saved it
+  back untouched. TipTap escaped the HTML comments into visible text, which breaks the review app block
+  `reviewAppLinks` reads. MDXEditor deleted them. Crepe reformatted tables and blank lines, and weighs 1 MB gzipped.
+  The description is a template filled in by people and CI jobs, and its bytes matter. CodeMirror 6 (syntax colours,
+  about 106 KB gzipped with the GFM grammar alone) stays the upgrade path behind the same props.
+- **Save** (`updatePrBody`, `server/actions/pr.ts`), only on the click, ⌘↵ or ⌘S, with no confirmation, like
+  github.com's. `expectedBody` is the description the edit started from. The backend:
+  1. refuses a body over GitHub's limit (65 536 characters) before reading anything;
+  2. re-reads the PR (`body`, `viewerDidAuthor`, `viewerCanUpdate`, its last editor) and refuses someone else's PR;
+  3. when GitHub's description isn't `expectedBody` (compared on `\n`: github.com stores `\r\n`), sends nothing and
+     answers GitHub's, for the editor to merge;
+  4. else sends `updatePullRequest { body }` and returns the new `bodyHTML`, shown until the PR is read again.
+
+  GitHub's mutation takes no expected version, so the re-read is the only guard. One round trip of window remains,
+  and GitHub keeps every edit in the description's history. Writing over their change ("Keep mine over theirs") sends
+  their body as `expectedBody`: pinned to what you saw too.
+- **While you edit** (`againstGithub`, `web/lib/descriptionDraft.ts`; `merge3`, `shared/descriptionMerge.ts`), the
+  30 s refresh of the PR tab compares GitHub's description with the edit's start:
+  - you changed nothing yet: the editor takes theirs, silently;
+  - both changed, on different lines (a CI job rewriting its block at the bottom): Save waits, and "Add their change
+    to mine" puts the merge in the editor, never saving it by itself;
+  - both changed the same lines (or one inserts where the other changed): their lines are shown, then "Take theirs,
+    drop mine" or "Keep mine over theirs", each asking for a second click (the shared `confirm`).
+
+  A three-way line merge written by hand (an LCS diff, no dependency: `node-diff3` would have done too).
+- **Preview** (`renderMarkdown`): GitHub's own rendering of the draft, `POST /markdown` (`mode: gfm`, the repo as
+  context) through `gh api`, once per switch to Preview. It saves nothing, and its HTML is GitHub's sanitised output,
+  like `bodyHTML`. It sends the draft to GitHub before you save, to the place saving sends it anyway.
+- **The draft** is kept from the click on Edit until saved or cancelled (`mc.descDraft.<prKey>`, `useDescDraft`), so
+  leaving the tab, the route or the app loses nothing, and the card reopens in edit mode on it. So leaving needs no
+  `DiscardChangesDialog` (that one guards Settings' forms, which live in memory). Cancel with changes asks for a second
+  click; Esc closes an editor with no changes.
+- Tests mock GitHub (`test/pr-detail.test.ts`); the smoke test never saves.
+
 ## Ready for review (v26)
 
 - A draft PR's summary card offers "Ready for review" in place of the queue button (a draft can't be queued, and
@@ -599,9 +654,14 @@ a terminal tab in the main checkout `npm run app` named in `build.json`, running
   says so with no button and `/rebuild` is off with the reason. Uncommitted changes there are built too, as `npm run
   app` always did.
 - **The relaunch is v86's**: `npm run app` quits the app once built and reopens it. The terminal is in ptyd, so it
-  goes on through the quit; the reopened app shows its end. While it runs (a terminal started with that command since
+  goes on through the quit. While it runs (a terminal started with that command since
   the installed build), the toast says "Rebuilding" and its button shows that terminal, as `/rebuild` does; a
   rebuild that worked installed a newer build, so its terminal no longer counts.
+- **The reopened app closes that terminal** (v107, `finishedRebuilds`, electron/rebuildTerminals.ts): once per
+  launch, as soon as the installed build and the daemon's terminals are known, it kills every live terminal started
+  with the rebuild command before the build it runs was written. Its work is done and the new build is the proof;
+  a rebuild that failed (the pull, the install, the build) wrote no build, so its terminal stays, showing git's or
+  npm's message. Superseded (v107): v89 left it open, for the reopened app to show its end.
 - Tests: `test/app-update.test.ts` (the rules, the toast's words, the collector on scratch repos);
   `test/commands.test.ts` (`/rebuild`). The smoke test never clicks it.
 

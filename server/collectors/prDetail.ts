@@ -59,7 +59,8 @@ export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: 
       reviews(last: ${TIMELINE_ITEMS}) { totalCount nodes {
         id state submittedAt ${COMMENT} onBehalfOf(first: 5) { nodes { name } }
       } }
-      viewerDidAuthor
+      viewerDidAuthor viewerCanUpdateBranch viewerCanUpdate
+      lastEditedAt editor { login }
       viewerLatestReview { state submittedAt commit { oid } }
       pendingReviews: reviews(states: PENDING, first: 1) { nodes { id comments { totalCount } } }
       reviewThreads(first: 100) { nodes {
@@ -287,6 +288,10 @@ export function mapPrDetail(
     state: pr.state,
     isDraft: pr.isDraft,
     bodyHTML: pr.bodyHTML ?? '',
+    body: pr.body ?? '',
+    canEditBody: Boolean(pr.viewerDidAuthor) && Boolean(pr.viewerCanUpdate),
+    bodyEditedBy: pr.lastEditedAt ? (pr.editor?.login ?? null) : null,
+    bodyEditedAt: pr.lastEditedAt ?? null,
     reviewApp: reviewAppLinks(pr.body, reviewAppBlock),
     reviewAppStatus: reviewAppStatus(checks, reviewAppCheck),
     author: pr.author?.login ?? 'ghost',
@@ -348,6 +353,7 @@ export function mapPrDetail(
     },
     defaultBranch: pr.repository?.defaultBranchRef?.name ?? null,
     usesReviews,
+    canUpdateBranch: Boolean(pr.viewerCanUpdateBranch),
     viewerDidAuthor: Boolean(pr.viewerDidAuthor),
     viewerLatestReview: yourReview(pr.viewerLatestReview),
     pendingReview: pending?.id ? { id: pending.id, comments: pending.comments?.totalCount ?? 0 } : null,

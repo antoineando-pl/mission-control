@@ -13,7 +13,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
 | Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
 | Stages, "what changed", the agent's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
-| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [The Dev server tab (v107)](#the-dev-server-tab-v107), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
+| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [The Dev server tab (v110)](#the-dev-server-tab-v110), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
 | Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11), [The review view like the PR tab (v100)](#the-review-view-like-the-pr-tab-v100) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
 | Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Terminal daemon card (v103)](#the-terminal-daemon-card-v103), [The Commands cards (v82)](#the-commands-cards-v82) | |
 | Notifications | [Notifications (v39)](#notifications-v39) | |
@@ -385,6 +385,32 @@ cut when long, the review app in the header card, the same cards in the review v
   changes (a `ResizeObserver`: images loading, the pane resized). Once asked for, it stays whole for that PR until the
   app restarts (in memory, like the query cache). The button goes and the focus moves to the text it showed; tabbing to
   a link under the cut shows the whole description too. No description: "No description." in the card.
+- **Editing the description (v109)**, on your own PR only ([actions](actions.md#edit-a-prs-description-v109)):
+  - **Edit** (a small ghost button with the pencil) sits at the right of the band. No button when you can't edit: a
+    disabled one would have nothing to say.
+  - **The same card turns into the editor**, the same `data-note-anchor="description"` section, so sticky notes keep
+    following it as it grows:
+    - band: "Editing" (a neutral pill, `author-tag`), then the mini `SegmentedControl` Write | Preview on the right;
+    - body: the markdown in a monospace box (tables and HTML in templates line up) that grows with its text,
+      16 lines to 70 vh (`field-sizing: content`), so a usual description has no inner scrollbar;
+    - foot: "Markdown · paste or drop images · ⌘↵ to save" (the comment boxes' words), "kept as a draft until saved"
+      once changed, then Cancel and Save (primary, "Saving…" while busy). Save is off while nothing changed, while an
+      image uploads, or while GitHub has a newer description.
+  - **Typing helpers, no toolbar** (Antoine's pick; `web/lib/markdownEdit.ts`, `MarkdownTextarea`'s `helpers`):
+    `` ` `` `*` `_` `~` typed over a selection wrap it, ⌘B / ⌘I / ⌘E for bold / italic / code, a URL pasted over a
+    selection makes a link, and Enter carries a list or task list on (an empty item ends it). They go through the
+    browser's own editing, so ⌘Z undoes them. ⌘K stays the app's search.
+  - **Preview** is GitHub's rendering, in a dashed frame as tall as the box, so switching doesn't jump: the previous
+    one stays while the new one renders ("Rendering…" with the ink asterisk), and a failed render shows a Banner with
+    Retry.
+  - **GitHub changed it meanwhile**: an amber notice (`.review-notice`) above the box says who and when ("github-actions
+    changed the description 1m ago, while you were editing"), with their lines as a diff (the thread hunk's table):
+    - on other lines: "Add their change to mine", then a green "Their change is in: check the text, then save".
+      "Show their change" also offers "Keep mine over theirs";
+    - on the same lines: "Take theirs, drop mine" or "Keep mine over theirs", each asking for a second click.
+  - **A draft from an earlier visit** reopens the card in edit mode, with one quiet line: "Your draft from 2h ago, not
+    saved yet." A failed save keeps the text and says why in a Banner.
+  - Esc in an editor with no changes closes it. With changes, Cancel asks for a second click.
 - **The conversation card**: the "Conversation" heading and the All | Unresolved `SegmentedControl` in its head band,
   and the box to comment under them (on "All", when one can comment). The timeline's own cards follow it, outside: one
   card holding a long timeline would put cards inside a card and push the comment box away from the first items. The
@@ -910,13 +936,13 @@ labels, the overview's area titles, the panes' eyebrows).
     a PR with none, and says so. Never a constant naming a repo: a repo gets `/review-app` because its settings list it.
   - **Defaults**: a settings file without commands (every file before v82) gets `defaultCommands()` (`/address`,
     `/github`, `/linear`, `/editor`, `/terminal`, `/wt`, `/review`, `/settings`; v89: `/rebuild`; v101: `/rename`), and each repo without commands, if its
-    review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`; v107: and `/dev` with
+    review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`; v110: and `/dev` with
     a dev server set up). Once saved, the lists are the user's: an emptied list stays empty.
-  - **`/dev`** (v107, the app's action "Start the worktree's dev server", a repo command: jeancaisse's): on the open
+  - **`/dev`** (v110, the app's action "Start the worktree's dev server", a repo command: jeancaisse's): on the open
     worktree (or the PR number typed), "Starts it at localhost:3010, in a terminal tab of its own · #4821"; with it
     running, "Running at localhost:3010: shows its tab"; off with the reason while its port answers outside Mission
     Control, or when the repo has no dev server ("jeancaisse has no dev server: Settings › jeancaisse › Dev server").
-    See "The Dev server tab" and [actions.md](actions.md#dev-server-v107).
+    See "The Dev server tab" and [actions.md](actions.md#dev-server-v110).
   - **What is listed**: "/" lists what can run here (ready, or waiting for something to type); "/rev" the commands
     starting with it, those that can't run included, greyed with the reason ("#4830 has no review app yet: its deploy
     job hasn't linked one"); "/name " (a space) only that one. Matching is by the start of the name, like the search's
@@ -1439,7 +1465,7 @@ the left and the field on the right (one column on a narrow pane):
   list; the switch disabled with "No GitHub remote" when origin isn't GitHub), Linear (workspace, ticket keys, shown upper-case, stored lower-case), Review apps
   (PR body block, deploy check, Kubernetes context · namespace, sign-in hint; its hint says the KEDA `pr<N>-rollout`
   naming is the supported one, and that it needs kubectl: no fields for the naming), New worktrees (the setup tab's
-  switch and its command); v107: **Dev server** (after New worktrees: its command, with `{port}` and `{portOffset}`
+  switch and its command); v110: **Dev server** (after New worktrees: its command, with `{port}` and `{portOffset}`
   named in its hint, and the main checkout's port; switched on, `/dev` joins the Commands card below, unless a command
   already starts it or `/dev` is taken, so turning the feature on also gives the way to use it, as a line to keep,
   rename or remove before Save).
@@ -1966,7 +1992,17 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     as the queue's sticker burst comes out of it; it stays after the refetch, next to the card's Merged badge, for as
     long as that PR's tab is shown. Before v102 the burst played while the button still said "Merging…" (the refetch
     still running), then the button vanished. A stacked PR keeps the disabled queue button (it goes in once the PR below it merged). Its disabled
-    tooltip lists `mergeBlockers`.
+    tooltip lists `mergeBlockers` (v108: with "behind master: update the branch first" when the base's rules want it
+    up to date, GitHub's `BEHIND`).
+  - **Update branch (v108)**: when GitHub says the head is behind its base and you may update it
+    (`viewerCanUpdateBranch`), a "Behind master" badge (amber when the base's rules hold the merge back for it, `BEHIND`;
+    faint grey otherwise, where it is only news) and a plain "Update branch" button left of the queue / merge button,
+    like github.com's ([actions.md](actions.md#update-branch-v108)). One click (a merge commit, nothing lost),
+    "Updating…" while it runs, "Updated" (`done`) until the refetch shows the new head, then both go. Disabled with the
+    reason in its tooltip on a conflicting PR (Address all issues resolves those), absent while queued. A plain
+    button, not green: it doesn't ship anything, the merge next to it does. Turned down: a choice of merge or rebase (a
+    rebase on GitHub leaves the worktree's branch diverged), and placing it on the "Behind" line of the local git
+    state (that counts the local `origin/master`, which can be stale).
   - **A repo without reviews (v77, its page's Reviews switch, `PullRequest.usesReviews`)**: no approval pill (summary
     card, sidebar and overview badges) and no reviewers' block, a draft's button says "Mark as ready" (nobody is asked
     for a review), the stage is Ready once GitHub says the PR is clean, and the short line says "Ready to merge", "CI
@@ -2033,9 +2069,9 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
 - Each tab renders inside an error boundary (v6): an unexpected payload shows an error with "retry" in that panel
   instead of blanking the whole window.
 
-### The Dev server tab (v107)
+### The Dev server tab (v110)
 
-A worktree's dev server, started by ⌘K's `/dev` ([actions.md](actions.md#dev-server-v107)): v32's never-merged
+A worktree's dev server, started by ⌘K's `/dev` ([actions.md](actions.md#dev-server-v110)): v32's never-merged
 branch, rebuilt on today's panel. Antoine asked for `/dev` as the way in, so there is no "Start dev server" button in
 the tab row (v32 had one): the tab row stays PR | Agent | Files until a server was started.
 

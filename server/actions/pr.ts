@@ -1,14 +1,15 @@
-import { mergeBlockers, queueBlockers } from '../../shared/merge.ts'
+import { mergeBlockers, queueBlockers, updateBranchBlockers } from '../../shared/merge.ts'
 import { canRerequest } from '../../shared/rerequest.ts'
 import { rerunPlan } from '../../shared/rerun.ts'
-import type { MergeQueueEntry } from '../../shared/types.ts'
+import { BODY_MAX, sameBody } from '../../shared/descriptionMerge.ts'
+import type { MergeQueueEntry, UpdateBodyResult } from '../../shared/types.ts'
 import { fetchPrDetail } from '../collectors/prDetail.ts'
 import { ghGraphql } from '../collectors/prs.ts'
 import { githubOf, type RepoConfig } from '../config.ts'
 import { run } from '../lib/exec.ts'
 
-// Merge queue, direct merge (v77), draft, review request and CI re-run actions. They only run on an explicit user click
-// (the merge queue, merging and drafts with a confirmation in the UI).
+// Merge queue, direct merge (v77), updating the branch (v108), draft, review request and CI re-run actions. They only
+// run on an explicit user click (the merge queue and merging with a confirmation in the UI).
 
 const ENQUEUE = `mutation($id: ID!, $head: GitObjectID!) {
   enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) {
@@ -60,6 +61,24 @@ export async function mergePr(repo: RepoConfig, number: number, expectedHeadOid:
   const blockers = mergeBlockers(pr)
   if (blockers.length) throw new Error(`Can't merge #${number}: ${blockers.join('; ')}`)
   await ghGraphql(MERGE, { id: pr.id, head: expectedHeadOid })
+}
+
+const UPDATE_BRANCH = `mutation($id: ID!, $head: GitObjectID!) {
+  updatePullRequestBranch(input: { pullRequestId: $id, expectedHeadOid: $head, updateMethod: MERGE }) { pullRequest { headRefOid } }
+}`
+
+/**
+ * v108: merges the PR's base into its branch on GitHub, like github.com's "Update branch" (a merge commit, never a
+ * rebase: the worktree's commits keep their ids, so a `git pull` brings it in). `expectedHeadOid` is the commit the
+ * user was looking at: GitHub refuses if the branch moved since. The PR is re-read first (`updateBranchBlockers`).
+ */
+export async function updatePrBranch(repo: RepoConfig, number: number, expectedHeadOid: string): Promise<void> {
+  const pr = await fetchPrDetail(repo, number)
+  if (pr.headRefOid !== expectedHeadOid)
+    throw new Error(`#${number} has new commits since you loaded it (${pr.headRefOid.slice(0, 8)}): reload and check again`)
+  const blockers = updateBranchBlockers(pr)
+  if (blockers.length) throw new Error(`Can't update #${number}: ${blockers.join('; ')}`)
+  await ghGraphql(UPDATE_BRANCH, { id: pr.id, head: expectedHeadOid })
 }
 
 const MARK_READY = `mutation($id: ID!) {
@@ -119,4 +138,48 @@ export async function rerunFailedJobs(repo: RepoConfig, number: number, expected
   if (failed.length)
     throw new Error(`Couldn't re-run ${failed.length} of ${runs.length} workflow runs (the others started): ${failed.join('; ')}`)
   return runs.length
+}
+
+/** What saving a description is checked against, re-read from GitHub right before sending it */
+const BODY_STATE = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    id body viewerDidAuthor viewerCanUpdate lastEditedAt editor { login }
+  } }
+}`
+
+const UPDATE_BODY = `mutation($id: ID!, $body: String!) {
+  updatePullRequest(input: { pullRequestId: $id, body: $body }) { pullRequest { bodyHTML } }
+}`
+
+/**
+ * v109: saves the description of your own PR (the description card's editor). `expectedBody` is the description the
+ * edit started from (or the one the user chose to write over): the PR is re-read first and nothing is sent when
+ * GitHub's is no longer that one; the answer then carries GitHub's, for the editor to merge. GitHub's mutation takes no
+ * expected version, so this re-read is the only guard (GitHub keeps every edit in the description's history anyway).
+ */
+export async function updatePrBody(repo: RepoConfig, number: number, body: string, expectedBody: string): Promise<UpdateBodyResult> {
+  if (typeof body !== 'string' || typeof expectedBody !== 'string') throw new Error('invalid description')
+  if (body.length > BODY_MAX) throw new Error(`The description is too long for GitHub (${body.length} characters, at most ${BODY_MAX})`)
+  const [owner, name] = githubOf(repo).split('/') as [string, string]
+  const data = (await ghGraphql(BODY_STATE, { owner, name, number })) as any
+  const pr = data?.repository?.pullRequest
+  if (!pr) throw new Error(`PR #${number} not found in ${githubOf(repo)}`)
+  if (!pr.viewerDidAuthor) throw new Error(`#${number} isn't your PR: edit its description on GitHub`)
+  if (!pr.viewerCanUpdate) throw new Error(`GitHub doesn't let you edit #${number}'s description`)
+  const current: string = pr.body ?? ''
+  if (!sameBody(current, expectedBody))
+    return { saved: false, conflict: { body: current, editedBy: pr.editor?.login ?? null, editedAt: pr.lastEditedAt ?? null } }
+  const res = (await ghGraphql(UPDATE_BODY, { id: pr.id, body })) as any
+  return { saved: true, bodyHTML: res?.updatePullRequest?.pullRequest?.bodyHTML ?? '' }
+}
+
+/**
+ * v109: markdown as GitHub renders it in the repo (the description editor's Preview): `POST /markdown`, a render
+ * that changes nothing on GitHub. Its HTML is GitHub's sanitised output, like `bodyHTML`.
+ */
+export async function renderMarkdown(repo: RepoConfig, text: string): Promise<string> {
+  if (typeof text !== 'string') throw new Error('invalid text')
+  if (text.length > BODY_MAX) throw new Error(`Too long to preview (${text.length} characters, at most ${BODY_MAX})`)
+  const input = JSON.stringify({ text, mode: 'gfm', context: githubOf(repo) })
+  return run('gh', ['api', '-X', 'POST', 'markdown', '--input', '-'], { input, timeoutMs: 30_000 })
 }

@@ -11,6 +11,7 @@ import { setAppMenu } from './appMenu.ts'
 import { registerIpcHandlers } from './ipc/index.ts'
 import { startNotifications } from './notifications.ts'
 import { PtydConnection } from './ptyd.ts'
+import { closeFinishedRebuilds } from './rebuildTerminals.ts'
 
 const devUrl = process.env.MC_DEV_URL
 // The smoke test runs with its own profile so it never touches the user's localStorage (seen state, layout…)
@@ -70,6 +71,8 @@ void app.whenReady().then(async () => {
   setInterval(() => void ptyd.record(sources.snapshot(ptyd.snapshotTerminals())), config.intervals.sessions)
   // v103: whether the daemon still runs the code a restart would start (a pull in a checkout changes it)
   setInterval(() => void ptyd.checkCode(), 60_000)
+  // v107: relaunched by a rebuild, the terminal that ran it closes
+  closeFinishedRebuilds(() => sources.snapshot(ptyd.snapshotTerminals()).appUpdate, ptyd)
 
   createWindow()
   app.on('activate', () => {

@@ -1,7 +1,7 @@
 import type { PrDetail } from './types.ts'
 
-// When the merge queue would accept a PR, and (v77) when a PR merges directly. Pure, shared by the UI (button state)
-// and the backend (guard).
+// When the merge queue would accept a PR, (v77) when a PR merges directly, and (v108) when its branch can be updated
+// with its base. Pure, shared by the UI (button state) and the backend (guard).
 
 /** Reasons the PR can't be queued now; empty when it can. */
 export function queueBlockers(pr: PrDetail): string[] {
@@ -24,7 +24,21 @@ export function mergeBlockers(pr: PrDetail): string[] {
   if (pr.state !== 'OPEN') out.push(`PR is ${pr.state.toLowerCase()}`)
   if (pr.mergeQueue.enabled) out.push(`${pr.baseRefName} merges through its merge queue`)
   else if (!mergesDirectly(pr)) out.push(`based on ${pr.baseRefName}, not ${pr.defaultBranch ?? 'the default branch'}`)
+  // v108: the base's rules want the branch up to date first (a merge queue tests against the base by itself)
+  if (pr.mergeStateStatus === 'BEHIND') out.push(`behind ${pr.baseRefName}: update the branch first`)
   return [...out, ...readyBlockers(pr)]
+}
+
+/**
+ * v108: reasons the base can't be merged into the PR's branch now (github.com's "Update branch"); empty when it can.
+ * Not while queued: the queue tests the PR against the base itself, and a new commit would take it out.
+ */
+export function updateBranchBlockers(pr: PrDetail): string[] {
+  if (pr.state !== 'OPEN') return [`PR is ${pr.state.toLowerCase()}`]
+  if (pr.mergeQueue.entry) return ['in the merge queue, which tests it against the base itself']
+  if (pr.mergeable === 'CONFLICTING') return [`conflicts with ${pr.baseRefName}: resolve them in the worktree`]
+  if (!pr.canUpdateBranch) return [`up to date with ${pr.baseRefName}, or you can't push to it`]
+  return []
 }
 
 /** What holds an open PR back from going in, by either way */

@@ -339,7 +339,7 @@ export function ReviewDetail({
                 agentReview={hasTerminals && !embedded ? { running: !!liveReview, onClick: reviewWithAgent } : null}
                 onChanged={load}
               />
-              <DescriptionSection pr={pr} />
+              <DescriptionSection pr={pr} onChanged={load} />
               <TimelineSection pr={pr} onChanged={load} onShowFile={showFile} />
             </div>
           </div>

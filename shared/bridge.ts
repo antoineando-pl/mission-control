@@ -22,6 +22,7 @@ import type {
   SettingsView,
   Snapshot,
   SubmitReview,
+  UpdateBodyResult,
   TerminalsRestored,
   WorktreeJob,
 } from './types.ts'
@@ -144,6 +145,15 @@ export interface MissionControlBridge {
     dequeue(pr: PrRef): Promise<void>
     /** v77: squashes the PR into its default branch (no merge queue there), only if its head is still `expectedHeadOid` */
     merge(pr: PrRef, expectedHeadOid: string): Promise<void>
+    /** v108: merges the base into the PR's branch on GitHub ("Update branch"), only if its head is still `expectedHeadOid` */
+    updateBranch(pr: PrRef, expectedHeadOid: string): Promise<void>
+    /**
+     * v109: saves your PR's description, only if GitHub's is still `expectedBody` (else nothing is sent and the
+     * answer carries GitHub's)
+     */
+    updateBody(pr: PrRef, body: string, expectedBody: string): Promise<UpdateBodyResult>
+    /** v109: markdown as GitHub renders it in the PR's repo (the description editor's Preview) */
+    renderMarkdown(pr: PrRef, text: string): Promise<string>
     /** Marks a draft PR ready for review (refused unless it is still an open draft) */
     markReady(pr: PrRef): Promise<void>
     /** Asks a reviewer who reviewed without approving for their review again (refused unless `canRerequest` still holds) */
@@ -232,7 +242,7 @@ export interface MissionControlBridge {
      * action. "Send path to OpenCode" is only offered with `canSendToAgent` (the agent runs in the worktree's terminals). */
     contextMenu(root: string, path: string, canSendToAgent: boolean): Promise<FileMenuAction | null>
   }
-  /** v107: a worktree's dev server (shared/devServer.ts), on the user's click */
+  /** v110: a worktree's dev server (shared/devServer.ts), on the user's click */
   dev: {
     /**
      * ⌘K's /dev: starts the worktree's dev server (its repo's command, on the worktree's port: given now at its first

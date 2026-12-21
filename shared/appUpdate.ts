@@ -5,7 +5,8 @@ import type { AppBuild, AppUpdate } from './types.ts'
 // v89: the installed app's version against its checkout's default branch, and the rebuild that brings it up to date
 // (`npm run app` in a terminal of the main checkout: it quits the app and reopens it on the new build, its terminals
 // staying in ptyd). Pure, tested in test/app-update.test.ts; server/collectors/appUpdate.ts reads the versions, the
-// update toast (components/UpdateToast.tsx) and ⌘K's /rebuild (web/lib/commands.ts) offer the rebuild.
+// update toast (components/UpdateToast.tsx) and ⌘K's /rebuild (web/lib/commands.ts) offer the rebuild. v107: the
+// relaunched app closes the terminal that rebuilt it (electron/rebuildTerminals.ts).
 
 /** The app's version in a changelog: its highest `**vN**` (a feature branch's `vNEXT` isn't one); null: none */
 export function changelogVersion(changelog: string): number | null {
@@ -51,4 +52,15 @@ export function rebuildTerminal(u: AppUpdate | null, terminals: readonly Termina
   if (!u) return null
   const command = rebuildCommand(u)
   return terminals.filter((t) => !t.exited && t.command === command && t.createdAt > u.installed.builtAt).sort((a, b) => b.createdAt - a.createdAt)[0] ?? null
+}
+
+/**
+ * v107: the rebuild terminals whose rebuild installed the build this app runs (or an older one): started before
+ * build.json was written, by an app that started after it. The relaunched app closes them; a rebuild that failed
+ * wrote no build, so its terminal stays, showing why
+ */
+export function finishedRebuilds(u: AppUpdate | null, terminals: readonly TerminalInfo[], appStartedAt: number): TerminalInfo[] {
+  if (!u || u.installed.builtAt > appStartedAt) return []
+  const command = rebuildCommand(u)
+  return terminals.filter((t) => !t.exited && t.command === command && t.createdAt < u.installed.builtAt)
 }

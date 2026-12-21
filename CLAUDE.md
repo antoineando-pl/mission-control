@@ -107,8 +107,11 @@ shared/harness.ts        v94: the coding agent ("harness") the app starts and dr
                          (v94, docs/ui.md "The agent in words"), its own name only where the program is meant.
 shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`).
 shared/rerun.ts          PR tab's "Re-run failed jobs" (v53): which Actions runs of the head to re-run (`rerunPlan`).
+shared/descriptionMerge.ts  v109: the description editor's three-way line merge (`merge3`) and their change to show
+                         (`changedLines`), compared on `\n` (`sameBody`), GitHub's limit `BODY_MAX`. Pure.
 shared/appUpdate.ts      v89: the installed app's version against main (`changelogVersion`, `parseAppBuild`,
-                         `newerVersion`), the rebuild (`rebuildCommand`, `rebuildBlocker`, `rebuildTerminal`). Pure.
+                         `newerVersion`), the rebuild (`rebuildCommand`, `rebuildBlocker`, `rebuildTerminal`; v107:
+                         `finishedRebuilds`, the terminals the relaunched app closes, electron/rebuildTerminals.ts). Pure.
 shared/prerequisites.ts  `blockedBy(action, prerequisites, repo?)` (v71): why an action is off for lack of its tool ("git
                          missing"), or null. Pure; the worktree and Files menus read it, and (v72) the window's buttons
                          through web/hooks/usePrerequisites.ts (`useBlocked`, a context App provides); `blocksActions`.
@@ -124,7 +127,7 @@ shared/notifications.ts  macOS notifications (v39, `detectNotifications`): what 
 shared/commands.ts       ⌘K commands as data (v82): their action kinds, the app's built-in actions, the template
                          variables (`renderTemplate`), the checks (`commandErrors`, used when reading and saving
                          settings.json and by Settings' forms), `defaultCommands` / `defaultRepoCommands`. Pure.
-shared/devServer.ts      v107: a worktree's dev server (⌘K's /dev): its command filled in (`renderDevCommand`, `{port}`
+shared/devServer.ts      v110: a worktree's dev server (⌘K's /dev): its command filled in (`renderDevCommand`, `{port}`
                          `{portOffset}`, `devCommandError`), the offsets in tens (`nextPortOffset`), its terminal
                          (`devTerminalCommand`: `<command>; exit`, `devServerTerminal`, `withoutDevTerminal`), its
                          state in words (`devServerState`, `devServerStatusText`). Pure.
@@ -199,7 +202,7 @@ server/collectors/       One file per data source; parsing functions are exporte
                          without a PR sit on a stack (`merge-base --is-ancestor`, `for-each-ref --merged`)
   appUpdate.ts           v89: the installed app's build.json against its main checkout's default branch (global
                          source `appUpdate`, 10 min, the app only: a fetch of that branch, the changelog's version there)
-  devServers.ts          v107: whether each worktree's dev server port answers (per-repo source `devServers`, 4 s,
+  devServers.ts          v110: whether each worktree's dev server port answers (per-repo source `devServers`, 4 s,
                          only with a dev server set up): a TCP connect to localhost, nothing sent
   artifacts.ts           Files tab: what OpenCode saved in `<worktree>/tmp/artifacts/<intent>/` (`config.artifactsDir`),
                          grouped by subfolder (`files:artifacts`); only paths below it can be read. Also the
@@ -234,7 +237,7 @@ server/actions/          What the user's clicks run (Rules below): worktree.ts (
                          keepAwake.ts (`KeepAwake`), editor.ts, settings.ts (below), v94: agentReview.ts
                          (`prepareReview`: `pr:reviewDir`'s directory, files and recorded session id), v101:
                          worktreeNames.ts (`WorktreeNames`: ⌘K's /rename, `worktree-names.json`, joined by
-                         `buildSnapshot` into `Worktree.name`), v107: devServer.ts (`startDevServer`,
+                         `buildSnapshot` into `Worktree.name`), v110: devServer.ts (`startDevServer`,
                          `stopDevServer`: /dev and the Dev server tab's Stop) and devPorts.ts (`DevPorts`: each
                          worktree's port offset, `dev-ports.json`), v103: daemon.ts (`stopDaemon`: Settings' Restart, run
                          by `PtydConnection.restart` in electron/ptyd.ts).
@@ -249,7 +252,7 @@ electron/main.ts         Window and startup; ptyd.ts (`PtydConnection`) keeps th
                          terminal list).
 electron/appEnv.ts       Imported first (v65): the login shell's environment in the installed app, `appRoot` (where
                          dist/ and ptyd/ are). scripts/app.ts builds and installs the app (launcher bundle + copy).
-electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings, v107: dev), each a `register<Area>Handlers(ctx:
+electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings, v110: dev), each a `register<Area>Handlers(ctx:
                          IpcContext)` (ipc/context.ts: config, sources, ptyd, v95: jobs) registered in ipc/index.ts (which also
                          answers `mc:snapshot` and `mc:refresh`). The `app:*` channels live with what they drive:
                          appMenu.ts (`app:close`, `app:closeWindow`), notifications.ts (`app:shown`, `app:open`,
@@ -353,7 +356,9 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          (`hasTerminals`: Electron or browser mode), statusSticker (v64: `checkSticker`,
                          `reviewSticker`), reminderList (v63: Home's reminders, the list's bell), reviewApp (v46: the
                          glyphs, `reviewAppWhy`), reviewDraft (a review's draft: `draftKey`, `mergeFindings`,
-                         `commentableLines`), imagePaste (v22: upload placeholders in a comment box), worktreeJobs (v95:
+                         `commentableLines`), descriptionDraft (v109: the description being edited, `againstGithub`;
+                         its store hooks/useDescDraft.ts, the editor components/DescriptionEditor.tsx), markdownEdit
+                         (v109: the description editor's typing helpers, `MarkdownTextarea`'s `helpers`), imagePaste (v22: upload placeholders in a comment box), worktreeJobs (v95:
                          a row's background job, `jobWords`, the toasts once ended `jobNews`; hooks/useWorktreeJobs.ts
                          forgets a deleted worktree; test/worktree-jobs.test.ts).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported
@@ -596,7 +601,7 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   "Rebuild and relaunch" and `/rebuild`: a terminal in the main checkout running `rebuildCommand` (`git pull
   --ff-only`, `npm install`, `npm run app`), only with that checkout on its default branch, and (v90) after the
   terminal daemon restarted, the tabs it had, reopened with no click: an agent tab with its harness's `resume` (`opencode -s <id>`) on its
-  session, any other as a bare shell, never a recorded command or prompt again (`restorePlan`), and (v107) ⌘K's
+  session, any other as a bare shell, never a recorded command or prompt again (`restorePlan`), and (v110) ⌘K's
   `/dev`: the repo's dev server command, its port filled in, then `; exit`, in a new terminal of the worktree, and
   its tab's Stop, Ctrl-C there (Force stop kills that terminal). Never on its own. A
   prompt goes as the harness's `start(prompt)` (OpenCode: `opencode --prompt <text>`, a bare argument is a directory;
@@ -621,7 +626,12 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   dialog; pinned to the head shown with `commitOID`; the backend re-reads the PR and refuses if the head moved or if
   the viewer's pending github.com review isn't the one shown), replying to and resolving threads, and conversation
   comments. Drafts (body + line comments) stay in localStorage until submitted. Never call these on a real PR from a
-  test: `test/review-actions.test.ts` mocks `ghGraphql`, the smoke test only checks the buttons exist.
+  test: `test/review-actions.test.ts` mocks `ghGraphql`, the smoke test only checks the buttons exist. (v109) Saving
+  a description (`updatePrBody`, `server/actions/pr.ts`, the description card's Save) only on your own PR: the backend
+  re-reads it and sends nothing when GitHub's description isn't the one the edit started from (`expectedBody`; GitHub's
+  mutation has no such guard), answering GitHub's for the editor to merge (`shared/descriptionMerge.ts`); never merged
+  and saved by itself. Its draft stays in localStorage until saved. Preview is `POST /markdown`, a render. Mocked in
+  `test/pr-detail.test.ts`; the smoke test never saves.
 - **Images in comments** (v22, `MarkdownTextarea`): an image pasted or dropped in a PR's comment box uploads at once
   through github.com's web upload flow (no API exists; `gh`'s token is refused), with the cookies of a github.com
   sign-in kept in the `persist:github` session, never the main window's. It is linked nowhere until the user posts
@@ -657,7 +667,7 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   (v101) renaming a worktree in the app (`/rename`, `server/actions/worktreeNames.ts`: only the app's
   `worktree-names.json`, never its folder or branch), (v103) restarting the terminal daemon
   (`server/actions/daemon.ts`, Settings' Restart clicked twice: a SIGTERM to the pid of the socket the app is connected
-  to, never a `pgrep`, refused while a rebuild runs in one of its terminals), (v107) starting and stopping a
+  to, never a `pgrep`, refused while a rebuild runs in one of its terminals), (v110) starting and stopping a
   worktree's dev server (`server/actions/devServer.ts`, ⌘K's `/dev`: refused while its port answers from elsewhere)
   and giving it its port (`devPorts.ts`: only the app's `dev-ports.json`).
   **Worktree hooks** (v85, `RepoSettings.hooks`, shared/worktrees.ts) are the only commands the app runs on its own
@@ -690,7 +700,9 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   but with no confirmation (v93, one click like github.com): re-read, sent only for an open draft, mocked in tests,
   never clicked by the smoke test. So does (v77)
   "Squash and merge" (`mergePr`, `mergeBlockers`): only into a default branch with no merge queue, `expectedHeadOid`
-  always passed, `mergeMethod: SQUASH`.
+  always passed, `mergeMethod: SQUASH`. And (v108) "Update branch" (`updatePrBranch`, `updateBranchBlockers`): one
+  click like github.com's, `expectedHeadOid` always passed, `updateMethod: MERGE` (never a rebase), refused while
+  queued; GitHub makes the merge commit, the worktree is left for the user to pull.
 - **Match worktrees by git's paths.** The same directory can be named through a symlink (`/private/var/…` vs
   `/var/…`); after creating a worktree, look it up by branch in the worktree list.
 - **Test actions against scratch data**: `MC_REPO_PATH=<scratch git repo>` points the whole app at another repo

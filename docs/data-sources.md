@@ -340,7 +340,7 @@ keeps its fields.
   the two (a version committed on main and not pushed yet counts), and the branch checked out there
   (`Snapshot.appUpdate`). Not in the sync status: its age says nothing useful. `npm run probe appUpdate` prints it.
 
-- **Dev servers** (v107, per-repo source `devServers`, every 4 s, only for a repo with a dev server set up,
+- **Dev servers** (v110, per-repo source `devServers`, every 4 s, only for a repo with a dev server set up,
   `server/collectors/devServers.ts`): for each worktree with a port (the main checkout always, a worktree once `/dev`
   gave it one: `server/actions/devPorts.ts`), a TCP connect to it on 127.0.0.1, then ::1 (400 ms timeout): whether
   something answers. Port-based on purpose: it sees a server started elsewhere too, and tells a booting server (its
