@@ -15,6 +15,7 @@ import { Banner } from './Banner.tsx'
 import { Button } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
 import { StatusSticker } from './StatusSticker.tsx'
+import { ReviewersPicker } from './ReviewersPicker.tsx'
 import { SummaryTopic } from './SummaryTopic.tsx'
 import { useBlocked } from '../hooks/usePrerequisites.ts'
 import { blockedTitle } from '../lib/prerequisites.ts'
@@ -104,20 +105,21 @@ function Bots({ bots, now }: { bots: PrReviewer[]; now: number }) {
  * asked, then one line per person and team asked or who reviewed (their state, since when, and, v44, "Re-request" for
  * the people who reviewed without approving and aren't asked already, `canRerequest`, sent to GitHub on click), on one
  * grid whose columns are as wide as their longest entry; the bots on one line after them, not counted. v100: also on
- * the review view's summary card, without Re-request (`rerequest`: asking a reviewer again is the author's move).
+ * the review view's summary card, without Re-request (`editable`: asking a reviewer again is the author's move). v111:
+ * its heading opens the Reviewers picker, to ask people and teams or take a request back (`ReviewersPicker`).
  */
 export function PrReviewers({
   pr,
   now,
   refreshing = false,
-  rerequest: canAsk = true,
+  editable = true,
   onChanged,
 }: {
   pr: PrDetail
   now: number
   refreshing?: boolean
-  /** Offers "Re-request" (the PR tab); false in the review view */
-  rerequest?: boolean
+  /** Offers "Re-request" and (v111) the Reviewers picker on its heading (the PR tab); false in the review view */
+  editable?: boolean
   onChanged: () => Promise<void>
 }) {
   const [error, setError] = useState<string | null>(null)
@@ -131,7 +133,7 @@ export function PrReviewers({
   const bots = reviewers.filter((r) => r.kind === 'bot')
   const approved = people.filter((r) => r.kind === 'user' && r.state === 'APPROVED').length
   const firstAsked = firstAskedOf(people)
-  const open = canAsk && pr.state === 'OPEN' && !!window.mc
+  const open = editable && pr.state === 'OPEN' && !!window.mc
   const rerequest = async (login: string) => {
     setError(null)
     try {
@@ -144,7 +146,7 @@ export function PrReviewers({
   return (
     <SummaryTopic sticker={sticker} label={label} refreshing={refreshing} className="reviewers-block">
       <div className="summary-block-head reviewers-head">
-        <h4>Reviewers</h4>
+        {open ? <ReviewersPicker pr={pr} blocked={blocked} onChanged={onChanged} /> : <h4>Reviewers</h4>}
         {reviewers.length > 0 && (
           <span className="topic-words approvals">
             <ApprovalSlots approved={approved} required={pr.requiredApprovals} />

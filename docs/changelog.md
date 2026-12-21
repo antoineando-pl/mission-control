@@ -487,3 +487,7 @@ One line per version; details live in the topic files.
   status at the left and its fix at the right (Re-run failed jobs, Update branch, Show them). Reviewers read "0 of 2
   approvals" with a slot per approval, their columns fit their names, and the bots share one line. The review view's
   card too. → [UI](ui.md#the-summary-card-as-a-merge-box-v110)
+- **v111** (2026-12-21): **Ask for reviews from the PR tab**: the Reviewers heading opens a picker, like github.com's
+  sidebar. Search people and teams, GitHub's suggestions first; a click asks them at once, and a click on someone
+  ticked takes the request back (a review they left stays). → [Actions](actions.md#ask-for-reviews-or-take-a-request-back-v111),
+  [UI](ui.md#the-reviewers-picker-v111)

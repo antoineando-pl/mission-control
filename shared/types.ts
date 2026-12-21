@@ -745,6 +745,31 @@ export interface PrReviewer {
   /** Their latest review (APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED); null: none */
   state: string | null
   reviewedAt: string | null
+  /** v111: a team's slug, what GitHub's requests take (its name is `login`); null for users and bots, or not read */
+  slug?: string | null
+}
+
+/** v111: someone the Reviewers picker can ask or stop asking: a user's login, a team's slug */
+export interface ReviewerRef {
+  kind: 'user' | 'team'
+  login: string
+}
+
+/** v111: one line of the Reviewers picker */
+export interface ReviewerCandidate extends ReviewerRef {
+  /** A user's display name, a team's name */
+  name: string | null
+  /** Why GitHub suggests them ("commented", "changed these files"), for the suggested ones */
+  reason?: string | null
+}
+
+/** v111: who the Reviewers picker offers: GitHub's suggestions, then the people and teams matching the search */
+export interface ReviewerCandidates {
+  suggested: ReviewerCandidate[]
+  users: ReviewerCandidate[]
+  teams: ReviewerCandidate[]
+  /** The teams couldn't be read (a repo owned by a user, a token without read:org) */
+  teamsError: string | null
 }
 
 export interface MergeQueueEntry {

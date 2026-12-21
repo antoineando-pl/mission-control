@@ -449,6 +449,65 @@ describe('rerequestReview', async () => {
 })
 
 // Re-run failed jobs (v53): only the head's ended Actions runs GitHub lists when re-read, at the head the user saw
+describe('addReviewer and removeReviewer (v111)', async () => {
+  const { addReviewer, removeReviewer } = await import('../server/actions/pr.ts')
+  const config = repoConfig()
+  const mutations = () => gh.calls.filter((c) => c.query.includes('mutation'))
+  const user = (login: string) => ({ __typename: 'User', login })
+  const asked = (over: object = {}) =>
+    raw({
+      reviewRequests: { nodes: [{ requestedReviewer: user('lucien') }, { requestedReviewer: { __typename: 'Team', name: 'Front', slug: 'front' } }] },
+      latestReviews: { nodes: [{ state: 'APPROVED', submittedAt: '2026-11-25T12:00:00Z', author: user('alice') }] },
+      ...over,
+    })
+  beforeEach(() => {
+    gh.calls = []
+    gh.runs = []
+    gh.inputs = []
+  })
+
+  it('asks a person or a team, added to the others', async () => {
+    gh.pr = asked()
+    await addReviewer(config, 7, { kind: 'user', login: 'marie' })
+    await addReviewer(config, 7, { kind: 'team', login: 'back' })
+    expect(mutations()).toHaveLength(2)
+    expect(mutations()[0]!.query).toContain('union: true')
+    expect(mutations()[0]!.vars).toEqual({ id: 'PR_1', users: ['marie'], teams: [] })
+    expect(mutations()[1]!.vars).toEqual({ id: 'PR_1', users: [], teams: ['back'] })
+  })
+  it('asks someone who reviewed again, like github.com', async () => {
+    gh.pr = asked()
+    await addReviewer(config, 7, { kind: 'user', login: 'alice' })
+    expect(mutations()).toHaveLength(1)
+  })
+  it('refuses who is asked already, the author, a bad login and a closed PR', async () => {
+    gh.pr = asked()
+    await expect(addReviewer(config, 7, { kind: 'user', login: 'LUCIEN' })).rejects.toThrow('already asked')
+    await expect(addReviewer(config, 7, { kind: 'team', login: 'front' })).rejects.toThrow('already asked')
+    await expect(addReviewer(config, 7, { kind: 'user', login: 'me' })).rejects.toThrow("doesn't let them")
+    await expect(addReviewer(config, 7, { kind: 'user', login: '--repo=x' })).rejects.toThrow('invalid')
+    gh.pr = asked({ state: 'CLOSED' })
+    await expect(addReviewer(config, 7, { kind: 'user', login: 'marie' })).rejects.toThrow('closed')
+    expect(mutations()).toEqual([])
+  })
+  it("takes back a request through GitHub's REST endpoint, a person's or a team's", async () => {
+    gh.pr = asked()
+    await removeReviewer(config, 7, { kind: 'user', login: 'lucien' })
+    await removeReviewer(config, 7, { kind: 'team', login: 'front' })
+    expect(gh.runs[0]).toEqual(['api', '-X', 'DELETE', `repos/${config.github}/pulls/7/requested_reviewers`, '--input', '-'])
+    expect(JSON.parse(gh.inputs[0]!)).toEqual({ reviewers: ['lucien'], team_reviewers: [] })
+    expect(JSON.parse(gh.inputs[1]!)).toEqual({ reviewers: [], team_reviewers: ['front'] })
+  })
+  it("never touches a review left: only a request that's there", async () => {
+    gh.pr = asked()
+    await expect(removeReviewer(config, 7, { kind: 'user', login: 'alice' })).rejects.toThrow("isn't asked")
+    gh.pr = asked({ state: 'MERGED' })
+    await expect(removeReviewer(config, 7, { kind: 'user', login: 'lucien' })).rejects.toThrow('merged')
+    expect(gh.runs).toEqual([])
+  })
+})
+
+// Re-run failed jobs (v53): only the head's ended Actions runs GitHub lists when re-read, at the head the user saw
 describe('rerunFailedJobs', async () => {
   const { rerunFailedJobs } = await import('../server/actions/pr.ts')
   const config = repoConfig()

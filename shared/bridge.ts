@@ -13,6 +13,8 @@ import type {
   PrDiff,
   Prerequisite,
   PrRef,
+  ReviewerCandidates,
+  ReviewerRef,
   RemovalPlan,
   RepoId,
   RepoInspection,
@@ -158,6 +160,12 @@ export interface MissionControlBridge {
     markReady(pr: PrRef): Promise<void>
     /** Asks a reviewer who reviewed without approving for their review again (refused unless `canRerequest` still holds) */
     rerequestReview(pr: PrRef, login: string): Promise<void>
+    /** v111: the Reviewers picker's people and teams: GitHub's suggestions, then those matching `query` */
+    reviewerCandidates(pr: PrRef, query: string): Promise<ReviewerCandidates>
+    /** v111: asks a person or a team for their review (refused on a closed PR, its author, or someone asked already) */
+    addReviewer(pr: PrRef, who: ReviewerRef): Promise<void>
+    /** v111: takes back a review request (refused unless it is still there); a review left stays */
+    removeReviewer(pr: PrRef, who: ReviewerRef): Promise<void>
     /**
      * Re-runs the failed jobs of the PR head's ended GitHub Actions runs (refused if the head isn't `expectedHeadOid`
      * anymore); resolves with the number of runs re-run

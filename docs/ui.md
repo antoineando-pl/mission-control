@@ -487,6 +487,28 @@ Antoine picked the **merge box**.
   shown twice, the badges still crowding the buttons' line on a narrow pane) and **a side rail** holding the actions
   and the reviewers (the checks lose 300 px, the rail's rows wrap at 700 px, and the rail would stack under on a
   narrower pane, taking the main button from the top right).
+- v111: the Reviewers heading opens [the Reviewers picker](#the-reviewers-picker-v111).
+
+### The Reviewers picker (v111)
+
+Antoine wanted to add and remove reviewers from the app, so the Reviewers topic's heading is the button, like
+github.com's sidebar ("Reviewers ⚙"; a separate "Ask for review" button at the line's right was turned down: it said
+only half of it, and the heading already names the list). `ReviewersPicker`, `web/lib/reviewers.ts` `pickerSections`.
+
+- **The heading as a button**: the heading's own type, a faint gear after it, flat; a hover tint and the same tint
+  while open. Disabled with the reason in its tooltip while gh is missing; a plain heading where nothing can be asked
+  (closed PR, review view, browser mode).
+- **The picker**: a framed white popover under the heading (`--shadow-2`, 360 px), its search focused at once. Without
+  a search: **Asked** (who is asked now, ticked), **Suggested by GitHub** (with GitHub's reason at the right), then
+  **People**; with one: who is asked and matches, then the **People** and **Teams** GitHub found. Each person or team
+  once, never the PR's author nor bots. Each line: the tick, the avatar (a team's mark), the name, the login or "team"
+  at the right.
+- **A click asks at once, or takes a ticked one's request back**, the line's tick becoming the amber asterisk until
+  the PR is fetched again; it stays open for the next one. ↑ ↓ pick a line (the combobox pattern: the focus stays in
+  the search, `aria-activedescendant`), ↵ toggles it, Esc or a click outside closes and puts the focus back on the
+  heading. A failure is said in the picker, in red, with what failed.
+- Searching: the ink asterisk in the search field while GitHub answers; "Nobody matches …" when nothing does.
+- Its footer says what a click does, since nothing asks for a confirmation.
 
 ### Sticky notes on the PR tab (v62)
 

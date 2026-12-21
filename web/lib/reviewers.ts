@@ -1,4 +1,5 @@
-import type { PrReviewer } from '../../shared/types.ts'
+import { reviewerOf } from '../../shared/rerequest.ts'
+import type { PrReviewer, ReviewerCandidate, ReviewerCandidates, ReviewerRef } from '../../shared/types.ts'
 import { ago } from './format.ts'
 
 // The summary card's Reviewers topic in words (v21; v110 a topic, components/PrReviewers.tsx). Pure:
@@ -34,4 +35,63 @@ export function whenOf(r: Pick<PrReviewer, 'reviewedAt' | 'requestedAt' | 'reque
   // Asked (again) after their review, or never reviewed
   if (asked !== null && (reviewed === null || (r.requested && asked > reviewed))) parts.push(`${reviewed === null ? 'asked' : 'asked again'} ${ago(asked, now)} ago`)
   return parts.join(' · ')
+}
+
+/** v111: one line of the Reviewers picker: someone to ask (`asked` false) or whose request to take back */
+export interface PickerOption {
+  key: string
+  ref: ReviewerRef
+  name: string
+  /** Under the name: their login, a team's "team", why GitHub suggests them */
+  hint: string | null
+  asked: boolean
+}
+
+export interface PickerSection {
+  label: string
+  options: PickerOption[]
+}
+
+const matches = (text: string, q: string) => text.toLowerCase().includes(q)
+
+/**
+ * v111: what the Reviewers picker lists. Without a search: who is asked now (ticked, a click takes it back), then
+ * GitHub's suggestions, then people; with one: who is asked and matches it, then the people and the teams GitHub
+ * found. Each person or team once, at its first place; never the PR's author, nor bots. A team asked but without its
+ * slug read can't be told to GitHub, so it isn't listed.
+ */
+export function pickerSections(
+  reviewers: PrReviewer[],
+  candidates: ReviewerCandidates | null,
+  query: string,
+  author: string,
+): PickerSection[] {
+  const q = query.trim().toLowerCase()
+  const seen = new Set<string>([`user:${author.toLowerCase()}`])
+  const option = (ref: ReviewerRef, name: string | null, hint: string | null): PickerOption | null => {
+    const key = `${ref.kind}:${ref.login.toLowerCase()}`
+    if (seen.has(key)) return null
+    seen.add(key)
+    return { key, ref, name: name || ref.login, hint, asked: !!reviewerOf(reviewers, ref)?.requested }
+  }
+  const asked = reviewers
+    .filter((r) => r.requested && r.kind !== 'bot' && (r.kind === 'user' || r.slug))
+    .filter((r) => !q || matches(r.login, q) || matches(r.name ?? '', q))
+    .map((r) => option({ kind: r.kind as 'user' | 'team', login: r.kind === 'team' ? r.slug! : r.login }, r.name ?? r.login, r.kind === 'team' ? 'team' : r.name ? r.login : null))
+  const of = (list: ReviewerCandidate[] | undefined) =>
+    (list ?? []).map((c) => option(c, c.name, c.reason ?? (c.kind === 'team' ? 'team' : c.name ? c.login : null)))
+  const sections: [string, (PickerOption | null)[]][] = q
+    ? [
+        ['Asked', asked],
+        ['People', of(candidates?.users)],
+        ['Teams', of(candidates?.teams)],
+      ]
+    : [
+        ['Asked', asked],
+        ['Suggested by GitHub', of(candidates?.suggested)],
+        ['People', of(candidates?.users)],
+      ]
+  return sections
+    .map(([label, options]) => ({ label, options: options.filter((o): o is PickerOption => !!o) }))
+    .filter((s) => s.options.length > 0)
 }

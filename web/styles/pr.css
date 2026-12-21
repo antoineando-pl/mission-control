@@ -1321,6 +1321,128 @@ button.reply-field {
 .reviewers-block .banner {
   margin: var(--sp-2) 0 0;
 }
+/* v111: the heading as the picker's button, like github.com's sidebar: the heading's look, a gear after it, flat */
+.reviewer-picker-wrap {
+  position: relative;
+}
+button.topic-heading-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0 calc(-1 * var(--sp-1));
+  padding: 0 var(--sp-1);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
+button.topic-heading-button:hover:not(:disabled),
+button.topic-heading-button.open {
+  background: var(--hover);
+  box-shadow: none;
+  transform: none;
+}
+button.topic-heading-button > .ic {
+  color: var(--text-3);
+}
+.reviewer-picker {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  left: calc(-1 * var(--sp-1));
+  z-index: 20;
+  width: 360px;
+  max-width: calc(100vw - 48px);
+  padding: 6px;
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-regular);
+  color: var(--text);
+}
+.reviewer-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-sm);
+}
+.reviewer-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+}
+.reviewer-search:focus-within {
+  outline: var(--focus-width) solid var(--border);
+  outline-offset: var(--focus-offset);
+}
+.reviewer-options {
+  max-height: 300px;
+  overflow-y: auto;
+  margin-top: 2px;
+}
+.reviewer-group {
+  padding: var(--sp-2) 6px 2px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-3);
+}
+.reviewer-option {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 30px;
+  padding: 2px 6px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.reviewer-option.active {
+  background: var(--hover);
+}
+.reviewer-option[aria-busy='true'] {
+  cursor: progress;
+}
+.reviewer-tick {
+  display: inline-flex;
+  justify-content: center;
+  width: var(--icon-sm);
+  flex-shrink: 0;
+}
+.reviewer-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--fw-medium);
+}
+.reviewer-option-hint {
+  margin-left: auto;
+  padding-left: var(--sp-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+}
+.reviewer-empty,
+.reviewer-picker-error,
+.reviewer-picker-note,
+.reviewer-picker-foot {
+  margin: 0;
+  padding: 6px;
+  font-size: var(--fs-sm);
+}
+.reviewer-picker-foot {
+  margin-top: 4px;
+  border-top: 1px solid var(--divider);
+  font-size: var(--fs-xs);
+}
 /* The review app's buttons among a PR header's actions (v31; v27: faint links in the meta line). Accent outline when
    it runs the head commit, amber while deploying or on an older commit, red when the deploy failed: always clickable */
 button.review-app {

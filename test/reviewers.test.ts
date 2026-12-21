@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { parsePeople, parseTeams } from '../server/collectors/reviewerCandidates.ts'
 import { approvalOfPr } from '../shared/approval.ts'
-import type { PrCheck, PrReviewer } from '../shared/types.ts'
+import { isReviewerRef, reviewerOf } from '../shared/rerequest.ts'
+import type { PrCheck, PrReviewer, ReviewerCandidates } from '../shared/types.ts'
 import { checksSticker } from '../web/lib/checks.ts'
-import { approvalsLine, firstAskedOf, whenOf } from '../web/lib/reviewers.ts'
+import { approvalsLine, firstAskedOf, pickerSections, whenOf, type PickerSection } from '../web/lib/reviewers.ts'
 
-// v110: the summary card's topics in words: the reviewers' heading line, a reviewer's time, the checks' sticker
+// v110: the summary card's topics in words (v111: and its Reviewers picker): the reviewers' heading line, a reviewer's time, the checks' sticker
 
 const now = Date.parse('2026-12-21T12:00:00Z')
 const h = (n: number) => new Date(now - n * 3600e3).toISOString()
@@ -83,5 +85,93 @@ describe('approvalOfPr', () => {
     ]
     expect(approvalOfPr({ reviewDecision: null, reviews })).toEqual({ state: 'changes-requested', approvers: [], changesRequestedBy: ['marie'] })
     expect(approvalOfPr({ reviewDecision: null, reviews: reviews.slice(0, 1) }).state).toBe('needs-approval')
+  })
+})
+
+// v111: the Reviewers picker
+const candidates = (over: Partial<ReviewerCandidates> = {}): ReviewerCandidates => ({
+  suggested: [{ kind: 'user', login: 'tom', name: 'Tom Roux', reason: 'commented on it' }],
+  users: [
+    { kind: 'user', login: 'marie', name: 'Marie Fontaine' },
+    { kind: 'user', login: 'tom', name: 'Tom Roux' },
+    { kind: 'user', login: 'me', name: 'Me' },
+  ],
+  teams: [{ kind: 'team', login: 'front', name: 'Front' }],
+  teamsError: null,
+  ...over,
+})
+const labels = (s: PickerSection[]) => s.map((x) => `${x.label}: ${x.options.map((o) => `${o.asked ? '✓' : ''}${o.ref.login}`).join(' ')}`)
+
+describe('pickerSections', () => {
+  const reviewers = [
+    reviewer({ login: 'marie', name: 'Marie Fontaine', requested: true }),
+    reviewer({ login: 'alice', state: 'APPROVED' }),
+    reviewer({ login: 'Front', kind: 'team', slug: 'front', requested: true }),
+    reviewer({ login: 'Old team', kind: 'team', requested: true }),
+    reviewer({ login: 'ci-bot', kind: 'bot', requested: true }),
+  ]
+
+  it('lists who is asked (ticked), then the suggestions, then people, each once, never the author nor bots', () => {
+    expect(labels(pickerSections(reviewers, candidates(), '', 'me'))).toEqual(['Asked: ✓marie ✓front', 'Suggested by GitHub: tom'])
+  })
+
+  it('with a search: who is asked and matches, then the people and teams found, the asked ones ticked', () => {
+    expect(labels(pickerSections(reviewers, candidates(), 'mar', 'me'))).toEqual(['Asked: ✓marie', 'People: tom', 'Teams: ✓front'])
+  })
+
+  it('names a team by its slug, the one GitHub takes', () => {
+    const asked = pickerSections(reviewers, null, '', 'me')[0]!.options
+    expect(asked.map((o) => o.ref)).toEqual([
+      { kind: 'user', login: 'marie' },
+      { kind: 'team', login: 'front' },
+    ])
+  })
+
+  it('gives the reason GitHub suggests someone', () => {
+    expect(pickerSections([], candidates(), '', 'me')[0]!.options[0]!.hint).toBe('commented on it')
+  })
+})
+
+describe('reviewerOf and isReviewerRef', () => {
+  it('finds a user by login in any case, a team by slug', () => {
+    const rs = [reviewer({ login: 'Marie' }), reviewer({ login: 'Front', kind: 'team', slug: 'front' })]
+    expect(reviewerOf(rs, { kind: 'user', login: 'marie' })?.login).toBe('Marie')
+    expect(reviewerOf(rs, { kind: 'team', login: 'front' })?.login).toBe('Front')
+    expect(reviewerOf(rs, { kind: 'team', login: 'Front ' })).toBeUndefined()
+    expect(reviewerOf(rs, { kind: 'user', login: 'front' })).toBeUndefined()
+  })
+
+  it('takes only logins and slugs', () => {
+    expect(isReviewerRef({ kind: 'user', login: 'marie-f' })).toBe(true)
+    expect(isReviewerRef({ kind: 'team', login: 'front.end_2' })).toBe(true)
+    expect(isReviewerRef({ kind: 'user', login: '-x' })).toBe(false)
+    expect(isReviewerRef({ kind: 'bot', login: 'x' })).toBe(false)
+    expect(isReviewerRef({ kind: 'user', login: 'a b' })).toBe(false)
+  })
+})
+
+describe('the candidates read from GitHub', () => {
+  it("keeps people, never bots nor the author GitHub flags, each suggestion with its reason", () => {
+    const data = {
+      repository: {
+        pullRequest: {
+          suggestedReviewers: [
+            { isAuthor: false, isCommenter: true, reviewer: { __typename: 'User', login: 'tom', name: 'Tom Roux' } },
+            { isAuthor: true, isCommenter: false, reviewer: { __typename: 'User', login: 'me', name: '' } },
+            { isAuthor: false, isCommenter: false, reviewer: { __typename: 'User', login: 'lint-bot', name: null } },
+          ],
+        },
+        assignableUsers: { nodes: [{ __typename: 'User', login: 'marie', name: 'Marie Fontaine' }, { __typename: 'Bot', login: 'deps' }, null] },
+      },
+    }
+    expect(parsePeople(data, ['lint-bot'])).toEqual({
+      suggested: [{ kind: 'user', login: 'tom', name: 'Tom Roux', reason: 'commented on it' }],
+      users: [{ kind: 'user', login: 'marie', name: 'Marie Fontaine' }],
+    })
+  })
+
+  it('names teams by slug, and tolerates a missing organization', () => {
+    expect(parseTeams({ organization: { teams: { nodes: [{ name: 'Front', slug: 'front' }, { name: 'x' }] } } })).toEqual([{ kind: 'team', login: 'front', name: 'Front' }])
+    expect(parseTeams({ organization: null })).toEqual([])
   })
 })

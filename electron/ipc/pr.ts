@@ -1,13 +1,26 @@
 import { clipboard, ipcMain, shell } from 'electron'
 import type { PastedImage, PrMenuAction } from '../../shared/bridge.ts'
-import type { PrRef, SubmitReview } from '../../shared/types.ts'
+import type { PrRef, ReviewerRef, SubmitReview } from '../../shared/types.ts'
 import { prKey, resolvePrRef } from '../../shared/prKey.ts'
-import { dequeuePr, enqueuePr, markPrReady, mergePr, renderMarkdown, rerequestReview, rerunFailedJobs, updatePrBody, updatePrBranch } from '../../server/actions/pr.ts'
+import {
+  addReviewer,
+  dequeuePr,
+  enqueuePr,
+  markPrReady,
+  mergePr,
+  removeReviewer,
+  renderMarkdown,
+  rerequestReview,
+  rerunFailedJobs,
+  updatePrBody,
+  updatePrBranch,
+} from '../../server/actions/pr.ts'
 import { prepareReview } from '../../server/actions/agentReview.ts'
 import { commentOnPr, replyToThread, setThreadResolved, submitReview } from '../../server/actions/review.ts'
 import { fetchConflicts } from '../../server/collectors/conflicts.ts'
 import { fetchPrDetail } from '../../server/collectors/prDetail.ts'
 import { fetchPrDiff } from '../../server/collectors/prDiff.ts'
+import { collectReviewerCandidates } from '../../server/collectors/reviewerCandidates.ts'
 import { findReviewFindings } from '../../server/collectors/reviewFindings.ts'
 import { reviewDirOf } from '../../shared/review.ts'
 import type { RepoConfig } from '../../server/config.ts'
@@ -78,6 +91,22 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   ipcMain.handle('pr:rerequestReview', async (_, pr: unknown, login: string) => {
     const { ref, repo } = resolve(pr)
     await rerequestReview(repo, ref.number, login)
+    void sources.refresh(repo.id)
+  })
+  // v111: the Reviewers picker. Who it offers (read only), then asking or no longer asking someone, each on the user's
+  // click, no confirmation (like github.com's picker)
+  ipcMain.handle('pr:reviewerCandidates', (_, pr: unknown, query: unknown) => {
+    const { ref, repo } = resolve(pr)
+    return collectReviewerCandidates(repo, ref.number, typeof query === 'string' ? query : '')
+  })
+  ipcMain.handle('pr:addReviewer', async (_, pr: unknown, who: unknown) => {
+    const { ref, repo } = resolve(pr)
+    await addReviewer(repo, ref.number, who as ReviewerRef)
+    void sources.refresh(repo.id)
+  })
+  ipcMain.handle('pr:removeReviewer', async (_, pr: unknown, who: unknown) => {
+    const { ref, repo } = resolve(pr)
+    await removeReviewer(repo, ref.number, who as ReviewerRef)
     void sources.refresh(repo.id)
   })
   // Re-run failed jobs (v53): on the user's click, no confirmation (like github.com's); the PR list follows CI

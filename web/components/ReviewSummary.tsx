@@ -74,7 +74,7 @@ export function ReviewSummary({
         </div>
       </div>
 
-      {pr.usesReviews && <PrReviewers pr={pr} now={Date.now()} refreshing={refreshing} rerequest={false} onChanged={onChanged} />}
+      {pr.usesReviews && <PrReviewers pr={pr} now={Date.now()} refreshing={refreshing} editable={false} onChanged={onChanged} />}
 
       <ChecksTopic checks={pr.checks} refreshing={refreshing} />
 
