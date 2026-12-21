@@ -1,9 +1,11 @@
+import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
 import { useEffect, useRef, useState } from 'react'
 import type { PrCommit, PrDetail, SubmittedReview, PrThread } from '../../shared/types.ts'
 import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
-import { buildTimeline, hiddenLabel, reviewVerb, unresolvedThreads, type TimelineItem } from '../lib/timeline.ts'
+import { buildTimeline, hiddenLabel, reviewVerb, threadsBelowLabel, unresolvedThreads, type TimelineItem } from '../lib/timeline.ts'
 import { Avatar } from './Avatar.tsx'
+import { Icon } from './Icon.tsx'
 import { Age, AuthorName, Comment, CommentBox, GhHtml, Thread } from './PrComments.tsx'
 import { SegmentedControl } from './SegmentedControl.tsx'
 import { StatusSticker } from './StatusSticker.tsx'
@@ -17,44 +19,59 @@ interface Shared {
   onShowFile?: (path: string) => void
 }
 
-/** A review: who, its verdict, its text, then the threads it opened. Approvals without text are one line. */
+/**
+ * A review: who, its verdict, its text, then (v114) the threads it opened, each a card of its own hung off the
+ * timeline's rail below it, so no card sits inside another. Approvals without text are one line.
+ */
 function ReviewItem({ review, threads, prAuthor, onChanged, onShowFile }: Shared & { review: SubmittedReview; threads: PrThread[] }) {
   const [shown, setShown] = useState(false)
   const folded = !!review.minimized && !shown
   const text = review.bodyHTML.trim() !== ''
   const tone = review.state === 'APPROVED' ? 'approved' : review.state === 'CHANGES_REQUESTED' ? 'changes' : ''
+  const hung = !folded && threads.length > 0
   return (
-    <div className={`tl-card tl-review ${tone} ${folded || (!text && threads.length === 0) ? 'one-line' : ''}`} data-created-at={review.createdAt}>
-      <div className="tl-head">
-        <Avatar login={review.author} size="sm" />
-        <AuthorName login={review.author} isBot={review.isBot} prAuthor={prAuthor} />
-        {tone === 'approved' && <StatusSticker kind="pass" />}
-        {tone === 'changes' && <StatusSticker kind="fail" />}
-        <span className="muted">{reviewVerb(review.state)}</span>
-        {review.onBehalfOf.length > 0 && <span className="faint">on behalf of {review.onBehalfOf.join(', ')}</span>}
-        <Age at={review.createdAt} url={review.url} />
-        {review.minimized && (
-          <>
-            <span className="faint">· {hiddenLabel(review.minimized)}</span>
-            <button type="button" className="ghost small" aria-expanded={shown} onClick={() => setShown(!shown)}>
-              {shown ? 'Hide' : 'Show'}
-            </button>
-          </>
+    <>
+      <div className={`tl-card tl-review ${tone} ${folded || !text ? 'one-line' : ''}`} data-created-at={review.createdAt}>
+        <div className="tl-head">
+          <Avatar login={review.author} size="sm" />
+          <AuthorName login={review.author} isBot={review.isBot} prAuthor={prAuthor} />
+          {tone === 'approved' && <StatusSticker kind="pass" />}
+          {tone === 'changes' && <StatusSticker kind="fail" />}
+          <span className="muted">{reviewVerb(review.state)}</span>
+          {review.onBehalfOf.length > 0 && <span className="faint">on behalf of {review.onBehalfOf.join(', ')}</span>}
+          <Age at={review.createdAt} url={review.url} />
+          {review.minimized && (
+            <>
+              <span className="faint">· {hiddenLabel(review.minimized)}</span>
+              <button type="button" className="ghost small" aria-expanded={shown} onClick={() => setShown(!shown)}>
+                {shown ? 'Hide' : 'Show'}
+              </button>
+            </>
+          )}
+        </div>
+        {!folded && text && (
+          <div className="tl-body">
+            <GhHtml html={review.bodyHTML} />
+          </div>
+        )}
+        {hung && (
+          <div className="tl-review-foot">
+            <Icon of={ChatCircleIcon} size="xs" />
+            {threadsBelowLabel(threads)}
+          </div>
         )}
       </div>
-      {!folded && text && (
-        <div className="tl-body">
-          <GhHtml html={review.bodyHTML} />
-        </div>
-      )}
-      {!folded && threads.length > 0 && (
-        <div className="tl-threads">
+      {hung && (
+        <ol className="tl-hung" aria-label={`Threads of ${review.author}'s review`}>
           {threads.map((t) => (
-            <Thread key={t.id} t={t} onChanged={onChanged} prAuthor={prAuthor} onShowFile={onShowFile} />
+            <li key={t.id} className="tl-hung-item">
+              <span className="tl-hung-mark" aria-hidden="true" />
+              <Thread t={t} onChanged={onChanged} prAuthor={prAuthor} onShowFile={onShowFile} />
+            </li>
           ))}
-        </div>
+        </ol>
       )}
-    </div>
+    </>
   )
 }
 

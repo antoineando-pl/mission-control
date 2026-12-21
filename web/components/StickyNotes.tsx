@@ -339,8 +339,9 @@ function Note({
   const dropped = useRef<number | null>(null)
   const [draft, setDraft] = useState(note.text)
   const [gone, setGone] = useState(false)
-  // v104: its tape, unrolled once it is stuck down (added: after its arrival); v106: gone at once while it is carried
-  const [tape, setTape] = useState<Tape>(() => (arriving ? { on: true, play: 1, delay: tapeDelay('added') } : { on: true, play: 0, delay: 0 }))
+  // v104: its tape, unrolled once it is stuck down (v113: added, once it is first saved: none while it is first
+  // written); v106: gone at once while it is carried
+  const [tape, setTape] = useState<Tape>(() => ({ on: !!note.text, play: 0, delay: 0 }))
   // While dragged: where it is in the window (it floats over everything, the sidebar included), and whether a drop there is refused
   const [floating, setFloating] = useState<{ left: number; top: number; refused: boolean } | null>(null)
 
@@ -569,8 +570,8 @@ function Note({
     const inside = !cancelled && !!t && !!page && dropsInside({ x: e.clientX, y: e.clientY }, t.getBoundingClientRect())
     if (inside) onMove({ x: left - page!.left, y: top - page!.top }, root.current?.offsetHeight ?? NOTE_HEIGHT)
     else returnFrom.current = new DOMRect(left, top)
-    // Put down (or back where it was), it is taped on again
-    setTape((tp) => ({ on: true, play: tp.play + 1, delay: tapeDelay(inside ? 'dropped' : 'returned') }))
+    // Put down (or back where it was), it is taped on again; v113: not one never saved yet
+    if (note.text) setTape((tp) => ({ on: true, play: tp.play + 1, delay: tapeDelay(inside ? 'dropped' : 'returned') }))
     setFloating(null)
   }
 
@@ -595,8 +596,10 @@ function Note({
   const finish = (text: string | null) => {
     if (done.current) return
     done.current = true
-    if (text === null ? !note.text : !text.trim()) peel(() => onDone(text))
-    else onDone(text)
+    if (text === null ? !note.text : !text.trim()) return peel(() => onDone(text))
+    // v113: saved for the first time, it is taped on once it is put back down
+    if (text !== null && !note.text) setTape((tp) => ({ on: true, play: tp.play + 1, delay: tapeDelay('saved') }))
+    onDone(text)
   }
   useEffect(() => {
     if (editing) done.current = false

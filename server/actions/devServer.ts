@@ -1,4 +1,4 @@
-// v113: ⌘K's /dev and the Dev server tab's Stop, on the user's click only: runs the repo's dev server command in a
+// vNEXT: ⌘K's /dev and the Dev server tab's Stop, on the user's click only: runs the repo's dev server command in a
 // terminal of its own in the worktree (`<command>; exit`, so the terminal ends with the server), and stops it with
 // Ctrl-C (or, forced, by closing its terminal).
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'

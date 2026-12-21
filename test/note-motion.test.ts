@@ -12,6 +12,7 @@ import {
   MARK_LENGTH,
   MAX_TILT,
   PRESS_MS,
+  SAVE_MS,
   SHRINK_MS,
   STICK_MS,
   STRIKE_MS,
@@ -92,7 +93,8 @@ describe('a note pressed flat and taped on (v104)', () => {
 
   it('presses it flat at its arrival’s dip, and unrolls the tape once it is stuck down', () => {
     expect(IMPACT_AT).toBeLessThan(STICK_MS)
-    expect(tapeDelay('added')).toBeGreaterThan(IMPACT_AT)
+    // v113: added, once it is first saved and put back down
+    expect(tapeDelay('saved')).toBe(SAVE_MS)
     expect(tapeDelay('dropped')).toBe(PRESS_MS / 2)
     // A refused drop glides back first
     expect(tapeDelay('returned')).toBe(RETURN_MS + PRESS_MS / 2)

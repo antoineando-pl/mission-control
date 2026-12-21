@@ -115,7 +115,7 @@ describe('buildSnapshot', () => {
     expect([main.worktree.name, main.worktree.folderName]).toEqual(['repo', undefined])
   })
 
-  it('v113: each worktree’s dev server: its URL once it has a port, whether it answers, the terminal /dev started', () => {
+  it('vNEXT: each worktree’s dev server: its URL once it has a port, whether it answers, the terminal /dev started', () => {
     const t = (id: string, command: string, over: Partial<TerminalInfo> = {}): TerminalInfo => ({
       id, pid: 60, cwd: '/r/repo.feat', command, title: '', createdAt: 1, exited: false, exitCode: null, cols: 80, rows: 24, ...over,
     })

@@ -13,7 +13,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
 | Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
 | Stages, "what changed", the agent's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
-| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [The Dev server tab (v113)](#the-dev-server-tab-v113), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above; its summary card in [The summary card as a merge box (v113)](#the-summary-card-as-a-merge-box-v113) | |
+| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [The Dev server tab (vNEXT)](#the-dev-server-tab-vnext), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above; its summary card in [The summary card as a merge box (vNEXT)](#the-summary-card-as-a-merge-box-vnext) | |
 | Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11), [The review view like the PR tab (v100)](#the-review-view-like-the-pr-tab-v100) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
 | Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Terminal daemon card (v103)](#the-terminal-daemon-card-v103), [The Commands cards (v82)](#the-commands-cards-v82) | |
 | Notifications | [Notifications (v39)](#notifications-v39) | |
@@ -628,11 +628,14 @@ holds (`interpolate-size`).
 - **Added** (⌘P): it arrives raised 6 px, faded in, and is stuck onto the page (220 ms, Web Animations). v104: as it
   touches the page (its dip, 132 ms in) it is **pressed flat**: two short ink lines spring from each edge and four
   specks of dust are squeezed out from under it (320 ms, ink only, drawn on the notes' layer where it sits:
-  `impactMarks`, `impactAround`); then its tape is unrolled (below).
+  `impactMarks`, `impactAround`). v113: it arrives **without its tape**, taped on only once it is first saved (Enter
+  or a click away), after it is put back down (`tapeDelay('saved')`, 140 ms); cancelled or saved empty, it peels off
+  having never had one. **Superseded (v113)**: the tape unrolled as soon as it arrived, before a word was written;
+  Antoine wanted it to seal the note once it is validated.
 - **Taped on** (v104): a strip of paper tape (`--note-tape`, white letting the paper through, torn ends, 84 × 22 px)
   holds every note onto the page, across the middle of its top, half on the page. It is **unrolled left to right**,
-  its roll leading (280 ms, `--ease-out`), once the note is stuck down: after it arrives, after it is put down from a
-  drag, after a refused drop glided back (`tapeDelay`). v106: it is **gone at once** as the note is picked up, so a
+  its roll leading (280 ms, `--ease-out`), once the note is stuck down: v113: once a note added is first saved, after
+  it is put down from a drag (a note never saved yet stays without), after a refused drop glided back (`tapeDelay`). v106: it is **gone at once** as the note is picked up, so a
   carried note has none and the hand's move answers straight away. **Superseded (v106)**: it was rolled back up, right
   to left (200 ms, `--ease-in`); Antoine found it slow on pick-up, the unroll on the drop being enough. It lets the
   pointer through (the band under it is still what
@@ -1009,13 +1012,13 @@ labels, the overview's area titles, the panes' eyebrows).
     a PR with none, and says so. Never a constant naming a repo: a repo gets `/review-app` because its settings list it.
   - **Defaults**: a settings file without commands (every file before v82) gets `defaultCommands()` (`/address`,
     `/github`, `/linear`, `/editor`, `/terminal`, `/wt`, `/review`, `/settings`; v89: `/rebuild`; v101: `/rename`), and each repo without commands, if its
-    review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`; v113: and `/dev` with
+    review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`; vNEXT: and `/dev` with
     a dev server set up). Once saved, the lists are the user's: an emptied list stays empty.
-  - **`/dev`** (v113, the app's action "Start the worktree's dev server", a repo command: jeancaisse's): on the open
+  - **`/dev`** (vNEXT, the app's action "Start the worktree's dev server", a repo command: jeancaisse's): on the open
     worktree (or the PR number typed), "Starts it at localhost:3010, in a terminal tab of its own · #4821"; with it
     running, "Running at localhost:3010: shows its tab"; off with the reason while its port answers outside Mission
     Control, or when the repo has no dev server ("jeancaisse has no dev server: Settings › jeancaisse › Dev server").
-    See "The Dev server tab" and [actions.md](actions.md#dev-server-v113).
+    See "The Dev server tab" and [actions.md](actions.md#dev-server-vnext).
   - **What is listed**: "/" lists what can run here (ready, or waiting for something to type); "/rev" the commands
     starting with it, those that can't run included, greyed with the reason ("#4830 has no review app yet: its deploy
     job hasn't linked one"); "/name " (a space) only that one. Matching is by the start of the name, like the search's
@@ -1458,7 +1461,7 @@ has no Settings: a stored Settings route shows the overview there (`shownRoute`)
   - git (v85; wt before): the sidebar's "+" and the New worktree dialog's Create (its hint says why), the worktree menu's Delete (v71);
   - opencode: every `<AgentButton>` (New agent, Start agent, Agent review, Address all issues, Restack);
   - gh (missing or signed out): Add to / Remove from merge queue, Ready for review, Re-request, Re-run failed jobs,
-    the three submit buttons, Write a reply / Reply, Resolve / Unresolve, and the conversation's Comment (a draft can
+    the three submit buttons, a thread's Reply (both), Resolve / Unresolve, and the conversation's Comment (a draft can
     still be written);
   - the editor CLI: the lightbox's "Open in editor" and the Files menu's item (its label says why);
   - kubectl (or the repo's kube context): the PR tab's review app state says first, in its tooltip, that its awake /
@@ -1538,7 +1541,7 @@ the left and the field on the right (one column on a narrow pane):
   list; the switch disabled with "No GitHub remote" when origin isn't GitHub), Linear (workspace, ticket keys, shown upper-case, stored lower-case), Review apps
   (PR body block, deploy check, Kubernetes context · namespace, sign-in hint; its hint says the KEDA `pr<N>-rollout`
   naming is the supported one, and that it needs kubectl: no fields for the naming), New worktrees (the setup tab's
-  switch and its command); v113: **Dev server** (after New worktrees: its command, with `{port}` and `{portOffset}`
+  switch and its command); vNEXT: **Dev server** (after New worktrees: its command, with `{port}` and `{portOffset}`
   named in its hint, and the main checkout's port; switched on, `/dev` joins the Commands card below, unless a command
   already starts it or `/dev` is taken, so turning the feature on also gives the way to use it, as a line to keep,
   rename or remove before Save).
@@ -1840,22 +1843,33 @@ the approvers and Agent review: [The review view like the PR tab](#the-review-vi
   github.com.
   - **All | Unresolved N** in its heading: All is the comment box, then the timeline; Unresolved only the open threads,
     in code order (file, then line), to address them one by one. Not remembered: the timeline is the default.
-  - **Items, newest first**: conversation comments; **reviews** as one card holding the threads they opened (code
-    order), with the verdict as a verb and an icon ("approved", "requested changes", "reviewed"), "on behalf of" the
+  - **Items, newest first**: conversation comments; **reviews** as one card (v114: its threads hung below it, next
+    point), with the verdict as a verb and an icon ("approved", "requested changes", "reviewed"), "on behalf of" the
     teams, and the card's edge green or red; an approval or change request without text is one line. A review with
     no text and one thread is that thread on its own (github.com does the same), and one with no text and only
     replies isn't shown (GitHub makes one per reply; the reply is in its thread). **Commits** pushed between two
     items are one line each (mark, author, headline linking to the commit, age, short SHA), a run of more than 4
     shows 3 then "N more commits". A vertical rail under the avatars joins them. Comments GitHub hid ("Hidden as
     outdated") are folded to their header, with "Show".
-  - **A thread** is a card: a header that folds it (the file, its folders cut from the left so the name always shows;
-    "Line 105" or "Lines 224 – 228", from the code shown: an outdated thread's current line is elsewhere; Outdated,
-    Resolved; "Show in the diff" in the review view; GitHub ↗), then only the commented lines, numbered and
-    highlighted (Shiki), with "Show 8 lines above" (GitHub's hunk can start a hundred lines up), the comments
-    (avatar, name, Bot / Author tags, age; past 4 comments the first, "N more comments", the last two), then a
-    "Write a reply…" field and Resolve at the bottom, where you finish reading. Resolved threads start folded, with
-    "X marked this conversation as resolved". In the Files tab's diff a thread under its line keeps only the comments
-    and the reply field.
+  - **A review's threads hang off the rail below it** (v114): each its own card (code order), indented 40 px, a bead
+    on the rail and a stub to the card (the commits' mark), with a 2 px shadow (`--shadow-1`) where the timeline's
+    cards have 4: they belong to the review above. The review's card ends with a foot, "3 threads below · 2
+    unresolved" (`threadsBelowLabel`). Superseded (v41–v113): the review's card held its threads, each a framed card
+    with its own shadow and three bands (file, "Show N lines above", the reply field and Resolve), so a review with
+    two threads stacked 5 ink frames and 3 shadows, which read as bloated. Of the options shown (one frame per review
+    with threads as sections; folded one-line rows), Antoine picked this one: a thread stays one readable card, the
+    same on All and Unresolved, with no card inside another.
+  - **A thread** is a card with one frame, no bands inside (v114): a line that folds it (the file, its folders cut from
+    the left so the name always shows; "Line 105" or "Lines 224 – 228", from the code shown: an outdated thread's
+    current line is elsewhere; Outdated, Resolved "· by X"; "Show in the diff" in the review view; GitHub ↗), then
+    only the commented lines in a thin 1 px `--divider` frame, numbered and highlighted (Shiki), wrapped rather than
+    scrolled (v114: no scrollbar inside a thread), with "Show 8 lines above" as a quiet first row (dots in the numbers'
+    column; GitHub's hunk can start a hundred lines up), the comments with their avatars in a gutter and the text in
+    line with the names, no dividers (name, Bot / Author tags, age; past 4 comments the first, "N more comments", the
+    last two), then a ghost "Reply" (it opens the reply box) and a small Resolve, in line with the text, where you
+    finish reading. Resolved threads start folded to their line. Superseded (v41–v113): a "Write a reply…" field and a
+    full-width Resolve on a band, "X marked this conversation as resolved" under a folded one. In the Files tab's diff
+    a thread under its line keeps only the comments and Reply.
   - **Suggested changes** show as the small diff GitHub renders in the comment (numbered, highlighted, red / green).
   - Older activity than the timeline loaded (latest 50 comments, reviews and commits) is left out, with a link to
     GitHub, rather than shown with holes ([data-sources.md](data-sources.md)).
@@ -2147,9 +2161,9 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
 - Each tab renders inside an error boundary (v6): an unexpected payload shows an error with "retry" in that panel
   instead of blanking the whole window.
 
-### The Dev server tab (v113)
+### The Dev server tab (vNEXT)
 
-A worktree's dev server, started by ⌘K's `/dev` ([actions.md](actions.md#dev-server-v113)): v32's never-merged
+A worktree's dev server, started by ⌘K's `/dev` ([actions.md](actions.md#dev-server-vnext)): v32's never-merged
 branch, rebuilt on today's panel. Antoine asked for `/dev` as the way in, so there is no "Start dev server" button in
 the tab row (v32 had one): the tab row stays PR | Agent | Files until a server was started.
 

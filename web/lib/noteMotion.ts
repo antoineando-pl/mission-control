@@ -108,14 +108,18 @@ export function markKeyframes(m: ImpactMark, samples = 8): Keyframe[] {
   })
 }
 
+/** A note saved: put back down from being written (`--dur-fast`, a CSS transition) */
+export const SAVE_MS = 140
+
 /**
  * v104: a strip of paper tape holds every note onto the page, across the middle of its top. It is unrolled left to
- * right once the note is stuck down (added, or put down after a drag); v106: gone at once as the note is picked up
- * (was rolled back up). How long it waits before unrolling (ms): after the arrival, the put down's dip, or the glide back of
- * a refused drop and its put down
+ * right once the note is stuck down (v113: added, once it is first saved, not as it arrives; or put down after a
+ * drag); v106: gone at once as the note is picked up (was rolled back up). How long it waits before unrolling (ms):
+ * after the note is put back down from being written, the put down's dip, or the glide back of a refused drop and its
+ * put down
  */
-export function tapeDelay(after: 'added' | 'dropped' | 'returned'): number {
-  if (after === 'added') return STICK_MS - 20
+export function tapeDelay(after: 'saved' | 'dropped' | 'returned'): number {
+  if (after === 'saved') return SAVE_MS
   return after === 'dropped' ? PRESS_MS / 2 : RETURN_MS + PRESS_MS / 2
 }
 

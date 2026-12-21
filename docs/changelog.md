@@ -494,9 +494,9 @@ One line per version; details live in the topic files.
 - **v112** (2026-12-21): Fix: on a PR with more than 100 review threads, the PR tab and the review view showed the
   newest reviews without their line comments (an approval with its text alone). Every page of threads is read now.
   → [Data sources](data-sources.md)
-- **v113** (2026-12-21): **Dev server**: a repo's page in Settings has a Dev server card (its command, with `{port}`
-  and `{portOffset}`, and its port); `/dev` in ⌘K starts it in the open worktree, in a **Dev server** tab of its own
-  (Starting until its port answers, Running with its link, Stop, Force stop, Start again). Each worktree gets its own
-  port (the main checkout's, then +10, +20… kept from one run to the next); while one answers, its URL leads the
-  header's links and its entry in the list gets a globe. No Worktrunk: v32's `wt dev` branch, rebuilt.
-  → [actions](actions.md#dev-server-v113), [UI](ui.md#the-dev-server-tab-v113), [data sources](data-sources.md)
+- **v113** (2026-12-21): A sticky note just added gets its tape only once it is saved (Enter or a click away), unrolled
+  as it is put back down; while it is first written it has none. → [UI](ui.md#sticky-note-motion-v91)
+- **v114** (2026-12-21): A review's threads hang off the conversation's rail below it, each its own card, instead of
+  cards inside the review's card; a thread has no bands inside any more (its code in a thin frame and wrapped, no
+  scrollbar, "Show N lines above" a quiet row, Reply and a small Resolve under the comments).
+  → [UI](ui.md#review-view-v11)

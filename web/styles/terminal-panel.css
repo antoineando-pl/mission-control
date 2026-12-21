@@ -356,7 +356,7 @@
   padding-bottom: max(56px, calc(var(--toast-room) + 2 * var(--sp-4)));
 }
 
-/* v113: the Dev server tab's bar: its state (a sticker, or the asterisk while it boots or stops, then the words), its
+/* vNEXT: the Dev server tab's bar: its state (a sticker, or the asterisk while it boots or stops, then the words), its
    URL once it answers */
 .dev-status {
   display: inline-flex;
