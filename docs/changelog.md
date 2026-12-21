@@ -459,3 +459,7 @@ One line per version; details live in the topic files.
   terminal and starts a new daemon; the app reopens the tabs as after any restart. No more `kill` by hand.
   → [terminals](terminals.md#restarting-from-settings-v103), [UI](ui.md#the-terminal-daemon-card-v103),
   [actions](actions.md#restart-the-terminal-daemon-v103)
+- **v104** (2026-12-21): A sticky note added is pressed flat onto the PR tab (ink lines and dust spring from its
+  edges), and a strip of tape holds every note on: unrolled left to right once it is stuck down, rolled back up as it
+  is picked up to be moved.
+  → [UI](ui.md#sticky-note-motion-v91)
