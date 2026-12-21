@@ -434,8 +434,9 @@ button.terr-link.selected {
    it. An ink line under the header and between sections; a folded section's header, with nothing under it and another
    section next, keeps its line's room transparent (the section's own line is there) so every header is as tall.
    v96: a band of the canvas between sections, an ink line on each side, so each repo reads as its own block; the
-   last one runs to the card's foot when the list is short. v97: its header in the work card's blue, a smaller echo of
-   the card's own header (the tint it had was the groups' and the main checkout's: they ran together) */
+   last one runs to the card's foot when the list is short. v97: its header filled, so it no longer reads like its
+   groups' and main checkout's tint; v98: one fill per repo in the settings' order (`--repo-fill-1…4`, cycling), so
+   each repo is told apart at a glance */
 .side-repos {
   --side-repo-head: 34px;
   display: flex;
@@ -469,8 +470,17 @@ h2.side-repo-head {
   font-weight: var(--fw-bold);
   letter-spacing: 0;
   text-transform: none;
-  background: var(--accent);
+  background: var(--repo-fill-1);
   border-bottom: var(--bw) solid var(--border);
+}
+.side-repo:nth-child(4n + 2) > h2.side-repo-head {
+  background: var(--repo-fill-2);
+}
+.side-repo:nth-child(4n + 3) > h2.side-repo-head {
+  background: var(--repo-fill-3);
+}
+.side-repo:nth-child(4n + 4) > h2.side-repo-head {
+  background: var(--repo-fill-4);
 }
 .side-repo:has(> .side-repo-body:empty):has(+ .side-repo) > .side-repo-head {
   border-bottom-color: transparent;
@@ -491,10 +501,10 @@ h2.side-repo-head {
   box-shadow: none;
 }
 .side-repo-head button.repo-toggle:hover {
-  background: var(--accent-hover);
+  background: var(--hover-on-solid);
 }
 .side-repo-head button.repo-toggle:active {
-  background: var(--accent-press);
+  background: var(--press-on-solid);
 }
 .side-repo-head button.repo-toggle:focus-visible {
   outline-offset: -4px;
@@ -507,10 +517,6 @@ h2.side-repo-head {
   width: var(--icon-xs);
   color: var(--text-on-solid);
   transition: transform var(--dur-fast) var(--ease-out);
-}
-/* The unseen dot is the same blue: white on the band */
-.repo-toggle .unseen-dot {
-  background: var(--surface);
 }
 .repo-toggle .caret.folded {
   transform: rotate(-90deg);

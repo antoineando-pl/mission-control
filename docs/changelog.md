@@ -435,3 +435,6 @@ One line per version; details live in the topic files.
 - **v97** (2026-12-21): The list column's repo headers are on the work card's blue, the name a size up, so a repo no
   longer looks like one of its groups.
   → [UI](ui.md#repos-v74)
+- **v98** (2026-12-21): Each repo's header in the list column has its own colour (yellow, green, pink, cyan, in the
+  settings' order).
+  → [UI](ui.md#repos-v74)

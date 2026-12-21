@@ -111,6 +111,8 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
   - Violet (`--review*`) only means reviewing someone else's PR.
   - Orange (`--agent*`, renamed v94 from `--opencode*`) only means the agent (OpenCode or Claude Code, v94).
   - Green: merge and approve. Red: delete and failures. Amber: warning, and "working" (the asterisk, the tape).
+  - One exception (v98): the list column's repo headers each take a fill (`--repo-fill-1…4`: yellow, green, pink,
+    cyan) that only says which repo, not a status.
   - Status is never colour alone: an icon or a word goes with it.
 - **Type:**
   - DM Sans, bundled and never fetched: weight 500 for text, 700–800 for headings.
