@@ -15,7 +15,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Stages, "what changed", the agent's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
 | A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
 | Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11), [The review view like the PR tab (v100)](#the-review-view-like-the-pr-tab-v100) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
-| Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Commands cards (v82)](#the-commands-cards-v82) | |
+| Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Terminal daemon card (v103)](#the-terminal-daemon-card-v103), [The Commands cards (v82)](#the-commands-cards-v82) | |
 | Notifications | [Notifications (v39)](#notifications-v39) | |
 
 Put a new decision under its area's section (a subsection per version is fine), not at the end of the file, and add
@@ -1345,6 +1345,32 @@ has no Settings: a stored Settings route shows the overview there (`shownRoute`)
 - **Saving is off** (v73) while `settings.get().readOnly` says so (settings.json unreadable at start, an env override
   such as `MC_REPO_PATH` set): every editing control of Settings and of the repo pages is disabled, and the reason
   shows once, in a `<Banner>` at the top. The app-wide banner for an unreadable settings.json isn't repeated there.
+
+### The Terminal daemon card (v103)
+
+Under Prerequisites (the machine's own state, like them), in the Electron app only (browser mode has no terminals):
+whether the terminal daemon runs this build's code, and **Restart**, so a version that "Needs a ptyd restart" (v54,
+v99) no longer takes a `kill` typed by hand. The words are `web/lib/daemon.ts` (`daemonCard`, pure,
+`test/daemon-card.test.ts`), drawn by `components/DaemonCard.tsx` with Prerequisites' line layout.
+
+- **Its band**: "Terminal daemon", how many terminals it hosts, and Restart (the shared `<Button>` with its arrow).
+- **Its code line** (`ptyd`): a green sticker "Runs this build's code" / "No restart needed"; the amber clock "Runs
+  older code than this build" with what the restart brings ("Takes effect once it restarts: Scrolling back in an
+  OpenCode tab works again after coming back to it (v99)", every note in full in its tooltip), "Runs other code than
+  this build" when no version says why (another checkout's, `npm start` from a worktree), "May run older code" when
+  the app can't tell; red "Speaks protocol 0, this build expects 1". How it knows: [terminals.md](terminals.md#restarting-from-settings-v103).
+- **Its running line** (`pid 48213`): since when (date and age), the folder it runs from, its protocol, its log.
+- **Its foot** says what a restart costs: every terminal and its scrollback close, the app reopens them at once (agent
+  tabs on their session, the others as empty shells: what they ran, like a dev server, stops).
+- **Restart asks by itself** (v87's click again, its accessible name "Confirm: restart the terminal daemon, closing its
+  14 terminals", reset by the daemon's pid), primary when the daemon runs older or other code (or another protocol),
+  plain otherwise: always there, for a fix the card can't see too. Off with the reason while the daemon isn't
+  connected, while its code is still being checked, and while a rebuild (v89) runs in one of its terminals. While it
+  runs: "Restarting…" (busy, `aria-busy` on the card), the card saying so, the "Terminal daemon not connected" alert
+  held back; then v90's "N terminals reopened" toast, and the card shows the new daemon.
+- Turned down for now (Antoine's pick, from the investigation's mockups): a dialog listing what each worktree loses
+  (the commands running in its shells, its working agents), and a toast offering the restart when the daemon is out of
+  date. Not a ⌘K command: nothing irreversible or confirmed elsewhere becomes one.
 
 ### The Repositories card (v73)
 

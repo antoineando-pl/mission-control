@@ -5,7 +5,8 @@
 //       line per tool (the checks run for real, read-only), the editor CLI's never failed; Esc goes back
 //   1b. open its Files tab: the artifacts grid or its empty state (nothing is written in that worktree)
 //   2. quit and relaunch the app: the remembered route reopens the worktree, its terminal and output still there
-//   2b. v90: stop the (isolated) terminal daemon: the app starts another one and reopens that shell in it, with a toast
+//   2b. v90: stop the (isolated) terminal daemon: the app starts another one and reopens that shell in it, with a toast;
+//       v103: stopped from Settings' Terminal daemon card (Restart, clicked twice), which then shows the new daemon
 //   3. start `opencode` in a scratch folder and check its UI renders (no prompt is sent; its data and state, its
 //      background service included, are in temp dirs, stopped at the end)
 //   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
@@ -254,12 +255,13 @@ try {
   await page.waitForSelector('.pane-settings .pane-heading:text("Settings")')
   const gear = page.locator('.rail').getByRole('button', { name: 'Settings', exact: true })
   if ((await gear.getAttribute('aria-current')) !== 'page') throw new Error('the gear is not current while Settings is open')
-  await page.waitForSelector('.settings-card:not([aria-busy]) .prereq-line', { timeout: 60_000 })
-  const tools = await page.locator('.prereq-line').evaluateAll((els) => els.map((e) => e.getAttribute('data-tool') ?? ''))
+  const prereqs = page.locator('[aria-labelledby="settings-prerequisites"]')
+  await page.waitForSelector('[aria-labelledby="settings-prerequisites"]:not([aria-busy]) .prereq-line', { timeout: 60_000 })
+  const tools = await prereqs.locator('.prereq-line').evaluateAll((els) => els.map((e) => e.getAttribute('data-tool') ?? ''))
   for (const tool of ['git', 'gh', 'opencode']) if (!tools.includes(tool)) throw new Error(`no ${tool} line in Prerequisites: ${tools.join(', ')}`)
   // Then the editor CLI, last (skipped when it isn't installed, never failed)
   if (tools.length < 4) throw new Error(`no editor line in Prerequisites: ${tools.join(', ')}`)
-  const editorLine = page.locator('.prereq-line').last()
+  const editorLine = prereqs.locator('.prereq-line').last()
   if (await editorLine.locator('.ss-fail').count()) throw new Error('the editor CLI line shows as failed')
   step(`prerequisites: ${tools.join(', ')} · ${await page.locator('.settings-card-sub').first().innerText()}`)
   await page.screenshot({ path: join(shots, 'mc-1c-settings.png') })
@@ -353,14 +355,26 @@ try {
   await waitForText(page, /still-alive-\d+/)
   await page.screenshot({ path: join(shots, 'mc-3-after-restart.png') })
 
-  step('v90: stop the terminal daemon: the app starts a new one and reopens the worktree\'s shell in it')
+  step("v103: restart the terminal daemon from Settings: the app starts a new one and reopens the worktree's shell in it")
   {
     const before = await PtydClient.connect(socketPath(env))
     const { pid: oldPid } = await before.hello()
     before.close()
     // The app records its terminals every few seconds: let it see this one before the daemon goes
     await page.waitForTimeout(4_000)
-    process.kill(oldPid, 'SIGTERM')
+    await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('settings')?.click())
+    const card = page.locator('[data-card="daemon"]')
+    const pidLine = card.locator('[data-line="running"] .prereq-command')
+    await pidLine.waitFor({ timeout: 20_000 })
+    if ((await pidLine.innerText()) !== `pid ${oldPid}`) throw new Error(`the card's daemon: ${await pidLine.innerText()}, not pid ${oldPid}`)
+    step(`the Terminal daemon card: ${await card.locator('[data-line="code"] .prereq-title').innerText()}`)
+    await card.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: join(shots, 'mc-3-daemon-card.png') })
+    // It asks by itself: the first click arms it, the second restarts
+    const restart = card.locator('.card-band button')
+    await restart.click()
+    await card.locator('.card-band button[data-armed]').waitFor({ timeout: 2_000 })
+    await restart.click()
     await page.locator('.restored-toast', { hasText: /terminals? reopened/ }).waitFor({ timeout: 20_000 })
     const after = await PtydClient.connect(socketPath(env))
     const { pid: newPid } = await after.hello()
@@ -368,6 +382,12 @@ try {
     after.close()
     if (newPid === oldPid) throw new Error('the daemon was not replaced')
     if (!cwds.length || cwds.some(([, command]) => command !== null)) throw new Error(`reopened terminals: ${JSON.stringify(cwds)}`)
+    // The card shows the new daemon, which runs this build's code
+    await card.locator(`[data-line="running"] .prereq-command:text-is("pid ${newPid}")`).waitFor({ timeout: 10_000 })
+    const codeTitle = await card.locator('[data-line="code"] .prereq-title').innerText()
+    if (codeTitle !== "Runs this build's code") throw new Error(`after the restart the card says: ${codeTitle}`)
+    await page.locator('.sidebar .side-row', { hasText: WORKTREE }).first().click()
+    await page.waitForSelector('.terminal-view .xterm')
     await page.waitForTimeout(1_500) // login shell startup
     await page.locator('.terminal-view').click()
     await page.keyboard.type('echo reopened-$((6*7))')

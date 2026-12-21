@@ -454,3 +454,8 @@ One line per version; details live in the topic files.
 - **v102** (2026-12-21): **"Squash and merge" says "Merged"**: once GitHub merged the PR the button stays in place,
   pressed in, with "Merged" and a check, and the stickers burst out of it then, no longer while it still said
   "Merging…"; the merge queue's burst also waits for "Queuing…" to end. → [UI](ui.md#open-worktree)
+- **v103** (2026-12-21): Settings has a **Terminal daemon** card: whether the daemon runs this build's code (and,
+  when it doesn't, which versions need a restart), and **Restart** (click again to confirm), which closes every
+  terminal and starts a new daemon; the app reopens the tabs as after any restart. No more `kill` by hand.
+  → [terminals](terminals.md#restarting-from-settings-v103), [UI](ui.md#the-terminal-daemon-card-v103),
+  [actions](actions.md#restart-the-terminal-daemon-v103)

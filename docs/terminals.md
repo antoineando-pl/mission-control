@@ -10,7 +10,7 @@ The terminal daemon and everything about embedded terminals.
   Unix socket at `~/.mission-control/ptyd.sock` (mode 0600). Lines are decoded across socket reads (v6): decoding
   each read on its own turned box-drawing characters split between two reads into `�`.
 - **Persistence**: the app can be quit or rebuilt freely; terminals and the OpenCode TUIs in them keep running in
-  ptyd (v37: their sessions live in opencode's own background service anyway, which outlives ptyd too). Restarting ptyd kills them (v90: the app then reopens them, [below](#reopening-the-terminals-after-a-daemon-restart-v90)), so it is kept small and stable, and new features go in the app. Tasks test against
+  ptyd (v37: their sessions live in opencode's own background service anyway, which outlives ptyd too). Restarting ptyd kills them (v90: the app then reopens them, [below](#reopening-the-terminals-after-a-daemon-restart-v90); v103: Settings restarts it, [below](#restarting-from-settings-v103)), so it is kept small and stable, and new features go in the app. Tasks test against
   an isolated daemon (`MC_HOME`) and never restart the user's. Protocol changes stay backward compatible or bump
   `PROTOCOL_VERSION`.
 - **Session ↔ terminal link**: an OpenCode TUI belongs to a terminal when its parent PID is the terminal's shell, and
@@ -100,6 +100,40 @@ The terminal daemon and everything about embedded terminals.
     each tab's command (above); a button to restore (Antoine asked for it to be automatic).
   - The window says what was reopened ([ui.md](ui.md#terminals-reopened-v90)). Checked by `test/terminal-ledger.test.ts`
     (a real daemon stopped, another started, the terminals back) and the smoke test's step 2b.
+- **Restarting from Settings** (v103): a version that changes the daemon (v54, v99: "Needs a ptyd restart") only took
+  effect after `kill $(pgrep -f 'ptyd/index.ts')` typed by hand. Settings' Terminal daemon card now says when the
+  daemon runs older code than the app, and restarts it on a click ([ui.md](ui.md#the-terminal-daemon-card-v103)).
+  **No change to ptyd nor its protocol**:
+  - **A SIGTERM to the pid `hello` gave** (`stopDaemon`, `server/actions/daemon.ts`; SIGKILL after 3 s): ptyd's own
+    handler closes every terminal, removes its socket and exits. Then nothing new: the connection's `close` reconnects
+    after 1 s, `connectOrStart` finds no socket and starts a daemon from the app's folder, and v90's record reopens the
+    tabs, its toast saying so. No relaunch. Checked on an isolated daemon: closed 7 ms after the signal, the shells'
+    commands and background jobs gone (a `nohup` one survives), the new daemon up and the tabs back in about 4 s in
+    the app. Before the signal the app refreshes the sessions and records the tabs as they are (`ptyd.record`), so a
+    tab just opened comes back too, and it checks again that `hello` names the pid the card showed. Refused while a
+    rebuild (v89) runs in a terminal: it would stop it halfway.
+  - Turned down: a `shutdown` request (a daemon change, and the running one would be the old daemon until restarted
+    anyway: an unknown request is answered `ok` and ignored); `pgrep -f ptyd/index.ts` (it also finds the smoke
+    test's isolated daemons, some of which leak); `launchctl kickstart -k` when the login agent (v29) started it
+    (launchd and the app's reconnect would both start one, and ptyd's "another answers, exit" probe isn't atomic).
+    With the agent, the SIGTERM leaves it alone (`RunAtLoad`, no `KeepAlive`): the app starts the new daemon, from its
+    own folder rather than the agent's checkout, until the next login, as v29 decided for a daemon that died.
+  - **Which code it runs** (`daemonCodeOf`, pure): its code is a fingerprint of `ptyd/{index,terminal,paths}.ts`,
+    `shared/ptyd-protocol.ts` and the versions of `node-pty`, `@xterm/headless` and `@xterm/addon-serialize` (v54
+    was a package bump). The daemon's folder comes from its command line (`ps -o command=`, `daemonRootOf`); while no
+    file there is newer than the daemon's start, its fingerprint is that folder's, and the app records it
+    (`~/.mission-control/daemon-code.json`: pid, start, fingerprint, the app's version when it was the app's code), so
+    `npm run app` or a pull rewriting those files later still leaves it known. The app's own folder (`appRoot`: the
+    installed copy, or the checkout under `npm start`) is what a restart would start: the same fingerprint is
+    current, another is other code, none recorded with newer files is unknown. Another protocol (`hello.version`) is
+    said first; it was only a `console.warn` before. Checked at each connection and every minute (a pull in a
+    checkout changes what a restart would start).
+  - **Why to restart**: the changelog's entries that say "Needs a ptyd restart", after the daemon's version (or, not
+    known, from the day it started), by their first clause (`restartNotes`). The changelog is the app's: its
+    checkout's, or for the installed copy (which has no `docs/`) `git show <build.json's commit>:docs/changelog.md`
+    in its main checkout. So a version that changes the daemon keeps saying "Needs a ptyd restart" in its line.
+  - Tests: `test/daemon-code.test.ts` (fingerprints, the rules, the notes, a real isolated daemon stopped and
+    another started), the smoke test's step 2b (Restart clicked twice in the isolated app).
 - **Shift+Enter is a line break** (v36): xterm.js sends a bare `\r` for Shift, Ctrl and Cmd+Enter, so the TUI
   took them as Enter and sent the message. `TerminalView` sends ESC CR for them instead: what Option+Enter sends
   already (`macOptionIsMeta`), i.e. Alt+Enter, one of opencode's `input.newline` keys (`shift+return,ctrl+return,
@@ -111,7 +145,7 @@ The terminal daemon and everything about embedded terminals.
     unsent. Ctrl+J (LF), which its docs give for every terminal, did the same; ESC CR is kept because the key is the
     one for every tab of the window (TerminalView reads the harness the app drives, not the tab's program), and in a
     shell tab LF runs the line where ESC CR doesn't. `\`+Enter is its other documented way.
-- **Claude Code in a terminal** (v94, the commands in [actions.md](actions.md#what-is-typed-for-each-agent-vnext)):
+- **Claude Code in a terminal** (v94, the commands in [actions.md](actions.md#what-is-typed-for-each-agent-v103)):
   the Homebrew `claude` (`/opt/homebrew/bin/claude`, a link to the cask's native binary) is one process, a child of
   the terminal's shell (`zsh -l -i -c 'claude …; exec zsh -l'`): the pid `claude agents --json` gives has the shell's
   pid as its parent, the terminal's pid in ptyd, so `Session.terminalId` links with no launcher step; still linked

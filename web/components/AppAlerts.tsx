@@ -46,7 +46,7 @@ export function AppAlerts({
   const lasting: { key: string; label: string; body: ReactNode }[] = []
   if (error) lasting.push({ key: 'backend', label: 'Mission Control backend error', body: error })
   if (snapshot.settingsError && !inSettings) lasting.push({ key: 'settings', label: 'Settings error', body: snapshot.settingsError })
-  if (hasTerminals && snapshot.otherTerminals === null)
+  if (hasTerminals && snapshot.otherTerminals === null && !snapshot.daemonRestarting)
     lasting.push({ key: 'daemon', label: 'Terminal daemon error', body: 'Terminal daemon not connected: terminals are unavailable (see ~/.mission-control/ptyd.log)' })
   if (groups.length)
     lasting.push({

@@ -535,6 +535,19 @@ backend of multi-repo steps 7–8. Each save runs on the user's click only, one 
   second scratch repo is added by picking its linked worktree (the picker's IPC answered by the main process), moved
   up, then removed; settings.json is checked after each, and the folders after the removal.
 
+## Restart the terminal daemon (v103)
+
+Settings' Terminal daemon card's **Restart** (click again to confirm), `pty:restartDaemon` (`electron/ipc/pty.ts`,
+`PtydConnection.restart`): the sessions refreshed and the tabs recorded (v90's ledger), `hello` asked again (refused if
+the daemon isn't the pid the card showed), then a SIGTERM to that pid (SIGKILL after 3 s, `stopDaemon` in
+`server/actions/daemon.ts`). The app's reconnect starts the new daemon and reopens the tabs; the call resolves once it is
+connected. How and why in [terminals.md](terminals.md#restarting-from-settings-v103).
+
+- **On a click only**: never by itself, not even when the daemon runs older code and hosts nothing; not a ⌘K command.
+- **Refused while a rebuild runs** in one of its terminals (`rebuildTerminal`, v89), and while another restart runs.
+- **Only that daemon**: the pid of the socket the app is connected to, never a `pgrep` (another `MC_HOME`'s daemons
+  stay). Tests and the smoke test restart an isolated one; never the user's from a task.
+
 ## Rebuild and relaunch the app (v89)
 
 When the installed app is older than its checkout's default branch (the `appUpdate` source, see

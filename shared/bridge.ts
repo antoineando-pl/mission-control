@@ -22,6 +22,7 @@ import type {
   SettingsView,
   Snapshot,
   SubmitReview,
+  TerminalsRestored,
   WorktreeJob,
 } from './types.ts'
 
@@ -239,6 +240,11 @@ export interface MissionControlBridge {
     input(terminalId: string, data: string): void
     resize(terminalId: string, cols: number, rows: number): void
     kill(terminalId: string): Promise<void>
+    /**
+     * v103: stops the terminal daemon `pid` (the one Settings showed) and waits for the new one, which reopens the
+     * tabs (v90); resolves with what was reopened, null when nothing was recorded. Refused while a rebuild runs
+     */
+    restartDaemon(pid: number): Promise<TerminalsRestored | null>
     /** Subscribes to output of attached terminals; returns the unsubscribe function */
     onEvent(listener: (e: PtyEvent) => void): () => void
   }

@@ -722,7 +722,7 @@ export function App() {
       />
     )
   } else if (route.kind === 'settings') {
-    main = <SettingsView route={route} prerequisites={snapshot.prerequisites} now={now} onRoute={setRoute} onUnsaved={actions.setUnsaved} />
+    main = <SettingsView route={route} prerequisites={snapshot.prerequisites} daemon={hasTerminals ? snapshot : undefined} now={now} onRoute={setRoute} onUnsaved={actions.setUnsaved} />
   } else if (route.kind === 'reviews') {
     main = (
       <>
