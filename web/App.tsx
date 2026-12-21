@@ -475,6 +475,10 @@ export function App() {
         return actions.start(run.path, run.command)
       case 'show-terminal':
         return actions.openTerminal(run.path, run.terminalId)
+      case 'dev-server':
+        return actions.startDev(run.path)
+      case 'dev-tab':
+        return setRoute((r) => (r.kind === 'worktree' && r.path === run.path ? { ...r, view: 'dev' } : { kind: 'worktree', path: run.path, view: 'dev', terminalId: null }))
     }
   }
   // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections (every repo's)
@@ -625,8 +629,9 @@ export function App() {
       actions.open(row)
       requestAnimationFrame(() => document.querySelector('.sidebar .side-row.selected')?.scrollIntoView({ block: 'nearest' }))
     } else if (route.kind === 'worktree' && target) {
-      const current = route.view === 'pr' && !shownPr ? 'agent' : route.view
-      setRoute({ ...route, view: cycle(panelTabs(!!shownPr), current, step) ?? current })
+      const hasDev = !!target.row?.devServer?.terminalId
+      const current = (route.view === 'pr' && !shownPr) || (route.view === 'dev' && !hasDev) ? 'agent' : route.view
+      setRoute({ ...route, view: cycle(panelTabs(!!shownPr, hasDev), current, step) ?? current })
     } else if (route.kind === 'review') {
       setRoute({ ...route, view: cycle(REVIEW_TABS, route.view, step) ?? route.view })
     }
@@ -685,6 +690,8 @@ export function App() {
         onSendToAgent={(prompt) => void actions.sendToAgent(route.path, target.agent?.terminalId ?? null, prompt)}
         onPrefillAgent={(terminalId, text) => void actions.prefillAgent(route.path, terminalId, text)}
         onKill={(id) => void actions.kill(id)}
+        onStartDev={() => actions.startDev(route.path)}
+        onStopDev={(force) => void actions.stopDev(route.path, force)}
         since={since}
         now={now}
         onDismissSince={() => setBaseline((b) => ({ ...b, dismissed: true }))}

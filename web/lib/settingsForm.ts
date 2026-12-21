@@ -1,7 +1,8 @@
 import { HARNESS_IDS, harnessCommands, isHarnessId, type HarnessId } from '../../shared/harness.ts'
-import { actionOf, commandErrors, templateOf, type CommandField, type CommandKind } from '../../shared/commands.ts'
+import { actionOf, commandErrors, devCommand, templateOf, type CommandField, type CommandKind } from '../../shared/commands.ts'
 import type { BuiltinCommand, PaletteCommand, RepoId, RepoInspection, RepoSettings, Settings } from '../../shared/types.ts'
 import { hookError } from '../../shared/worktrees.ts'
+import { devCommandError, devPortError } from '../../shared/devServer.ts'
 import { shortenHome } from './format.ts'
 
 // v73: Settings' Repositories card and a repo's page, as pure functions: the chips, the form (its fields as text, its
@@ -30,6 +31,7 @@ export function featureChips(repo: RepoSettings, github: string | null): Feature
   if (repo.reviewApps.enabled && repo.reviewApps.bodyBlock.trim()) chips.push({ label: 'Review apps' })
   if (repo.newWorktrees.setupTab && repo.newWorktrees.setupCommand.trim()) chips.push({ label: 'Setup tab' })
   if (repo.hooks.afterCreate.trim() || repo.hooks.beforeRemove.trim()) chips.push({ label: 'Worktree hooks' })
+  if (repo.devServer.enabled && repo.devServer.command.trim()) chips.push({ label: 'Dev server' })
   return chips
 }
 
@@ -54,6 +56,10 @@ export interface RepoForm {
   /** v85: the worktree hooks, empty for none */
   afterCreate: string
   beforeRemove: string
+  /** vNEXT: its dev server (⌘K's /dev): the command, the main checkout's port as typed */
+  devServer: boolean
+  devCommand: string
+  devPort: string
   /** v82: its own ⌘K commands */
   commands: CommandDraft[]
 }
@@ -80,6 +86,9 @@ export function repoFormOf(repo: RepoSettings): RepoForm {
     setupCommand: repo.newWorktrees.setupCommand,
     afterCreate: repo.hooks.afterCreate,
     beforeRemove: repo.hooks.beforeRemove,
+    devServer: repo.devServer.enabled,
+    devCommand: repo.devServer.command,
+    devPort: String(repo.devServer.port),
     commands: commandDraftsOf(repo.commands),
   }
 }
@@ -123,6 +132,12 @@ export function checkRepoForm(form: RepoForm, { github }: { github: boolean }): 
     const error = hookError(form[hook])
     if (error) errors[hook] = error
   }
+  if (form.devServer) {
+    const command = devCommandError(form.devCommand)
+    if (command) errors.devCommand = command
+    const port = devPortError(Number(form.devPort.trim()))
+    if (port || !/^\d+$/.test(form.devPort.trim())) errors.devPort = port ?? 'A port from 1024 to 60000, e.g. 3000'
+  }
   return errors
 }
 
@@ -148,6 +163,12 @@ export function repoFromForm(repo: RepoSettings | RepoDraft, form: RepoForm): Re
     },
     newWorktrees: { setupTab: form.setupTab, setupCommand: form.setupCommand.trim() },
     hooks: { afterCreate: form.afterCreate.trim(), beforeRemove: form.beforeRemove.trim() },
+    // A port that isn't one (only while switched off: else the form is refused) keeps the saved one
+    devServer: {
+      enabled: form.devServer,
+      command: form.devCommand.trim(),
+      port: devPortError(Number(form.devPort.trim())) ? repo.devServer.port : Number(form.devPort.trim()),
+    },
     commands: commandsFromDrafts(form.commands),
   }
 }
@@ -167,6 +188,7 @@ export function newRepo(found: RepoInspection & { mainCheckout: string; suggeste
     reviewApps: { enabled: false, bodyBlock: '', deployCheck: null, kube: null, signInHint: null },
     newWorktrees: { setupTab: false, setupCommand: '' },
     hooks: { afterCreate: '', beforeRemove: '' },
+    devServer: { enabled: false, command: '', port: 3000 },
     commands: [],
   }
 }
@@ -248,7 +270,20 @@ export const REPO_FIELDS: readonly RepoFormField[] = [
   'setupCommand',
   'afterCreate',
   'beforeRemove',
+  'devCommand',
+  'devPort',
 ]
+
+/**
+ * vNEXT: the Dev server switch turned on adds /dev to the repo's commands, unless one already starts it (or /dev is
+ * taken): a line the user sees, and can rename or remove, before saving
+ */
+export function withDevCommand(drafts: readonly CommandDraft[]): CommandDraft[] {
+  if (drafts.some((d) => d.kind === 'builtin' && d.builtin === 'dev-server')) return [...drafts]
+  const dev = devCommand()
+  if (drafts.some((d) => d.name.trim().replace(/^\//, '').toLowerCase() === dev.name)) return [...drafts]
+  return [...drafts, ...commandDraftsOf([dev])]
+}
 
 // v82: the ⌘K commands' editor (Settings' Commands card, a repo page's Commands card)
 

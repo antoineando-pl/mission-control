@@ -6,7 +6,7 @@ import { harness, pr, repoInfo, row, session } from './fixtures.ts'
 
 const ok: SourceStatus = { updatedAt: 1, error: null, running: false }
 const never: SourceStatus = { updatedAt: null, error: null, running: false }
-const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, agentReviews: ok, reviewApps: ok, stacks: ok }
+const sources = { sessions: ok, worktrees: ok, gitStatus: ok, prs: ok, reviews: ok, artifacts: ok, agentReviews: ok, reviewApps: ok, stacks: ok, devServers: ok }
 
 const terminal = (id: string): TerminalInfo => ({ id, pid: 1, cwd: '/r/repo.feat', command: 'agent', createdAt: 0, exited: false }) as TerminalInfo
 

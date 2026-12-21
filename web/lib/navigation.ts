@@ -32,8 +32,8 @@ export function cycle<T>(items: readonly T[], current: T | null, step: 1 | -1): 
   return items[(i + step + items.length) % items.length]
 }
 
-/** A worktree's tabs in the order shown: PR (only while there is one to show), OpenCode, Files */
-export const panelTabs = (hasPr: boolean): PanelView[] => (hasPr ? ['pr', 'agent', 'files'] : ['agent', 'files'])
+/** A worktree's tabs in the order shown: PR (only while there is one to show), Agent, Files, vNEXT: Dev server (while it has one) */
+export const panelTabs = (hasPr: boolean, hasDev = false): PanelView[] => [...(hasPr ? ['pr' as const] : []), 'agent', 'files', ...(hasDev ? ['dev' as const] : [])]
 
 /** A review view's tabs in the order shown */
 export const REVIEW_TABS: readonly ReviewView[] = ['overview', 'files', 'submit', 'agent']

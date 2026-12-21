@@ -846,6 +846,12 @@ button.sync > .ic {
   color: var(--text-3);
   font-size: var(--fs-xs);
 }
+/* vNEXT: its dev server answers: a neutral globe (a place you can open), its URL in the tooltip */
+.side-dev {
+  display: inline-flex;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
 /* v47: its place in its stack ("2/3"); dashed for a PR checked out nowhere (it opens in another branch's worktree) */
 .side-stack {
   display: inline-flex;

@@ -1,11 +1,13 @@
 // Prints what each collector returns, with timings. Debugging aid:
-// `npm run probe [sessions|worktrees|prs|reviews|artifacts|agentReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]
+// `npm run probe [sessions|worktrees|prs|reviews|artifacts|agentReviews|reviewApps|stacks|devServers|prerequisites|appUpdate] [--repo <id>]
 // [--harness <id>]`. v70: over each repo of the settings (or the one named), then the global sources (sessions, the
 // agent's reviews). v94: `--harness claude-code` reads another agent than the settings'.
 import { join } from 'node:path'
 import { mcHome } from '../ptyd/paths.ts'
 import { collectAppUpdate } from '../server/collectors/appUpdate.ts'
 import { collectArtifactSummaries } from '../server/collectors/artifacts.ts'
+import { collectDevServers } from '../server/collectors/devServers.ts'
+import { DevPorts } from '../server/actions/devPorts.ts'
 import { collectAgentReviews } from '../server/collectors/agentReviews.ts'
 import { collectPrs } from '../server/collectors/prs.ts'
 import { collectReviewAppPods } from '../server/collectors/reviewApps.ts'
@@ -59,6 +61,20 @@ async function probeRepo(repo: RepoConfig) {
   if (!only || only === 'worktrees') {
     const status = await timed(label('git status'), () => collectGitStatus(worktrees, base, gitLimit))
     console.log(JSON.stringify(worktrees.map((w) => ({ ...w, git: status.get(w.path) ?? null })), null, 2))
+  }
+  if (!only || only === 'devServers') {
+    // vNEXT: each worktree's port (those given one, read-only) and whether it answers
+    const dev = repo.devServer
+    if (!dev) console.error(`${repo.id}: no dev server set up`)
+    else {
+      const ports = new DevPorts(config.devPortsFile)
+      const withPorts = worktrees.map((w) => {
+        const offset = ports.offsetOf(w.path, w.isMain)
+        return { path: w.path, port: offset === null ? null : dev.port + offset }
+      })
+      const listening = await timed(label('devServers'), () => collectDevServers(withPorts))
+      console.log(JSON.stringify(withPorts.map((w) => ({ ...w, listening: listening.get(w.path) ?? false })), null, 2))
+    }
   }
   if (!repo.github) {
     if (!only || ['prs', 'reviews', 'reviewApps', 'stacks'].includes(only)) console.error(`${repo.id}: no GitHub repository, no PR sources`)

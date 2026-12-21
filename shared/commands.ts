@@ -16,7 +16,7 @@ export const COMMAND_KIND_LABELS: Record<CommandKind, string> = {
   builtin: 'Mission Control action',
 }
 
-export const BUILTIN_COMMANDS = ['address-issues', 'wake-review-app', 'open-editor', 'agent-review', 'settings', 'rebuild-app', 'rename-worktree'] as const satisfies readonly BuiltinCommand[]
+export const BUILTIN_COMMANDS = ['address-issues', 'wake-review-app', 'open-editor', 'agent-review', 'settings', 'rebuild-app', 'rename-worktree', 'dev-server'] as const satisfies readonly BuiltinCommand[]
 
 export const BUILTIN_LABELS: Record<BuiltinCommand, string> = {
   'address-issues': 'Address all issues (the PR tab’s button)',
@@ -26,6 +26,7 @@ export const BUILTIN_LABELS: Record<BuiltinCommand, string> = {
   settings: 'Open Settings',
   'rebuild-app': 'Rebuild Mission Control from main, reinstall and relaunch it',
   'rename-worktree': 'Rename the worktree in Mission Control (what you type after it)',
+  'dev-server': 'Start the worktree’s dev server (its repo’s Dev server settings)',
 }
 
 /** v101: the app's actions that take text after their name (`/rename <name>`) rather than a PR number */
@@ -159,11 +160,23 @@ export const defaultCommands = (): PaletteCommand[] => [
   { name: 'rebuild', description: 'Rebuild Mission Control from main, reinstall and relaunch it', action: builtin('rebuild-app') },
 ]
 
-/** A repo's own commands when its settings have none yet: the review app's two with review apps switched on */
-export const defaultRepoCommands = (reviewApps: boolean): PaletteCommand[] =>
-  reviewApps
+/** vNEXT: /dev, what a repo with a dev server gets (and Settings adds when its Dev server is switched on) */
+export const devCommand = (): PaletteCommand => ({
+  name: 'dev',
+  description: 'Start the worktree’s dev server in a terminal tab of its own',
+  action: builtin('dev-server'),
+})
+
+/**
+ * A repo's own commands when its settings have none yet: the review app's two with review apps switched on, vNEXT:
+ * /dev with a dev server
+ */
+export const defaultRepoCommands = (reviewApps: boolean, devServer = false): PaletteCommand[] => [
+  ...(reviewApps
     ? [
         { name: 'review-app', description: 'Open the PR’s review app', action: url('{reviewApp}') },
         { name: 'wake', description: 'Wake the PR’s review app, and stay here', action: builtin('wake-review-app') },
       ]
-    : []
+    : []),
+  ...(devServer ? [devCommand()] : []),
+]

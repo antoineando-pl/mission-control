@@ -4,6 +4,7 @@ import { collectGitStatus } from '../server/collectors/worktrees.ts'
 import { limiter } from '../server/lib/exec.ts'
 import { emptySettings } from '../server/settings.ts'
 import { repoSources, startSources } from '../server/sources.ts'
+import { DevPorts } from '../server/actions/devPorts.ts'
 import { repoConfig, worktree } from './fixtures.ts'
 
 // v70: per-repo sources. No real opencode service nor GitHub: the global collectors are mocked, the repos' paths don't
@@ -32,6 +33,7 @@ vi.mock('../server/prerequisites.ts', async (original) => ({ ...(await original<
 const config = (repos = [repoConfig({ id: 'a', path: '/nowhere/a', github: null })]): Config => ({
   ...machineConfig,
   home: '/nowhere/mc',
+  devPortsFile: '/nowhere/mc/dev-ports.json',
   repos,
   artifactsDir: 'tmp/artifacts',
   harness: 'opencode',
@@ -46,7 +48,8 @@ const local = (id: string, over = {}) => repoConfig({ id, name: id, path: `/nowh
 describe('repo sources', () => {
   it('a repo without GitHub runs no prs, reviews, stacks nor reviewApps source', () => {
     const gitLimit = limiter(3)
-    expect(repoSources(repoConfig({ github: 'o/r' }), config(), gitLimit).sourceNames()).toEqual([
+    const devPorts = new DevPorts('/nowhere/mc/dev-ports.json')
+    expect(repoSources(repoConfig({ github: 'o/r' }), config(), gitLimit, devPorts).sourceNames()).toEqual([
       'worktrees',
       'gitStatus',
       'prs',
@@ -55,7 +58,10 @@ describe('repo sources', () => {
       'reviewApps',
       'stacks',
     ])
-    expect(repoSources(repoConfig({ github: null }), config(), gitLimit).sourceNames()).toEqual(['worktrees', 'gitStatus', 'artifacts'])
+    expect(repoSources(repoConfig({ github: null }), config(), gitLimit, devPorts).sourceNames()).toEqual(['worktrees', 'gitStatus', 'artifacts'])
+    // vNEXT: its dev servers' ports only with one set up
+    const dev = repoConfig({ github: null, devServer: { command: 'bin/serve', port: 3000 } })
+    expect(repoSources(dev, config(), gitLimit, devPorts).sourceNames()).toEqual(['worktrees', 'gitStatus', 'artifacts', 'devServers'])
   })
 })
 

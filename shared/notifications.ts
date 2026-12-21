@@ -1,4 +1,5 @@
 import { isWorking } from './attention.ts'
+import { withoutDevTerminal } from './devServer.ts'
 import { harnessCommands } from './harness.ts'
 import { prKey } from './prKey.ts'
 import { stackRows } from './stack.ts'
@@ -126,9 +127,11 @@ export const reminderNotification = (n: ReminderNotice): AppNotification => ({
 
 /** The terminal a worktree opens on: its running opencode terminal if any, else its first live one, else its first */
 export function worktreeTerminalId(row: WorktreeRow): string | null {
-  const live = row.terminals.filter((t) => !t.exited)
+  // vNEXT: never its dev server's terminal, which has its own tab
+  const terminals = withoutDevTerminal(row.terminals, row.devServer)
+  const live = terminals.filter((t) => !t.exited)
   const withAgent = live.find((t) => row.sessions.some((s) => s.terminalId === t.id))
-  return (withAgent ?? live[0] ?? row.terminals[0])?.id ?? null
+  return (withAgent ?? live[0] ?? terminals[0])?.id ?? null
 }
 
 /**

@@ -3,6 +3,7 @@ import { prKey } from '../../shared/prKey.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import type { AppUpdate, PaletteCommand, PrRef, PullRequest, RepoId, RepoInfo, ReviewRequest, WorktreeRow } from '../../shared/types.ts'
 import { folderFor, worktreeNameError } from '../../shared/worktrees.ts'
+import { shortDevUrl } from '../../shared/devServer.ts'
 import { rebuildRun } from './appUpdate.ts'
 
 // v82: ⌘K's commands ("/" first in the field): which apply to what is open, what each would do there, said before
@@ -26,6 +27,9 @@ export type CommandRun =
   | { kind: 'show-terminal'; path: string; terminalId: string }
   /** v101: the worktree's name in the app (`/rename`); null: back to its folder's */
   | { kind: 'rename'; path: string; name: string | null }
+  /** vNEXT: /dev, the worktree's dev server started (`dev:start`); `dev-tab`: the one running shown */
+  | { kind: 'dev-server'; path: string }
+  | { kind: 'dev-tab'; path: string }
 
 /**
  * A command as ⌘K lists it. `ready`: Enter runs it; `needs-arg`: something has to be typed after it (Enter completes
@@ -309,6 +313,18 @@ function resolve(input: CommandInput, c: PaletteCommand, t: Target, arg: string)
         const error = worktreeNameError(arg)
         if (error) return off(error)
         return { state: 'ready', detail: `Renames it “${arg}”; its folder and branch stay`, run: { kind: 'rename', path: w.path, name: arg } }
+      }
+      case 'dev-server': {
+        if (nothing) return needs('Type a PR number after it, or open a worktree')
+        if (!t.row) return off(`${on} isn’t checked out in a worktree`)
+        if (t.row.offBranch) return off(`${on} is checked out nowhere`)
+        const dev = t.row.devServer
+        if (!dev) return off(`${repo?.name ?? 'Its repo'} has no dev server: Settings › ${repo?.name ?? 'its repo'} › Dev server`)
+        const path = t.row.worktree.path
+        const live = !!dev.terminalId && t.row.terminals.some((x) => x.id === dev.terminalId && !x.exited)
+        if (live) return ready({ kind: 'dev-tab', path }, dev.listening && dev.url ? `Running at ${shortDevUrl(dev.url)}: shows its tab` : 'Starting already: shows its tab')
+        if (dev.listening && dev.url) return off(`${shortDevUrl(dev.url)} already answers, outside Mission Control: stop it there first`)
+        return ready({ kind: 'dev-server', path }, dev.url ? `Starts it at ${shortDevUrl(dev.url)}, in a terminal tab of its own` : c.description)
       }
     }
   }

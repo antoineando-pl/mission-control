@@ -26,7 +26,7 @@ npm run smoke [-- <screenshot dir>]   # end-to-end: drives the real app with Pla
                    # tmp/artifacts/<intent>/ instead). Its window never takes the focus (MC_INACTIVE, v30);
                    # SMOKE_FOREGROUND=1 to watch it, SMOKE_WORKTREE=<name> picks step 1's worktree. Needs a
                    # ~/.mission-control/settings.json with a repo with PRs on and a GitHub origin (only read)
-npm run probe [sessions|worktrees|prs|reviews|artifacts|agentReviews|reviewApps|stacks|prerequisites|appUpdate] [--repo <id>]
+npm run probe [sessions|worktrees|prs|reviews|artifacts|agentReviews|reviewApps|stacks|devServers|prerequisites|appUpdate] [--repo <id>]
                    # raw collector output with timings: start here when data looks wrong
 npm run ptyd       # runs the terminal daemon in the foreground (debugging)
 npm run ptyd:login [install|uninstall]  # optional launchd agent starting ptyd at login (v29); no argument: status
@@ -128,6 +128,10 @@ shared/notifications.ts  macOS notifications (v39, `detectNotifications`): what 
 shared/commands.ts       ⌘K commands as data (v82): their action kinds, the app's built-in actions, the template
                          variables (`renderTemplate`), the checks (`commandErrors`, used when reading and saving
                          settings.json and by Settings' forms), `defaultCommands` / `defaultRepoCommands`. Pure.
+shared/devServer.ts      vNEXT: a worktree's dev server (⌘K's /dev): its command filled in (`renderDevCommand`, `{port}`
+                         `{portOffset}`, `devCommandError`), the offsets in tens (`nextPortOffset`), its terminal
+                         (`devTerminalCommand`: `<command>; exit`, `devServerTerminal`, `withoutDevTerminal`), its
+                         state in words (`devServerState`, `devServerStatusText`). Pure.
 shared/ptyd-protocol.ts  Daemon wire protocol + PROTOCOL_VERSION.
 shared/bridge.ts         window.mc API (Electron only; undefined in browser mode).
 server/config.ts         What is machine-wide (intervals, opencode's service, timings), `RepoConfig` (one repo's settings as
@@ -200,6 +204,8 @@ server/collectors/       One file per data source; parsing functions are exporte
                          without a PR sit on a stack (`merge-base --is-ancestor`, `for-each-ref --merged`)
   appUpdate.ts           v89: the installed app's build.json against its main checkout's default branch (global
                          source `appUpdate`, 10 min, the app only: a fetch of that branch, the changelog's version there)
+  devServers.ts          vNEXT: whether each worktree's dev server port answers (per-repo source `devServers`, 4 s,
+                         only with a dev server set up): a TCP connect to localhost, nothing sent
   artifacts.ts           Files tab: what OpenCode saved in `<worktree>/tmp/artifacts/<intent>/` (`config.artifactsDir`),
                          grouped by subfolder (`files:artifacts`); only paths below it can be read. Also the
                          `artifacts` source: a per-worktree summary (count, newest files) for "N new files"
@@ -233,7 +239,9 @@ server/actions/          What the user's clicks run (Rules below): worktree.ts (
                          keepAwake.ts (`KeepAwake`), editor.ts, settings.ts (below), v94: agentReview.ts
                          (`prepareReview`: `pr:reviewDir`'s directory, files and recorded session id), v101:
                          worktreeNames.ts (`WorktreeNames`: ⌘K's /rename, `worktree-names.json`, joined by
-                         `buildSnapshot` into `Worktree.name`), v103: daemon.ts (`stopDaemon`: Settings' Restart, run
+                         `buildSnapshot` into `Worktree.name`), vNEXT: devServer.ts (`startDevServer`,
+                         `stopDevServer`: /dev and the Dev server tab's Stop) and devPorts.ts (`DevPorts`: each
+                         worktree's port offset, `dev-ports.json`), v103: daemon.ts (`stopDaemon`: Settings' Restart, run
                          by `PtydConnection.restart` in electron/ptyd.ts).
 server/lib/              exec (`run`, `limiter`: the shared git status limit), source (Source), env (`userEnv`: strips
                          launch, npm, herdr and OpenCode variables), shellEnv (v65: the login shell's environment for
@@ -246,7 +254,7 @@ electron/main.ts         Window and startup; ptyd.ts (`PtydConnection`) keeps th
                          terminal list).
 electron/appEnv.ts       Imported first (v65): the login shell's environment in the installed app, `appRoot` (where
                          dist/ and ptyd/ are). scripts/app.ts builds and installs the app (launcher bundle + copy).
-electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings), each a `register<Area>Handlers(ctx:
+electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings, vNEXT: dev), each a `register<Area>Handlers(ctx:
                          IpcContext)` (ipc/context.ts: config, sources, ptyd, v95: jobs) registered in ipc/index.ts (which also
                          answers `mc:snapshot` and `mc:refresh`). The `app:*` channels live with what they drive:
                          appMenu.ts (`app:close`, `app:closeWindow`), notifications.ts (`app:shown`, `app:open`,
@@ -597,7 +605,9 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   "Rebuild and relaunch" and `/rebuild`: a terminal in the main checkout running `rebuildCommand` (`git pull
   --ff-only`, `npm install`, `npm run app`), only with that checkout on its default branch, and (v90) after the
   terminal daemon restarted, the tabs it had, reopened with no click: an agent tab with its harness's `resume` (`opencode -s <id>`) on its
-  session, any other as a bare shell, never a recorded command or prompt again (`restorePlan`). Never on its own. A
+  session, any other as a bare shell, never a recorded command or prompt again (`restorePlan`), and (vNEXT) ⌘K's
+  `/dev`: the repo's dev server command, its port filled in, then `; exit`, in a new terminal of the worktree, and
+  its tab's Stop, Ctrl-C there (Force stop kills that terminal). Never on its own. A
   prompt goes as the harness's `start(prompt)` (OpenCode: `opencode --prompt <text>`, a bare argument is a directory;
   v94, Claude Code: `claude -- <text>`, a one-word prompt with a space after it, else `claude -- doctor` runs `claude
   doctor`). The app never rebases or pushes itself.
@@ -668,7 +678,9 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   (v101) renaming a worktree in the app (`/rename`, `server/actions/worktreeNames.ts`: only the app's
   `worktree-names.json`, never its folder or branch), (v103) restarting the terminal daemon
   (`server/actions/daemon.ts`, Settings' Restart clicked twice: a SIGTERM to the pid of the socket the app is connected
-  to, never a `pgrep`, refused while a rebuild runs in one of its terminals).
+  to, never a `pgrep`, refused while a rebuild runs in one of its terminals), (vNEXT) starting and stopping a
+  worktree's dev server (`server/actions/devServer.ts`, ⌘K's `/dev`: refused while its port answers from elsewhere)
+  and giving it its port (`devPorts.ts`: only the app's `dev-ports.json`).
   **Worktree hooks** (v85, `RepoSettings.hooks`, shared/worktrees.ts) are the only commands the app runs on its own
   behalf: the user's, written in Settings, run through `/bin/sh -c` in the worktree with `{mainCheckout}` `{worktree}`
   `{branch}` shell-quoted, without the launch's variables (`hookEnv`). Never a repo's own config file (Worktrunk's

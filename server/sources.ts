@@ -22,10 +22,12 @@ import { prKey, prRefOf } from '../shared/prKey.ts'
 import { ReviewAppWaker } from './actions/reviewApp.ts'
 import { KeepAwake } from './actions/keepAwake.ts'
 import { WorktreeNames } from './actions/worktreeNames.ts'
+import { DevPorts } from './actions/devPorts.ts'
 import { PODS_STALE_MS } from '../shared/reviewApp.ts'
 import { collectArtifactSummaries } from './collectors/artifacts.ts'
 import { collectAppUpdate } from './collectors/appUpdate.ts'
 import { collectAgentReviews } from './collectors/agentReviews.ts'
+import { collectDevServers } from './collectors/devServers.ts'
 import { collectPrs, type PrData } from './collectors/prs.ts'
 import { collectReviewAppPods } from './collectors/reviewApps.ts'
 import { collectReviewRequests } from './collectors/reviews.ts'
@@ -56,7 +58,7 @@ async function canonicalPath(path: string): Promise<string> {
  * review apps (and their waker). Everything reads that repo only, so a broken one (path gone, gh failing) fails alone.
  * Created stopped: `start` starts them, `stop` stops them for good
  */
-export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter) {
+export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter, devPorts: DevPorts) {
   const iv = config.intervals
   let base = 'main'
   let email: string | null = null
@@ -156,7 +158,29 @@ export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter)
       void reviewApps?.refresh(true)
     },
   })
-  const named = { worktrees, gitStatus, prs, reviews, artifacts, reviewApps, stacks } satisfies Record<RepoSourceName, Source<unknown> | null>
+  // vNEXT: with a dev server set up, whether each worktree's port answers (those given one: the main checkout always)
+  const devServer = repo.devServer
+  const devOffsets = () => {
+    const out = new Map<string, number>()
+    for (const w of worktrees.value) {
+      const offset = devPorts.offsetOf(w.path, w.isMain)
+      if (offset !== null) out.set(w.path, offset)
+    }
+    return out
+  }
+  const devServers = devServer
+    ? new Source<Map<string, boolean>>(
+        'devServers',
+        new Map(),
+        async () => {
+          if (!worktrees.status.updatedAt) await worktrees.refresh()
+          const offsets = devOffsets()
+          return collectDevServers(worktrees.value.map((w) => ({ path: w.path, port: offsets.has(w.path) ? devServer.port + offsets.get(w.path)! : null })))
+        },
+        iv.devServers,
+      )
+    : null
+  const named = { worktrees, gitStatus, prs, reviews, artifacts, reviewApps, stacks, devServers } satisfies Record<RepoSourceName, Source<unknown> | null>
   const all = Object.values(named).filter((s) => s !== null) as Source<unknown>[]
   let startTimer: NodeJS.Timeout | null = null
   let stopped = false
@@ -190,7 +214,13 @@ export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter)
         setupCommand: repo.setupCommand,
         hooks: repo.hooks,
         ticketKey: repo.linear?.key ?? null,
-        features: { prs: !!github, linear: !!repo.linear, reviewApps: !!github && !!repo.reviewApps, setupCommand: repo.setupCommand },
+        features: {
+          prs: !!github,
+          linear: !!repo.linear,
+          reviewApps: !!github && !!repo.reviewApps,
+          setupCommand: repo.setupCommand,
+          devServer: !!devServer,
+        },
       },
       linear: repo.linear,
       worktrees: worktrees.value,
@@ -201,6 +231,7 @@ export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter)
       reviewAppPods: reviewApps?.value,
       reviewAppWakes: waker.states(),
       stackGit: stacks?.value,
+      devServer: devServer && { ...devServer, offsets: devOffsets(), listening: devServers?.value ?? new Map() },
       canonicalReviewsDir,
       sources: Object.fromEntries(
         Object.entries(named).flatMap(([n, s]) => (s ? [[n, s.status]] : [])),
@@ -218,6 +249,8 @@ export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter)
     },
     waker,
     refresh: () => Promise.all(all.map((s) => s.refresh())).then(() => undefined),
+    /** vNEXT: probes its dev servers' ports again now (after a start or a stop) */
+    refreshDevServers: () => devServers?.refresh(true),
     refreshWorktrees: async () => {
       await worktrees.refresh(true)
       void gitStatus.refresh(true)
@@ -257,6 +290,8 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
   }
   const current = <T>(read: { harness: HarnessId; value: T }, none: T): T => (read.harness === config.harness ? read.value : none)
   let repos: RepoSources[] = []
+  // vNEXT: the worktrees' dev server port offsets, one list for every repo (ports are the machine's)
+  const devPorts = new DevPorts(config.devPortsFile)
   const repoById = (id: RepoId) => repos.find((r) => r.repo.id === id) ?? null
 
   /**
@@ -272,7 +307,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
         current.delete(repo.id)
         return kept
       }
-      const r = repoSources(repo, config, gitLimit)
+      const r = repoSources(repo, config, gitLimit, devPorts)
       r.start(started++ * config.repoStartStaggerMs)
       return r
     })
@@ -431,6 +466,17 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
       if (!found && name !== null) throw new Error(`No worktree at ${path}`)
       worktreeNames.set(path, name, found?.name ?? '')
     },
+    /**
+     * vNEXT, on /dev: the dev server port offset of the worktree at git's `path`, given now if it has none (those of
+     * worktrees no longer listed are freed)
+     */
+    assignDevPort: (w: Worktree): number => devPorts.assign(w.path, w.isMain, new Set(repos.flatMap((r) => r.worktrees().map((x) => x.path)))),
+    /** vNEXT: its offset as given (0 for a main checkout); null before its first /dev */
+    devPortOf: (w: Worktree): number | null => devPorts.offsetOf(w.path, w.isMain),
+    /** vNEXT: a deleted worktree's dev server port is free again */
+    forgetDevPort: (path: string) => devPorts.forget(path),
+    /** vNEXT: probes the dev servers' ports of `repo` again now */
+    refreshDevServers: (repo: RepoId) => repoById(repo)?.refreshDevServers(),
     stop: () => {
       globals.forEach((s) => s.stop())
       repos.forEach((r) => r.stop())

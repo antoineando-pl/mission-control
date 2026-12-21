@@ -9,6 +9,7 @@ describe('stored route', () => {
     const routes: Route[] = [
       OVERVIEW,
       { kind: 'worktree', path: '/r/repo.feat', view: 'files', terminalId: 't1' },
+      { kind: 'worktree', path: '/r/repo.feat', view: 'dev', terminalId: null },
       { kind: 'worktree', path: '/r/repo.feat', view: 'agent', terminalId: null },
       // v47: the stacked PR its PR tab shows
       { kind: 'worktree', path: '/r/repo.feat', view: 'pr', terminalId: null, pr: 190850 },

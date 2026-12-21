@@ -1,6 +1,7 @@
 // Every IPC channel the preload forwards (shared/bridge.ts), registered by area.
 import { ipcMain } from 'electron'
 import type { IpcContext } from './context.ts'
+import { registerDevHandlers } from './dev.ts'
 import { registerFilesHandlers } from './files.ts'
 import { registerPrHandlers } from './pr.ts'
 import { registerPtyHandlers } from './pty.ts'
@@ -25,4 +26,5 @@ export function registerIpcHandlers(ctx: IpcContext): void {
   registerFilesHandlers(ctx)
   registerPtyHandlers(ctx)
   registerSettingsHandlers(ctx)
+  registerDevHandlers(ctx)
 }

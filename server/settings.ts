@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, isAbsolute, join } from 'node:path'
 import { DEFAULT_HARNESS, HARNESS_IDS, harnessCommands, isHarnessId } from '../shared/harness.ts'
 import { COMMAND_KINDS, commandListError, defaultCommands, defaultRepoCommands } from '../shared/commands.ts'
+import { devCommandError, devPortError } from '../shared/devServer.ts'
 import type { BuiltinCommand, CommandAction, PaletteCommand, RepoId, RepoSettings, Settings } from '../shared/types.ts'
 import { hookError } from '../shared/worktrees.ts'
 
@@ -45,6 +46,7 @@ export function defaultRepo(id: RepoId, path: string, home: string): RepoSetting
     },
     newWorktrees: { setupTab: false, setupCommand: '' },
     hooks: { afterCreate: '', beforeRemove: '' },
+    devServer: { enabled: false, command: '', port: 3000 },
     reviewsDir: join(home, 'reviews', id),
     commands: [],
   }
@@ -131,6 +133,15 @@ function parseRepo(raw: unknown, where: string, home: string): RepoSettings {
   const kube = ra.kube === undefined || ra.kube === null ? null : ra.kube
   if (kube !== null && (!isObject(kube) || !str(kube.context) || !str(kube.namespace)))
     throw new Error(`${where}.reviewApps.kube must be null or { context, namespace }`)
+  // vNEXT: checked only once switched on (a switched-off feature keeps its fields as they are)
+  const dev = section(raw, 'devServer', where)
+  const devServer = {
+    enabled: field(dev, 'enabled', `${where}.devServer`, bool, d.devServer.enabled, 'true or false'),
+    command: field(dev, 'command', `${where}.devServer`, str, d.devServer.command, 'a string'),
+    port: field(dev, 'port', `${where}.devServer`, (v): v is number => typeof v === 'number' && !devPortError(v), d.devServer.port, 'a port from 1024 to 60000'),
+  }
+  const devError = devServer.enabled ? devCommandError(devServer.command) : null
+  if (devError) throw new Error(`${where}.devServer.command: ${devError}`)
   const name = field(raw, 'name', where, str, '', 'a string')
   return {
     id: raw.id,
@@ -175,6 +186,7 @@ function parseRepo(raw: unknown, where: string, home: string): RepoSettings {
       setupCommand: field(nw, 'setupCommand', `${where}.newWorktrees`, str, d.newWorktrees.setupCommand, 'a string'),
     },
     hooks: { afterCreate: hook('afterCreate'), beforeRemove: hook('beforeRemove') },
+    devServer,
     reviewsDir: field(
       raw,
       'reviewsDir',
@@ -183,8 +195,8 @@ function parseRepo(raw: unknown, where: string, home: string): RepoSettings {
       d.reviewsDir,
       'an absolute path',
     ),
-    // v82: a repo without commands yet gets the review app's, if it has review apps
-    commands: parseCommands(raw, where, () => defaultRepoCommands(ra.enabled === true)),
+    // v82: a repo without commands yet gets the review app's, if it has review apps (vNEXT: and /dev, with a dev server)
+    commands: parseCommands(raw, where, () => defaultRepoCommands(ra.enabled === true, devServer.enabled)),
   }
 }
 

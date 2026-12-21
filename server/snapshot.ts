@@ -1,6 +1,7 @@
 import type {
   AppUpdate,
   ArtifactSummary,
+  DevServer,
   Linear,
   PrKey,
   Prerequisite,
@@ -24,6 +25,7 @@ import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import type { PrData } from './collectors/prs.ts'
 import type { StackGit } from './collectors/stacks.ts'
 import { isWorking } from '../shared/attention.ts'
+import { devServerTerminal, devUrl, renderDevCommand } from '../shared/devServer.ts'
 import { buildStacks, hostedStackPrs } from '../shared/stack.ts'
 import { harnessInfo, type HarnessCommands, type HarnessInfo } from '../shared/harness.ts'
 import { agentReviewStatus, reviewDirOf, type ReviewSession } from '../shared/review.ts'
@@ -49,6 +51,11 @@ export interface RepoSnapshotInput {
   reviewAppWakes?: Map<PrKey, ReviewAppWake>
   /** v47: local git about stacked PRs (stacks source); missing: none known */
   stackGit?: StackGit
+  /**
+   * vNEXT: its dev server set up (its command and port), the worktrees' port offsets (given at their first /dev; the
+   * main checkout's 0) and whether each one's port answers (devServers source); null or missing: none set up
+   */
+  devServer?: { command: string; port: number; offsets: Map<string, number>; listening: Map<string, boolean> } | null
   /** Its reviews directory as opencode names it (canonical: `/private/var/…` for `/var/…`), to match review sessions; `info.reviewsDir` when unset */
   canonicalReviewsDir?: string
   /** The statuses of the sources it runs */
@@ -88,7 +95,7 @@ export interface SnapshotInput {
   now: number
 }
 
-export const REPO_SOURCES: RepoSourceName[] = ['worktrees', 'gitStatus', 'prs', 'reviews', 'artifacts', 'reviewApps', 'stacks']
+export const REPO_SOURCES: RepoSourceName[] = ['worktrees', 'gitStatus', 'prs', 'reviews', 'artifacts', 'reviewApps', 'stacks', 'devServers']
 
 /**
  * v70: each repo source's status over the repos running it: every repo's error (prefixed by its name when more than
@@ -201,6 +208,15 @@ function repoPart(
     reviewAppOf,
     linearOf: (p) => linearOf([p.headRefName, p.title]),
   })
+  // vNEXT: a worktree's dev server: its URL once it has a port, whether that answers, the terminal /dev started
+  const devServerOf = (path: string, terminals: TerminalInfo[]): DevServer | null => {
+    const dev = repo.devServer
+    if (!dev) return null
+    const offset = dev.offsets.get(path)
+    if (offset === undefined) return { url: null, listening: false, terminalId: null }
+    const terminal = devServerTerminal(terminals, renderDevCommand(dev.command, dev.port, offset))
+    return { url: devUrl(dev.port + offset), listening: dev.listening.get(path) ?? false, terminalId: terminal?.id ?? null }
+  }
   const rows: WorktreeRow[] = worktrees.map((w) => {
     if (w.branch) branchesWithWorktree.add(w.branch)
     // On the default branch, no PR (v33): one whose head is named "master" comes from a fork, never from your work
@@ -211,18 +227,20 @@ function repoPart(
     const pr = (branch && openByBranch.get(branch)) || (latest?.state === 'OPEN' ? latest : null)
     const closedPr = !pr && latest && latest.state !== 'OPEN' ? latest : null
     const reviewing = isReview(w, pr ?? closedPr)
+    const terminals = (placed.terminals.get(w.path) ?? []).sort((a, b) => a.createdAt - b.createdAt)
     return {
       worktree: { ...w, git: repo.gitStatus.get(w.path) ?? null },
       sessions: (placed.sessions.get(w.path) ?? []).sort((a, b) => b.statusUpdatedAt - a.statusUpdatedAt),
       pr,
       closedPr,
       linear: linearOf([w.branch, pr?.title, closedPr?.title]),
-      terminals: (placed.terminals.get(w.path) ?? []).sort((a, b) => a.createdAt - b.createdAt),
+      terminals,
       artifacts: repo.artifacts.get(w.path) ?? null,
       reviewing,
       reviewApp: reviewAppOf(pr),
       // Reviews are someone else's PRs: never on one of your stacks
       stack: reviewing ? null : (stacks.get(w.path) ?? null),
+      devServer: devServerOf(w.path, terminals),
     }
   })
   const stacked = hostedStackPrs(new Set(rows.flatMap((r) => (r.stack ? [r.stack] : []))))

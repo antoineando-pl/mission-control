@@ -55,6 +55,8 @@ describe('cycling through a list', () => {
   it("lists a worktree's PR tab only while it has a PR", () => {
     expect(panelTabs(true)).toEqual(['pr', 'agent', 'files'])
     expect(panelTabs(false)).toEqual(['agent', 'files'])
+    // vNEXT: the Dev server tab, last, while the worktree has one
+    expect(panelTabs(true, true)).toEqual(['pr', 'agent', 'files', 'dev'])
   })
 })
 

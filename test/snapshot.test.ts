@@ -29,6 +29,7 @@ const build = (over: {
   /** null: Linear off for the repo */
   linear?: null
   worktreeNames?: Map<string, string>
+  devServer?: RepoSnapshotInput['devServer']
 }) =>
   buildSnapshot({
     repos: [
@@ -41,6 +42,7 @@ const build = (over: {
         reviewRequests: over.reviewRequests ?? [],
         artifacts: over.artifacts ?? new Map(),
         stackGit: over.stackGit,
+        devServer: over.devServer,
         sources: repoSources,
       },
     ],
@@ -111,6 +113,26 @@ describe('buildSnapshot', () => {
     expect(row.sessions.map((s) => s.sessionId)).toEqual(['s1'])
     const main = snap.rows.find((r) => r.worktree.isMain)!
     expect([main.worktree.name, main.worktree.folderName]).toEqual(['repo', undefined])
+  })
+
+  it('vNEXT: each worktree’s dev server: its URL once it has a port, whether it answers, the terminal /dev started', () => {
+    const t = (id: string, command: string, over: Partial<TerminalInfo> = {}): TerminalInfo => ({
+      id, pid: 60, cwd: '/r/repo.feat', command, title: '', createdAt: 1, exited: false, exitCode: null, cols: 80, rows: 24, ...over,
+    })
+    const devServer = {
+      command: 'bin/serve --offset={portOffset}',
+      port: 3000,
+      offsets: new Map([['/r/repo', 0], ['/r/repo.feat', 10]]),
+      listening: new Map([['/r/repo', true]]),
+    }
+    const snap = build({ devServer, terminals: [t('sh', 'bin/serve --offset=10'), t('dev', 'bin/serve --offset=10; exit'), t('m', 'bin/serve --offset=0; exit', { cwd: '/r/elsewhere' })] })
+    const at = (path: string) => snap.rows.find((r) => r.worktree.path === path)!.devServer
+    expect(at('/r/repo')).toEqual({ url: 'http://localhost:3000', listening: true, terminalId: null })
+    expect(at('/r/repo.feat')).toEqual({ url: 'http://localhost:3010', listening: false, terminalId: 'dev' })
+    // No port given yet: no URL, nothing probed
+    expect(at('/r/repo/.claude/worktrees/x')).toEqual({ url: null, listening: false, terminalId: null })
+    // No dev server set up for the repo
+    expect(build({}).rows[0]!.devServer).toBeNull()
   })
 
   it('attaches sessions, git status, open PR and Linear ticket to worktrees', () => {
@@ -343,7 +365,7 @@ describe('buildSnapshot with two repos (v70)', () => {
 
   it('a repo without GitHub runs no PR sources: the aggregate is the other repo\'s', () => {
     const local = { worktrees: ok, gitStatus: ok, artifacts: ok }
-    const snap = two({ b: { info: repoInput({ id: 'b', github: null, features: { prs: false, linear: false, reviewApps: false, setupCommand: null } }), sources: local } })
+    const snap = two({ b: { info: repoInput({ id: 'b', github: null, features: { prs: false, linear: false, reviewApps: false, setupCommand: null, devServer: false } }), sources: local } })
     expect(Object.keys(snap.repos[1]!.sources).sort()).toEqual(['artifacts', 'gitStatus', 'worktrees'])
     expect(snap.sources.prs).toEqual(ok)
   })

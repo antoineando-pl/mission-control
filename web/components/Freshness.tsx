@@ -17,10 +17,11 @@ export const SOURCE_LABELS: Record<SourceName, string> = {
   agentReviews: 'Agent reviews',
   reviewApps: 'Review apps',
   stacks: 'Stacked PRs',
+  devServers: 'Dev servers',
 }
 
 /** Sources whose age isn't worth a line in the sync status: cheap local scans (their errors still show in the alerts), review apps */
-const HIDDEN_IN_SYNC: SourceName[] = ['artifacts', 'agentReviews', 'reviewApps', 'stacks']
+const HIDDEN_IN_SYNC: SourceName[] = ['artifacts', 'agentReviews', 'reviewApps', 'stacks', 'devServers']
 
 /**
  * v46: kubectl fails each time the AWS session expires, which says nothing about the rest of the app: its error shows

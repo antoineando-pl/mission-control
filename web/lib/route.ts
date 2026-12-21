@@ -31,7 +31,7 @@ export const SETTINGS: Route = { kind: 'settings' }
 /** v73: a repo's Settings page */
 export const repoSettings = (repo: RepoId): Route => ({ kind: 'settings', repo })
 
-const PANEL_VIEWS: readonly PanelView[] = ['agent', 'files', 'pr']
+const PANEL_VIEWS: readonly PanelView[] = ['agent', 'files', 'pr', 'dev']
 const REVIEW_VIEWS: readonly ReviewView[] = ['overview', 'files', 'submit', 'agent']
 
 /** The agent's tab as older builds stored it: 'claude' before v37, 'opencode' v37 to v94 */
