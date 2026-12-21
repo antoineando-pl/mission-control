@@ -137,7 +137,7 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
     })
 
   /**
-   * v105, on the user's click (⌘K's /dev, the Dev server tab's Start again): starts the worktree's dev server in a
+   * v107, on the user's click (⌘K's /dev, the Dev server tab's Start again): starts the worktree's dev server in a
    * terminal of its own, then shows its Dev server tab. Refused while its port answers from elsewhere: the alert says so
    */
   const startDev = (path: string) =>
@@ -147,7 +147,7 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
       await reload()
     })
 
-  /** v105, on the user's click: Ctrl-C in the dev server's terminal (with `force`, kills that terminal) */
+  /** v107, on the user's click: Ctrl-C in the dev server's terminal (with `force`, kills that terminal) */
   const stopDev = (path: string, force: boolean) =>
     act(async () => {
       await window.mc!.dev.stop(path, force)

@@ -13,7 +13,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
 | Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
 | Stages, "what changed", the agent's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
-| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [The Dev server tab (v105)](#the-dev-server-tab-v105), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
+| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [The Dev server tab (v107)](#the-dev-server-tab-v107), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
 | Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11), [The review view like the PR tab (v100)](#the-review-view-like-the-pr-tab-v100) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
 | Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Terminal daemon card (v103)](#the-terminal-daemon-card-v103), [The Commands cards (v82)](#the-commands-cards-v82) | |
 | Notifications | [Notifications (v39)](#notifications-v39) | |
@@ -421,7 +421,11 @@ worktrees' PR tab (not the Reviews tab's PRs, nor a review worktree's).
 
 - **⌘P adds a note**, being written, in the empty space at the right of the summary card (its top right, under the
   status line); the next ones open 24 px down and to the left of the previous (`newNotePosition`), up to 8 steps, so
-  none hides another. Not over a dialog, the lightbox or the search; it never prints (browser mode).
+  none hides another. Not over a dialog, the lightbox or the search; it never prints (browser mode). **v105: under the
+  pointer.** With the pointer over the PR tab, the note opens with its top edge at the pointer, centred on it
+  (`noteAtCursor`): you point where it goes, then type, and the pointer lands on its band, ready to drag it. It is kept
+  within the tab (`clampNote`) and the cascade still applies to ⌘P pressed again without moving. The pointer
+  elsewhere (the list, the window's edge, never moved since the tab opened) keeps the summary card's spot.
 - **Writing**: Enter saves, ⇧Enter breaks the line, Esc cancels (a note never saved goes), clicking away saves; a note
   saved empty goes. A click on a saved note (or Enter on it) edits it, its **×** deletes it at once, no confirmation.
 - **Moving**: a note is dragged by its band or its text (past 4 px; less is a click), and floats over the whole window
@@ -529,8 +533,10 @@ holds (`interpolate-size`).
 - **Taped on** (v104): a strip of paper tape (`--note-tape`, white letting the paper through, torn ends, 84 × 22 px)
   holds every note onto the page, across the middle of its top, half on the page. It is **unrolled left to right**,
   its roll leading (280 ms, `--ease-out`), once the note is stuck down: after it arrives, after it is put down from a
-  drag, after a refused drop glided back (`tapeDelay`); it is **rolled back up, right to left**, as the note is picked
-  up (200 ms, `--ease-in`), so a carried note has none. It lets the pointer through (the band under it is still what
+  drag, after a refused drop glided back (`tapeDelay`). v106: it is **gone at once** as the note is picked up, so a
+  carried note has none and the hand's move answers straight away. **Superseded (v106)**: it was rolled back up, right
+  to left (200 ms, `--ease-in`); Antoine found it slow on pick-up, the unroll on the drop being enough. It lets the
+  pointer through (the band under it is still what
   you hold the note by). Antoine picked B (pressed flat) and F (taped on) from `tmp/artifacts/Sticky note particles
   proposals/`, F changed from a strip slapped on once to one rolled up and unrolled with every move. Turned down:
   sparkles from its corners on the first save (A, recommended), a confetti puff (C, the merge queue's reward), a
@@ -904,13 +910,13 @@ labels, the overview's area titles, the panes' eyebrows).
     a PR with none, and says so. Never a constant naming a repo: a repo gets `/review-app` because its settings list it.
   - **Defaults**: a settings file without commands (every file before v82) gets `defaultCommands()` (`/address`,
     `/github`, `/linear`, `/editor`, `/terminal`, `/wt`, `/review`, `/settings`; v89: `/rebuild`; v101: `/rename`), and each repo without commands, if its
-    review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`; v105: and `/dev` with
+    review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`; v107: and `/dev` with
     a dev server set up). Once saved, the lists are the user's: an emptied list stays empty.
-  - **`/dev`** (v105, the app's action "Start the worktree's dev server", a repo command: jeancaisse's): on the open
+  - **`/dev`** (v107, the app's action "Start the worktree's dev server", a repo command: jeancaisse's): on the open
     worktree (or the PR number typed), "Starts it at localhost:3010, in a terminal tab of its own · #4821"; with it
     running, "Running at localhost:3010: shows its tab"; off with the reason while its port answers outside Mission
     Control, or when the repo has no dev server ("jeancaisse has no dev server: Settings › jeancaisse › Dev server").
-    See "The Dev server tab" and [actions.md](actions.md#dev-server-v105).
+    See "The Dev server tab" and [actions.md](actions.md#dev-server-v107).
   - **What is listed**: "/" lists what can run here (ready, or waiting for something to type); "/rev" the commands
     starting with it, those that can't run included, greyed with the reason ("#4830 has no review app yet: its deploy
     job hasn't linked one"); "/name " (a space) only that one. Matching is by the start of the name, like the search's
@@ -1433,7 +1439,7 @@ the left and the field on the right (one column on a narrow pane):
   list; the switch disabled with "No GitHub remote" when origin isn't GitHub), Linear (workspace, ticket keys, shown upper-case, stored lower-case), Review apps
   (PR body block, deploy check, Kubernetes context · namespace, sign-in hint; its hint says the KEDA `pr<N>-rollout`
   naming is the supported one, and that it needs kubectl: no fields for the naming), New worktrees (the setup tab's
-  switch and its command); v105: **Dev server** (after New worktrees: its command, with `{port}` and `{portOffset}`
+  switch and its command); v107: **Dev server** (after New worktrees: its command, with `{port}` and `{portOffset}`
   named in its hint, and the main checkout's port; switched on, `/dev` joins the Commands card below, unless a command
   already starts it or `/dev` is taken, so turning the feature on also gives the way to use it, as a line to keep,
   rename or remove before Save).
@@ -2027,9 +2033,9 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
 - Each tab renders inside an error boundary (v6): an unexpected payload shows an error with "retry" in that panel
   instead of blanking the whole window.
 
-### The Dev server tab (v105)
+### The Dev server tab (v107)
 
-A worktree's dev server, started by ⌘K's `/dev` ([actions.md](actions.md#dev-server-v105)): v32's never-merged
+A worktree's dev server, started by ⌘K's `/dev` ([actions.md](actions.md#dev-server-v107)): v32's never-merged
 branch, rebuilt on today's panel. Antoine asked for `/dev` as the way in, so there is no "Start dev server" button in
 the tab row (v32 had one): the tab row stays PR | Agent | Files until a server was started.
 

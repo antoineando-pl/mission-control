@@ -47,7 +47,7 @@ const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.
  * else's PR (v32, `row.reviewing`) is a review: the eyebrow says "Reviewing · alice's PR" and its PR tab ("Review #N")
  * is the review view (description, diff with line comments, Submit review), not your own PR's. v95: while it is set
  * up or deleted in the background (`job`), the eyebrow says what it does now in place of its stage, and a new
- * worktree's Agent tab says its agent starts once its hook ran. v105: once ⌘K's /dev started its dev server, a
+ * worktree's Agent tab says its agent starts once its hook ran. v107: once ⌘K's /dev started its dev server, a
  * "Dev server" tab after Files (its terminal, its state, Stop), and its URL among the header's links while it answers.
  */
 export function TerminalPanel({
@@ -104,7 +104,7 @@ export function TerminalPanel({
   /** Types `text` into OpenCode's prompt in `terminalId` without sending it, then shows that terminal */
   onPrefillAgent: (terminalId: string, text: string) => void
   onKill: (terminalId: string) => void
-  /** v105: its dev server started again (resolves once it did, or failed: the alert says why), and stopped (`force`: its terminal killed) */
+  /** v107: its dev server started again (resolves once it did, or failed: the alert says why), and stopped (`force`: its terminal killed) */
   onStartDev: () => Promise<void>
   onStopDev: (force: boolean) => void
   /** The worktree, for the header's eyebrow, branch and links; null for another directory */
@@ -152,7 +152,7 @@ export function TerminalPanel({
     onView(target.view)
   }
   const newFiles = since.newFiles?.count ?? 0
-  // v105: its dev server; its terminal is its own tab's, not in `terminals`
+  // v107: its dev server; its terminal is its own tab's, not in `terminals`
   const dev = useDevServer(row?.devServer ?? null, row?.terminals ?? [], now)
   // The PR tab falls back to the Agent tab when the branch has no PR (anymore), the Dev server tab when it has no terminal
   const current: PanelView = (view === 'pr' && !pr) || (view === 'dev' && !dev.terminal) ? 'agent' : view

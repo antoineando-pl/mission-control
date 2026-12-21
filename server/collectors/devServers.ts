@@ -1,4 +1,4 @@
-// v105: whether each worktree's dev server answers: a TCP connect to its port on localhost (127.0.0.1, then ::1),
+// v107: whether each worktree's dev server answers: a TCP connect to its port on localhost (127.0.0.1, then ::1),
 // so a server started outside Mission Control shows too, and a booting one (its terminal runs, its port doesn't answer
 // yet) is told from a running one. Read-only: it opens a connection and closes it, sending nothing.
 import { connect } from 'node:net'

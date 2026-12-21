@@ -56,7 +56,7 @@ export interface RepoForm {
   /** v85: the worktree hooks, empty for none */
   afterCreate: string
   beforeRemove: string
-  /** v105: its dev server (⌘K's /dev): the command, the main checkout's port as typed */
+  /** v107: its dev server (⌘K's /dev): the command, the main checkout's port as typed */
   devServer: boolean
   devCommand: string
   devPort: string
@@ -275,7 +275,7 @@ export const REPO_FIELDS: readonly RepoFormField[] = [
 ]
 
 /**
- * v105: the Dev server switch turned on adds /dev to the repo's commands, unless one already starts it (or /dev is
+ * v107: the Dev server switch turned on adds /dev to the repo's commands, unless one already starts it (or /dev is
  * taken): a line the user sees, and can rename or remove, before saving
  */
 export function withDevCommand(drafts: readonly CommandDraft[]): CommandDraft[] {

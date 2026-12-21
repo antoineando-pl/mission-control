@@ -127,7 +127,7 @@ export const reminderNotification = (n: ReminderNotice): AppNotification => ({
 
 /** The terminal a worktree opens on: its running opencode terminal if any, else its first live one, else its first */
 export function worktreeTerminalId(row: WorktreeRow): string | null {
-  // v105: never its dev server's terminal, which has its own tab
+  // v107: never its dev server's terminal, which has its own tab
   const terminals = withoutDevTerminal(row.terminals, row.devServer)
   const live = terminals.filter((t) => !t.exited)
   const withAgent = live.find((t) => row.sessions.some((s) => s.terminalId === t.id))

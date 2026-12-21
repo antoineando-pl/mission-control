@@ -463,9 +463,15 @@ One line per version; details live in the topic files.
   edges), and a strip of tape holds every note on: unrolled left to right once it is stuck down, rolled back up as it
   is picked up to be moved.
   → [UI](ui.md#sticky-note-motion-v91)
-- **v105** (2026-12-21): **Dev server**: a repo's page in Settings has a Dev server card (its command, with `{port}`
+- **v105** (2026-12-21): ⌘P adds a sticky note with its top under the pointer when it is over the PR tab (else at the
+  right of the summary card, as before).
+  → [UI](ui.md#sticky-notes-on-the-pr-tab-v62)
+- **v106** (2026-12-21): A sticky note's tape is gone at once as the note is picked up (it rolled back up); it still
+  unrolls when the note is put down.
+  → [UI](ui.md#sticky-note-motion-v91)
+- **v107** (2026-12-21): **Dev server**: a repo's page in Settings has a Dev server card (its command, with `{port}`
   and `{portOffset}`, and its port); `/dev` in ⌘K starts it in the open worktree, in a **Dev server** tab of its own
   (Starting until its port answers, Running with its link, Stop, Force stop, Start again). Each worktree gets its own
   port (the main checkout's, then +10, +20… kept from one run to the next); while one answers, its URL leads the
   header's links and its entry in the list gets a globe. No Worktrunk: v32's `wt dev` branch, rebuilt.
-  → [actions](actions.md#dev-server-v105), [UI](ui.md#the-dev-server-tab-v105), [data sources](data-sources.md)
+  → [actions](actions.md#dev-server-v107), [UI](ui.md#the-dev-server-tab-v107), [data sources](data-sources.md)

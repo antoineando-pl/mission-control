@@ -12,7 +12,7 @@ import { StatusSticker } from './StatusSticker.tsx'
 import { AsteriskSpinner } from './Stickers.tsx'
 import { TerminalView } from './TerminalView.tsx'
 
-// v105: a worktree's dev server (shared/devServer.ts): its "Dev server" tab (its terminal under a bar saying where it
+// v107: a worktree's dev server (shared/devServer.ts): its "Dev server" tab (its terminal under a bar saying where it
 // stands, Stop, Start again) and the header's link to it while it answers. Started by ⌘K's /dev.
 
 /** Stop gets a "Force stop" after this long still stopping */

@@ -196,8 +196,8 @@ Motion explains something. It is never decoration.
   right, a changed value rolls in its place, what leaves stays shown while it leaves (`useExit`), the note grows to
   what it holds instead of jumping. A note carried in the hand leans with its speed (up to 4°): the one exception to
   "no tilt", because it is in motion, never at rest. v104: added, it is pressed flat (ink lines and dust from its
-  edges, ink only); a strip of paper tape holds it on, unrolled left to right once it is stuck down, rolled back up
-  as it is picked up.
+  edges, ink only); a strip of paper tape holds it on, unrolled left to right once it is stuck down, gone at once as
+  it is picked up (v106).
 - **Durations and easing** are tokens: `--dur-instant/fast/base/slow`, `--dur-arm`, `--ease-out`, `--ease-pop`,
   `--ease-in` (what leaves), `--spin-busy`, `--spin-live`.
 - **Reduced motion:** the global CSS rule stops CSS animations and transitions. Anything played with the Web
