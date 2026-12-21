@@ -491,3 +491,6 @@ One line per version; details live in the topic files.
   sidebar. Search people and teams, GitHub's suggestions first; a click asks them at once, and a click on someone
   ticked takes the request back (a review they left stays). → [Actions](actions.md#ask-for-reviews-or-take-a-request-back-v111),
   [UI](ui.md#the-reviewers-picker-v111)
+- **v112** (2026-12-21): Fix: on a PR with more than 100 review threads, the PR tab and the review view showed the
+  newest reviews without their line comments (an approval with its text alone). Every page of threads is read now.
+  → [Data sources](data-sources.md)
