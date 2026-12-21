@@ -43,6 +43,7 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 | `~/.mission-control/settings.json` | `server/actions/settings.ts`, on a save in Settings | The repos and preferences (v66). Never written before the first save (v76), nor over a file it couldn't read. v94: ⌘K commands of kind `opencode` and the built-in `opencode-review` read as `agent` and `agent-review` (`parseCommands`); a save writes the new names. v94: `harness`, the coding agent (Settings › General: `"opencode"` or `"claude-code"`; missing in older files: OpenCode, written by the next save; an unknown one makes the file unreadable rather than be overwritten). |
 | `~/.mission-control/ptyd.sock`, `ptyd.log` | ptyd | The daemon's socket and log. |
 | `~/.mission-control/terminals.json` | `electron/ptyd.ts` (`server/terminalLedger.ts`), while connected | v90: the daemon's terminals (folder, command, the agent session each shows) and which daemon ran them, for reopening them in the next one. v94: each terminal's `agent` is the harness that ran in it (`"opencode"`, `"claude-code"`) or null; v90's `opencode: boolean` is still read. |
+| `~/.mission-control/daemon-code.json` | `electron/ptyd.ts` (`server/daemonCode.ts`), when it learns it | v103: the code the daemon runs (`pid`, `startedAt`, `hash`: its code's fingerprint, `version`: the app's whose code it was, or null), for Settings' Terminal daemon card to tell older code once the files are updated. |
 | `~/.mission-control/keep-awake.json` | `server/actions/keepAwake.ts` | The review apps kept awake (v48), keyed by PR key. |
 | `~/.mission-control/worktree-names.json` | `server/actions/worktreeNames.ts`, on ⌘K's `/rename` | v101: the names given to worktrees in the app, `{ "<git's worktree path>": "<name>" }`; an entry goes when the app deletes its worktree or `/rename` sets it back. |
 | `~/.mission-control/reviews/<repo id>/pr-N/` (the legacy repo: `reviews/pr-N/`) | `pr:reviewDir`, on "Agent review" with OpenCode | A review's empty directory, holding only its `opencode.json` (the denied tools). |
@@ -92,7 +93,7 @@ The preload forwards `window.mc` (`shared/bridge.ts`) to the main process; the `
 | `pr:*` (detail, conflicts, diff, findings, review dir, submit, threads, comments, queue, merge, ready, re-request, re-run, wake, keep awake, images, context menus) | `electron/ipc/pr.ts`. A PR is passed as a `PrRef`, resolved with `resolvePrRef`. |
 | `wt:*` (create, removal plan, remove, context menu, v82: open in editor, v95: dismiss jobs, v101: rename) | `electron/ipc/worktree.ts` |
 | `files:*` (artifacts, read, thumbnails, Quick Look, open in editor, context menu) | `electron/ipc/files.ts` |
-| `pty:*` (terminals) | `electron/ipc/pty.ts` |
+| `pty:*` (terminals; v103: `restartDaemon`) | `electron/ipc/pty.ts` |
 | `settings:*` (v82: `saveCommands` too) | `electron/ipc/settings.ts` |
 | `app:closeWindow` (window to main); `app:close`, `app:openSettings` (main to window) | `electron/appMenu.ts` |
 | `app:shown`, `app:remind` (window to main); `app:open` (main to window) | `electron/notifications.ts` |

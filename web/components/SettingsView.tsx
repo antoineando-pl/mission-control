@@ -9,6 +9,7 @@ import { PlusIcon } from '@phosphor-icons/react/Plus'
 import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_HARNESS } from '../../shared/harness.ts'
 import type { Prerequisite, RepoId, SettingsView as SettingsData } from '../../shared/types.ts'
+import type { DaemonSnapshot } from '../lib/daemon.ts'
 import { errorMessage, shortenHome } from '../lib/format.ts'
 import { checkedAgo, prerequisiteLine, prerequisitesSummary, type PrerequisiteLine } from '../lib/prerequisites.ts'
 import { repoSettings, SETTINGS, type Route } from '../lib/route.ts'
@@ -33,6 +34,7 @@ import { Banner } from './Banner.tsx'
 import { Button } from './Buttons.tsx'
 import { CommandsEditor } from './CommandsEditor.tsx'
 import { CopyButton } from './CopyButton.tsx'
+import { DaemonCard } from './DaemonCard.tsx'
 import { Icon } from './Icon.tsx'
 import { RepoSettingsPage } from './RepoSettingsPage.tsx'
 import { SegmentedControl } from './SegmentedControl.tsx'
@@ -40,19 +42,23 @@ import { Field, FieldInput, SaveStatus, type SaveState } from './SettingsFields.
 import { StatusSticker } from './StatusSticker.tsx'
 
 /**
- * Settings (v72), a main-pane view (⌘, or the sidebar's gear; Esc goes back): the Prerequisites card, then (v73) the
- * Repositories and General cards; with a repo in the route, that repo's page. The settings are read when the view
- * opens and again after each save; saving is off, with the reason once at the top, while `readOnly` says so.
+ * Settings (v72), a main-pane view (⌘, or the sidebar's gear; Esc goes back): the Prerequisites card, (v103) the
+ * Terminal daemon card, then (v73) the Repositories and General cards; with a repo in the route, that repo's page. The
+ * settings are read when the view opens and again after each save; saving is off, with the reason once at the top,
+ * while `readOnly` says so.
  */
 export function SettingsView({
   route,
   prerequisites,
+  daemon,
   now,
   onRoute,
   onUnsaved,
 }: {
   route: Extract<Route, { kind: 'settings' }>
   prerequisites: Prerequisite[]
+  /** v103: what the Terminal daemon card shows; left out in browser mode (no terminals), which hides it */
+  daemon?: DaemonSnapshot
   now: number
   onRoute: (route: Route) => void
   /** v74: a repo's page has changes not saved (its name), or none: leaving it asks first */
@@ -134,6 +140,7 @@ export function SettingsView({
             </Banner>
           )}
           <PrerequisitesCard check={check} now={now} />
+          {daemon && <DaemonCard snapshot={daemon} now={now} />}
           <RepositoriesCard
             data={data}
             locked={locked}

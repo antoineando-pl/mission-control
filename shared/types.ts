@@ -532,6 +532,42 @@ export interface Snapshot {
   terminalsRestored?: TerminalsRestored
   /** v95: the worktrees being set up or deleted in the background, and those ended not yet told; the Electron app only */
   worktreeJobs?: WorktreeJob[]
+  /** v103: the terminal daemon connected to (Settings' "Terminal daemon" card); absent: not connected, or browser mode */
+  daemon?: DaemonInfo
+  /** v103: a restart of the daemon runs (Settings' Restart): its connection is expected to drop meanwhile */
+  daemonRestarting?: boolean
+}
+
+/** v103: the terminal daemon the app is connected to (server/daemonCode.ts) */
+export interface DaemonInfo {
+  pid: number
+  /** ms since epoch (`hello`) */
+  startedAt: number
+  /** The folder it runs from (where its `ptyd/index.ts` is); null: not read */
+  root: string | null
+  /** The folder a restart starts the new one from: the app's own */
+  appRoot: string
+  code: DaemonCode
+}
+
+/** v103: whether the daemon runs the daemon code of this build */
+export interface DaemonCode {
+  /**
+   * current: this build's; other: another (older, or another checkout's); unknown: its files changed since it started
+   * and it was never recorded; protocol: it speaks another protocol than this build
+   */
+  state: 'current' | 'other' | 'unknown' | 'protocol'
+  /** The versions since its own that say "Needs a ptyd restart", newest first; empty when current */
+  notes: RestartNote[]
+  /** The protocol it speaks, and the one this build expects */
+  protocol: number
+  expected: number
+}
+
+export interface RestartNote {
+  version: number
+  /** The first clause of its changelog entry */
+  text: string
 }
 
 /** v90: what reopening the terminals of a daemon that went away did */

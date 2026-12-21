@@ -11,7 +11,13 @@ export function registerIpcHandlers(ctx: IpcContext): void {
   const { sources, ptyd, jobs } = ctx
   ipcMain.handle('mc:snapshot', () => {
     const snap = { ...sources.snapshot(ptyd.snapshotTerminals()), worktreeJobs: jobs.list() }
-    return ptyd.restored ? { ...snap, terminalsRestored: ptyd.restored } : snap
+    const daemon = ptyd.daemonInfo()
+    return {
+      ...snap,
+      ...(ptyd.restored && { terminalsRestored: ptyd.restored }),
+      ...(daemon && { daemon }),
+      ...(ptyd.restarting && { daemonRestarting: true }),
+    }
   })
   ipcMain.handle('mc:refresh', () => sources.refresh())
   registerPrHandlers(ctx)

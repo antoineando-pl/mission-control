@@ -68,6 +68,8 @@ void app.whenReady().then(async () => {
   setAppMenu(notifier.menu())
   // v90: the terminals and the OpenCode session each shows, recorded so a new daemon gets them back
   setInterval(() => void ptyd.record(sources.snapshot(ptyd.snapshotTerminals())), config.intervals.sessions)
+  // v103: whether the daemon still runs the code a restart would start (a pull in a checkout changes it)
+  setInterval(() => void ptyd.checkCode(), 60_000)
 
   createWindow()
   app.on('activate', () => {

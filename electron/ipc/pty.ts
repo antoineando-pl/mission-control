@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { rebuildTerminal } from '../../shared/appUpdate.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import type { IpcContext } from './context.ts'
 
@@ -13,7 +14,7 @@ export async function startTerminal({ sources, ptyd }: Pick<IpcContext, 'sources
 
 /** Terminals: thin forwarding to the daemon. */
 export function registerPtyHandlers(ctx: IpcContext): void {
-  const { ptyd } = ctx
+  const { ptyd, sources } = ctx
   ipcMain.handle('pty:create', (_, cwd: string, cols: number, rows: number, command?: string) => startTerminal(ctx, cwd, command, cols, rows))
   ipcMain.handle('pty:attach', async (_, id: string) => (await ptyd.require()).attach(id))
   // Detaching a terminal that was just killed is fine
@@ -23,4 +24,15 @@ export function registerPtyHandlers(ctx: IpcContext): void {
   ipcMain.on('pty:resize', (_, id: string, cols: number, rows: number) =>
     void ptyd.client?.resize(id, cols, rows).catch(() => undefined),
   )
+  // v103: Settings' Restart. Never while a rebuild runs in one of its terminals (it would stop it halfway)
+  ipcMain.handle('pty:restartDaemon', async (_, pid: unknown) => {
+    if (typeof pid !== 'number' || !Number.isInteger(pid)) throw new Error('invalid daemon pid')
+    if (rebuildTerminal(sources.snapshot(ptyd.snapshotTerminals()).appUpdate, ptyd.terminals))
+      throw new Error('Mission Control is being rebuilt in one of its terminals: restart the daemon once that is done')
+    return ptyd.restart(pid, async () => {
+      // The tabs and the session each shows as they are now, for the new daemon to get them back
+      await sources.refreshSessions()
+      await ptyd.record(sources.snapshot(ptyd.snapshotTerminals()))
+    })
+  })
 }

@@ -215,6 +215,11 @@ server/index.ts          Browser mode HTTP server (GET /api/snapshot, POST /api/
 server/terminalLedger.ts v90: the record of the daemon's terminals and their agent sessions (`terminals.json`,
                          `ledgerOf`), and reopening them in a new daemon (`needsRestore`, `restorePlan`,
                          `restoreTerminals`); written and read by electron/ptyd.ts, its toast `web/lib/terminalRestore.ts`.
+server/daemonCode.ts     v103: whether the daemon runs this build's code, with no question to ptyd: its folder from
+                         `ps` (`daemonRootOf`), the code's fingerprint (`codeFingerprint`: its files, its packages'
+                         versions), the rules (`daemonCodeOf`), recorded in `daemon-code.json`, the changelog's "Needs a
+                         ptyd restart" lines (`restartNotes`, `appChangelog`); checked by electron/ptyd.ts
+                         (`checkCode`), shown by Settings' Terminal daemon card (`Snapshot.daemon`).
 server/actions/          What the user's clicks run (Rules below): worktree.ts (`createWorktree`; v95: `addWorktree`,
                          `runAfterCreate`), removeWorktree.ts, v95: worktreeJobs.ts (`WorktreeJobs`: a worktree's
                          hooks and deletion in the background, one deletion at a time per repo, `Snapshot.worktreeJobs`),
@@ -223,7 +228,8 @@ server/actions/          What the user's clicks run (Rules below): worktree.ts (
                          keepAwake.ts (`KeepAwake`), editor.ts, settings.ts (below), v94: agentReview.ts
                          (`prepareReview`: `pr:reviewDir`'s directory, files and recorded session id), v101:
                          worktreeNames.ts (`WorktreeNames`: ⌘K's /rename, `worktree-names.json`, joined by
-                         `buildSnapshot` into `Worktree.name`).
+                         `buildSnapshot` into `Worktree.name`), v103: daemon.ts (`stopDaemon`: Settings' Restart, run
+                         by `PtydConnection.restart` in electron/ptyd.ts).
 server/lib/              exec (`run`, `limiter`: the shared git status limit), source (Source), env (`userEnv`: strips
                          launch, npm, herdr and OpenCode variables), shellEnv (v65: the login shell's environment for
                          the installed app), paths (`isInside`, v94: `canonical`, the realpath), launchAgent (login
@@ -268,7 +274,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          in Your work, `SidebarSection`, its header `RepoSectionView`), v79: HomeBoard (Home: the
                          board; + HomeMainChip, HomeReviewCard, HomeWorkCard, OverviewReminders, ElsewhereSections),
                          Avatar (a PR author: initials, tint, OpenCode badge), StageGlyph, ChangeLine, v72:
-                         SettingsView (Settings: the Prerequisites, v73: Repositories and General cards), v73:
+                         SettingsView (Settings: the Prerequisites, v103: DaemonCard (the Terminal daemon card,
+                         its words lib/daemon.ts `daemonCard`), v73: Repositories and General cards), v73:
                          RepoSettingsPage (a repo's page: its cards, Save / Cancel, Remove), SettingsFields (a
                          form's line, input and save status), Switch (the shared on/off switch, `.switch`), v74:
                          DiscardChangesDialog (leaving a page with changes not saved: useAppActions' route setter
@@ -360,8 +367,10 @@ what the shells ran are still lost). So:
   one: `MC_HOME=$(mktemp -d)` (the test suite and `npm run smoke` do this).
 - **Protocol changes stay backward compatible**, or bump `PROTOCOL_VERSION`: after an app update the running daemon is
   still the old one until the user restarts it. The app warns on mismatch.
-- A daemon change only takes effect when the user restarts it (`kill $(pgrep -f 'ptyd/index.ts')`, then relaunch the
-  app). Tell them, and that their terminals will close.
+- A daemon change only takes effect when the user restarts it (v103: Settings › Terminal daemon › Restart, the card
+  saying when the daemon runs older code; before, `kill $(pgrep -f 'ptyd/index.ts')`). Its changelog line says "Needs a
+  ptyd restart" (the card shows those lines: `restartNotes`). Tell them, and that their terminals will close. A new
+  file the daemon loads goes in `DAEMON_FILES` (`server/daemonCode.ts`), a new package it imports in `DAEMON_PACKAGES`.
 
 ## How to add things
 
@@ -636,7 +645,9 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   (a fork's from `refs/pull/N/head`) and checked out; then the repo's after-create hook), waking review apps
   (v46, `server/actions/reviewApp.ts`, the rule above), keeping them awake (v48, `server/actions/keepAwake.ts`),
   (v101) renaming a worktree in the app (`/rename`, `server/actions/worktreeNames.ts`: only the app's
-  `worktree-names.json`, never its folder or branch).
+  `worktree-names.json`, never its folder or branch), (v103) restarting the terminal daemon
+  (`server/actions/daemon.ts`, Settings' Restart clicked twice: a SIGTERM to the pid of the socket the app is connected
+  to, never a `pgrep`, refused while a rebuild runs in one of its terminals).
   **Worktree hooks** (v85, `RepoSettings.hooks`, shared/worktrees.ts) are the only commands the app runs on its own
   behalf: the user's, written in Settings, run through `/bin/sh -c` in the worktree with `{mainCheckout}` `{worktree}`
   `{branch}` shell-quoted, without the launch's variables (`hookEnv`). Never a repo's own config file (Worktrunk's

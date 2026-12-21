@@ -82,6 +82,7 @@ const bridge: MissionControlBridge = {
     input: (id, data) => ipcRenderer.send('pty:input', id, data),
     resize: (id, cols, rows) => ipcRenderer.send('pty:resize', id, cols, rows),
     kill: (id) => ipcRenderer.invoke('pty:kill', id),
+    restartDaemon: (pid) => ipcRenderer.invoke('pty:restartDaemon', pid),
     onEvent: (listener) => {
       const handler = (_: IpcRendererEvent, e: PtyEvent) => listener(e)
       ipcRenderer.on('pty:event', handler)
