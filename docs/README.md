@@ -23,7 +23,9 @@ Docs change in the same commit as the code they describe:
 
 - A new or changed decision goes in its topic file: what was decided and why, with the version. Edit in place rather
   than appending; mark a replaced decision "Superseded (vN)" with the reason.
-- One line per version in [changelog.md](changelog.md).
+- One line per version in [changelog.md](changelog.md). A feature branch writes `vNEXT` for its version and its line in
+  `changelog/next/<branch>.md`; the "Number versions" workflow numbers both once the PR lands on main
+  (`scripts/number-versions.ts`), so open PRs never conflict on the changelog nor renumber.
 - Not built yet, or "left out for now": a row in the Notion issue list, not here. When it ships, set the row to Done
   with the PR link.
 - A file that grows too long is split, and the table above updated.

@@ -269,8 +269,9 @@ electron/githubWeb.ts    github.com signed in (v22, own `persist:github` session
                          lookup fails it writes `<appRoot>/tmp/artifacts/Image upload debug/upload-token-lookup.json`.
 scripts/                 build-electron.ts (esbuild), dev.ts (`npm run dev`: vite + Electron with `MC_DEV_URL`), app.ts
                          (`npm run app`), app-icon.ts, postinstall.ts, probe.ts, smoke.ts (its steps are listed at its
-                         top), ptyd-login.ts, v84: worktree.ts (`npm run worktree`); fixtures/sextants.mjs prints
-                         sextants to check glyph rendering by eye.
+                         top), ptyd-login.ts, v84: worktree.ts (`npm run worktree`), number-versions.ts (a landed
+                         PR's version, run on main by .github/workflows/number-versions.yml; pure part versions.ts,
+                         test/versions.test.ts); fixtures/sextants.mjs prints sextants to check glyph rendering by eye.
 web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rail, the list column next to it, the
                          Sidebar, showing one list, `mc.sideList`) and the main pane, which shows the route
                          (lib/route.ts: overview (v79: Home) | worktree | review | all reviews | v72: settings,
@@ -761,7 +762,7 @@ Decisions and their reasons live in [docs/](docs/README.md), one file per topic:
 
 - A new or changed decision (what and why) is in its topic file, edited in place; a replaced one is marked
   "Superseded (vN)" with the reason. If a CLAUDE.md rule above changed, update it too.
-- A user-visible change has its line in `docs/changelog.md`.
+- A user-visible change has its line in `docs/changelog.md` (on a feature branch: its fragment, `docs/changelog/next/<branch>.md`).
 - Its row in the Notion "Mission Control issue list" is set to Done with the commit (a feature: with its PR).
 
 **How work lands on `main`** (v77; v81: the main checkout by default): work, features included, is done in the main
@@ -781,11 +782,18 @@ asks for one (so several can run in parallel):
   suggests: the session would then belong to the worktree while its TUI still runs in the main checkout's terminal,
   so the worktree's own OpenCode opens that same session, and interrupting one interrupts the other. Stay in your
   session; the worktree's work is its own OpenCode's.
-- **Version numbers are taken at the end**: on a feature branch, write `vNEXT` everywhere a version goes (changelog
-  line, `docs/`, CLAUDE.md, code comments). When the work is done, rebase on `origin/main` and replace every `vNEXT` with
-  the next free number (the changelog's last `vN` on main + 1), then push and open (or update) the PR. If another PR
-  took that number first, the changelog conflicts: on the rebase, take the next free number again.
-- Address all issues on such a PR (conflicts included) the same way: rebase, renumber if needed, push.
+- **A feature branch never takes a version number; main gives it once the PR lands**: write `vNEXT` everywhere a
+  version goes (`docs/`, CLAUDE.md, code comments, test names; a heading's anchor as `#…-vnext`) and put its changelog
+  entry in a file of its own, `docs/changelog/next/<branch>.md` (the entry's text without `- **vN** (date):`, which is
+  added), never in `docs/changelog.md`. Once the PR is squash-merged, the "Number versions" workflow
+  (`.github/workflows/number-versions.yml`, `scripts/number-versions.ts`) gives it the next free number: on the lines
+  its commit added with the marker, its entry at the changelog's end with that day's date, one `vN: <title>` commit
+  on main. Why: every PR appended at the changelog's end, so each one landing made every open PR conflict and renumber
+  (superseded: until v114, a branch numbered itself at the end and renumbered on each conflict). Never renumber
+  `vNEXT` by hand on a branch; the PR's title starts `vNEXT:`. Work committed straight to `main` in the main checkout
+  still numbers itself (pull first; a fragment works there too).
+- Address all issues on such a PR (conflicts included): merge `origin/main` into the branch (a force push is blocked),
+  resolve, push.
 
 Not-yet-built work and improvement ideas go in that issue list (data source
 `collection://4242276c-03bf-8033-bffb-000b2fd6e08f`, properties Name, Description, Status, PR), not in `docs/`.
