@@ -272,15 +272,18 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          holds the route until Discard / Keep editing; a page says so with `setUnsaved`), v75: RepoTag
                          (an item's repo where repos mix: Home's cards of another repo than the first, ⌘K, a PR worktree dialog's title).
                          The worktree view: TerminalPanel (its header, tabs and terminals; TerminalView one xterm),
-                         PrView (the PR tab: PrSummary with its merge / queue / ready buttons, PrBadges,
+                         PrView (the PR tab: PrHeadCard (v100: the header card, shared with the review view),
+                         PrSummary with its merge / queue / ready buttons, PrBadges,
                          UnresolvedBadges, ApprovalPill, PrChecks, RerunFailedJobs, PrReviewers, PrStack, PrSections,
                          PrComments, PrSkeleton, StickyNotes), FilesView (Files: ArtifactTile, ArtifactLightbox,
                          FileViewer), SinceToast, SessionInfo (OpenCode's state in words, v80), GitState. The review
-                         view: ReviewDetail (its tabs), DiffView (the diff, line comments), ReviewSubmit (the draft and
+                         view: ReviewDetail (v100: a worktree panel's header and tabs, its Overview the PR tab's cards,
+                         ReviewSummary its summary card), DiffView (the diff, line comments), ReviewSubmit (the draft and
                          its confirmation); ReviewsView is All reviews. Review apps: ReviewAppPower (`ReviewAppStrip`,
                          `WakeQaButton`, `ReviewAppGlyph`), ReviewAppLinks. Dialogs on `Modal`: NewWorktreeDialog,
                          DeleteWorktreeDialog (opened by WorktreeDialogs), DiscardChangesDialog, SearchPalette.
-                         Shared pieces: Buttons, SegmentedControl, Switch, Icon, StatusSticker, Stickers, CopyButton,
+                         Shared pieces: Buttons, SegmentedControl, Switch, Icon, StatusSticker, Stickers, CopyButton (and
+                         `CopyLinkButton`, a pane header's link),
                          MarkdownTextarea (comment boxes, image paste), StageGroupHeader, ErrorBoundary (one per tab).
   hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Files, PR tabs).
   hooks/useLocalStorage.ts  `useState` kept under a localStorage key, read through a `parse` that migrates or rejects old

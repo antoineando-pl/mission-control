@@ -99,88 +99,51 @@
   cursor: pointer;
 }
 
-/* A PR's review view: header (eyebrow, avatar and title, meta), status, Overview | Files | Submit | OpenCode */
+/* A PR's review view (v100): laid out like a worktree's panel (terminal-panel.css: .panel-header, .view-tabs), its
+   Overview the PR tab's page (pr.css: .pr-view, the cards on the graph paper); Files and Submit scroll in .review-body,
+   Agent is the worktree's .agent-body. Was v11–v100 a header of its own over a white page */
 .review-detail {
-  padding: 0 var(--sp-6) 40px;
-}
-.review-detail-header {
-  align-items: flex-start;
-  margin: 0 calc(-1 * var(--sp-6)) 0;
-  padding: 12px var(--sp-4) 0 var(--sp-6);
-}
-.review-detail-title .title-line {
-  margin-top: 2px;
-}
-.review-detail-title h1 {
-  font-size: var(--fs-md);
-  line-height: var(--lh-md);
-  overflow-wrap: anywhere;
-}
-.review-meta {
-  margin: 2px 0 0 32px;
-  font-size: var(--fs-sm);
-}
-.review-loading {
-  margin-top: var(--sp-4);
-}
-.review-detail-header > button {
-  white-space: nowrap;
-}
-/* Age, refresh and the buttons sit on the title's line, at the top right */
-.review-detail-header > :not(.review-detail-title) {
-  align-self: flex-start;
-  margin-top: 16px;
-}
-.review-detail-header > .faint {
-  margin-top: 20px;
-}
-.review-detail-title {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  background: var(--surface);
 }
-/* Reviews' violet, as accents only: the PR number and the active tab */
-.review-detail-title h1 a,
-.review-detail-title h2 a {
+/* Reviews' violet, as accents only: the open tab and the PR number */
+.review-detail .view-tabs button.on,
+.review-tabs button.on {
+  background: var(--review-subtle);
+}
+.review-detail .pr-header h2 a {
   color: var(--review-text);
 }
-/* In a review worktree's PR tab (v32): the panel above has the heading, so the PR title is an h2 that reads like the
-   review view's h1, not like the small uppercase section headings */
-.review-detail-title h2.review-title {
-  margin: 0;
-  font-size: var(--fs-md);
-  line-height: var(--lh-md);
-  font-weight: var(--fw-semibold);
-  color: var(--text);
-  text-transform: none;
-  letter-spacing: 0;
-  overflow-wrap: anywhere;
+.review-body {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 0 var(--sp-6) 40px;
 }
-p.review-embedded {
-  padding: 0 var(--sp-6);
-}
-.review-status {
-  margin: 10px 0 12px 32px;
-}
-.review-status .badge {
-  font-size: var(--fs-base);
-}
-.review-tabs {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  border-bottom: var(--bw) solid var(--border);
-  margin: 0 calc(-1 * var(--sp-6));
-  padding: 0 var(--sp-3);
-}
-/* v57: what a tab shows starts close under its tab (the overview's first section had 36 px above it); the diff's
-   toolbar sits right on the line */
-.review-tabs + * {
+/* Submit starts close under its tab; the diff's toolbar sits right on the line */
+.review-body > :first-child:not(.diff-view) {
   margin-top: var(--sp-4);
 }
-.review-tabs + .diff-view {
-  margin-top: 0;
+/* In a review worktree's PR tab (v32), the same tabs a level down, under the panel's: flat on its white, the open
+   one framed in ink and violet, standing on its own ink line */
+.review-tabs {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-1);
+  border-bottom: var(--bw) solid var(--border);
+  padding: var(--sp-2) var(--sp-3) 0;
 }
-/* v57: folder tabs, as the worktree's: the open one framed in ink, in the reviews' tint, standing on the ink line */
 .review-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin-bottom: calc(-1 * var(--bw));
   border: var(--bw) solid transparent;
   border-bottom: none;
@@ -193,6 +156,9 @@ p.review-embedded {
     color var(--dur-fast) var(--ease-out),
     background-color var(--dur-fast) var(--ease-out);
 }
+.review-tabs button > .ic {
+  margin: 0;
+}
 .review-tabs button:focus-visible {
   outline-offset: -2px;
 }
@@ -202,7 +168,6 @@ p.review-embedded {
 }
 .review-tabs button.on {
   color: var(--text);
-  background: var(--review-subtle);
   border-color: var(--border);
 }
 .review-notice {
@@ -269,7 +234,8 @@ p.review-embedded {
 .diff-files {
   position: sticky;
   top: calc(var(--diff-sticky) + var(--sp-2));
-  max-height: calc(100vh - var(--diff-sticky) - var(--sp-8));
+  /* v100: the scroller's height (.review-body is a size container), the review's header staying above it */
+  max-height: calc(100cqh - var(--diff-sticky) - var(--sp-8));
   overflow-y: auto;
   scrollbar-gutter: stable;
   border: var(--bw) solid var(--border);
@@ -525,23 +491,14 @@ p.review-embedded {
   background: var(--surface-subtle);
 }
 
-/* OpenCode tab: the review's terminal in the same dark frame as a worktree's (terminal-panel.css), its bar holding
-   the review's state and Kill, as tall as the window allows */
-.review-terminal {
-  height: calc(100vh - 256px);
-  min-height: 354px;
-}
+/* Agent tab: the review's terminal in the same dark frame as a worktree's (terminal-panel.css: .agent-body,
+   .term-frame), its bar holding the review's state and Kill, filling the tab (v100) */
 .review-agent-empty {
   max-width: 720px;
+  padding: var(--sp-2) var(--sp-3);
 }
 
-/* The OpenCode tab's state (v21): "Findings ready" in OpenCode's colour, "Working", "Waiting for you" */
-.review-tabs .tab-state {
-  margin-left: 6px;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  color: var(--text-3);
-}
-.review-tabs .agent-state {
+/* The Agent tab's state (v21): "Findings ready" in the agent's colour, "Working", "Waiting for you" */
+.review-detail .agent-state {
   color: var(--agent-text);
 }

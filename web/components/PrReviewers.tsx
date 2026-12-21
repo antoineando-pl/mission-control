@@ -87,9 +87,23 @@ function RerequestButton({ who, blocked, onClick }: { who: string; blocked: stri
  * The PR tab's reviewers (v21): when review was first asked, how far approval is ("nobody approved yet · 2
  * approvals needed"), then one line per user, team and bot asked or who reviewed: their state, since when, and
  * (v44) "Re-request" for the people who reviewed without approving and aren't asked already (`canRerequest`), sent
- * to GitHub on click. Bots are listed last, "not counted".
+ * to GitHub on click. Bots are listed last, "not counted". v100: also on the review view's summary card, without
+ * Re-request (`rerequest`: asking a reviewer again is the author's move).
  */
-export function PrReviewers({ pr, now, refreshing = false, onChanged }: { pr: PrDetail; now: number; refreshing?: boolean; onChanged: () => Promise<void> }) {
+export function PrReviewers({
+  pr,
+  now,
+  refreshing = false,
+  rerequest: canAsk = true,
+  onChanged,
+}: {
+  pr: PrDetail
+  now: number
+  refreshing?: boolean
+  /** Offers "Re-request" (the PR tab); false in the review view */
+  rerequest?: boolean
+  onChanged: () => Promise<void>
+}) {
   const [error, setError] = useState<string | null>(null)
   // v72: off while gh is missing or signed out
   const blocked = useBlocked('pr-actions', pr.repo)
@@ -100,7 +114,7 @@ export function PrReviewers({ pr, now, refreshing = false, onChanged }: { pr: Pr
     .map((r) => time(r.requestedAt))
     .filter((t): t is number => t !== null)
     .reduce<number | null>((a, b) => (a === null || b < a ? b : a), null)
-  const open = pr.state === 'OPEN' && !!window.mc
+  const open = canAsk && pr.state === 'OPEN' && !!window.mc
   const rerequest = async (login: string) => {
     setError(null)
     try {

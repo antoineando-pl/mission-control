@@ -3,11 +3,9 @@ import { PlusIcon } from '@phosphor-icons/react/Plus'
 import { StopCircleIcon } from '@phosphor-icons/react/StopCircle'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
-import { CheckIcon } from '@phosphor-icons/react/Check'
 import { GitBranchIcon } from '@phosphor-icons/react/GitBranch'
 import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
 import { ImageSquareIcon } from '@phosphor-icons/react/ImageSquare'
-import { LinkSimpleIcon } from '@phosphor-icons/react/LinkSimple'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Avatar } from './Avatar.tsx'
 import { Button, AgentButton } from './Buttons.tsx'
@@ -20,6 +18,7 @@ import { shortenHome } from '../lib/format.ts'
 import type { AgentTarget } from '../lib/selection.ts'
 import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
 import { jobWords } from '../lib/worktreeJobs.ts'
+import { CopyLinkButton } from './CopyButton.tsx'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { FilesView } from './FilesView.tsx'
 import { Icon } from './Icon.tsx'
@@ -136,7 +135,6 @@ export function TerminalPanel({
   /** v78: the app's alerts (components/AppAlerts.tsx), shown with the panel's toasts, above its own */
   alerts?: ReactNode
 }) {
-  const [copied, setCopied] = useState(false)
   // The Files tab scrolls to this folder when a strip link opens it (`n` tells two clicks on the same folder apart)
   const [filesFocus, setFilesFocus] = useState<{ group: string | null; n: number } | null>(null)
   // v57: the toasts' height; each tab's body leaves that much room under its content
@@ -222,22 +220,7 @@ export function TerminalPanel({
               <Icon of={ArrowSquareOutIcon} size="xs" />
             </a>
           )}
-          {pr && (
-            <button
-              type="button"
-              className="icon-button ghost"
-              title={copied ? 'Copied' : linkTitle}
-              aria-label={copied ? 'Copied' : linkTitle}
-              onClick={() =>
-                void navigator.clipboard.writeText(pr.url).then(() => {
-                  setCopied(true)
-                  setTimeout(() => setCopied(false), 1200)
-                })
-              }
-            >
-              <Icon of={copied ? CheckIcon : LinkSimpleIcon} />
-            </button>
-          )}
+          {pr && <CopyLinkButton url={pr.url} title={linkTitle} />}
         </div>
         <nav className="view-tabs" role="tablist" aria-label="Worktree views">
           {pr ? (
@@ -345,21 +328,19 @@ function EmbeddedReview({
 }) {
   const [view, setView] = useState<ReviewView>('overview')
   return (
-    <div className="pane-scroll review-pane">
-      <ReviewDetail
-        prRef={prRef}
-        now={now}
-        request={request}
-        view={view}
-        onView={setView}
-        agentReview={null}
-        agentState={null}
-        agentStarting={false}
-        onStartAgentReview={() => {}}
-        legacyRepo={legacyRepo}
-        embedded
-      />
-    </div>
+    <ReviewDetail
+      prRef={prRef}
+      now={now}
+      request={request}
+      view={view}
+      onView={setView}
+      agentReview={null}
+      agentState={null}
+      agentStarting={false}
+      onStartAgentReview={() => {}}
+      legacyRepo={legacyRepo}
+      embedded
+    />
   )
 }
 

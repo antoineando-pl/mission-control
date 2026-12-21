@@ -14,7 +14,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
 | Stages, "what changed", the agent's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
 | A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
-| Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
+| Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11), [The review view like the PR tab (v100)](#the-review-view-like-the-pr-tab-v100) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
 | Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Commands cards (v82)](#the-commands-cards-v82) | |
 | Notifications | [Notifications (v39)](#notifications-v39) | |
 
@@ -49,7 +49,8 @@ behaviour changed; the token names stayed, so the area stylesheets kept their vo
   frame, the approval chip a 2 px one (dashed while it still needs approval).
 - **Graph paper behind the PR tab** (`.pr-view`): 1 px neutral grey lines (`--grid-line`) every 40 px
   (`--grid-size`) on white, under the framed cards. It stays fixed while the page scrolls over it (the scroll
-  container's own background, `background-attachment: scroll`). Only there: the other views keep a plain surface.
+  container's own background, `background-attachment: scroll`). Only there (v100: and the review view's Overview,
+  the same page): the other views keep a plain surface.
   ~~The title, the folds' headings, the description and the conversation's loose lines sat on it.~~ Superseded (v61):
   text crossed by grid lines was hard to read, so every part of the tab is a card and the grid shows only between them
   ([The PR tab's cards on the grid](#the-pr-tabs-cards-on-the-grid-v61)).
@@ -394,11 +395,13 @@ cut when long, the review app in the header card, the same cards in the review v
   band and three lines, the conversation card's band. The header and summary cards measure the same as the loaded ones
   to the pixel (1400 px pane), so the first load still crossfades without a jump.
 - **A failed first load**: its banner and Retry in a card too.
-- **The review view** (the Reviews tab's Overview and a review worktree's PR tab) shares the description, checks and
+- ~~**The review view** (the Reviews tab's Overview and a review worktree's PR tab) shares the description, checks and
   conversation components, so it gets the same cards, on its white surface (the grid stays the PR tab's): the
   description card, then **Checks as a card of its own** (the review view has no summary card): the same line in its
   head band, the failing ones and every other check in its body; nothing failing and closed, it is one line. No
-  Re-run there, as before.
+  Re-run there, as before.~~ Superseded (v100): the review view's Overview is this page, on the grid, with a header
+  card and a summary card of its own holding the checks' line ([The review view like the PR
+  tab](#the-review-view-like-the-pr-tab-v100)).
 - Kept: v59's tape on the summary card and its ink asterisks, busy buttons, toasts over the content, v60's
   `scrollbar-gutter`. Keyboard order follows the page's order; the cards' headings are `h3` (the checks' `h4` inside
   the summary card, `h3` in the review view's card).
@@ -1275,7 +1278,9 @@ and **Mark all seen** (every worktree and review request).
 "All N ›" in the sidebar shows v11's review list in the main pane under an "All reviews" header (filters, sort, "Asked
 of you" / "Asked of your teams" cards, each now with its author's avatar). A review opens in the main pane too, next to
 the sidebar: its header has the eyebrow, the avatar before "#number title", "by author" on the meta line, the tabs
-with the violet underline, and no back button. Its tab is part of the route.
+with the violet underline, and no back button. Its tab is part of the route. (v100: its header is a worktree
+panel's, "Review #N" and the branch, its Overview the PR tab's cards: [The review view like the PR
+tab](#the-review-view-like-the-pr-tab-v100).)
 
 ## Settings (v72)
 
@@ -1628,12 +1633,14 @@ Everything a review needs without github.com, for one PR (open PR id remembered,
 tab remembered in the route). Refreshed every 30 s like the PR tab, and shown from the same cache when opened again
 (v13). Header: (v20) the eyebrow "Reviewing · author's PR · asked of you 3d ago" and the author's avatar, then number,
 title, author, branches, size, labels, refresh, Agent review, GitHub ↗ (the fallback). Status line: approval pill, CI, conflicts, unresolved threads, my
-last review (and "new commits since"), a pending github.com review, the approvers. Four tabs:
+last review (and "new commits since"), a pending github.com review, the approvers. (v100: the header is a worktree
+panel's, the title and meta in Overview's header card, the status line its summary card, with the reviewers instead of
+the approvers and Agent review: [The review view like the PR tab](#the-review-view-like-the-pr-tab-v100).) Four tabs:
 
 - **Overview**: the description (open: a reviewer reads it first), every check, and the conversation's timeline
   (v41, below). ~~The threads (open, unresolved first), every check, and the conversation with a box to comment.~~
   v61: each a card, as in the PR tab, the checks a card of their own ([The PR tab's cards on the
-  grid](#the-pr-tabs-cards-on-the-grid-v61)).
+  grid](#the-pr-tabs-cards-on-the-grid-v61)). v100: the PR tab's page, the checks in the summary card.
 - **Files** (v43): changed files (status letter, unresolved thread and draft counts, +/−, a filter) next to every
   file's unified diff, one after the other like on github.com. Each file is a card whose header (path, status, +/−,
   counts, a fold) sticks under the toolbar while its diff scrolls by; the toolbar (range, file count, prev / next)
@@ -1699,6 +1706,41 @@ last review (and "new commits since"), a pending github.com review, the approver
   posting / saving / submitting is disabled while one is left ("an image is still uploading"). The first paste
   opens a github.com sign-in window ([actions.md](actions.md)). Text pastes, and image pastes in browser mode, are
   left to the browser.
+
+### The review view like the PR tab (v100)
+
+Antoine asked for the review view (a PR asking for your review, opened from Your reviews or All reviews) to match the
+PR tab. Until then it had a header of its own on a white page: the eyebrow, the avatar and "#100 title", the meta line
+and labels, then at the top right a loose "0s ago" (wrapping on two lines), refresh, Agent review, the review app links
+and a framed GitHub button, a status line of badges under it, flat sub-tabs, and its cards (description, a checks
+card, the conversation) on white. Reading a review and your own PR meant two layouts for the same PR.
+
+- **The header is a worktree panel's** (`.panel-header`, terminal-panel.css): the eyebrow ("Reviewing · ana's PR ·
+  asked of you 3d ago"), then the author's avatar (with the agent's badge), the heading **Review #N** (as a review
+  worktree's tab says it; the title has the header card, so it isn't said twice) and the head branch with its icon;
+  GitHub ↗ and the copy-link button at the right (the panel's, now `CopyLinkButton`); the **folder tabs** on the ink
+  line, each with its icon (the open one filled): Overview, Files N, Submit review, Agent. The open tab keeps the
+  reviews' violet tint. The header stays put; each tab scrolls under it.
+- **Overview is the PR tab's page**: the same cards on the graph paper, in the same order and component for component.
+  The header card (`PrHeadCard`, now shared: title and number, the number violet here, meta, labels, "Updated … ago"
+  and refresh) with the review app links as its bottom band (no Wake up: the review view has no review app state);
+  then the **summary card** (`ReviewSummary`): the approval pill, CI, conflicts, unresolved threads, "You approved 2h
+  ago · new commits since", "Pending review on github.com", and **Agent review** where the PR tab has Address all
+  issues; the reviewers list (`PrReviewers`, which replaces the approvers' badges, without Re-request: asking a
+  reviewer again is the author's move); the checks' line (the checks card of v61 is gone). Then the description and
+  the conversation, unchanged.
+- **The first load is the PR tab's skeleton** (`PrSkeleton`) under the header, which shows at once (from the route:
+  "Review #N", the request's branch), or its error card with Retry. The page fades in when it replaces the skeleton,
+  not when it shows from the cache.
+- **Files and Submit** keep their white page, in a scroller under the header (`.review-body`). The diff's file list
+  is sized on that scroller (`100cqh`, a size container) rather than the window, since the header no longer scrolls
+  away. **Agent** fills the tab like a worktree's (`.agent-body`), instead of a height worked out from the window.
+- **In a review worktree's PR tab** (embedded) the panel already has the header, so the same tabs go a level down
+  (Overview, Changes N, Submit review, with their icons), then the same pages: the PR tab's cards on the grid, where
+  it had the review view's old header (an h2 title, the meta, the status line).
+- Turned down: the PR title as the heading (said twice on Overview, once in the header and again in its card); keeping
+  Agent review in the header (on the PR tab the agent's action is on the summary card; the Agent tab also starts one);
+  the graph paper behind Files and Submit (the PR tab's grid is for its cards; the diff and the form are one surface).
 
 ## Open worktree
 

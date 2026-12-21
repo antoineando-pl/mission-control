@@ -15,8 +15,9 @@
 //   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout pinned above them, then the oldest first,
 //       they fold), then its agent status groups (stages: Waiting and Clean up fold); Home's columns and cards
 //   3c. open "All reviews" and check every card has "Open" and "Agent review" (the latter not clicked: it would
-//       review a real PR); open the first PR's review view: Overview, Files (its diff, computed after a fetch of
-//       origin) and Submit, whose buttons are only checked, never clicked (they would post a real review)
+//       review a real PR); open the first PR's review view: Overview (v100: the PR tab's cards, header then summary),
+//       Files (its diff, computed after a fetch of origin) and Submit, whose buttons are only checked, never clicked
+//       (they would post a real review)
 //   3k. seed an older "seen" baseline (sessions finished since, CI passing then, older heads, a review never seen):
 //       unseen dots and change lines on Home's cards, the sidebar and the review cards; the open row keeps its group;
 //       the list column hides and comes back (the rail stays); Home's board at 2560×1440
@@ -773,9 +774,11 @@ try {
   if (cards > 0) {
     step('review view of the first PR: overview, files (diff), submit (buttons not clicked)')
     await page.locator('.review-card .review-actions button', { hasText: /^Open$/ }).first().click()
-    await page.waitForSelector('.review-detail .review-tabs', { timeout: 60_000 })
+    await page.waitForSelector('.review-detail .view-tabs', { timeout: 60_000 })
     await page.waitForSelector('.review-detail .eyebrow.eb-review:has-text("Reviewing")')
     if (!(await page.locator('.review-detail-header .avatar').count())) throw new Error('review view without the author avatar')
+    // v100: its Overview is the PR tab's page: the header card, then the summary card, on the graph paper
+    await page.waitForSelector('.review-detail .pr-view .pr-page > .pr-head-card ~ .pr-summary', { timeout: 60_000 })
     if (await page.getByRole('button', { name: /back to reviews/i }).count()) throw new Error('"← Reviews" is back')
     await page.screenshot({ path: join(shots, 'mc-3g-review-overview.png') })
     // The conversation (v41: a timeline): the box to comment first, then comments, reviews and commits newest first;
@@ -790,7 +793,7 @@ try {
     step(`conversation: box first, ${dates.length} item(s) newest first`)
     await conversation.scrollIntoViewIfNeeded()
     await page.screenshot({ path: join(shots, 'mc-3g-review-conversation.png') })
-    await page.locator('.review-tabs button', { hasText: /^Files/ }).click()
+    await page.locator('.review-detail .view-tabs button', { hasText: /^Files/ }).click()
     // Fetching a large repo takes a while the first time
     await page.waitForSelector('.diff-main, .diff-view .banner, .diff-view > p.faint', { timeout: 240_000 })
     const err = await page.locator('.diff-view .banner').count()
@@ -806,7 +809,7 @@ try {
       await page.waitForFunction((p) => document.querySelector('.diff-files button.on')?.getAttribute('title') === p, lastPath, { timeout: 2000 })
       const gap = await page.evaluate((p) => {
         const s = [...document.querySelectorAll<HTMLElement>('.diff-file')].find((e) => e.dataset.path === p)!
-        const scroller = s.closest('.pane-scroll')!
+        const scroller = s.closest('.review-body')!
         const atEnd = Math.abs(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop) < 2
         return atEnd ? 0 : s.getBoundingClientRect().top - document.querySelector('.diff-toolbar')!.getBoundingClientRect().bottom
       }, lastPath)
@@ -815,20 +818,20 @@ try {
       step(`${sections} files in one scroll: the list jumps to a file and follows the scroll`)
     }
     // The diff and the PR come back from the cache: no fetch to wait for
-    await page.locator('.review-tabs button', { hasText: /^Overview/ }).click()
-    await page.locator('.review-tabs button', { hasText: /^Files/ }).click()
+    await page.locator('.review-detail .view-tabs button', { hasText: /^Overview/ }).click()
+    await page.locator('.review-detail .view-tabs button', { hasText: /^Files/ }).click()
     await page.waitForSelector('.diff-main, .diff-view > p.faint', { timeout: 500 })
     // The sidebar is the way back (no back button)
     await allReviews.click()
     await page.locator('.review-card .review-actions button', { hasText: /^Open$/ }).first().click()
-    await page.waitForSelector('.review-detail .review-tabs', { timeout: 500 })
+    await page.waitForSelector('.review-detail .view-tabs', { timeout: 500 })
     step('diff and PR shown from the cache when coming back')
-    await page.locator('.review-tabs button', { hasText: /^Submit review/ }).click()
+    await page.locator('.review-detail .view-tabs button', { hasText: /^Submit review/ }).click()
     for (const name of ['Comment', 'Approve', 'Request changes'])
       if (!(await page.locator('.review-buttons button', { hasText: new RegExp(`^${name}$`) }).count())) throw new Error(`no ${name} button`)
     await page.screenshot({ path: join(shots, 'mc-3i-review-submit.png') })
     // The isolated daemon runs no review: the tab offers to start one (not clicked: it would review a real PR)
-    await page.locator('.review-tabs button', { hasText: /^Agent/ }).click()
+    await page.locator('.review-detail .view-tabs button', { hasText: /^Agent/ }).click()
     await page.getByRole('button', { name: 'start agent review' }).waitFor({ timeout: 10_000 })
     await page.screenshot({ path: join(shots, 'mc-3j-review-agent-tab.png') })
     await allReviews.click()
@@ -909,10 +912,10 @@ try {
     // Its button shows on hover, over the card's corner
     await item.hover()
     await item.getByRole('button', { name: 'Read findings' }).click()
-    await page.waitForSelector('.review-tabs button.on:has-text("Submit review")', { timeout: 30_000 })
+    await page.waitForSelector('.review-detail .view-tabs button.on:has-text("Submit review")', { timeout: 30_000 })
     // They load on their own (pr:findings reads the same fake server); "Add to my review" is not clicked
     await page.waitForSelector('.review-submit .findings:has-text("2 findings")', { timeout: 15_000 })
-    if (!(await page.locator('.review-tabs button', { hasText: 'Findings ready' }).count())) throw new Error('Agent tab without "Findings ready"')
+    if (!(await page.locator('.review-detail .view-tabs button', { hasText: 'Findings ready' }).count())) throw new Error('Agent tab without "Findings ready"')
     if (!(await page.locator('.review-detail-header .av-badge-findings').count())) throw new Error("review header without the agent's mark")
     await page.screenshot({ path: join(shots, 'mc-10b-findings-submit.png') })
     step(`#${toReview.number}: findings shown on Home, the sidebar${(await page.locator('.sidebar .side-review .av-badge-findings').count()) ? '' : ' (not listed)'} and Submit review`)

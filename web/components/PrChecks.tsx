@@ -90,20 +90,18 @@ function Counts({ checks }: { checks: PrCheck[] }) {
 /**
  * The PR's checks (v61, replaces v8's folded Checks section and the summary's "Failing checks" block): "Checks" and its
  * counts on one line, `action` ("Re-run failed jobs") and "Show all N" at its end, the failing ones listed under it
- * (8, then "Show N more"), and "Show all" opening every other check in place, in columns. In the summary card it is one
- * of its blocks (`card` false); in the review view, which has no summary card, a card of its own. The ink asterisk
+ * (8, then "Show N more"), and "Show all" opening every other check in place, in columns. One block of the summary card
+ * (v100: the review view's too; v61–v100 it was a card of its own there). The ink asterisk
  * after the counts while `refreshing` (v50, v59; v61: after the counts, so nothing moves). Nothing when the PR has no checks.
  */
 export function Checks({
   checks,
   refreshing = false,
   action,
-  card = false,
 }: {
   checks: PrCheck[]
   refreshing?: boolean
   action?: ReactNode
-  card?: boolean
 }) {
   const [all, setAll] = useState(false)
   const [moreFailing, setMoreFailing] = useState(false)
@@ -112,10 +110,9 @@ export function Checks({
   const failing = checks.filter((c) => c.status === 'failure')
   const others = otherChecks(checks)
   const shownFailing = all || moreFailing ? failing : failing.slice(0, FAILING_SHOWN)
-  const Heading = card ? 'h3' : 'h4'
   const head = (
     <>
-      <Heading>Checks</Heading>
+      <h4>Checks</h4>
       <Counts checks={checks} />
       {/* After the counts, in the spacer's room: nothing moves while the checks are fetched again */}
       {refreshing && <RefreshingNote />}
@@ -155,13 +152,6 @@ export function Checks({
       )}
     </>
   )
-  if (card)
-    return (
-      <section className={`pr-section pr-card checks-card ${failing.length || all ? '' : 'one-line'}`}>
-        <div className="card-band checks-head">{head}</div>
-        {(failing.length > 0 || all) && <div className="card-body">{lists}</div>}
-      </section>
-    )
   return (
     <div className="summary-block checks-block">
       <div className="summary-block-head checks-head">{head}</div>

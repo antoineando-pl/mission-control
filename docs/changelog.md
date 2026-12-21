@@ -441,3 +441,9 @@ One line per version; details live in the topic files.
 - **v99** (2026-12-21): Scrolling back in an OpenCode tab works again after coming back to it: ptyd's screen snapshot
   turned the mouse back on but not its SGR report format, so OpenCode couldn't read the wheel. Needs a ptyd restart.
   → [terminals](terminals.md)
+- **v100** (2026-12-21): **The review view looks like the PR tab**: its header is a worktree panel's (the eyebrow, the
+  author's avatar, "Review #N" and the branch, GitHub and copy link, folder tabs with icons), and its Overview is the
+  PR tab's page on the graph paper: the same header card (title, meta, labels, age and refresh, the review app's
+  links), a summary card (approval, CI, conflicts, threads, your last review, Agent review, the reviewers, the
+  checks' line), the description and the conversation; its first load is the PR tab's skeleton. A review worktree's
+  PR tab gets the same cards. → [UI](ui.md#the-review-view-like-the-pr-tab-v100)
