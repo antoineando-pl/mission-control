@@ -389,6 +389,21 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
   remote one). Only a stacked PR's own merge could need its base kept, and those never merge this way.
 - Tests mock GitHub (`test/pr-detail.test.ts`); the smoke test never clicks it.
 
+## Update branch (v108)
+
+- When GitHub says the PR's head lacks commits of its base and you may update it (`viewerCanUpdateBranch`), the PR
+  tab's summary card offers "Update branch", like github.com's: one click, no confirmation (it adds a merge commit,
+  nothing is lost), sending `expectedHeadOid` = the commit shown.
+- The backend (`updatePrBranch`, `server/actions/pr.ts`) re-reads the PR and refuses if the branch moved or
+  `updateBranchBlockers` (`shared/merge.ts`) finds a reason (closed, in the merge queue, conflicts, up to date), then
+  sends `updatePullRequestBranch` with `updateMethod: MERGE`. A merge rather than github.com's other choice, a rebase:
+  the worktree's commits keep their ids, so a plain `git pull` brings the update in, where a rebase would leave the
+  local branch diverged until it is reset; PRs are squashed anyway, so the merge commit never reaches the base.
+- GitHub makes the commit, not the app: the worktree is left as it is ("The app never rebases or pushes itself"), and
+  the button's tooltip says to pull. Not offered while queued: the queue tests the PR against its base by itself, and
+  a new commit would take it out.
+- Tests mock GitHub (`test/pr-detail.test.ts`); the smoke test never clicks it.
+
 ## Ready for review (v26)
 
 - A draft PR's summary card offers "Ready for review" in place of the queue button (a draft can't be queued, and

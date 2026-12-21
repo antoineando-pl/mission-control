@@ -2,7 +2,7 @@ import { clipboard, ipcMain, shell } from 'electron'
 import type { PastedImage, PrMenuAction } from '../../shared/bridge.ts'
 import type { PrRef, SubmitReview } from '../../shared/types.ts'
 import { prKey, resolvePrRef } from '../../shared/prKey.ts'
-import { dequeuePr, enqueuePr, markPrReady, mergePr, rerequestReview, rerunFailedJobs } from '../../server/actions/pr.ts'
+import { dequeuePr, enqueuePr, markPrReady, mergePr, rerequestReview, rerunFailedJobs, updatePrBranch } from '../../server/actions/pr.ts'
 import { prepareReview } from '../../server/actions/agentReview.ts'
 import { commentOnPr, replyToThread, setThreadResolved, submitReview } from '../../server/actions/review.ts'
 import { fetchConflicts } from '../../server/collectors/conflicts.ts'
@@ -45,6 +45,12 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   ipcMain.handle('pr:merge', async (_, pr: unknown, head: string) => {
     const { ref, repo } = resolve(pr)
     await mergePr(repo, ref.number, head)
+    void sources.refresh(repo.id)
+  })
+  // Update the branch with its base (v108): on the user's click, no confirmation (like github.com's "Update branch")
+  ipcMain.handle('pr:updateBranch', async (_, pr: unknown, head: string) => {
+    const { ref, repo } = resolve(pr)
+    await updatePrBranch(repo, ref.number, head)
     void sources.refresh(repo.id)
   })
   // Draft to ready for review: user-confirmed in the UI

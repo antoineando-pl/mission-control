@@ -472,3 +472,7 @@ One line per version; details live in the topic files.
 - **v107** (2026-12-21): After **Rebuild and relaunch** (or `/rebuild`), the reopened app closes the terminal that
   rebuilt it; a rebuild that failed keeps its terminal open, showing why.
   → [Actions](actions.md#rebuild-and-relaunch-the-app-v89)
+- **v108** (2026-12-21): **Update branch** on the PR tab's summary card: when the PR is behind its base, a "Behind
+  master" badge and one click merges master into the branch on GitHub, like github.com's (pull it in the worktree
+  afterwards). Squash and merge's tooltip says when the base wants the branch up to date first.
+  → [Actions](actions.md#update-branch-v108)

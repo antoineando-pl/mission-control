@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { approvalOf } from '../../shared/approval.ts'
 import { prKey, prRef } from '../../shared/prKey.ts'
 import { fixPrompt, hasIssues, prIssues } from '../../shared/fixPrompt.ts'
-import { mergeBlockers, mergesDirectly, queueBlockers } from '../../shared/merge.ts'
+import { mergeBlockers, mergesDirectly, queueBlockers, updateBranchBlockers } from '../../shared/merge.ts'
 import type { PrConflicts, PrDetail } from '../../shared/types.ts'
 import { ago, capitalize, errorMessage } from '../lib/format.ts'
 import { blockedTitle } from '../lib/prerequisites.ts'
@@ -151,6 +151,27 @@ export function PrSummary({
     })
   const head = pr.headRefOid.slice(0, 8)
 
+  // v108: the base merged into the branch on GitHub, like github.com's "Update branch": one click, its own busy state
+  // (the queue / merge button next to it isn't running). It says "Updated" until the refetch shows the new head
+  const [updating, setUpdating] = useState(false)
+  const [updatedFrom, setUpdatedFrom] = useState<string | null>(null)
+  const updated = updatedFrom === pr.headRefOid
+  const updateBlocked = updateBranchBlockers(pr)
+  const behind = open && (pr.canUpdateBranch || pr.mergeStateStatus === 'BEHIND')
+  const updateBranch = async () => {
+    setUpdating(true)
+    setError(null)
+    try {
+      await window.mc!.pr.updateBranch(prRef(pr), pr.headRefOid)
+      setUpdatedFrom(pr.headRefOid)
+      await onChanged()
+    } catch (e) {
+      setError(`Couldn't update the branch: ${errorMessage(e)}`)
+    } finally {
+      setUpdating(false)
+    }
+  }
+
   // No confirmation: one click hands it over (queued if OpenCode is busy)
   const fixAll = () => onSendToAgent(wrapFixPrompt ? wrapFixPrompt(fixPrompt(issues)) : fixPrompt(issues))
   const fixBlocked = !agent && agentElsewhere
@@ -172,6 +193,18 @@ export function PrSummary({
           </span>
         )}
         {issues.unresolvedThreads > 0 && <UnresolvedBadges pr={pr} refreshing={refreshing} />}
+        {behind && !updated && (
+          <span
+            className={`badge ${pr.mergeStateStatus === 'BEHIND' ? 'warn' : 'faint'}`}
+            title={
+              pr.mergeStateStatus === 'BEHIND'
+                ? `${pr.baseRefName} has commits this branch lacks, and its rules want them in before it merges`
+                : `${pr.baseRefName} has commits this branch lacks`
+            }
+          >
+            Behind {pr.baseRefName}
+          </span>
+        )}
         {entry && (
           <span
             className={`badge good strong ${justQueued ? 'pop-in' : ''}`}
@@ -195,6 +228,28 @@ export function PrSummary({
           >
             Address all issues
           </AgentButton>
+        )}
+        {((pr.canUpdateBranch && open && !entry) || updated) && (
+          <Button
+            busy={updating}
+            busyLabel="Updating…"
+            done={updated}
+            doneLabel="Updated"
+            doneIcon={<Icon of={CheckIcon} />}
+            disabled={updateBlocked.length > 0 || !!ghBlocked}
+            onClick={() => void updateBranch()}
+            title={
+              updated
+                ? `${pr.baseRefName} merged into ${pr.headRefName} on GitHub: pull it in the worktree`
+                : ghBlocked
+                  ? blockedTitle(ghBlocked)
+                  : updateBlocked.length
+                    ? `Can't update: ${updateBlocked.join('; ')}`
+                    : `Merges ${pr.baseRefName} into ${pr.headRefName} on GitHub (a merge commit, like github.com's "Update branch"); pull it in the worktree afterwards`
+            }
+          >
+            Update branch
+          </Button>
         )}
         {/* A draft can't be queued: its next step is review, so that button takes the queue button's place */}
         {entry ? (

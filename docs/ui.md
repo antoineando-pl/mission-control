@@ -1958,7 +1958,17 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     as the queue's sticker burst comes out of it; it stays after the refetch, next to the card's Merged badge, for as
     long as that PR's tab is shown. Before v102 the burst played while the button still said "Merging…" (the refetch
     still running), then the button vanished. A stacked PR keeps the disabled queue button (it goes in once the PR below it merged). Its disabled
-    tooltip lists `mergeBlockers`.
+    tooltip lists `mergeBlockers` (v108: with "behind master: update the branch first" when the base's rules want it
+    up to date, GitHub's `BEHIND`).
+  - **Update branch (v108)**: when GitHub says the head is behind its base and you may update it
+    (`viewerCanUpdateBranch`), a "Behind master" badge (amber when the base's rules hold the merge back for it, `BEHIND`;
+    faint grey otherwise, where it is only news) and a plain "Update branch" button left of the queue / merge button,
+    like github.com's ([actions.md](actions.md#update-branch-v108)). One click (a merge commit, nothing lost),
+    "Updating…" while it runs, "Updated" (`done`) until the refetch shows the new head, then both go. Disabled with the
+    reason in its tooltip on a conflicting PR (Address all issues resolves those), absent while queued. A plain
+    button, not green: it doesn't ship anything, the merge next to it does. Turned down: a choice of merge or rebase (a
+    rebase on GitHub leaves the worktree's branch diverged), and placing it on the "Behind" line of the local git
+    state (that counts the local `origin/master`, which can be stale).
   - **A repo without reviews (v77, its page's Reviews switch, `PullRequest.usesReviews`)**: no approval pill (summary
     card, sidebar and overview badges) and no reviewers' block, a draft's button says "Mark as ready" (nobody is asked
     for a review), the stage is Ready once GitHub says the PR is clean, and the short line says "Ready to merge", "CI

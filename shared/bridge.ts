@@ -144,6 +144,8 @@ export interface MissionControlBridge {
     dequeue(pr: PrRef): Promise<void>
     /** v77: squashes the PR into its default branch (no merge queue there), only if its head is still `expectedHeadOid` */
     merge(pr: PrRef, expectedHeadOid: string): Promise<void>
+    /** v108: merges the base into the PR's branch on GitHub ("Update branch"), only if its head is still `expectedHeadOid` */
+    updateBranch(pr: PrRef, expectedHeadOid: string): Promise<void>
     /** Marks a draft PR ready for review (refused unless it is still an open draft) */
     markReady(pr: PrRef): Promise<void>
     /** Asks a reviewer who reviewed without approving for their review again (refused unless `canRerequest` still holds) */

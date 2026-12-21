@@ -822,6 +822,11 @@ export interface PrDetail {
   defaultBranch: string | null
   /** v77: as `PullRequest.usesReviews` */
   usesReviews: boolean
+  /**
+   * v108: GitHub's `viewerCanUpdateBranch`: the head is behind its base and you may merge the base into it (github.com's
+   * "Update branch"); false when it is up to date or you can't
+   */
+  canUpdateBranch: boolean
   /** You opened this PR (GitHub refuses your approval or change request on it) */
   viewerDidAuthor: boolean
   viewerLatestReview: YourReview | null

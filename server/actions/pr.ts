@@ -1,4 +1,4 @@
-import { mergeBlockers, queueBlockers } from '../../shared/merge.ts'
+import { mergeBlockers, queueBlockers, updateBranchBlockers } from '../../shared/merge.ts'
 import { canRerequest } from '../../shared/rerequest.ts'
 import { rerunPlan } from '../../shared/rerun.ts'
 import type { MergeQueueEntry } from '../../shared/types.ts'
@@ -7,8 +7,8 @@ import { ghGraphql } from '../collectors/prs.ts'
 import { githubOf, type RepoConfig } from '../config.ts'
 import { run } from '../lib/exec.ts'
 
-// Merge queue, direct merge (v77), draft, review request and CI re-run actions. They only run on an explicit user click
-// (the merge queue, merging and drafts with a confirmation in the UI).
+// Merge queue, direct merge (v77), updating the branch (v108), draft, review request and CI re-run actions. They only
+// run on an explicit user click (the merge queue and merging with a confirmation in the UI).
 
 const ENQUEUE = `mutation($id: ID!, $head: GitObjectID!) {
   enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $head }) {
@@ -60,6 +60,24 @@ export async function mergePr(repo: RepoConfig, number: number, expectedHeadOid:
   const blockers = mergeBlockers(pr)
   if (blockers.length) throw new Error(`Can't merge #${number}: ${blockers.join('; ')}`)
   await ghGraphql(MERGE, { id: pr.id, head: expectedHeadOid })
+}
+
+const UPDATE_BRANCH = `mutation($id: ID!, $head: GitObjectID!) {
+  updatePullRequestBranch(input: { pullRequestId: $id, expectedHeadOid: $head, updateMethod: MERGE }) { pullRequest { headRefOid } }
+}`
+
+/**
+ * v108: merges the PR's base into its branch on GitHub, like github.com's "Update branch" (a merge commit, never a
+ * rebase: the worktree's commits keep their ids, so a `git pull` brings it in). `expectedHeadOid` is the commit the
+ * user was looking at: GitHub refuses if the branch moved since. The PR is re-read first (`updateBranchBlockers`).
+ */
+export async function updatePrBranch(repo: RepoConfig, number: number, expectedHeadOid: string): Promise<void> {
+  const pr = await fetchPrDetail(repo, number)
+  if (pr.headRefOid !== expectedHeadOid)
+    throw new Error(`#${number} has new commits since you loaded it (${pr.headRefOid.slice(0, 8)}): reload and check again`)
+  const blockers = updateBranchBlockers(pr)
+  if (blockers.length) throw new Error(`Can't update #${number}: ${blockers.join('; ')}`)
+  await ghGraphql(UPDATE_BRANCH, { id: pr.id, head: expectedHeadOid })
 }
 
 const MARK_READY = `mutation($id: ID!) {

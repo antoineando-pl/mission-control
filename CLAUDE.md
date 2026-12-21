@@ -679,7 +679,9 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   but with no confirmation (v93, one click like github.com): re-read, sent only for an open draft, mocked in tests,
   never clicked by the smoke test. So does (v77)
   "Squash and merge" (`mergePr`, `mergeBlockers`): only into a default branch with no merge queue, `expectedHeadOid`
-  always passed, `mergeMethod: SQUASH`.
+  always passed, `mergeMethod: SQUASH`. And (v108) "Update branch" (`updatePrBranch`, `updateBranchBlockers`): one
+  click like github.com's, `expectedHeadOid` always passed, `updateMethod: MERGE` (never a rebase), refused while
+  queued; GitHub makes the merge commit, the worktree is left for the user to pull.
 - **Match worktrees by git's paths.** The same directory can be named through a symlink (`/private/var/…` vs
   `/var/…`); after creating a worktree, look it up by branch in the worktree list.
 - **Test actions against scratch data**: `MC_REPO_PATH=<scratch git repo>` points the whole app at another repo
