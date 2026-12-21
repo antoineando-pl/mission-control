@@ -774,6 +774,16 @@ export interface PrDetail {
   state: 'OPEN' | 'MERGED' | 'CLOSED'
   isDraft: boolean
   bodyHTML: string
+  /** v109: the description's markdown, as GitHub stores it (what the description editor opens on) */
+  body: string
+  /**
+   * v109: you may edit the description here: your own PR (`viewerDidAuthor`) that GitHub lets you update
+   * (`viewerCanUpdate`)
+   */
+  canEditBody: boolean
+  /** v109: who last edited the description, and when (ISO); null when it was never edited after the PR opened */
+  bodyEditedBy: string | null
+  bodyEditedAt: string | null
   author: string
   createdAt: string
   baseRefName: string
@@ -837,6 +847,14 @@ export interface PrDetail {
   pendingReview: { id: string; comments: number } | null
   fetchedAt: number
 }
+
+/**
+ * v109: what saving the description answered: saved (GitHub's rendering of it), or not sent because the description
+ * on GitHub is no longer the one the edit started from (`body`, its last editor and when)
+ */
+export type UpdateBodyResult =
+  | { saved: true; bodyHTML: string }
+  | { saved: false; conflict: { body: string; editedBy: string | null; editedAt: string | null } }
 
 // ---- Reviewing a PR (Reviews tab) ----
 

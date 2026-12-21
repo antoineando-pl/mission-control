@@ -107,6 +107,8 @@ shared/harness.ts        v94: the coding agent ("harness") the app starts and dr
                          (v94, docs/ui.md "The agent in words"), its own name only where the program is meant.
 shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`).
 shared/rerun.ts          PR tab's "Re-run failed jobs" (v53): which Actions runs of the head to re-run (`rerunPlan`).
+shared/descriptionMerge.ts  v109: the description editor's three-way line merge (`merge3`) and their change to show
+                         (`changedLines`), compared on `\n` (`sameBody`), GitHub's limit `BODY_MAX`. Pure.
 shared/appUpdate.ts      v89: the installed app's version against main (`changelogVersion`, `parseAppBuild`,
                          `newerVersion`), the rebuild (`rebuildCommand`, `rebuildBlocker`, `rebuildTerminal`; v107:
                          `finishedRebuilds`, the terminals the relaunched app closes, electron/rebuildTerminals.ts). Pure.
@@ -346,7 +348,9 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          (`hasTerminals`: Electron or browser mode), statusSticker (v64: `checkSticker`,
                          `reviewSticker`), reminderList (v63: Home's reminders, the list's bell), reviewApp (v46: the
                          glyphs, `reviewAppWhy`), reviewDraft (a review's draft: `draftKey`, `mergeFindings`,
-                         `commentableLines`), imagePaste (v22: upload placeholders in a comment box), worktreeJobs (v95:
+                         `commentableLines`), descriptionDraft (v109: the description being edited, `againstGithub`;
+                         its store hooks/useDescDraft.ts, the editor components/DescriptionEditor.tsx), markdownEdit
+                         (v109: the description editor's typing helpers, `MarkdownTextarea`'s `helpers`), imagePaste (v22: upload placeholders in a comment box), worktreeJobs (v95:
                          a row's background job, `jobWords`, the toasts once ended `jobNews`; hooks/useWorktreeJobs.ts
                          forgets a deleted worktree; test/worktree-jobs.test.ts).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported
@@ -612,7 +616,12 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   dialog; pinned to the head shown with `commitOID`; the backend re-reads the PR and refuses if the head moved or if
   the viewer's pending github.com review isn't the one shown), replying to and resolving threads, and conversation
   comments. Drafts (body + line comments) stay in localStorage until submitted. Never call these on a real PR from a
-  test: `test/review-actions.test.ts` mocks `ghGraphql`, the smoke test only checks the buttons exist.
+  test: `test/review-actions.test.ts` mocks `ghGraphql`, the smoke test only checks the buttons exist. (v109) Saving
+  a description (`updatePrBody`, `server/actions/pr.ts`, the description card's Save) only on your own PR: the backend
+  re-reads it and sends nothing when GitHub's description isn't the one the edit started from (`expectedBody`; GitHub's
+  mutation has no such guard), answering GitHub's for the editor to merge (`shared/descriptionMerge.ts`); never merged
+  and saved by itself. Its draft stays in localStorage until saved. Preview is `POST /markdown`, a render. Mocked in
+  `test/pr-detail.test.ts`; the smoke test never saves.
 - **Images in comments** (v22, `MarkdownTextarea`): an image pasted or dropped in a PR's comment box uploads at once
   through github.com's web upload flow (no API exists; `gh`'s token is refused), with the cookies of a github.com
   sign-in kept in the `persist:github` session, never the main window's. It is linked nowhere until the user posts

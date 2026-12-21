@@ -267,12 +267,16 @@ const gh = vi.hoisted(() => ({
   runs: [] as string[][],
   /** The run id whose `gh run rerun` fails */
   failRun: null as string | null,
+  /** What `gh` was given on stdin (v109: the markdown render) */
+  inputs: [] as (string | undefined)[],
 }))
 vi.mock('../server/lib/exec.ts', async (original) => ({
   ...(await original<typeof import('../server/lib/exec.ts')>()),
-  run: async (cmd: string, args: string[]) => {
+  run: async (cmd: string, args: string[], opts: { input?: string } = {}) => {
     if (cmd !== 'gh') throw new Error(`unexpected command ${cmd}`)
     gh.runs.push(args)
+    gh.inputs.push(opts.input)
+    if (args.includes('markdown')) return '<p>rendered</p>'
     if (args[2] === gh.failRun) throw new Error('gh run rerun: boom')
     return ''
   },
@@ -283,6 +287,7 @@ vi.mock('../server/collectors/prs.ts', () => ({
     if (query.includes('enqueuePullRequest')) return { enqueuePullRequest: { mergeQueueEntry: { position: 5, state: 'QUEUED' } } }
     if (query.includes('mergePullRequest')) return { mergePullRequest: { pullRequest: { state: 'MERGED' } } }
     if (query.includes('updatePullRequestBranch')) return { updatePullRequestBranch: { pullRequest: { headRefOid: 'merged1' } } }
+    if (query.includes('updatePullRequest(')) return { updatePullRequest: { pullRequest: { bodyHTML: '<p>saved</p>' } } }
     if (query.includes('markPullRequestReadyForReview')) return { markPullRequestReadyForReview: { pullRequest: { isDraft: false } } }
     return { repository: { pullRequest: gh.pr } }
   },
@@ -570,5 +575,62 @@ describe('timelineSince (v41)', () => {
         { totalCount: 1, dates: ['2026-10-01'] },
       ]),
     ).toBe('2026-11-05')
+  })
+})
+
+// v109: the description is only saved over the one the edit started from, on your own PR
+describe('updatePrBody', async () => {
+  const { updatePrBody } = await import('../server/actions/pr.ts')
+  const config = repoConfig()
+  const mutations = () => gh.calls.filter((c) => c.query.includes('mutation'))
+  const mine = (over: object = {}) => ({ id: 'PR_1', body: 'Old\r\ntext', viewerDidAuthor: true, viewerCanUpdate: true, lastEditedAt: null, editor: null, ...over })
+  beforeEach(() => {
+    gh.calls = []
+  })
+
+  it('saves over the description the edit started from (whatever its line endings)', async () => {
+    gh.pr = mine()
+    expect(await updatePrBody(config, 7, 'New text', 'Old\ntext')).toEqual({ saved: true, bodyHTML: '<p>saved</p>' })
+    expect(mutations().map((m) => m.vars)).toEqual([{ id: 'PR_1', body: 'New text' }])
+  })
+  it("sends nothing and answers GitHub's description when it changed since", async () => {
+    gh.pr = mine({ body: 'Their text', editor: { login: 'ci-bot' }, lastEditedAt: '2026-12-21T10:00:00Z' })
+    expect(await updatePrBody(config, 7, 'New text', 'Old\ntext')).toEqual({
+      saved: false,
+      conflict: { body: 'Their text', editedBy: 'ci-bot', editedAt: '2026-12-21T10:00:00Z' },
+    })
+    expect(mutations()).toEqual([])
+  })
+  it("refuses someone else's PR, or one GitHub doesn't let you update", async () => {
+    gh.pr = mine({ viewerDidAuthor: false })
+    await expect(updatePrBody(config, 7, 'New', 'Old\ntext')).rejects.toThrow("isn't your PR")
+    gh.pr = mine({ viewerCanUpdate: false })
+    await expect(updatePrBody(config, 7, 'New', 'Old\ntext')).rejects.toThrow("doesn't let you")
+    expect(mutations()).toEqual([])
+  })
+  it("refuses a description over GitHub's limit before reading anything", async () => {
+    gh.pr = mine()
+    await expect(updatePrBody(config, 7, 'x'.repeat(65_537), 'Old\ntext')).rejects.toThrow('too long')
+    expect(gh.calls).toEqual([])
+  })
+})
+
+describe('renderMarkdown', async () => {
+  const { renderMarkdown } = await import('../server/actions/pr.ts')
+  it("asks GitHub to render it in the PR's repo, on stdin", async () => {
+    gh.runs = []
+    gh.inputs = []
+    expect(await renderMarkdown(repoConfig(), '**hi**')).toBe('<p>rendered</p>')
+    expect(gh.runs).toEqual([['api', '-X', 'POST', 'markdown', '--input', '-']])
+    expect(JSON.parse(gh.inputs[0]!)).toEqual({ text: '**hi**', mode: 'gfm', context: expect.stringMatching(/\//) })
+  })
+})
+
+describe('mapPrDetail: the description (v109)', () => {
+  it('keeps its markdown, who edited it last, and whether you may edit it (your own PR GitHub lets you update)', () => {
+    const pr = mapPrDetail('repo', raw({ body: '## What', viewerDidAuthor: true, viewerCanUpdate: true, lastEditedAt: '2026-12-21T10:00:00Z', editor: { login: 'ci-bot' } }), [], [], 0)
+    expect(pr).toMatchObject({ body: '## What', canEditBody: true, bodyEditedBy: 'ci-bot', bodyEditedAt: '2026-12-21T10:00:00Z' })
+    expect(mapPrDetail('repo', raw({ viewerDidAuthor: false, viewerCanUpdate: true }), [], [], 0).canEditBody).toBe(false)
+    expect(mapPrDetail('repo', raw({ viewerDidAuthor: true, viewerCanUpdate: false }), [], [], 0)).toMatchObject({ canEditBody: false, body: '', bodyEditedBy: null })
   })
 })
