@@ -1,3 +1,4 @@
+import { withoutDevTerminal } from '../../shared/devServer.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
 import type { Session, Snapshot } from '../../shared/types.ts'
 
@@ -32,7 +33,8 @@ export function selectedTarget(snapshot: Snapshot, path: string) {
     return {
       row,
       name: row.worktree.name,
-      terminals: row.terminals,
+      // v105: its dev server's terminal has a tab of its own, not the Agent tab's
+      terminals: withoutDevTerminal(row.terminals, row.devServer),
       pr: row.pr ?? row.closedPr,
       externalSessions: sessionsElsewhere(row.sessions, row.terminals),
       agent: agentTarget(row.sessions, row.terminals),

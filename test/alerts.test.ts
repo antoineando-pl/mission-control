@@ -13,6 +13,7 @@ const sources = (over: Partial<Record<SourceName, SourceStatus>>): Record<Source
   agentReviews: ok,
   reviewApps: ok,
   stacks: ok,
+  devServers: ok,
   ...over,
 })
 

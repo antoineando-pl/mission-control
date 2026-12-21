@@ -15,6 +15,7 @@ import {
   type FormErrors,
   type RepoForm,
   type RepoFormField,
+  withDevCommand,
 } from '../lib/settingsForm.ts'
 import { Banner } from './Banner.tsx'
 import { Button } from './Buttons.tsx'
@@ -226,6 +227,36 @@ export function RepoSettingsPage({
           >
             <Field id="repo-setupCommand" label="Setup command" hint="Runs in the new worktree's second tab" error={errors.setupCommand}>
               {text('setupCommand', 'e.g. npm install')}
+            </Field>
+          </FeatureCard>
+
+          <FeatureCard
+            id="repo-devServer"
+            title="Dev server"
+            sub={
+              <>
+                Started by <kbd>/dev</kbd> in ⌘K, in a worktree’s Dev server tab, each worktree on its own port
+              </>
+            }
+            on={form.devServer}
+            // Switched on, /dev joins its commands below (unless one starts it already), to keep or rename before saving
+            onToggle={(on) => set(on ? { devServer: true, commands: withDevCommand(form.commands) } : { devServer: false })}
+            locked={locked}
+          >
+            <Field
+              id="repo-devCommand"
+              label="Command"
+              hint={
+                <>
+                  Runs in the worktree. Variables: <code>{'{port}'}</code> <code>{'{portOffset}'}</code> (0 in the main checkout, 10, 20… in a worktree)
+                </>
+              }
+              error={errors.devCommand}
+            >
+              {text('devCommand', 'e.g. npm run dev -- --port {port}')}
+            </Field>
+            <Field id="repo-devPort" label="Port" hint="The main checkout’s; a worktree’s adds its offset, the same at every run" error={errors.devPort}>
+              {text('devPort', '3000')}
             </Field>
           </FeatureCard>
 

@@ -355,3 +355,40 @@
 .has-toasts :is(.pr-view, .files-view, .review-body) {
   padding-bottom: max(56px, calc(var(--toast-room) + 2 * var(--sp-4)));
 }
+
+/* v105: the Dev server tab's bar: its state (a sticker, or the asterisk while it boots or stops, then the words), its
+   URL once it answers */
+.dev-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dev-status .asterisk-spinner {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  margin-right: 0;
+}
+.dev-hint {
+  color: var(--term-dim);
+}
+.term-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 var(--sp-2);
+  border-radius: 5px;
+  color: var(--term-text);
+  text-decoration: underline;
+  text-decoration-color: var(--term-border);
+  text-underline-offset: 3px;
+}
+.term-link:hover {
+  background: var(--term-hover);
+  text-decoration-color: currentColor;
+}
+.term-link:focus-visible {
+  outline: var(--focus-width) solid var(--term-focus);
+  outline-offset: 1px;
+}

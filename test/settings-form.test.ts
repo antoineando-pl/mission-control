@@ -28,6 +28,7 @@ const repo = (over: Partial<RepoSettings> = {}): RepoSettings => ({
   linear: { enabled: false, workspace: '', ticketKeys: [] },
   reviewApps: { enabled: false, bodyBlock: '', deployCheck: null, kube: null, signInHint: null },
   newWorktrees: { setupTab: false, setupCommand: '' },
+  devServer: { enabled: false, command: '', port: 3000 },
   hooks: { afterCreate: '', beforeRemove: '' },
   reviewsDir: '/home/.mc/reviews/app',
   commands: [],
@@ -41,11 +42,12 @@ const everything = repo({
   reviewApps: { enabled: true, bodyBlock: 'review_app', deployCheck: 'deploy', kube: { context: 'ra', namespace: 'apps' }, signInHint: 'run login' },
   newWorktrees: { setupTab: true, setupCommand: 'npm install' },
   hooks: { afterCreate: 'bin/link {mainCheckout}', beforeRemove: 'bin/stop' },
+  devServer: { enabled: true, command: 'npm run dev -- --port {port}', port: 5173 },
 })
 
 describe('featureChips', () => {
   it('names the features as they apply, in the cards’ order', () => {
-    expect(featureChips(everything, 'octo/app').map((c) => c.label)).toEqual(['PRs and reviews', 'Linear ABC XY2', 'Review apps', 'Setup tab', 'Worktree hooks'])
+    expect(featureChips(everything, 'octo/app').map((c) => c.label)).toEqual(['PRs and reviews', 'Linear ABC XY2', 'Review apps', 'Setup tab', 'Worktree hooks', 'Dev server'])
   })
   it('says "No PRs", quietly, when they are off or there is no GitHub origin', () => {
     expect(featureChips(repo(), null)).toEqual([{ label: 'No PRs', quiet: true }])
@@ -132,6 +134,17 @@ describe('checkRepoForm', () => {
     const errors = checkRepoForm({ ...base, afterCreate: 'bin/link {main}' }, { github: true })
     expect(errors.afterCreate).toMatch(/\{main\} isn’t a variable: \{mainCheckout\} \{worktree\} \{branch\}/)
     expect(repoFromForm(repo(), { ...base, afterCreate: '  bin/link {mainCheckout} ', beforeRemove: ' ' }).hooks).toEqual({ afterCreate: 'bin/link {mainCheckout}', beforeRemove: '' })
+  })
+  it('v105: a dev server’s command and port, checked once switched on', () => {
+    const on = { ...base, devServer: true, devCommand: ' bin/serve --offset={portOffset} ', devPort: '3000' }
+    expect(checkRepoForm(on, { github: true })).toEqual({})
+    expect(repoFromForm(repo(), on).devServer).toEqual({ enabled: true, command: 'bin/serve --offset={portOffset}', port: 3000 })
+    const errors = checkRepoForm({ ...on, devCommand: 'serve {branch}', devPort: '30x' }, { github: true })
+    expect(errors.devCommand).toMatch(/\{branch\} isn’t a variable/)
+    expect(errors.devPort).toMatch(/1024 to 60000/)
+    expect(checkRepoForm({ ...base, devServer: false, devCommand: '', devPort: 'x' }, { github: true })).toEqual({})
+    // Off, a port that isn't one keeps the saved one
+    expect(repoFromForm(repo(), { ...base, devPort: 'x' }).devServer.port).toBe(3000)
   })
 })
 

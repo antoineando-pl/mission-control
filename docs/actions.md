@@ -130,6 +130,41 @@ prompt, `rename-command-create-rename-command`, and reads badly in the list).
   the branch and folder (`git worktree move`: its terminals, processes and agent sessions are all matched by the old
   path, so they would have to be closed first).
 
+## Dev server (v105)
+
+A worktree's local dev server, started from ⌘K's `/dev` (a repo command: Antoine asked for it in jeancaisse only), in
+a terminal of its own. Picks up v32's never-merged branch, rebuilt without Worktrunk (`wt dev`, `wt url`): the repo's
+command and port are settings, and the app gives each worktree its port.
+
+- **Settings** (`RepoSettings.devServer`, a repo page's **Dev server** card): a command run in the worktree, with
+  `{port}` and `{portOffset}` (`shared/devServer.ts` `renderDevCommand`, checked by `devCommandError`), and the main
+  checkout's port (1024–60000). jeancaisse: `bin/start --port-offset={portOffset}`, port 3000 (`bin/start` binds
+  Rails on 3000 + offset and Vite on 3036 + offset). Switching the card on adds `/dev` to the repo's Commands card
+  (`withDevCommand`), a line the user sees and can rename or remove before Save; a repo file without commands gets it
+  too (`defaultRepoCommands`).
+- **Ports** (`server/actions/devPorts.ts`, `~/.mission-control/dev-ports.json`, by git's path of the worktree): the main
+  checkout's offset is always 0; a worktree gets the lowest free one in tens (10, 20, 30…, `DEV_PORT_STEP`) at its
+  first `/dev`, kept from then on, so its URL doesn't change between runs. One list for every repo (ports are the
+  machine's); the offsets of worktrees no longer listed are freed when a new one is given, and deleting a worktree
+  from the app frees its own. Tens, not ones: a server often binds a few ports above its own (Vite at +36), and
+  jeancaisse's `bin/start` gives offsets 10–140 a Redis database each. Superseded: v32's Worktrunk `hash_port`
+  (a hash of the worktree's name, 10000–19999), which also needed `wt url` to know the port back.
+- **Start** (`/dev`, `dev:start`, `server/actions/devServer.ts` `startDevServer`, on the click only): the port given,
+  the command typed in a new terminal in the worktree as `<command>; exit`. The `exit` makes the terminal end with the
+  server, so its state is the terminal's (running, ended with its exit code) and its last screen stays readable; the
+  typed command is also how the app tells that terminal from the others (`devServerTerminal`: ptyd keeps nothing
+  else, and the feature needs no daemon change). A second `/dev` shows the running one instead of starting another.
+  Refused while its port answers with no Mission Control terminal running it (another program on that port): the
+  server couldn't bind it, and the app can't stop what it didn't start. The previous run's ended terminal is closed
+  when a new one starts.
+- **Stop** (the tab's Stop, `dev:stop`): Ctrl-C in its terminal (`bin/start` traps it and stops Rails, Sidekiq and Vite
+  together). "Stopping…" until the terminal ends; after 8 s still stopping, **Force stop** (click again to confirm)
+  kills the terminal (SIGHUP to its shell) and its screen goes with it. Docker services `bin/start` brought up stay up:
+  every worktree shares them. Deleting the worktree kills its terminals, the dev server's included, like any other.
+- Tests: `test/devServer.test.ts` (ports, start, stop, refusal, the probe) with fakes. Checked by hand against an
+  isolated daemon (temp `MC_HOME`) with a tiny HTTP server as the command: started, answering, a second start
+  returning the same terminal, Ctrl-C ending it with 130 ("Stopped"), a taken port refused.
+
 ## Deleting a worktree (v4)
 
 Right-click a row → Delete worktree…

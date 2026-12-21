@@ -1,4 +1,5 @@
 import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
+import { GlobeIcon } from '@phosphor-icons/react/Globe'
 import { PlusIcon } from '@phosphor-icons/react/Plus'
 import { StopCircleIcon } from '@phosphor-icons/react/StopCircle'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
@@ -19,6 +20,7 @@ import type { AgentTarget } from '../lib/selection.ts'
 import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
 import { jobWords } from '../lib/worktreeJobs.ts'
 import { CopyLinkButton } from './CopyButton.tsx'
+import { DevServerLink, DevServerTab, devTabState, useDevServer } from './DevServerTab.tsx'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { FilesView } from './FilesView.tsx'
 import { Icon } from './Icon.tsx'
@@ -33,7 +35,7 @@ import { AsteriskSpinner } from './Stickers.tsx'
 import { TerminalView } from './TerminalView.tsx'
 import { Toasts } from './Toast.tsx'
 
-export type PanelView = 'agent' | 'files' | 'pr'
+export type PanelView = 'agent' | 'files' | 'pr' | 'dev'
 
 const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.command || 'shell'
 
@@ -45,7 +47,8 @@ const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.
  * else's PR (v32, `row.reviewing`) is a review: the eyebrow says "Reviewing · alice's PR" and its PR tab ("Review #N")
  * is the review view (description, diff with line comments, Submit review), not your own PR's. v95: while it is set
  * up or deleted in the background (`job`), the eyebrow says what it does now in place of its stage, and a new
- * worktree's Agent tab says its agent starts once its hook ran.
+ * worktree's Agent tab says its agent starts once its hook ran. v105: once ⌘K's /dev started its dev server, a
+ * "Dev server" tab after Files (its terminal, its state, Stop), and its URL among the header's links while it answers.
  */
 export function TerminalPanel({
   name,
@@ -62,6 +65,8 @@ export function TerminalPanel({
   onSendToAgent,
   onPrefillAgent,
   onKill,
+  onStartDev,
+  onStopDev,
   row,
   job = null,
   stage,
@@ -99,6 +104,9 @@ export function TerminalPanel({
   /** Types `text` into OpenCode's prompt in `terminalId` without sending it, then shows that terminal */
   onPrefillAgent: (terminalId: string, text: string) => void
   onKill: (terminalId: string) => void
+  /** v105: its dev server started again (resolves once it did, or failed: the alert says why), and stopped (`force`: its terminal killed) */
+  onStartDev: () => Promise<void>
+  onStopDev: (force: boolean) => void
   /** The worktree, for the header's eyebrow, branch and links; null for another directory */
   row: WorktreeRow | null
   /** v95: the job setting it up or deleting it in the background; null: none */
@@ -144,8 +152,11 @@ export function TerminalPanel({
     onView(target.view)
   }
   const newFiles = since.newFiles?.count ?? 0
-  // The PR tab falls back to OpenCode when the branch has no PR (anymore)
-  const current: PanelView = view === 'pr' && !pr ? 'agent' : view
+  // v105: its dev server; its terminal is its own tab's, not in `terminals`
+  const dev = useDevServer(row?.devServer ?? null, row?.terminals ?? [], now)
+  // The PR tab falls back to the Agent tab when the branch has no PR (anymore), the Dev server tab when it has no terminal
+  const current: PanelView = (view === 'pr' && !pr) || (view === 'dev' && !dev.terminal) ? 'agent' : view
+  const devTab = dev.terminal ? devTabState(dev.state, dev.terminal) : null
   const tab = (v: PanelView) => ({ role: 'tab', 'aria-selected': current === v, className: current === v ? 'on' : '', onClick: () => onView(v) }) as const
   // v64: the open tab's icon in Phosphor's fill weight, "chosen" said by shape too
   const weight = (v: PanelView) => (current === v ? 'fill' : 'bold')
@@ -208,6 +219,7 @@ export function TerminalPanel({
           </div>
         </div>
         <div className="panel-links">
+          <DevServerLink dev={row?.devServer ?? null} />
           {pr && (
             <a className="ext-link" href={pr.url} target="_blank" rel="noreferrer" title={`Open PR #${pr.number} on GitHub`}>
               GitHub
@@ -261,6 +273,13 @@ export function TerminalPanel({
               <span className="faint">{row.artifacts.count}</span>
             ) : null}
           </button>
+          {devTab && (
+            <button type="button" {...tab('dev')}>
+              <Icon of={GlobeIcon} weight={weight('dev')} />
+              Dev server
+              <span className={`tab-state ${devTab.accent ? 'accent-state' : ''}`}>{devTab.text}</span>
+            </button>
+          )}
         </nav>
       </header>
 
@@ -287,6 +306,18 @@ export function TerminalPanel({
             before={stackList}
             wrapFixPrompt={stack && stackEntry ? (fix) => stackFixPrompt(fix, stack, stackEntry, path) : undefined}
             notes={row ? { worktree: row.worktree.path, repo: repoPath } : undefined}
+          />
+        ) : current === 'dev' && dev.terminal ? (
+          <DevServerTab
+            dev={row?.devServer ?? null}
+            terminal={dev.terminal}
+            state={dev.state}
+            stoppingFor={dev.stoppingFor}
+            onStart={onStartDev}
+            onStop={(force) => {
+              if (!force) dev.markStopping()
+              onStopDev(force)
+            }}
           />
         ) : current === 'files' ? (
           <FilesView

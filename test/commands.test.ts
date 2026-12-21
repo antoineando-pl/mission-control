@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { commandErrors, commandListError, defaultCommands, defaultRepoCommands, renderTemplate, variablesOf } from '../shared/commands.ts'
+import { commandErrors, commandListError, defaultCommands, defaultRepoCommands, devCommand, renderTemplate, variablesOf } from '../shared/commands.ts'
+import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 import { parseSettings } from '../server/settings.ts'
 import type { PaletteCommand, ReviewApp, WorktreeRow } from '../shared/types.ts'
 import { branchFromPrompt, commandResults, parseCommandQuery, parseWorktreeArg, type CommandInput, type CommandResult } from '../web/lib/commands.ts'
-import { checkCommandDrafts, commandDraftsOf, commandsChanged, commandsFromDrafts, firstCommandError, newCommandDraft } from '../web/lib/settingsForm.ts'
+import { checkCommandDrafts, commandDraftsOf, commandsChanged, commandsFromDrafts, firstCommandError, newCommandDraft, withDevCommand } from '../web/lib/settingsForm.ts'
 import { pr, repoInfo, review, row, worktree } from './fixtures.ts'
 
 // v82: ⌘K's commands, as data (shared/commands.ts), in the palette (web/lib/commands.ts) and in Settings' editor
 // (web/lib/settingsForm.ts). Synthetic repos and PRs only
 
 const cmd = (name: string, action: PaletteCommand['action'], description = `Does ${name}`): PaletteCommand => ({ name, description, action })
+const terminal = (over: Partial<TerminalInfo>): TerminalInfo => ({
+  id: 't', pid: 9, cwd: '/r', command: null, title: '', createdAt: 1, exited: false, exitCode: null, cols: 80, rows: 24, ...over,
+})
 const app = (url: string): ReviewApp => ({ url, pods: null, podsError: null, podsPending: false, wake: null, keepAwake: false })
 
 describe('commands as data', () => {
@@ -65,7 +69,7 @@ describe('parsing what is typed', () => {
 })
 
 // Two repos: "shop" with review apps (its own /review-app and /wake), "tool" without
-const shop = repoInfo({ id: 'shop', name: 'shop', path: '/r/shop', ticketKey: 'abc', features: { prs: true, linear: true, reviewApps: true, setupCommand: 'make setup' }, setupCommand: 'make setup' })
+const shop = repoInfo({ id: 'shop', name: 'shop', path: '/r/shop', ticketKey: 'abc', features: { prs: true, linear: true, reviewApps: true, setupCommand: 'make setup', devServer: false }, setupCommand: 'make setup' })
 const tool = repoInfo({ id: 'tool', name: 'tool', path: '/r/tool', defaultBranch: 'main' })
 const shopPr = pr({ repo: 'shop', number: 41, url: 'https://github.com/o/shop/pull/41', headRefName: 'me/abc-1-vat' })
 const shopRow: WorktreeRow = row({
@@ -215,6 +219,31 @@ describe('commandResults', () => {
     expect(commandResults(inShop, '/review').map((r) => r.command.name)).toEqual(['review', 'review-app'])
   })
 
+  it('v105: /dev starts the open worktree’s dev server, shows the one running, is off without one or while its port is taken', () => {
+    const dev = (devServer: WorktreeRow['devServer'], terminals: WorktreeRow['terminals'] = []) =>
+      input({ repoCommands: { shop: [devCommand()], tool: [] }, open: { row: { ...shopRow, devServer, terminals }, review: null } })
+    expect(one(dev({ url: 'http://localhost:3010', listening: false, terminalId: null }), '/dev')).toMatchObject({
+      state: 'ready',
+      detail: 'Starts it at localhost:3010, in a terminal tab of its own · #41',
+      run: { kind: 'dev-server', path: '/r/shop.vat' },
+    })
+    // Never started: no port yet
+    expect(one(dev({ url: null, listening: false, terminalId: null }), '/dev').run).toEqual({ kind: 'dev-server', path: '/r/shop.vat' })
+    const live = terminal({ id: 'd', cwd: '/r/shop.vat' })
+    expect(one(dev({ url: 'http://localhost:3010', listening: true, terminalId: 'd' }, [live]), '/dev')).toMatchObject({
+      state: 'ready',
+      detail: 'Running at localhost:3010: shows its tab · #41',
+      run: { kind: 'dev-tab', path: '/r/shop.vat' },
+    })
+    // Its last run ended: started again
+    expect(one(dev({ url: 'http://localhost:3010', listening: false, terminalId: 'd' }, [{ ...live, exited: true }]), '/dev').run?.kind).toBe('dev-server')
+    expect(one(dev({ url: 'http://localhost:3010', listening: true, terminalId: null }), '/dev')).toMatchObject({
+      state: 'off',
+      detail: 'localhost:3010 already answers, outside Mission Control: stop it there first',
+    })
+    expect(one(dev(null), '/dev')).toMatchObject({ state: 'off', detail: 'shop has no dev server: Settings › shop › Dev server' })
+  })
+
   it('v101: /rename names the open worktree with what is typed after it, never a PR', () => {
     expect(one(inShop, '/rename VAT per line')).toMatchObject({
       state: 'ready',
@@ -267,5 +296,17 @@ describe('the Commands editor', () => {
     const errors = checkCommandDrafts(lines)
     expect(Object.keys(errors)).toEqual([lines[1]!.key])
     expect(firstCommandError('global-cmd', lines, errors)).toBe(`global-cmd-${lines[1]!.key}-name`)
+  })
+
+  it('v105: switching a repo’s Dev server on adds /dev, unless one starts it already or /dev is taken', () => {
+    const added = withDevCommand(commandDraftsOf(defaultRepoCommands(true)))
+    expect(commandsFromDrafts(added).map((c) => c.name)).toEqual(['review-app', 'wake', 'dev'])
+    expect(withDevCommand(added)).toHaveLength(3)
+    const renamed = commandDraftsOf([{ ...devCommand(), name: 'serve' }])
+    expect(commandsFromDrafts(withDevCommand(renamed)).map((c) => c.name)).toEqual(['serve'])
+    const taken = commandDraftsOf([cmd('dev', { kind: 'terminal', command: 'npm run dev' })])
+    expect(commandsFromDrafts(withDevCommand(taken)).map((c) => c.name)).toEqual(['dev'])
+    // A repo file without commands gets it with a dev server set up
+    expect(defaultRepoCommands(false, true)).toEqual([devCommand()])
   })
 })

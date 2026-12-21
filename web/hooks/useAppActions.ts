@@ -137,6 +137,24 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
     })
 
   /**
+   * v105, on the user's click (⌘K's /dev, the Dev server tab's Start again): starts the worktree's dev server in a
+   * terminal of its own, then shows its Dev server tab. Refused while its port answers from elsewhere: the alert says so
+   */
+  const startDev = (path: string) =>
+    act(async () => {
+      await window.mc!.dev.start(path, 120, 40)
+      setRoute((r) => (r.kind === 'worktree' && r.path === path ? { ...r, view: 'dev' } : { kind: 'worktree', path, view: 'dev', terminalId: null }))
+      await reload()
+    })
+
+  /** v105, on the user's click: Ctrl-C in the dev server's terminal (with `force`, kills that terminal) */
+  const stopDev = (path: string, force: boolean) =>
+    act(async () => {
+      await window.mc!.dev.stop(path, force)
+      await reload()
+    })
+
+  /**
    * Hands `prompt` to OpenCode in this worktree, on the user's click: typed into `terminalId` (the terminal
    * running OpenCode; while it works, OpenCode queues it for when it finishes its turn) or, without one, a new
    * `opencode` tab started with it. Then shows that terminal.
@@ -287,6 +305,8 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
     prContextMenu,
     reviewContextMenu,
     start,
+    startDev,
+    stopDev,
     sendToAgent,
     prefillAgent,
     startReview,

@@ -133,6 +133,7 @@ export function stackRows(rows: WorktreeRow[]): WorktreeRow[] {
         terminals: [],
         artifacts: null,
         reviewApp: e.reviewApp,
+        devServer: null,
         offBranch: true,
       })
     }

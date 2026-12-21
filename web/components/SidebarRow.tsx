@@ -1,10 +1,12 @@
 import { BellRingingIcon } from '@phosphor-icons/react/BellRinging'
 import { HouseSimpleIcon } from '@phosphor-icons/react/HouseSimple'
 import { StackIcon } from '@phosphor-icons/react/Stack'
+import { GlobeIcon } from '@phosphor-icons/react/Globe'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
 import { Fragment, type MouseEvent } from 'react'
 import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import { REVIEW_APP_LABELS, reviewAppState } from '../../shared/reviewApp.ts'
+import { shortDevUrl, withoutDevTerminal } from '../../shared/devServer.ts'
 import { stackPosition } from '../../shared/stack.ts'
 import type { WorktreeJob, WorktreeRow } from '../../shared/types.ts'
 import { useExit, useReducedMotion } from '../hooks/useNoteMotion.ts'
@@ -101,6 +103,8 @@ export function SidebarRow({
   // v91: done or snoozed, the bell shrinks out
   const reduced = useReducedMotion()
   const remind = useExit(dueReminders.length > 0 ? 'due' : null, (from) => (from === 'due' && !reduced ? CLOSE_MS : 0))
+  // v105: while its dev server answers, a globe (wherever it was started)
+  const devLabel = row.devServer?.listening && row.devServer.url ? `Dev server at ${shortDevUrl(row.devServer.url)}` : null
   const title = [
     worktree.isMain ? `${worktree.name} (main checkout)` : name,
     worktree.branch ?? '(detached)',
@@ -109,6 +113,7 @@ export function SidebarRow({
     `${STAGE_LABELS[stage]}: ${line.text}`,
     ...(changes ? [changes.title] : []),
     ...(appLabel ? [appLabel] : []),
+    ...(devLabel ? [devLabel] : []),
     ...dueReminders.map((text) => `Reminder due: ${text}`),
     ...(doing ? [doing.step] : []),
   ].join('\n')
@@ -142,9 +147,14 @@ export function SidebarRow({
               {position}
             </span>
           )}
-          {terminals.some((t) => !t.exited) && (
+          {withoutDevTerminal(terminals, row.devServer).some((t) => !t.exited) && (
             <span className="side-term" title="Has Mission Control terminals">
               <Icon of={TerminalWindowIcon} size="xs" label="Has Mission Control terminals" />
+            </span>
+          )}
+          {devLabel && (
+            <span className="side-dev" title={devLabel}>
+              <Icon of={GlobeIcon} size="xs" label={devLabel} />
             </span>
           )}
           {app && (kept || app === 'awake' || app === 'waking') && (

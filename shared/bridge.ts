@@ -232,6 +232,17 @@ export interface MissionControlBridge {
      * action. "Send path to OpenCode" is only offered with `canSendToAgent` (the agent runs in the worktree's terminals). */
     contextMenu(root: string, path: string, canSendToAgent: boolean): Promise<FileMenuAction | null>
   }
+  /** v105: a worktree's dev server (shared/devServer.ts), on the user's click */
+  dev: {
+    /**
+     * ⌘K's /dev: starts the worktree's dev server (its repo's command, on the worktree's port: given now at its first
+     * start) in a terminal of its own, or returns the one already running it; refused while its port answers from
+     * elsewhere, or when its repo has no dev server set up
+     */
+    start(path: string, cols: number, rows: number): Promise<TerminalInfo>
+    /** Ctrl-C in its terminal; with `force`, kills that terminal */
+    stop(path: string, force: boolean): Promise<void>
+  }
   pty: {
     /** Starts a login shell in `cwd`, optionally typing `command` (e.g. "opencode") into it */
     create(cwd: string, cols: number, rows: number, command?: string): Promise<TerminalInfo>

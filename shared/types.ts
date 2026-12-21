@@ -366,7 +366,7 @@ export interface SourceStatus {
   running: boolean
 }
 
-export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews' | 'artifacts' | 'agentReviews' | 'reviewApps' | 'stacks'
+export type SourceName = 'sessions' | 'worktrees' | 'gitStatus' | 'prs' | 'reviews' | 'artifacts' | 'agentReviews' | 'reviewApps' | 'stacks' | 'devServers'
 /** v70: the sources each repo runs for itself (server/sources.ts `RepoSources`); `sessions` and `agentReviews` are global */
 export type RepoSourceName = Exclude<SourceName, 'sessions' | 'agentReviews'>
 
@@ -387,8 +387,8 @@ export interface RepoInfo {
   hooks: { afterCreate: string | null; beforeRemove: string | null }
   /** Its Linear ticket key in lower case; null: Linear off */
   ticketKey: string | null
-  /** Its features as they apply: prs is false without a GitHub name */
-  features: { prs: boolean; linear: boolean; reviewApps: boolean; setupCommand: string | null }
+  /** Its features as they apply: prs is false without a GitHub name; v105: devServer, its dev server set up */
+  features: { prs: boolean; linear: boolean; reviewApps: boolean; setupCommand: string | null; devServer: boolean }
   /** Its own sources' statuses: only those it runs (a repo without GitHub has no prs, reviews, stacks nor reviewApps) */
   sources: Partial<Record<RepoSourceName, SourceStatus>>
   /** Why its worktrees can't be read (path gone, not a git repo); null when they can */
@@ -441,6 +441,21 @@ export interface WorktreeRow {
    * `Snapshot.rows`
    */
   offBranch?: boolean
+  /** v105: its local dev server (shared/devServer.ts, ⌘K's /dev); null when its repo has none set up */
+  devServer: DevServer | null
+}
+
+/**
+ * v105: a worktree's local dev server: the repo's command, run by /dev in a terminal of its own, on the worktree's port
+ * (the repo's port, plus an offset the app gives each worktree the first time: 0 for the main checkout)
+ */
+export interface DevServer {
+  /** http://localhost:<port>; null until it was first started (a worktree's offset is given then) */
+  url: string | null
+  /** Something accepts connections on its port: started here or elsewhere (devServers source) */
+  listening: boolean
+  /** The terminal /dev started there, the live one first, else the latest ended; null: none */
+  terminalId: string | null
 }
 
 /** v47: a PR merged into the default branch whose commits a stacked branch still carries (squash merge) */
@@ -1072,6 +1087,11 @@ export interface RepoSettings {
    * Empty: none. In place of Worktrunk's project hooks
    */
   hooks: { afterCreate: string; beforeRemove: string }
+  /**
+   * v105: its local dev server, started by ⌘K's /dev (shared/devServer.ts): `command` runs in the worktree with
+   * `{port}` (`port` plus the worktree's offset) and `{portOffset}` (0 in the main checkout, 10, 20… in a worktree)
+   */
+  devServer: { enabled: boolean; command: string; port: number }
   /** Where its OpenCode reviews run, one empty directory per PR (v94: Claude Code's share one folder instead) */
   reviewsDir: string
   /** v82: its own ⌘K commands, offered while one of its worktrees or PRs is open; one named like a global one replaces it */
@@ -1105,7 +1125,15 @@ export type CommandAction =
   /** One of the app's own actions */
   | { kind: 'builtin'; builtin: BuiltinCommand }
 
-export type BuiltinCommand = 'address-issues' | 'wake-review-app' | 'open-editor' | 'agent-review' | 'settings' | 'rebuild-app' | 'rename-worktree'
+export type BuiltinCommand =
+  | 'address-issues'
+  | 'wake-review-app'
+  | 'open-editor'
+  | 'agent-review'
+  | 'settings'
+  | 'rebuild-app'
+  | 'rename-worktree'
+  | 'dev-server'
 
 export interface Settings {
   version: 1

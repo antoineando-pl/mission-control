@@ -49,6 +49,7 @@ const acme = (): RepoSettings => ({
   },
   newWorktrees: { setupTab: true, setupCommand: 'make setup' },
   hooks: { afterCreate: 'bin/link {mainCheckout}', beforeRemove: '' },
+  devServer: { enabled: true, command: 'bin/start --port-offset={portOffset}', port: 3000 },
   reviewsDir: join(home, 'reviews'),
   commands: [{ name: 'storybook', description: 'Its Storybook', action: { kind: 'url', url: '{reviewApp}/storybook' } }],
 })
@@ -213,6 +214,21 @@ describe('parseSettings', () => {
     expect(() => parseSettings({ version: 1, repos: [{ ...old, hooks: { afterCreate: 'x {main}' } }] }, home)).toThrow(
       /repos\[0\]\.hooks\.afterCreate: \{main\} isn’t a variable/,
     )
+  })
+
+  it('v105: a dev server: none in an older file; its command checked once switched on, its port always', () => {
+    const { devServer: _, ...old } = acme()
+    expect(parseSettings({ version: 1, repos: [old] }, home).repos[0]!.devServer).toEqual({ enabled: false, command: '', port: 3000 })
+    const dev = (devServer: object) => () => parseSettings({ version: 1, repos: [{ ...old, devServer }] }, home)
+    expect(dev({ enabled: true, command: 'serve {branch}' })).toThrow(/repos\[0\]\.devServer\.command: \{branch\} isn’t a variable/)
+    expect(dev({ enabled: true, command: '' })).toThrow(/devServer\.command/)
+    expect(dev({ enabled: false, command: '' })().repos[0]!.devServer.enabled).toBe(false)
+    expect(dev({ port: 80 })).toThrow(/devServer\.port must be a port/)
+  })
+
+  it('v105: a repo file without commands and a dev server set up gets /dev', () => {
+    const { commands: _, ...old } = acme()
+    expect(parseSettings({ version: 1, repos: [old] }, home).repos[0]!.commands.map((c) => c.name)).toEqual(['review-app', 'wake', 'dev'])
   })
 })
 

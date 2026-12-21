@@ -45,6 +45,8 @@ export const machineConfig = {
   },
   /** v101: the names given to worktrees in the app (⌘K's /rename, server/actions/worktreeNames.ts) */
   worktreeNamesFile: join(mcHome(), 'worktree-names.json'),
+  /** v105: each worktree's dev server port offset, given at its first /dev (server/actions/devPorts.ts) */
+  devPortsFile: join(mcHome(), 'dev-ports.json'),
   /**
    * opencode's state directory: its background service (`opencode serve --service`) writes its URL and password in
    * `service.json` there. Every session (TUIs', reviews') is read from that service's API, read-only
@@ -85,6 +87,8 @@ export const machineConfig = {
     stacks: 15_000,
     /** v89: the installed app against its checkout's default branch (one `git fetch` of that branch) */
     appUpdate: 10 * 60_000,
+    /** v105: the dev servers' ports (one local connect each, a few ms) */
+    devServers: 4_000,
   },
   /** Parallel `git status` runs (each takes seconds on a large repo), v70: over every repo together */
   gitStatusConcurrency: 3,
@@ -134,6 +138,11 @@ export interface RepoConfig {
   setupCommand: string | null
   /** v85: the commands run in a worktree as it is created / before it is deleted (shared/worktrees.ts); null: none */
   hooks: { afterCreate: string | null; beforeRemove: string | null }
+  /**
+   * v105: its dev server (⌘K's /dev, shared/devServer.ts): the command started in the worktree, `{port}` /
+   * `{portOffset}` filled in, and the main checkout's port; null: none set up
+   */
+  devServer: { command: string; port: number } | null
   /** OpenCode reviews run in an empty directory per PR under this one (shared/review.ts `reviewDirOf`; v94: Claude Code's in one shared folder) */
   reviewsDir: string
 }
@@ -182,6 +191,7 @@ export function repoConfigOf(repo: RepoSettings, github: string | null): RepoCon
       ra.enabled && ra.bodyBlock ? { bodyBlock: ra.bodyBlock, deployCheck: ra.deployCheck, kube: ra.kube, signInHint: ra.signInHint } : null,
     setupCommand: repo.newWorktrees.setupTab && repo.newWorktrees.setupCommand.trim() ? repo.newWorktrees.setupCommand.trim() : null,
     hooks: { afterCreate: repo.hooks.afterCreate.trim() || null, beforeRemove: repo.hooks.beforeRemove.trim() || null },
+    devServer: repo.devServer.enabled && repo.devServer.command.trim() ? { command: repo.devServer.command.trim(), port: repo.devServer.port } : null,
     reviewsDir: repo.reviewsDir,
   }
 }

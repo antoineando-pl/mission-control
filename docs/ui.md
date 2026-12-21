@@ -13,7 +13,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
 | Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
 | Stages, "what changed", the agent's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
-| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
+| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [The Dev server tab (v105)](#the-dev-server-tab-v105), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above | |
 | Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11), [The review view like the PR tab (v100)](#the-review-view-like-the-pr-tab-v100) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
 | Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Terminal daemon card (v103)](#the-terminal-daemon-card-v103), [The Commands cards (v82)](#the-commands-cards-v82) | |
 | Notifications | [Notifications (v39)](#notifications-v39) | |
@@ -904,8 +904,13 @@ labels, the overview's area titles, the panes' eyebrows).
     a PR with none, and says so. Never a constant naming a repo: a repo gets `/review-app` because its settings list it.
   - **Defaults**: a settings file without commands (every file before v82) gets `defaultCommands()` (`/address`,
     `/github`, `/linear`, `/editor`, `/terminal`, `/wt`, `/review`, `/settings`; v89: `/rebuild`; v101: `/rename`), and each repo without commands, if its
-    review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`). Once saved, the lists
-    are the user's: an emptied list stays empty.
+    review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`; v105: and `/dev` with
+    a dev server set up). Once saved, the lists are the user's: an emptied list stays empty.
+  - **`/dev`** (v105, the app's action "Start the worktree's dev server", a repo command: jeancaisse's): on the open
+    worktree (or the PR number typed), "Starts it at localhost:3010, in a terminal tab of its own · #4821"; with it
+    running, "Running at localhost:3010: shows its tab"; off with the reason while its port answers outside Mission
+    Control, or when the repo has no dev server ("jeancaisse has no dev server: Settings › jeancaisse › Dev server").
+    See "The Dev server tab" and [actions.md](actions.md#dev-server-v105).
   - **What is listed**: "/" lists what can run here (ready, or waiting for something to type); "/rev" the commands
     starting with it, those that can't run included, greyed with the reason ("#4830 has no review app yet: its deploy
     job hasn't linked one"); "/name " (a space) only that one. Matching is by the start of the name, like the search's
@@ -1428,7 +1433,10 @@ the left and the field on the right (one column on a narrow pane):
   list; the switch disabled with "No GitHub remote" when origin isn't GitHub), Linear (workspace, ticket keys, shown upper-case, stored lower-case), Review apps
   (PR body block, deploy check, Kubernetes context · namespace, sign-in hint; its hint says the KEDA `pr<N>-rollout`
   naming is the supported one, and that it needs kubectl: no fields for the naming), New worktrees (the setup tab's
-  switch and its command).
+  switch and its command); v105: **Dev server** (after New worktrees: its command, with `{port}` and `{portOffset}`
+  named in its hint, and the main checkout's port; switched on, `/dev` joins the Commands card below, unless a command
+  already starts it or `/dev` is taken, so turning the feature on also gives the way to use it, as a line to keep,
+  rename or remove before Save).
 - **Worktree hooks** (v85): a card with no switch (an empty command is none), after New worktrees: "After create"
   ("Before its tabs open", the variables `{mainCheckout}` `{worktree}` `{branch}` named in its hint) and "Before
   delete" ("First, while its processes still run. If it fails, nothing is deleted"). An unknown `{word}` is the
@@ -2018,6 +2026,27 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     still holds for a refresh; a first load, which has no values to show, gets one.
 - Each tab renders inside an error boundary (v6): an unexpected payload shows an error with "retry" in that panel
   instead of blanking the whole window.
+
+### The Dev server tab (v105)
+
+A worktree's dev server, started by ⌘K's `/dev` ([actions.md](actions.md#dev-server-v105)): v32's never-merged
+branch, rebuilt on today's panel. Antoine asked for `/dev` as the way in, so there is no "Start dev server" button in
+the tab row (v32 had one): the tab row stays PR | Agent | Files until a server was started.
+
+- **Dev server tab**, after Files (`components/DevServerTab.tsx`), there once `/dev` started one in this worktree
+  (`WorktreeRow.devServer.terminalId`), its terminal no longer listed in the Agent tab: its state after its name
+  ("Starting", "Running", "Stopped", "Exited (1)" in the accent for a crash), then the same dark frame as the Agent
+  tab's, its bar saying where it stands (the amber asterisk and "Starting · waiting for localhost:3010 to answer"; a
+  pass sticker and "Running" with the URL as a link; "Stopped · its last screen:" with a skipped sticker, or a fail
+  sticker for a crash), and **Stop** (Ctrl-C, "Stopping…" busy until it ends; after 8 s **Force stop**, click again to
+  confirm) or **Start again** once it ended. Under it the terminal itself, interactive (a `debugger` breakpoint can be
+  used there). ⌃Tab cycles through it. States: `devServerState` in `shared/devServer.ts`.
+- **While its port answers** (started here or elsewhere): the header's links lead with a globe and "localhost:3010 ↗"
+  (next to GitHub and Linear) and the list's entry gets a globe (its URL in the tooltip), so which worktrees
+  have a server up shows at a glance. The globe is neutral, in the text's colour: it marks a place to open, like the
+  terminal icon next to it, not a status (no green).
+- Considered: a toggle at the right of the tab row (v32's), turned down for `/dev`; a green globe (v32's), turned down
+  for the neutral icon rule (v64).
 
 ### Set up or deleted in the background (v95)
 

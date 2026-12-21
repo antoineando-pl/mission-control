@@ -75,6 +75,10 @@ const bridge: MissionControlBridge = {
     openInEditor: (root, path) => ipcRenderer.invoke('files:openInEditor', root, path),
     contextMenu: (root, path, canSend) => ipcRenderer.invoke('files:contextMenu', root, path, canSend),
   },
+  dev: {
+    start: (path, cols, rows) => ipcRenderer.invoke('dev:start', path, cols, rows),
+    stop: (path, force) => ipcRenderer.invoke('dev:stop', path, force),
+  },
   pty: {
     create: (cwd, cols, rows, command) => ipcRenderer.invoke('pty:create', cwd, cols, rows, command),
     attach: (id) => ipcRenderer.invoke('pty:attach', id),

@@ -18,7 +18,7 @@ export const repoInfo = (over: Partial<RepoInfo> = {}): RepoInfo => ({
   setupCommand: null,
   hooks: { afterCreate: null, beforeRemove: null },
   ticketKey: null,
-  features: { prs: true, linear: false, reviewApps: false, setupCommand: null },
+  features: { prs: true, linear: false, reviewApps: false, setupCommand: null, devServer: false },
   sources: { worktrees: loadedSource, gitStatus: loadedSource, prs: loadedSource, reviews: loadedSource, artifacts: loadedSource, reviewApps: loadedSource, stacks: loadedSource },
   error: null,
   ...over,
@@ -42,6 +42,7 @@ export const repoConfig = (over: Partial<RepoConfig> = {}): RepoConfig => ({
   reviewApps: null,
   setupCommand: null,
   hooks: { afterCreate: null, beforeRemove: null },
+  devServer: null,
   reviewsDir: '/mc/reviews/repo',
   ...over,
 })
@@ -133,6 +134,7 @@ export const row = (over: Partial<WorktreeRow> = {}): WorktreeRow => ({
   reviewing: false,
   reviewApp: null,
   stack: null,
+  devServer: null,
   ...over,
 })
 

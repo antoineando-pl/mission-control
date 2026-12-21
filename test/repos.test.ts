@@ -6,7 +6,7 @@ import { defaultRepo, noPrsReason, parseRepoCollapsed, prsState, repoSections, r
 import { pr, repoInfo, row, worktree } from './fixtures.ts'
 
 const jc = repoInfo({ id: 'jc', name: 'acme', path: '/r/jc' })
-const mc = repoInfo({ id: 'mc', name: 'mission-control', path: '/r/mc', github: null, features: { prs: false, linear: false, reviewApps: false, setupCommand: null } })
+const mc = repoInfo({ id: 'mc', name: 'mission-control', path: '/r/mc', github: null, features: { prs: false, linear: false, reviewApps: false, setupCommand: null, devServer: false } })
 const entry = (repo: string, name: string, over: Partial<WorktreeRow> = {}) =>
   row({ worktree: worktree({ repo, name, path: `/r/${repo}.${name}`, isMain: false }), ...over })
 const mainOf = (repo: string) => row({ worktree: worktree({ repo, name: repo, path: `/r/${repo}`, isMain: true }) })
