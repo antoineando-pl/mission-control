@@ -136,5 +136,12 @@ export function reviewVerb(state: string): string {
   return 'reviewed'
 }
 
+/** v114: a review card's foot, over the threads hung below it: "3 threads below · 2 unresolved" */
+export function threadsBelowLabel(threads: Pick<PrThread, 'isResolved'>[]): string {
+  const open = threads.filter((t) => !t.isResolved).length
+  const count = `${threads.length} thread${threads.length === 1 ? '' : 's'} below`
+  return open === 0 ? `${count} · all resolved` : `${count} · ${open} unresolved`
+}
+
 /** "Hidden as outdated", "Hidden as off-topic"… for a comment GitHub minimized */
 export const hiddenLabel = (reason: string) => `Hidden as ${reason}`

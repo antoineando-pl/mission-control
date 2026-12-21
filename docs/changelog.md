@@ -496,3 +496,7 @@ One line per version; details live in the topic files.
   → [Data sources](data-sources.md)
 - **v113** (2026-12-21): A sticky note just added gets its tape only once it is saved (Enter or a click away), unrolled
   as it is put back down; while it is first written it has none. → [UI](ui.md#sticky-note-motion-v91)
+- **v114** (2026-12-21): A review's threads hang off the conversation's rail below it, each its own card, instead of
+  cards inside the review's card; a thread has no bands inside any more (its code in a thin frame and wrapped, no
+  scrollbar, "Show N lines above" a quiet row, Reply and a small Resolve under the comments).
+  → [UI](ui.md#review-view-v11)

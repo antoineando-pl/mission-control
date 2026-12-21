@@ -756,14 +756,54 @@ button.checks-all {
 .tl-body {
   padding: var(--sp-4);
 }
-.tl-threads {
+/* v114: a review's foot, over the threads hung below it */
+.tl-review-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--sp-1) var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  border-top: 1px solid var(--divider);
+}
+/* v114: a review's threads, each its own card hung off the rail below the review (a bead on the rail, a stub to the
+   card), so no card sits inside another. Lighter shadow than the timeline's cards: they belong to the one above */
+.tl-hung {
+  list-style: none;
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  padding: var(--sp-4);
+  margin: var(--sp-3) 0 0 40px;
+  padding: 0;
 }
-.tl-body + .tl-threads {
-  padding-top: 0;
+.tl-hung-item {
+  position: relative;
+  min-width: 0;
+}
+.tl-hung .pr-thread {
+  box-shadow: var(--shadow-1);
+}
+/* The stub: from the rail (left: 19px of the timeline, 2 px wide) to the card's frame */
+.tl-hung-item::before {
+  content: '';
+  position: absolute;
+  left: calc(21px - 40px);
+  top: 20px;
+  width: 19px;
+  height: 2px;
+  background: var(--ink);
+}
+/* The bead, centred on the rail: the commits' mark */
+.tl-hung-mark {
+  position: absolute;
+  z-index: 1;
+  left: calc(20px - 6px - 40px);
+  top: 15px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: var(--bw) solid var(--ink);
 }
 /* Commits (v61): one flat framed list, a line each between 1 px dividers, their marks on the rail beside it */
 .tl-item > .tl-commits {
@@ -856,20 +896,21 @@ button.checks-all {
   text-decoration: underline;
 }
 
-/* A review thread: a header (file, line, state, links) that folds it, the code, comments, then reply and resolve */
+/* A review thread: a line (file, line, state, links) that folds it, the code, comments, then reply and resolve.
+   v114: one frame, the card's; no bands inside: the code in a thin frame, the avatars in a gutter */
 .pr-thread-head {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  padding: 3px var(--sp-2) 3px var(--sp-1);
-  background: var(--surface-subtle);
+  padding: 6px var(--sp-2) 6px var(--sp-1);
 }
 .pr-thread.open:not(.compact) > .pr-thread-head {
-  border-bottom: var(--bw) solid var(--border);
+  padding-bottom: var(--sp-1);
 }
 .pr-thread.compact > .pr-thread-head {
   padding: 4px var(--sp-3);
+  background: var(--surface-subtle);
   border-bottom: 1px solid var(--divider);
 }
 button.thread-toggle {
@@ -931,31 +972,41 @@ button.thread-toggle > .ic {
 .icon-link:hover {
   background: var(--hover);
 }
-.thread-resolved-by {
-  padding: 0 var(--sp-3) 6px 30px;
-  font-size: var(--fs-sm);
-  background: var(--surface-subtle);
-}
 .thread-code {
   overflow-x: auto;
-  border-bottom: var(--bw) solid var(--border);
+}
+.pr-thread > .thread-code {
+  margin: 0 var(--sp-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--r-sm);
+}
+/* v114: "Show 8 lines above" is a quiet row of the code, its dots in the numbers' column */
+.tc-more td {
+  vertical-align: middle;
+  background: var(--surface-subtle);
+}
+.tc-more .tc-num > .ic {
+  vertical-align: middle;
 }
 button.thread-code-more {
   display: block;
   width: 100%;
-  padding: 2px var(--sp-3);
+  padding: 1px 0;
   text-align: left;
+  font-family: var(--font-ui);
   font-size: var(--fs-sm);
-  color: var(--text-2);
-  background: var(--diff-hunk);
+  font-weight: var(--fw-regular);
+  color: var(--text-3);
+  background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
 }
 button.thread-code-more:hover {
   color: var(--accent-text);
-  background: var(--selected);
+  background: transparent;
   border: 0;
+  text-decoration: underline;
 }
 .thread-code-table {
   border-collapse: collapse;
@@ -999,47 +1050,65 @@ button.thread-code-more:hover {
   color: var(--red);
 }
 /* With the lines above shown, a bar marks the commented ones */
-.thread-code button[aria-expanded='true'] + table .tc-line.commented .tc-num {
+.thread-code.full .tc-line.commented .tc-num {
   box-shadow: inset 3px 0 0 var(--accent);
+}
+.tc-more td {
+  padding: 0 6px;
+}
+/* v114: a thread's code wraps (its indent kept by the table's columns): no scrollbar inside a thread */
+.pr-thread .tc-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* v114: a thread's comments, their avatars in a gutter, the text in line with the names, no dividers between them */
+.pr-thread > .pr-comment {
+  padding: var(--sp-2) var(--sp-3) 0 calc(var(--sp-3) + 28px);
+}
+.pr-thread > .pr-comment + .pr-comment {
+  border-top: 0;
+}
+.pr-thread > .pr-comment:last-child {
+  padding-bottom: var(--sp-3);
+}
+.pr-thread > .pr-comment > .pr-comment-head {
+  margin-bottom: var(--sp-0-5);
+}
+.pr-thread > .pr-comment > .pr-comment-head > .avatar-wrap {
+  margin: 0 4px 0 -28px;
 }
 button.thread-more {
   display: block;
-  width: 100%;
-  padding: 4px var(--sp-3);
+  padding: var(--sp-2) 0 0 calc(var(--sp-3) + 28px);
   text-align: left;
   font-size: var(--fs-sm);
   color: var(--accent-text);
-  background: var(--surface-subtle);
+  background: transparent;
   border: 0;
-  border-top: 1px solid var(--divider);
   border-radius: 0;
   box-shadow: none;
 }
 button.thread-more:hover {
-  background: var(--hover);
+  background: transparent;
   border: 0;
-  border-top: 1px solid var(--divider);
+  text-decoration: underline;
 }
+/* Reply and Resolve, the reply's text and its box: in line with the comments' text (the ghost button's own padding
+   and frame, 10 px, put its icon there) */
 .thread-foot,
 .pr-thread > .comment-box {
   display: flex;
+  align-items: center;
   gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-3);
-  background: var(--surface-subtle);
-  border-top: 1px solid var(--divider);
+  padding: var(--sp-2) var(--sp-3) var(--sp-3) calc(var(--sp-3) + 18px);
 }
 .pr-thread > .comment-box {
   flex-direction: column;
-}
-/* Looks like a text field, opens the reply box */
-button.reply-field {
-  flex: 1;
-  text-align: left;
-  color: var(--text-3);
-  cursor: text;
+  align-items: stretch;
+  padding-left: calc(var(--sp-3) + 28px);
 }
 .thread-error {
-  padding: 0 var(--sp-3) var(--sp-2);
+  padding: var(--sp-2) var(--sp-3) 0 calc(var(--sp-3) + 28px);
 }
 
 /* GitHub-rendered HTML (descriptions, comments) */

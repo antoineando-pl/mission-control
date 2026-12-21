@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PrComment, PrCommit, PrDetail, PrThread, SubmittedReview } from '../shared/types.ts'
-import { buildTimeline, commentedLineCount, parseThreadHunk, threadLineLabel, unresolvedCounts, unresolvedThreads } from '../web/lib/timeline.ts'
+import { buildTimeline, commentedLineCount, parseThreadHunk, threadLineLabel, threadsBelowLabel, unresolvedCounts, unresolvedThreads } from '../web/lib/timeline.ts'
 
 // Synthetic PR conversation (no real data)
 const comment = (createdAt: string, over: Partial<PrComment> = {}): PrComment => ({
@@ -140,5 +140,13 @@ describe('thread code', () => {
     const lines = parseThreadHunk(hunk)
     expect(threadLineLabel({ line: 42, startLine: null, side: 'RIGHT' }, lines)).toBe('Line 13')
     expect(threadLineLabel({ line: 40, startLine: 38, side: 'RIGHT' }, lines)).toBe('Lines 11 – 13')
+  })
+})
+
+describe('threadsBelowLabel', () => {
+  it('counts the threads hung below a review and the unresolved ones', () => {
+    expect(threadsBelowLabel([thread('t1', 'r'), thread('t2', 'r', { isResolved: true }), thread('t3', 'r')])).toBe('3 threads below · 2 unresolved')
+    expect(threadsBelowLabel([thread('t1', 'r')])).toBe('1 thread below · 1 unresolved')
+    expect(threadsBelowLabel([thread('t1', 'r', { isResolved: true }), thread('t2', 'r', { isResolved: true })])).toBe('2 threads below · all resolved')
   })
 })

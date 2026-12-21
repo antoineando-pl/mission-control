@@ -1456,7 +1456,7 @@ has no Settings: a stored Settings route shows the overview there (`shownRoute`)
   - git (v85; wt before): the sidebar's "+" and the New worktree dialog's Create (its hint says why), the worktree menu's Delete (v71);
   - opencode: every `<AgentButton>` (New agent, Start agent, Agent review, Address all issues, Restack);
   - gh (missing or signed out): Add to / Remove from merge queue, Ready for review, Re-request, Re-run failed jobs,
-    the three submit buttons, Write a reply / Reply, Resolve / Unresolve, and the conversation's Comment (a draft can
+    the three submit buttons, a thread's Reply (both), Resolve / Unresolve, and the conversation's Comment (a draft can
     still be written);
   - the editor CLI: the lightbox's "Open in editor" and the Files menu's item (its label says why);
   - kubectl (or the repo's kube context): the PR tab's review app state says first, in its tooltip, that its awake /
@@ -1835,22 +1835,33 @@ the approvers and Agent review: [The review view like the PR tab](#the-review-vi
   github.com.
   - **All | Unresolved N** in its heading: All is the comment box, then the timeline; Unresolved only the open threads,
     in code order (file, then line), to address them one by one. Not remembered: the timeline is the default.
-  - **Items, newest first**: conversation comments; **reviews** as one card holding the threads they opened (code
-    order), with the verdict as a verb and an icon ("approved", "requested changes", "reviewed"), "on behalf of" the
+  - **Items, newest first**: conversation comments; **reviews** as one card (v114: its threads hung below it, next
+    point), with the verdict as a verb and an icon ("approved", "requested changes", "reviewed"), "on behalf of" the
     teams, and the card's edge green or red; an approval or change request without text is one line. A review with
     no text and one thread is that thread on its own (github.com does the same), and one with no text and only
     replies isn't shown (GitHub makes one per reply; the reply is in its thread). **Commits** pushed between two
     items are one line each (mark, author, headline linking to the commit, age, short SHA), a run of more than 4
     shows 3 then "N more commits". A vertical rail under the avatars joins them. Comments GitHub hid ("Hidden as
     outdated") are folded to their header, with "Show".
-  - **A thread** is a card: a header that folds it (the file, its folders cut from the left so the name always shows;
-    "Line 105" or "Lines 224 – 228", from the code shown: an outdated thread's current line is elsewhere; Outdated,
-    Resolved; "Show in the diff" in the review view; GitHub ↗), then only the commented lines, numbered and
-    highlighted (Shiki), with "Show 8 lines above" (GitHub's hunk can start a hundred lines up), the comments
-    (avatar, name, Bot / Author tags, age; past 4 comments the first, "N more comments", the last two), then a
-    "Write a reply…" field and Resolve at the bottom, where you finish reading. Resolved threads start folded, with
-    "X marked this conversation as resolved". In the Files tab's diff a thread under its line keeps only the comments
-    and the reply field.
+  - **A review's threads hang off the rail below it** (v114): each its own card (code order), indented 40 px, a bead
+    on the rail and a stub to the card (the commits' mark), with a 2 px shadow (`--shadow-1`) where the timeline's
+    cards have 4: they belong to the review above. The review's card ends with a foot, "3 threads below · 2
+    unresolved" (`threadsBelowLabel`). Superseded (v41–v113): the review's card held its threads, each a framed card
+    with its own shadow and three bands (file, "Show N lines above", the reply field and Resolve), so a review with
+    two threads stacked 5 ink frames and 3 shadows, which read as bloated. Of the options shown (one frame per review
+    with threads as sections; folded one-line rows), Antoine picked this one: a thread stays one readable card, the
+    same on All and Unresolved, with no card inside another.
+  - **A thread** is a card with one frame, no bands inside (v114): a line that folds it (the file, its folders cut from
+    the left so the name always shows; "Line 105" or "Lines 224 – 228", from the code shown: an outdated thread's
+    current line is elsewhere; Outdated, Resolved "· by X"; "Show in the diff" in the review view; GitHub ↗), then
+    only the commented lines in a thin 1 px `--divider` frame, numbered and highlighted (Shiki), wrapped rather than
+    scrolled (v114: no scrollbar inside a thread), with "Show 8 lines above" as a quiet first row (dots in the numbers'
+    column; GitHub's hunk can start a hundred lines up), the comments with their avatars in a gutter and the text in
+    line with the names, no dividers (name, Bot / Author tags, age; past 4 comments the first, "N more comments", the
+    last two), then a ghost "Reply" (it opens the reply box) and a small Resolve, in line with the text, where you
+    finish reading. Resolved threads start folded to their line. Superseded (v41–v113): a "Write a reply…" field and a
+    full-width Resolve on a band, "X marked this conversation as resolved" under a folded one. In the Files tab's diff
+    a thread under its line keeps only the comments and Reply.
   - **Suggested changes** show as the small diff GitHub renders in the comment (numbered, highlighted, red / green).
   - Older activity than the timeline loaded (latest 50 comments, reviews and commits) is left out, with a link to
     GitHub, rather than shown with holes ([data-sources.md](data-sources.md)).

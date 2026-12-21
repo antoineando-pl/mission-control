@@ -1,6 +1,8 @@
+import { ArrowBendUpLeftIcon } from '@phosphor-icons/react/ArrowBendUpLeft'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
 import { CaretDownIcon } from '@phosphor-icons/react/CaretDown'
 import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
+import { DotsThreeIcon } from '@phosphor-icons/react/DotsThree'
 import { FileMagnifyingGlassIcon } from '@phosphor-icons/react/FileMagnifyingGlass'
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import type { PrComment, PrThread } from '../../shared/types.ts'
@@ -198,15 +200,24 @@ function ThreadCode({ t }: { t: PrThread }) {
   const above = lines.length - commented
   const context = Math.min(above, CONTEXT_LINES)
   const from = full ? above - context : above
+  // v114: the lines above are one quiet row inside the code's own frame, not a band of their own
   return (
-    <div className="thread-code">
-      {context > 0 && (
-        <button type="button" className="thread-code-more" aria-expanded={full} onClick={() => setFull(!full)}>
-          {full ? 'Hide the lines above' : `Show ${context} line${context === 1 ? '' : 's'} above`}
-        </button>
-      )}
+    <div className={`thread-code ${full ? 'full' : ''}`}>
       <table className="thread-code-table">
         <tbody>
+          {context > 0 && (
+            <tr className="tc-more">
+              <td className="tc-num">
+                <Icon of={DotsThreeIcon} size="xs" />
+              </td>
+              <td className="tc-sign" />
+              <td>
+                <button type="button" className="thread-code-more" aria-expanded={full} onClick={() => setFull(!full)}>
+                  {full ? 'Hide the lines above' : `Show ${context} line${context === 1 ? '' : 's'} above`}
+                </button>
+              </td>
+            </tr>
+          )}
           {lines.slice(from).map((l, i) => {
             const at = from + i
             return (
@@ -270,11 +281,12 @@ function ThreadPath({ path }: { path: string }) {
 }
 
 /**
- * A review thread, like github.com's: a header (file, line, Outdated / Resolved, show in the diff, GitHub ↗) that
- * folds it, the commented code, its comments, then a reply field and Resolve at the bottom, where you finish
- * reading. Resolved threads start folded, with who resolved them. With `onChanged` (Electron only) it can be replied
- * to and resolved, as far as GitHub lets you; `onChanged` reloads the PR afterwards. `compact` (inside the diff)
- * leaves out the file and the code, and doesn't fold.
+ * A review thread, like github.com's: a line (file, line, Outdated / Resolved, show in the diff, GitHub ↗) that
+ * folds it, the commented code, its comments, then Reply and Resolve at the bottom, where you finish reading.
+ * v114: one frame, the thread's card; inside it no bands, the code in a thin frame, the avatars in a gutter.
+ * Resolved threads start folded to that line, with who resolved them. With `onChanged` (Electron only) it can be
+ * replied to and resolved, as far as GitHub lets you; `onChanged` reloads the PR afterwards. `compact` (inside the
+ * diff) leaves out the file and the code, and doesn't fold.
  */
 export function Thread({
   t,
@@ -311,11 +323,11 @@ export function Thread({
   }
   const resolveButton =
     actions && !t.isResolved && t.canResolve ? (
-      <Button busy={busy} busyLabel="Resolving…" disabled={!!blocked} title={blockedTip} onClick={() => void resolve(true)}>
+      <Button size="small" busy={busy} busyLabel="Resolving…" disabled={!!blocked} title={blockedTip} onClick={() => void resolve(true)}>
         Resolve
       </Button>
     ) : actions && t.isResolved && t.canUnresolve ? (
-      <Button busy={busy} busyLabel="Unresolving…" disabled={!!blocked} title={blockedTip} onClick={() => void resolve(false)}>
+      <Button size="small" busy={busy} busyLabel="Unresolving…" disabled={!!blocked} title={blockedTip} onClick={() => void resolve(false)}>
         Unresolve
       </Button>
     ) : null
@@ -323,6 +335,7 @@ export function Thread({
     <>
       {t.isOutdated && <span className="badge warn">Outdated</span>}
       {t.isResolved && <span className="badge faint">Resolved</span>}
+      {t.isResolved && t.resolvedBy && !compact && <span className="faint thread-line">· by {t.resolvedBy}</span>}
     </>
   )
   return (
@@ -351,11 +364,6 @@ export function Thread({
       ) : (
         (t.isOutdated || t.isResolved) && <div className="pr-thread-head">{badges}</div>
       )}
-      {!open && t.isResolved && (
-        <div className="thread-resolved-by faint">
-          {t.resolvedBy ? <b>{t.resolvedBy}</b> : 'Someone'} marked this conversation as resolved.
-        </div>
-      )}
       {open && (
         <>
           {!compact && <ThreadCode t={t} />}
@@ -378,9 +386,16 @@ export function Thread({
             (t.canReply || resolveButton) && (
               <div className="thread-foot">
                 {t.canReply && (
-                  <button type="button" className="reply-field" disabled={!!blocked} title={blockedTip} onClick={() => setReplying(true)}>
-                    Write a reply…
-                  </button>
+                  <Button
+                    variant="ghost"
+                    size="small"
+                    icon={<Icon of={ArrowBendUpLeftIcon} size="xs" />}
+                    disabled={!!blocked}
+                    title={blockedTip}
+                    onClick={() => setReplying(true)}
+                  >
+                    Reply
+                  </Button>
                 )}
                 {resolveButton}
               </div>
