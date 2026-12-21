@@ -4,7 +4,7 @@ import { XIcon } from '@phosphor-icons/react/X'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { useExit, useReducedMotion } from '../hooks/useNoteMotion.ts'
 import { saveNotes, updateReminder, useNotes } from '../hooks/useNotes.ts'
-import { clampNote, dropsInside, newNotePosition, notePlace, placed, NOTE_WIDTH, RETURN_MS, type Cards, type Reminder, type StickyNote } from '../lib/notes.ts'
+import { clampNote, dropsInside, newNotePosition, noteAtCursor, notePlace, placed, NOTE_WIDTH, RETURN_MS, type Cards, type Reminder, type StickyNote } from '../lib/notes.ts'
 import { footExit, impactMarks, IMPACT_AT, IMPACT_MS, KNOCK_MS, markBox, markKeyframes, PEEL_MS, PRESS_MS, STICK_MS, tapeDelay, tapePath, TAPE_HEIGHT, TAPE_WIDTH, tiltFor, UNDRAW_MS, type Foot } from '../lib/noteMotion.ts'
 import { dismissed, isActive, isDue, reminderFor, setAt, snoozed, splitPhrase, underlined, whenLabel } from '../lib/reminders.ts'
 import { Button } from './Buttons.tsx'
@@ -85,6 +85,12 @@ function measureCards(layer: HTMLElement): Cards {
   return cards
 }
 
+/** What the PR tab can show, in the coordinates of `layer` (the page): where a note's top left corner may sit */
+function tabBounds(layer: HTMLElement, tab: HTMLElement): Bounds {
+  const offset = layer.getBoundingClientRect().left - tab.getBoundingClientRect().left
+  return { minX: EDGE - offset, maxX: tab.clientWidth - EDGE - NOTE_WIDTH - offset, minY: -EDGE }
+}
+
 const sameCards = (a: Cards, b: Cards) => {
   const ka = Object.keys(a)
   return ka.length === Object.keys(b).length && ka.every((k) => {
@@ -96,8 +102,9 @@ const sameCards = (a: Cards, b: Cards) => {
 
 /**
  * v62: the sticky notes of a worktree's PR tab, drawn over its page (`.pr-page`, the layer covering it, so a note
- * scrolls with the content). ⌘P adds one in the empty space at the right of the summary card, being written: Enter
- * saves, ⇧Enter breaks the line, Esc cancels, leaving it saves; one saved empty goes. A click on a saved note edits
+ * scrolls with the content). ⌘P adds one in the empty space at the right of the summary card (v105: with its top
+ * under the pointer when it is over the tab), being written: Enter saves, ⇧Enter breaks the line, Esc cancels,
+ * leaving it saves; one saved empty goes. A click on a saved note edits
  * it, × deletes it, a drag moves it anywhere in the tab (dropped outside, it goes back).
  * v63: a note that says when ("ping Maria on tuesday afternoon") is a reminder (NoteReminder, lib/reminders.ts).
  * v91: a note is held by the card it was put by (`anchorFor`), so it follows it when the window is resized or the
@@ -121,10 +128,7 @@ export function StickyNotes({ worktree, repo, now }: { worktree: string; repo: s
     const el = layer.current
     const tab = el?.closest<HTMLElement>('.pr-view')
     if (!el || !tab) return
-    const measure = () => {
-      const offset = el.getBoundingClientRect().left - tab.getBoundingClientRect().left
-      setBounds({ minX: EDGE - offset, maxX: tab.clientWidth - EDGE - NOTE_WIDTH - offset, minY: -EDGE })
-    }
+    const measure = () => setBounds(tabBounds(el, tab))
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(tab)
@@ -158,7 +162,27 @@ export function StickyNotes({ worktree, repo, now }: { worktree: string; repo: s
     }
   }, [])
 
-  // ⌘P adds a note (and never prints): not over a dialog, the lightbox or the search
+  // v105: where the pointer last was in the window, for ⌘P to add the note under it
+  const cursor = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    const track = (e: globalThis.PointerEvent) => {
+      cursor.current = { x: e.clientX, y: e.clientY }
+    }
+    const forget = () => {
+      cursor.current = null
+    }
+    window.addEventListener('pointermove', track, { passive: true })
+    window.addEventListener('pointerdown', track, { passive: true })
+    document.documentElement.addEventListener('pointerleave', forget)
+    return () => {
+      window.removeEventListener('pointermove', track)
+      window.removeEventListener('pointerdown', track)
+      document.documentElement.removeEventListener('pointerleave', forget)
+    }
+  }, [])
+
+  // ⌘P adds a note (and never prints): not over a dialog, the lightbox or the search. v105: with its top under the
+  // pointer when it is over the PR tab, else at the right of the summary card
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (!e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'p') return
@@ -166,16 +190,22 @@ export function StickyNotes({ worktree, repo, now }: { worktree: string; repo: s
       const el = layer.current
       if (!el || document.querySelector('.modal-backdrop, .yarl__root, .search-palette')) return
       const page = el.getBoundingClientRect()
-      const card = el.parentElement?.querySelector('.pr-summary')?.getBoundingClientRect()
-      const status = el.parentElement?.querySelector('.pr-summary .summary-status')?.getBoundingClientRect()
-      const anchor = card
-        ? { x: card.right - page.left - EDGE - NOTE_WIDTH, y: (status ? status.bottom + EDGE : card.top + EDGE) - page.top }
-        : { x: page.width - EDGE - NOTE_WIDTH, y: EDGE }
+      const tab = el.closest<HTMLElement>('.pr-view')
+      const at = cursor.current
+      const anchor = (() => {
+        if (at && tab && dropsInside(at, tab.getBoundingClientRect())) return noteAtCursor(at, page)
+        const card = el.parentElement?.querySelector('.pr-summary')?.getBoundingClientRect()
+        const status = el.parentElement?.querySelector('.pr-summary .summary-status')?.getBoundingClientRect()
+        return card
+          ? { x: card.right - page.left - EDGE - NOTE_WIDTH, y: (status ? status.bottom + EDGE : card.top + EDGE) - page.top }
+          : { x: page.width - EDGE - NOTE_WIDTH, y: EDGE }
+      })()
+      const within = tab ? tabBounds(el, tab) : null
       const id = crypto.randomUUID()
       const now = measureCards(el)
       saveNotes(worktree, repo, (list) => {
         const p = newNotePosition(anchor, list.map((n) => ({ ...n, ...notePlace(n, now) })))
-        return [...list, { id, ...placed(p, NOTE_HEIGHT, now), text: '' }]
+        return [...list, { id, ...placed(within ? clampNote(p, within) : p, NOTE_HEIGHT, now), text: '' }]
       })
       setEditing(id)
       setArriving(id)

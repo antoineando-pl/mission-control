@@ -463,3 +463,6 @@ One line per version; details live in the topic files.
   edges), and a strip of tape holds every note on: unrolled left to right once it is stuck down, rolled back up as it
   is picked up to be moved.
   → [UI](ui.md#sticky-note-motion-v91)
+- **v105** (2026-12-21): ⌘P adds a sticky note with its top under the pointer when it is over the PR tab (else at the
+  right of the summary card, as before).
+  → [UI](ui.md#sticky-notes-on-the-pr-tab-v62)

@@ -123,8 +123,18 @@ export function notesToPrune(snapshot: Pick<Snapshot, 'repos' | 'rows'>): { repo
 }
 
 /**
- * Where a new note opens: at `anchor` (the empty space at the right of the PR's summary card), or the first step of
- * the cascade from it that no note sits at, so notes added one after the other don't cover each other.
+ * v105: where ⌘P puts a new note when the pointer is over the PR tab: its top edge at the pointer, centred on it
+ * (`cursor` in window px, `page` the PR page's top left in window px), in the page's coordinates
+ */
+export const noteAtCursor = (cursor: { x: number; y: number }, page: { left: number; top: number }): { x: number; y: number } => ({
+  x: cursor.x - page.left - NOTE_WIDTH / 2,
+  y: cursor.y - page.top,
+})
+
+/**
+ * Where a new note opens: at `anchor` (v105: under the pointer, `noteAtCursor`, else the empty space at the right of
+ * the PR's summary card), or the first step of the cascade from it that no note sits at, so notes added one after the
+ * other don't cover each other.
  */
 export function newNotePosition(anchor: { x: number; y: number }, notes: readonly StickyNote[]): { x: number; y: number } {
   const at = (k: number) => ({ x: anchor.x - k * NOTE_CASCADE, y: anchor.y + k * NOTE_CASCADE })

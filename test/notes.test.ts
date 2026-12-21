@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anchorFor, clampNote, dropsInside, NOTE_CASCADE, NOTE_WIDTH, newNotePosition, notePlace, notesToPrune, parseNotes, placed, prunedNotes, withNotes, type Cards, type NotesStore, type StickyNote } from '../web/lib/notes.ts'
+import { anchorFor, clampNote, dropsInside, NOTE_CASCADE, NOTE_WIDTH, newNotePosition, noteAtCursor, notePlace, notesToPrune, parseNotes, placed, prunedNotes, withNotes, type Cards, type NotesStore, type StickyNote } from '../web/lib/notes.ts'
 import { repoInfo, row, worktree } from './fixtures.ts'
 
 const note = (id: string, x = 0, y = 0, text = `note ${id}`): StickyNote => ({ id, x, y, text })
@@ -69,6 +69,10 @@ describe('sticky notes: placement', () => {
   it('starts the cascade again once every step is taken', () => {
     const all = Array.from({ length: 8 }, (_, k) => note(String(k), 800 - k * NOTE_CASCADE, 100 + k * NOTE_CASCADE))
     expect(newNotePosition(anchor, all)).toEqual(anchor)
+  })
+
+  it('v105: opens with its top under the pointer, centred on it', () => {
+    expect(noteAtCursor({ x: 600, y: 300 }, { left: 200, top: 50 })).toEqual({ x: 400 - NOTE_WIDTH / 2, y: 250 })
   })
 
   it('accepts a drop only inside the PR tab', () => {

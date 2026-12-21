@@ -421,7 +421,11 @@ worktrees' PR tab (not the Reviews tab's PRs, nor a review worktree's).
 
 - **⌘P adds a note**, being written, in the empty space at the right of the summary card (its top right, under the
   status line); the next ones open 24 px down and to the left of the previous (`newNotePosition`), up to 8 steps, so
-  none hides another. Not over a dialog, the lightbox or the search; it never prints (browser mode).
+  none hides another. Not over a dialog, the lightbox or the search; it never prints (browser mode). **v105: under the
+  pointer.** With the pointer over the PR tab, the note opens with its top edge at the pointer, centred on it
+  (`noteAtCursor`): you point where it goes, then type, and the pointer lands on its band, ready to drag it. It is kept
+  within the tab (`clampNote`) and the cascade still applies to ⌘P pressed again without moving. The pointer
+  elsewhere (the list, the window's edge, never moved since the tab opened) keeps the summary card's spot.
 - **Writing**: Enter saves, ⇧Enter breaks the line, Esc cancels (a note never saved goes), clicking away saves; a note
   saved empty goes. A click on a saved note (or Enter on it) edits it, its **×** deletes it at once, no confirmation.
 - **Moving**: a note is dragged by its band or its text (past 4 px; less is a click), and floats over the whole window
