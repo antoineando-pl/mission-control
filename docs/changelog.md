@@ -438,3 +438,6 @@ One line per version; details live in the topic files.
 - **v98** (2026-12-21): Each repo's header in the list column has its own colour (yellow, green, pink, cyan, in the
   settings' order).
   → [UI](ui.md#repos-v74)
+- **v99** (2026-12-21): Scrolling back in an OpenCode tab works again after coming back to it: ptyd's screen snapshot
+  turned the mouse back on but not its SGR report format, so OpenCode couldn't read the wheel. Needs a ptyd restart.
+  → [terminals](terminals.md)

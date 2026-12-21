@@ -23,6 +23,23 @@ export function terminalEnv(base: NodeJS.ProcessEnv, terminalId: string): Record
   }
 }
 
+/** A mouse report format a program can ask for (DECSET 1006 SGR, 1016 SGR pixels); null: xterm's default (X10) */
+export type MouseEncoding = 1006 | 1016 | null
+
+/**
+ * The mouse report format after a DECSET (`set`) or DECRST of `params`, as xterm.js applies them. The serialize
+ * addon replays the mouse tracking mode but not this format, so a reattached OpenCode would get X10 reports it
+ * can't read (its scroll stops working): the terminal keeps it and adds it to the snapshot.
+ */
+export function mouseEncodingAfter(current: MouseEncoding, params: (number | number[])[], set: boolean): MouseEncoding {
+  let encoding = current
+  for (const p of params) {
+    if (p !== 1006 && p !== 1016) continue
+    encoding = set ? p : null
+  }
+  return encoding
+}
+
 type Subscriber = {
   /** Output produced while the attach snapshot was being prepared, sent right after it */
   pending: string[] | null
@@ -46,6 +63,7 @@ export class PtyTerminal {
   readonly cwd: string
   readonly command: string | null
   private readonly onChange: () => void
+  private mouseEncoding: MouseEncoding = null
 
   constructor(opts: { cwd: string; command?: string; cols: number; rows: number; shell: string }, onChange: () => void) {
     this.onChange = onChange
@@ -53,6 +71,17 @@ export class PtyTerminal {
     this.command = opts.command ?? null
     this.screen = new Terminal({ cols: opts.cols, rows: opts.rows, scrollback: SCROLLBACK, allowProposedApi: true })
     this.screen.loadAddon(this.serializer as never)
+    // Watch only (false: xterm's own handlers still run)
+    const watch = (set: boolean) => (params: (number | number[])[]) => {
+      this.mouseEncoding = mouseEncodingAfter(this.mouseEncoding, params, set)
+      return false
+    }
+    this.screen.parser.registerCsiHandler({ prefix: '?', final: 'h' }, watch(true))
+    this.screen.parser.registerCsiHandler({ prefix: '?', final: 'l' }, watch(false))
+    this.screen.parser.registerEscHandler({ final: 'c' }, () => {
+      this.mouseEncoding = null // RIS: full reset
+      return false
+    })
     this.screen.onTitleChange((t) => {
       this.title = t
       this.onChange()
@@ -105,7 +134,8 @@ export class PtyTerminal {
     const sub: Subscriber = { pending: [], send }
     this.subscribers.set(key, sub)
     this.screen.write('', () => {
-      send({ type: 'snapshot', terminalId: this.id, data: this.serializer.serialize({ scrollback: SCROLLBACK }) })
+      const encoding = this.mouseEncoding ? `\x1b[?${this.mouseEncoding}h` : ''
+      send({ type: 'snapshot', terminalId: this.id, data: this.serializer.serialize({ scrollback: SCROLLBACK }) + encoding })
       for (const data of sub.pending ?? []) send({ type: 'data', terminalId: this.id, data })
       sub.pending = null
     })

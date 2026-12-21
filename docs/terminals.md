@@ -61,6 +61,14 @@ The terminal daemon and everything about embedded terminals.
   package is pinned exactly to one build of the beta (one commit: the addons peer-depend on its core). The UI keeps
   drawing what it had; only the snapshot was wrong. Reproduced with a real `opencode` narrowed from 210 to 156
   columns; `test/ptyd.test.ts` covers it. Takes effect when ptyd restarts.
+- **Mouse report format in the snapshot** (v99): scrolling back in an OpenCode tab sometimes did nothing. The serialize
+  addon replays the mouse tracking mode (1000/1002/1003) but not the report format, and OpenCode asks for SGR reports
+  (1006). So after a reattach (coming back to a worktree or tab, an app relaunch) the UI's xterm sent the wheel as X10
+  reports, which OpenCode doesn't read (past column 95 an X10 report isn't even valid UTF-8), until it set its modes
+  again. The headless mirror can't be asked for the format (no public API), so `PtyTerminal` watches DECSET / DECRST
+  1006 and 1016 and `ESC c` through the parser's hooks (`mouseEncodingAfter`, mirroring xterm.js) and adds the format
+  to the snapshot. Only a daemon could fix it: the UI never sees what was written before it attached. No protocol
+  change. `test/ptyd.test.ts` covers it. Takes effect when ptyd restarts.
 - **Reopening the terminals after a daemon restart** (v90): restarting ptyd (killed to load a fix like v54's, crashed,
   a reboot, a logout) closed every terminal, and the OpenCode tabs had to be reopened one by one with `opencode
   --continue`. Their sessions were never lost (opencode's service owns them, runs their tools and outlives ptyd), only

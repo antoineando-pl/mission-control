@@ -7,7 +7,7 @@ import xtermHeadless from '@xterm/headless'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { connectOrStart, PtydClient } from '../ptyd/client.ts'
 import { socketPath } from '../ptyd/paths.ts'
-import { terminalEnv } from '../ptyd/terminal.ts'
+import { mouseEncodingAfter, terminalEnv } from '../ptyd/terminal.ts'
 
 const { Terminal } = xtermHeadless
 const home = mkdtempSync(join(tmpdir(), 'mc-ptyd-'))
@@ -107,11 +107,41 @@ describe('ptyd', () => {
     second.close()
   })
 
+  it('replays the mouse report format a full-screen app asked for', async () => {
+    // Like OpenCode: SGR mouse reports (1006). Without it after a reattach, its scroll stops working
+    const first = await PtydClient.connect(socketPath(env))
+    const t = await first.create(home, 80, 6, `printf '\\033[?1049h\\033[?1003;1006h'; printf 'ready'; sleep 30`)
+    const drawn = output(first, t.id, 'ready')
+    await first.attach(t.id)
+    await drawn
+    first.close()
+
+    const second = await PtydClient.connect(socketPath(env))
+    const snapshot = new Promise<string>((resolve) => second.on('snapshot', (e: { data: string }) => resolve(e.data)))
+    await second.attach(t.id)
+    const data = await snapshot
+    expect(data).toContain('\x1b[?1003h')
+    expect(data).toContain('\x1b[?1006h')
+    await second.kill(t.id)
+    second.close()
+  })
+
   it('refuses requests for unknown terminals without crashing', async () => {
     const client = await PtydClient.connect(socketPath(env))
     await expect(client.input('nope', 'x')).rejects.toThrow('unknown terminal')
     expect((await client.hello()).pid).toBe(daemonPid)
     client.close()
+  })
+})
+
+describe('mouseEncodingAfter', () => {
+  it('follows the SGR formats set and reset, among other modes', () => {
+    expect(mouseEncodingAfter(null, [1003, 1006], true)).toBe(1006)
+    expect(mouseEncodingAfter(null, [1016], true)).toBe(1016)
+    expect(mouseEncodingAfter(1006, [1006], false)).toBeNull()
+    expect(mouseEncodingAfter(1006, [1016], false)).toBeNull() // xterm.js: any of them back to the default
+    expect(mouseEncodingAfter(1006, [1049, 2004], true)).toBe(1006)
+    expect(mouseEncodingAfter(1006, [1003], false)).toBe(1006)
   })
 })
 
