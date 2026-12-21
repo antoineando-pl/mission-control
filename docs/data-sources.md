@@ -197,7 +197,9 @@ keeps its fields.
   directory's own birth time: a hook or a re-checkout could recreate it.
 - After creating or removing a worktree, the list is re-read with a run that starts after the change (v6): joining
   a run already in flight returned the old list.
-- **PR detail** (PR tab): loaded on demand, see [ui.md](ui.md).
+- **PR detail** (PR tab): loaded on demand, see [ui.md](ui.md). Its review threads come 100 a page, oldest first,
+  and every page is read (v112; up to 1,000 threads): a long-reviewed PR has 150+, and reading only the first 100
+  dropped the newest reviews' line comments, leaving an approval with its text alone.
 - **Review app** (v27): a repo's deploy job (jeancaisse's `deploy_review_app`) writes the PR's review app in its body,
   between `<!--- start of review_app -->` and `<!--- end of review_app -->` ("🔗 [Preview](https://pr187215.example-staging.com)").
   GitHub has no field for it (no deployment on the PR, no check with that URL), so the PR detail query reads `body`
@@ -482,4 +484,5 @@ sources' error says what to do rather than gh's raw output.
   directory it works in: one started from the main checkout to work in another worktree shows on the main checkout.
 - The dashboard's PR query reads the names of the first 100 checks only (jeancaisse PRs have ~140). The failing
   count is exact anyway, from GitHub's per-state counts (v6); unnamed failures send the badge to the checks tab. The
-  PR tab paginates all of them.
+  PR tab paginates all of them. Its unresolved thread count reads the first 100 threads only (v112: the PR tab
+  reads them all).

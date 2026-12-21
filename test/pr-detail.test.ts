@@ -263,6 +263,8 @@ describe('updateBranchBlockers', () => {
 const gh = vi.hoisted(() => ({
   calls: [] as { query: string; vars: object }[],
   pr: null as object | null,
+  /** v112: the review threads after a cursor (`MORE_THREADS_QUERY`) */
+  threadPages: {} as Record<string, object>,
   /** `gh` commands other than GraphQL (v53: `gh run rerun`), never sent */
   runs: [] as string[][],
   /** The run id whose `gh run rerun` fails */
@@ -289,9 +291,41 @@ vi.mock('../server/collectors/prs.ts', () => ({
     if (query.includes('updatePullRequestBranch')) return { updatePullRequestBranch: { pullRequest: { headRefOid: 'merged1' } } }
     if (query.includes('updatePullRequest(')) return { updatePullRequest: { pullRequest: { bodyHTML: '<p>saved</p>' } } }
     if (query.includes('markPullRequestReadyForReview')) return { markPullRequestReadyForReview: { pullRequest: { isDraft: false } } }
+    if (query.includes('reviewThreads(first: 100, after')) {
+      const after = (vars as { after: string }).after
+      return { repository: { pullRequest: { reviewThreads: gh.threadPages[after] } } }
+    }
     return { repository: { pullRequest: gh.pr } }
   },
 }))
+
+// v112: a PR with more than 100 review threads gets them all, the newest reviews' included
+describe('fetchPrDetail: review threads past the first 100', async () => {
+  const { fetchPrDetail } = await import('../server/collectors/prDetail.ts')
+  const thread = (id: string, review: string) => ({
+    id, isResolved: false, isOutdated: false, path: 'a.ts', line: 1,
+    comments: { nodes: [{ author: { login: 'bob' }, bodyHTML: '<p>x</p>', createdAt: 'x', url: id, pullRequestReview: { id: review } }] },
+  })
+  beforeEach(() => {
+    gh.calls = []
+  })
+
+  it('follows the pages and keeps them in order', async () => {
+    gh.pr = raw({ commits: { nodes: [] }, reviewThreads: { pageInfo: { hasNextPage: true, endCursor: 'c1' }, nodes: [thread('t1', 'R1')] } })
+    gh.threadPages = {
+      c1: { pageInfo: { hasNextPage: true, endCursor: 'c2' }, nodes: [thread('t2', 'R1')] },
+      c2: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [thread('t3', 'R2')] },
+    }
+    const pr = await fetchPrDetail(repoConfig(), 7)
+    expect(pr.threads.map((t) => [t.id, t.reviewId])).toEqual([['t1', 'R1'], ['t2', 'R1'], ['t3', 'R2']])
+    expect(gh.calls.map((c) => (c.vars as { after?: string }).after)).toEqual([undefined, 'c1', 'c2'])
+  })
+  it('asks once when every thread fits in the first page', async () => {
+    gh.pr = raw({ commits: { nodes: [] } })
+    expect((await fetchPrDetail(repoConfig(), 7)).threads.map((t) => t.id)).toEqual(['t1'])
+    expect(gh.calls).toHaveLength(1)
+  })
+})
 
 describe('enqueuePr', async () => {
   const { enqueuePr } = await import('../server/actions/pr.ts')

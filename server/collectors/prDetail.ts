@@ -35,6 +35,14 @@ const REVIEWER = '__typename ... on User { login name } ... on Team { name slug 
 /** Latest review request events read, for when each reviewer was asked (a large repo's PRs can ask 20+ users and teams) */
 const REQUEST_EVENTS = 50
 
+/** A page of review threads, oldest first */
+const THREADS = `pageInfo { hasNextPage endCursor } nodes {
+        id isResolved isOutdated path line originalLine startLine originalStartLine diffSide
+        resolvedBy { login }
+        viewerCanReply viewerCanResolve viewerCanUnresolve
+        comments(first: 50) { nodes { ${COMMENT} diffHunk pullRequestReview { id } } }
+      }`
+
 export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
@@ -63,12 +71,7 @@ export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: 
       lastEditedAt editor { login }
       viewerLatestReview { state submittedAt commit { oid } }
       pendingReviews: reviews(states: PENDING, first: 1) { nodes { id comments { totalCount } } }
-      reviewThreads(first: 100) { nodes {
-        id isResolved isOutdated path line originalLine startLine originalStartLine diffSide
-        resolvedBy { login }
-        viewerCanReply viewerCanResolve viewerCanUnresolve
-        comments(first: 50) { nodes { ${COMMENT} diffHunk pullRequestReview { id } } }
-      } }
+      reviewThreads(first: 100) { ${THREADS} }
       comments(last: ${TIMELINE_ITEMS}) { totalCount nodes { ${COMMENT} } }
       timelineCommits: commits(last: ${TIMELINE_ITEMS}) { totalCount nodes { commit {
         oid abbreviatedOid messageHeadline committedDate url author { name user { login } }
@@ -81,6 +84,12 @@ export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: 
 const MORE_CHECKS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $after: String!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
     commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100, after: $after) { ${CHECK_CONTEXTS} } } } } }
+  } }
+}`
+
+export const MORE_THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $after: String!) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    reviewThreads(first: 100, after: $after) { ${THREADS} }
   } }
 }`
 
@@ -378,9 +387,18 @@ export async function fetchPrDetail(repo: RepoConfig, number: number): Promise<P
     extra.push(...(contexts?.nodes ?? []))
     page = contexts?.pageInfo
   }
+  // v112: a long-reviewed PR can have 150+ threads: the newest reviews' were cut off after the first 100
+  const threads: Raw[] = [...(pr.reviewThreads?.nodes ?? [])]
+  let threadPage = pr.reviewThreads?.pageInfo
+  for (let i = 0; threadPage?.hasNextPage && i < 9; i++) {
+    const more = (await ghGraphql(MORE_THREADS_QUERY, { ...vars, after: threadPage.endCursor })) as Raw
+    const page = more.repository?.pullRequest?.reviewThreads
+    threads.push(...(page?.nodes ?? []))
+    threadPage = page?.pageInfo
+  }
   return mapPrDetail(
     repo.id,
-    pr,
+    { ...pr, reviewThreads: { nodes: threads } },
     extra,
     repo.botReviewers,
     Date.now(),
