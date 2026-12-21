@@ -79,7 +79,9 @@ scrolled under half cut, glyphs at 1.4:1 on its blue, and long coloured state li
   nothing moves)~~ (superseded in v60: its side lines doubled up with the card's 2 px frame, so the entry keeps only an
   ink line above and below); the focus ring sits inside the entry. Hover stays a plain tint.
 - **Group headers** in small capitals on a `--surface-subtle` band, their count in a framed pill, and **sticky**: each
-  stays at the top of the list while its group scrolls under it, then the next pushes it away.
+  stays at the top of the list while its group scrolls under it, then the next pushes it away. (v96) A folding group's
+  whole band is its toggle, not just its label: tinted `--hover` while hovered, like a repo's header; its action
+  ("Wake N", "Delete all…") keeps its own end of the band.
 - **Line 2 in parts** (`ShortLine`'s `tag`, `chip`, `more`, `words`, `quiet`; `web/lib/stages.ts`): the PR's tag in
   monospace ("#7 draft"), then **one chip**, what the line leads with (a change in its tone with its icon, CI failed,
   Conflicts, Changes requested or N threads, Stuck on… in amber, Ready to merge / Approved in green, Needs approval
@@ -1056,7 +1058,7 @@ two main checkouts can't both be pinned).
   is per section, for that repo's rows. Its group headers are h3 under the repo's h2.
 - **The header**: one button (`aria-expanded`) holding a caret, a folder icon, the repo's name, its worktree count in a
   pill (its rows minus its main checkout and a stack's PRs checked out nowhere); on the tint of the pinned rows, an ink
-  line under it and between sections. Folded, it also shows its rows' most urgent stage glyph (`urgentStage`, `STAGES`
+  line under it. Folded, it also shows its rows' most urgent stage glyph (`urgentStage`, `STAGES`
   order, main checkout included) and the unseen dot when one of them is new, so a folded repo still says it needs
   you. Card header's count: the total across repos.
 - **The fold** (`mc.repoCollapsed`: `Record<RepoId, boolean>`, every repo unfolded until folded): a folded section
@@ -1066,8 +1068,12 @@ two main checkouts can't both be pinned).
   hides the other repo's header for good: fold it, or move the small repo first). Each section's header sticks to
   the list's top while its section scrolls under it, the next one pushes it away, and its group headers stick under it
   (their hairline tucked under its ink line). A row scrolled to (⌥Tab) stops below the headers stuck over it
-  (`scroll-margin-top`). A folded section with nothing under it keeps its header's line transparent, the next
-  section's line is there, so headers keep one height.
+  (`scroll-margin-top`). A folded section with nothing under it keeps its header's line transparent, the section's
+  own line is there, so headers keep one height (a folded last group's hairline gives way to it too).
+- **Between sections** (v96): a 12 px band of the canvas (`--surface-sidebar`), an ink line on each side, so each repo
+  reads as its own block in the card; before, one ink line looked like any other header's and the repos ran together.
+  The last section runs to the card's foot when the list is short. Turned down: a card per repo (the card's header,
+  its sort and the one scroll would have to split).
 - **A repo whose worktrees can't be listed** (`RepoInfo.error`: its folder gone, not a git repo) keeps its section,
   empty, with one quiet line under its header ("Can't list its worktrees: fatal: …", two lines at most, all of it in
   the tooltip); Settings says more on its page.

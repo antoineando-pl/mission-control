@@ -432,11 +432,30 @@ button.terr-link.selected {
 /* v74: more than one repo: a section per repo, all of them in the one scroll. Its header (folder, name, count) sticks
    to the top while its section scrolls under it, the next one's pushes it away, and its groups' headers stick under
    it. An ink line under the header and between sections; a folded section's header, with nothing under it and another
-   section next, keeps its line's room transparent (the next section's line is there) so every header is as tall */
+   section next, keeps its line's room transparent (the section's own line is there) so every header is as tall.
+   v96: a band of the canvas between sections, an ink line on each side, so each repo reads as its own block; the
+   last one runs to the card's foot when the list is short */
 .side-repos {
   --side-repo-head: 34px;
+  display: flex;
+  flex-direction: column;
+  background:
+    linear-gradient(to right, var(--border) var(--bw), var(--surface) var(--bw)) right top / var(--scrollbar-size) 100% no-repeat
+      border-box,
+    var(--surface-sidebar);
+}
+.side-repo {
+  flex-shrink: 0;
+  background: var(--surface);
+}
+.side-repo:last-child {
+  flex-grow: 1;
+}
+.side-repo:has(+ .side-repo) {
+  border-bottom: var(--bw) solid var(--border);
 }
 .side-repo + .side-repo {
+  margin-top: var(--sp-3);
   border-top: var(--bw) solid var(--border);
 }
 h2.side-repo-head {
@@ -509,6 +528,10 @@ h2.side-repo-head {
 }
 .side-groups > .side-group:first-child .stage-head.compact {
   border-top: none;
+}
+/* A folded last group's hairline gives way to its section's ink line */
+.side-repo:has(+ .side-repo) .side-groups > .side-group:last-child:has(> .side-list:empty) > .stage-head.compact {
+  border-bottom-color: transparent;
 }
 /* Its pinned main checkout's ink line gives way to the next section's */
 .side-repo:has(+ .side-repo) > .side-repo-body > .side-pinned:last-child {
@@ -624,14 +647,40 @@ button.sync > .ic {
   z-index: 1;
   gap: var(--sp-1);
   min-height: 28px;
-  padding: 0 6px 0 4px;
+  padding: 0;
   background: var(--surface-subtle);
   border-top: 1px solid var(--divider);
   border-bottom: 1px solid var(--divider);
 }
+/* v96: a folding group's whole band is its toggle (its action, if any, keeps its own end), tinted on hover like a
+   repo's header; the header's padding moved into the label so nothing around it is dead */
+.side-group .stage-head.compact .stage-title {
+  flex: 1 0 auto;
+  align-self: stretch;
+  display: flex;
+}
+.side-group .stage-head.compact .group-static,
+.side-group .stage-head.compact .stage-title button.group-toggle {
+  flex: 1;
+  padding-right: 6px;
+}
+.side-group .stage-head.compact .group-static {
+  padding-left: 22px;
+}
+.side-group .stage-head.compact .stage-title button.group-toggle {
+  padding-left: 6px;
+  border-radius: 0;
+}
+.side-group .stage-head.compact:has(> .stage-title > button.group-toggle:hover) {
+  background: var(--hover);
+}
+.side-group .stage-head.compact .stage-title button.group-toggle:focus-visible {
+  outline-offset: -3px;
+}
 /* "Wake 2 apps" gives way to the group's name on a narrow line */
 .side-group .stage-head.compact .group-action {
   min-width: 0;
+  margin-right: 6px;
   overflow: hidden;
   text-overflow: ellipsis;
 }

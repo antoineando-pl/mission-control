@@ -429,3 +429,6 @@ One line per version; details live in the topic files.
   delete" or "Setting up…", what it does now in its tooltip; once ended, one toast for the deletions done and one per
   failure.
   → [UI](ui.md#set-up-or-deleted-in-the-background-v95), [Actions](actions.md#deleting-a-worktree-v4)
+- **v96** (2026-12-21): The list column's repos are set apart by a band of the canvas, and a group's whole header
+  folds it, not just its label.
+  → [UI](ui.md#repos-v74)
