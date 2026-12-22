@@ -306,7 +306,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          v110: SummaryTopic (a topic of the merge box, ThreadsTopic, ChecksTopic), v111:
                          ReviewersPicker (the Reviewers heading's picker), ApprovalPill,
                          PrChecks, RerunFailedJobs, PrReviewers, PrStack, PrSections,
-                         PrComments, PrSkeleton, StickyNotes), v116: PrFilesView (the Files tab: the PR's diff, DiffView with no draft),
+                         PrComments, PrSkeleton, StickyNotes), v116: PrFilesView (the Files tab: the PR's diff, DiffView with no draft;
+                         vNEXT: DiffSkeleton, the diff's shapes until git has it),
                          FilesView (Artifacts: ArtifactTile, ArtifactLightbox,
                          FileViewer), SinceToast, SessionInfo (OpenCode's state in words, v80), GitState. The review
                          view: ReviewDetail (v100: a worktree panel's header and tabs, its Overview the PR tab's cards,

@@ -352,7 +352,7 @@ export function TerminalPanel({
             }}
           />
         ) : current === 'changes' && pr ? (
-          <PrFilesView key={prKey(pr)} prRef={pr} file={shownFile} onFile={onDiffFile} />
+          <PrFilesView key={prKey(pr)} prRef={pr} changedFiles={pr.changedFiles} file={shownFile} onFile={onDiffFile} />
         ) : current === 'artifacts' ? (
           <FilesView
             key={path}

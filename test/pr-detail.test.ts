@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { checkStatus, mapCheck, mapPrDetail, requiredApprovals, sortChecks, reviewAppLinks, reviewAppStatus, timelineSince } from '../server/collectors/prDetail.ts'
+import { checkStatus, mapCheck, mapPrDetail, prFiles, requiredApprovals, sortChecks, reviewAppLinks, reviewAppStatus, timelineSince } from '../server/collectors/prDetail.ts'
 import { mergeBlockers, mergesDirectly, queueBlockers, updateBranchBlockers } from '../shared/merge.ts'
 import type { CheckStatus, PrCheck, PrDetail } from '../shared/types.ts'
 import { repoConfig } from './fixtures.ts'
@@ -126,6 +126,25 @@ describe('mapPrDetail', () => {
     expect(r.pendingReview).toEqual({ id: 'PRR_1', comments: 2 })
     // A pending viewerLatestReview is not a submitted review
     expect(mapPrDetail('repo', raw({ viewerLatestReview: { state: 'PENDING' } }), [], [], 0).viewerLatestReview).toBeNull()
+  })
+  it('lists the changed files GitHub gives with the PR, only when it gives them all (vNEXT)', () => {
+    const files = { totalCount: 3, nodes: [
+      { path: 'a.ts', additions: 3, deletions: 1, changeType: 'MODIFIED' },
+      { path: 'b.ts', additions: 5, deletions: 0, changeType: 'ADDED' },
+      { path: 'c.ts', additions: 0, deletions: 0, changeType: 'RENAMED' },
+    ] }
+    expect(mapPrDetail('repo', raw({ files }), [], [], 0).files).toEqual([
+      { path: 'a.ts', status: 'modified', additions: 3, deletions: 1 },
+      { path: 'b.ts', status: 'added', additions: 5, deletions: 0 },
+      { path: 'c.ts', status: 'renamed', additions: 0, deletions: 0 },
+    ])
+    expect(prFiles({ totalCount: 2, nodes: [{ path: 'd', changeType: 'COPIED' }, { path: 'e', changeType: 'CHANGED', additions: 1, deletions: 1 }] })).toEqual([
+      { path: 'd', status: 'added', additions: 0, deletions: 0 },
+      { path: 'e', status: 'modified', additions: 1, deletions: 1 },
+    ])
+    // Over the first page, or not read: the Files tab waits for the diff's list
+    expect(prFiles({ ...files, totalCount: 140 })).toBeNull()
+    expect(d.files).toBeNull()
   })
 })
 

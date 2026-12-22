@@ -1,3 +1,4 @@
+import { ImageSquareIcon } from '@phosphor-icons/react/ImageSquare'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { ArtifactFile, Artifacts } from '../../shared/types.ts'
 import { usePolling } from '../hooks/usePolling.ts'
@@ -6,6 +7,7 @@ import type { AgentTarget } from '../lib/selection.ts'
 import { ArtifactLightbox } from './ArtifactLightbox.tsx'
 import { ArtifactTile } from './ArtifactTile.tsx'
 import { Banner } from './Banner.tsx'
+import { Icon } from './Icon.tsx'
 
 /** The artifacts directory is re-listed this often while the tab is open, so the agent's new files show up. */
 const REFRESH_MS = 3_000
@@ -92,10 +94,23 @@ export function FilesView({
       {error && <Banner onDismiss={() => setError(null)}>{error}</Banner>}
       {artifacts && files.length === 0 && (
         <div className="files-empty">
-          <p>Nothing saved here yet.</p>
+          {/* vNEXT: a small stack of blank prints, taped down: the board waiting for the agent's */}
+          <div className="print-stack" aria-hidden="true">
+            <span className="print print-3" />
+            <span className="print print-2" />
+            <span className="print print-1">
+              <span className="print-face">
+                <Icon of={ImageSquareIcon} size="lg" />
+              </span>
+              <span className="print-line" />
+              <span className="print-line short" />
+            </span>
+            <span className="print-tape" />
+          </div>
+          <h2>Nothing pinned up yet</h2>
           <p className="muted">
-            Files the agent saves in <code>{artifacts.dir}/</code> show here: screenshots, reports, HTML pages… One
-            section per subfolder, named for what it is (<code>{artifacts.dir}/QA 1st round/</code>).
+            Screenshots, reports and pages the agent saves in <code>{artifacts.dir}/</code> are pinned up here, one board
+            per folder.
           </p>
         </div>
       )}

@@ -840,6 +840,11 @@ export interface PrDetail {
   additions: number
   deletions: number
   changedFiles: number
+  /**
+   * vNEXT: the files it changes as GitHub lists them, so the Files tab shows them while git fetches for the diff;
+   * null when GitHub listed only some of them (over 100) or none
+   */
+  files: PrFileSummary[] | null
   labels: { name: string; color: string }[]
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'
   mergeStateStatus: string | null
@@ -937,6 +942,9 @@ export interface DiffFile {
   /** Hunks dropped because the file's diff is too big to show */
   truncated: boolean
 }
+
+/** vNEXT: a file a PR changes, as GitHub lists it with the PR (no diff: that comes from git, `PrDiff`) */
+export type PrFileSummary = Pick<DiffFile, 'path' | 'status' | 'additions' | 'deletions'>
 
 /** A PR's changes, computed locally (`git diff`) after fetching the base and the PR head */
 export interface PrDiff {
