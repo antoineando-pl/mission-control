@@ -4,7 +4,7 @@ import { Button, AgentButton } from './Buttons.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { approvalOfPr } from '../../shared/approval.ts'
 import { prKey, prRef } from '../../shared/prKey.ts'
-import { fixPrompt, hasIssues, prIssues } from '../../shared/fixPrompt.ts'
+import { conflictsOnly, fixPrompt, hasIssues, prIssues, type PrIssues } from '../../shared/fixPrompt.ts'
 import { mergeBlockers, mergesDirectly, queueBlockers, updateBranchBlockers } from '../../shared/merge.ts'
 import type { PrConflicts, PrDetail } from '../../shared/types.ts'
 import { ago, capitalize, errorMessage } from '../lib/format.ts'
@@ -149,8 +149,11 @@ export function PrSummary({
   }
 
   // No confirmation: one click hands it over (queued if OpenCode is busy)
-  const fixAll = () => onSendToAgent(wrapFixPrompt ? wrapFixPrompt(fixPrompt(issues)) : fixPrompt(issues))
+  // v128: the Branch topic's "Fix conflicts" sends the same way, with only the conflicts asked for
+  const sendFix = (fix: PrIssues) => onSendToAgent(wrapFixPrompt ? wrapFixPrompt(fixPrompt(fix)) : fixPrompt(fix))
+  const fixAll = () => sendFix(issues)
   const fixBlocked = !agent && agentElsewhere
+  const elsewhereTitle = 'The agent runs in this worktree outside Mission Control (herdr, iTerm): ask it there'
 
   // The main action, the head line's last: what moves the PR on from where it is
   const primary = entry ? (
@@ -288,7 +291,7 @@ export function PrSummary({
               onClick={fixAll}
               title={
                 fixBlocked
-                  ? 'The agent runs in this worktree outside Mission Control (herdr, iTerm): ask it there'
+                  ? elsewhereTitle
                   : 'Ask the agent to address the review threads, resolve the conflicts and investigate the failing checks'
               }
             >
@@ -347,6 +350,16 @@ export function PrSummary({
               >
                 Update branch
               </Button>
+            )}
+            {open && issues.conflicts && (
+              <AgentButton
+                size="small"
+                disabled={fixBlocked}
+                onClick={() => sendFix(conflictsOnly(issues))}
+                title={fixBlocked ? elsewhereTitle : `Ask the agent to resolve the merge conflicts with ${pr.baseRefName}`}
+              >
+                Fix conflicts
+              </AgentButton>
             )}
           </div>
           {issues.conflicts && conflicts.error && <div className="bad">Couldn't list the files: {conflicts.error}</div>}

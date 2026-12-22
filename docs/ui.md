@@ -474,7 +474,9 @@ Antoine picked the **merge box**.
     ago" (red), the files under it (was a block of its own), "· behind it too" when both; else "Behind master · its
     rules want it up to date before it merges" (amber, GitHub's `BEHIND`) or "· master has commits this branch lacks"
     (an empty ring: news only). **Update branch** (v108) is its fix, at its right; "Updated" then "master merged in on
-    GitHub · pull it in the worktree" until the refetch shows the new head.
+    GitHub · pull it in the worktree" until the refetch shows the new head. **Fix conflicts** (v128), an agent button
+    right of it while the PR conflicts: "Address all issues" with only its conflicts step (actions.md, "Address all
+    issues"), for when the threads or the checks aren't the agent's to fix yet.
   - **Threads**, only while some are unresolved: "3 unresolved · 2 from bots" (amber while people opened some, an
     empty ring when only bots did: they can wait, v42), and **Show them**, which opens the conversation on Unresolved
     and scrolls it into view (`TimelineSection`'s `showUnresolved`).
@@ -2163,7 +2165,7 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     (v110: the Branch topic's words and its fix, at its right, [merge box](#the-summary-card-as-a-merge-box-v110)),
     like github.com's ([actions.md](actions.md#update-branch-v108)). One click (a merge commit, nothing lost),
     "Updating…" while it runs, "Updated" (`done`) until the refetch shows the new head, then both go. Disabled with the
-    reason in its tooltip on a conflicting PR (Address all issues resolves those), absent while queued. A plain
+    reason in its tooltip on a conflicting PR (Address all issues resolves those; v128: so does Fix conflicts, next to it), absent while queued. A plain
     button, not green: it doesn't ship anything, the merge next to it does. Turned down: a choice of merge or rebase (a
     rebase on GitHub leaves the worktree's branch diverged), and placing it on the "Behind" line of the local git
     state (that counts the local `origin/master`, which can be stale).

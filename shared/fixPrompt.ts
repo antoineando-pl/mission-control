@@ -19,6 +19,9 @@ export function prIssues(pr: PrDetail): PrIssues {
 
 export const hasIssues = (i: PrIssues) => i.unresolvedThreads > 0 || i.conflicts || i.failingChecks > 0
 
+/** v128: the Branch topic's "Fix conflicts": the same prompt, with the conflicts' step alone */
+export const conflictsOnly = (i: PrIssues): PrIssues => ({ unresolvedThreads: 0, conflicts: i.conflicts, failingChecks: 0 })
+
 /**
  * A short sentence made of the steps that apply, in this order; OpenCode finds the details (threads, files,
  * check logs) itself. One line, so no newline submits half of it.

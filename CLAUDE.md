@@ -88,7 +88,8 @@ shared/shell.ts          `shellQuote`: an argument typed into a terminal or copi
 shared/worktrees.ts      v85: a new worktree's folder (`folderFor`) and the repos' worktree hooks (`HOOK_VARIABLES`,
                          `renderHook`, `hookError`); v101: a name given in the app (`worktreeNameError`). Pure;
                          server/actions/worktree.ts runs them.
-shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to OpenCode.
+shared/fixPrompt.ts      "Address all issues": what a PR has left to fix and the prompt sent to OpenCode (v128: Fix
+                         conflicts, `conflictsOnly`).
 shared/review.ts         Reviews tab's "Agent review": the local review prompt, its command (`reviewCommand`, the
                          copied `reviewShellCommand`), the denied tools (v94: `reviewDenials`, one neutral list;
                          OpenCode's rules `reviewDeniedRules`), the review record (`reviewRecordLine`,

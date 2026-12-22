@@ -545,3 +545,5 @@ One line per version; details live in the topic files.
 - **v127** (2026-12-22): "Add to merge queue" and "Squash and merge" stay off until every required check passed on the
   head, with "waiting for required checks: <names>": a required check still running or not reported yet no longer
   counts as passed (GitHub refused such a PR, approved with nothing red). → [Actions](actions.md#merge-queue-v3)
+- **v128** (2026-12-22): "Fix conflicts" next to "Update branch" on a conflicting PR: asks the agent to resolve the
+  merge conflicts only, sent like "Address all issues". → [Actions](actions.md#address-all-issues-v8)

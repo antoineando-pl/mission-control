@@ -214,6 +214,9 @@ Right-click a row → Delete worktree…
   the merge conflicts", "investigate failing CI checks" (e.g. "Resolve the merge conflicts and investigate failing CI
   checks"). OpenCode finds the threads, files and logs itself. Superseded (v9): v8's prompt also listed the PR URL,
   the conflicting files and every failing check with its link, then "commit and push": too long to read at a glance.
+- **Fix conflicts** (v128, the summary card's Branch topic, next to Update branch, while the PR conflicts): the same
+  action with only the conflicts step ("Resolve the merge conflicts", `conflictsOnly`), sent the same way, stacked
+  PRs' wrapping included.
 - **Where it goes**: the live Mission Control terminal hosting an OpenCode TUI in the worktree (most recently
   updated first). The prompt is sent as a bracketed paste, so no character is read as a shortcut, then Enter in a
   separate write 300 ms later (in the same write a TUI can take it as part of the paste). If OpenCode is busy, its

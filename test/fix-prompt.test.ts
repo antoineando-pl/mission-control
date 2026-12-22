@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { approvalOf } from '../shared/approval.ts'
-import { fixPrompt, hasIssues, prIssues } from '../shared/fixPrompt.ts'
+import { conflictsOnly, fixPrompt, hasIssues, prIssues } from '../shared/fixPrompt.ts'
 import type { PrCheck, PrDetail, PrThread } from '../shared/types.ts'
 import { agentTarget } from '../web/lib/selection.ts'
 import { session } from './fixtures.ts'
@@ -44,6 +44,9 @@ describe('fixPrompt', () => {
     expect(fixPrompt(issues(1, true, 1))).toBe(
       'Address the comments on the PR, resolve the merge conflicts and investigate failing CI checks',
     )
+  })
+  it('asks only for the conflicts with conflictsOnly (Fix conflicts)', () => {
+    expect(fixPrompt(conflictsOnly(issues(2, true, 3)))).toBe('Resolve the merge conflicts')
   })
 })
 
