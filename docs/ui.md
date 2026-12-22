@@ -460,7 +460,11 @@ Antoine picked the **merge box**.
     ◌◌ 0 of 2 approvals · first asked 3d ago", one slot per approval required (dashed and pale amber while empty, like
     the pill; a pass sticker once given; none when GitHub doesn't say how many: "2 approved", "nobody approved yet").
     One line per person and team, on **one grid whose columns are as wide as their longest entry** (each line a
-    subgrid: they still line up), the name and the time giving way first on a narrow pane; "team" a tag next to its
+    subgrid: they still line up), the name and the time giving way first on a narrow pane (**superseded (v123)**: the
+    name's column shrank to nothing, avatar and all, since the state and Re-request can't shrink; below 36rem of list,
+    a container query, each reviewer takes two lines: the name with its Re-request at the right, then the state and
+    the time under the name, like the bots' line; the time gives way first, then the name, both whole in their
+    tooltip; the skeleton has the same shape); "team" a tag next to its
     name; Re-request (v44) after the time. **The bots on one line after them**: "Bots, not counted: review-bot ○
     commented 40h ago · lint-bot ✓ approved 3d ago".
   - **Checks**: v61's line, its sticker failing, else pending, else passed (`checksSticker`). Re-run failed jobs and

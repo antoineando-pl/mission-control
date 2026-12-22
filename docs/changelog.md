@@ -531,3 +531,5 @@ One line per version; details live in the topic files.
   the PR itself loads, hatched rows and blocks in the diff's layout instead of "0 files · loading…". The Artifacts tab
   with nothing saved shows a small stack of blank prints taped down, "Nothing pinned up yet".
   → [UI](ui.md#files-the-prs-diff-and-artifacts-v116), [data sources](data-sources.md)
+- **v123** (2026-12-22): On a narrow pane the PR tab's reviewers no longer lose their names: each takes two lines, the
+  name (and Re-request) then its state and time. → [UI](ui.md#the-summary-card-as-a-merge-box-v110)

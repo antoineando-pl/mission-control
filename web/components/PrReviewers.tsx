@@ -183,15 +183,17 @@ export function PrReviewers({
                     )}
                   </span>
                 </span>
-                <span
-                  className="reviewer-state with-icon"
-                  title={asksWhenReady(r) ? 'GitHub asks code owners for their review once the draft is ready for review' : undefined}
-                >
-                  {state.sticker ? <StatusSticker kind={state.sticker} /> : <Icon of={ChatCircleIcon} />}
-                  {state.text}
-                </span>
-                <span className="reviewer-when faint" title={when}>
-                  {when}
+                <span className="reviewer-status">
+                  <span
+                    className="reviewer-state with-icon"
+                    title={asksWhenReady(r) ? 'GitHub asks code owners for their review once the draft is ready for review' : undefined}
+                  >
+                    {state.sticker ? <StatusSticker kind={state.sticker} /> : <Icon of={ChatCircleIcon} />}
+                    {state.text}
+                  </span>
+                  <span className="reviewer-when faint" title={when}>
+                    {when}
+                  </span>
                 </span>
                 <span className="reviewer-action">
                   {open && canRerequest(r) && <RerequestButton who={r.name ?? r.login} blocked={blocked} onClick={() => rerequest(r.login)} />}

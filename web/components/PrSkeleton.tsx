@@ -71,8 +71,10 @@ export function PrSkeleton({ number, reviewApp = false }: { number: number; revi
                     <Block i={8 + r} className="sk-avatar" />
                     <Block i={8 + r} className="sk-name" />
                   </span>
-                  <Block i={8 + r} className="sk-state" />
-                  <Block i={8 + r} className="sk-when" />
+                  <span className="reviewer-status">
+                    <Block i={8 + r} className="sk-state" />
+                    <Block i={8 + r} className="sk-when" />
+                  </span>
                 </li>
               ))}
             </ul>

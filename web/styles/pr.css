@@ -1302,11 +1302,15 @@ button.thread-more:hover {
   padding: 0;
   display: grid;
   /* v110: one grid for every line (each line a subgrid of it), so the columns line up and are as wide as their
-     longest entry; the name and the time give way first on a narrow pane. Was fixed 220 / 170 px tracks, wide gaps
-     on a wide pane and the time cut on a narrow one */
+     longest entry; the name and the time share what's left on a medium pane (v123: two lines per reviewer on a
+     narrow one, below). Was fixed 220 / 170 px tracks, wide gaps on a wide pane and the time cut on a narrow one */
   grid-template-columns: minmax(0, max-content) max-content minmax(0, max-content) auto;
   justify-content: start;
   column-gap: var(--sp-6);
+}
+/* The list's width, for the narrow layout below */
+.reviewers-block .topic-body {
+  container-type: inline-size;
 }
 .reviewer {
   display: grid;
@@ -1314,6 +1318,10 @@ button.thread-more:hover {
   grid-template-columns: subgrid;
   align-items: center;
   min-height: 30px;
+}
+/* v123: the state and the time, one cell each on a wide pane, one line under the name on a narrow one */
+.reviewer-status {
+  display: contents;
 }
 .reviewer-who {
   display: flex;
@@ -1378,6 +1386,40 @@ button.thread-more:hover {
   gap: 4px;
   padding: 2px 8px;
   font-size: var(--fs-sm);
+}
+/* v123: on a narrow pane the state, the time and Re-request kept their width and the name's column shrank to
+   nothing, avatar and all. Below the width one line needs (a name, the longest state, a time, Re-request), each
+   reviewer takes two lines: the name with its Re-request at the right, then the state and the time under the name,
+   from its left edge, like the bots' line. The time is what gives way (cut, its tooltip whole), then the name */
+@container (width < 36rem) {
+  .reviewer-list {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--sp-2);
+  }
+  .reviewer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--sp-3);
+    row-gap: 2px;
+    min-height: 0;
+  }
+  .reviewer-who {
+    grid-column: 1 / -1;
+  }
+  .reviewer:has(.reviewer-action:not(:empty)) .reviewer-who {
+    grid-column: 1;
+  }
+  .reviewer-action {
+    grid-area: 1 / 2;
+  }
+  .reviewer-status {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+    /* under the name: the avatar's width and its gap */
+    padding-left: calc(18px + var(--sp-2));
+  }
 }
 /* v110: "Bots, not counted: review-bot ○ commented 40h ago · lint-bot ✓ approved 3d ago" */
 .reviewer-bots {
