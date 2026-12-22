@@ -879,6 +879,11 @@ export interface PrDetail {
   /** v119: the base branch's rules want a code owner's approval (a ruleset's or its branch protection's) */
   codeOwnersRequired?: boolean
   /**
+   * v127: the status checks the base branch's rules require, by name (its rulesets' and its branch protection's);
+   * empty when none or not readable. One missing from `checks` hasn't reported on the head yet: not passed
+   */
+  requiredChecks?: string[]
+  /**
    * Links of the review app a CI job wrote in the PR body (v27, `reviewApps.bodyBlock` (repo settings)): https only, in the block's
    * order; empty when the PR has none
    */

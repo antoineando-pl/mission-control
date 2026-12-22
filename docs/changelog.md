@@ -542,3 +542,6 @@ One line per version; details live in the topic files.
   opens a list at the "@", as on github.com: the people in the PR first, then whoever can be mentioned in the repo,
   then teams once you type; ↑ ↓ and ↵ (or a click) write `@login`, Esc closes it.
   → [UI](ui.md), [data sources](data-sources.md)
+- **v127** (2026-12-22): "Add to merge queue" and "Squash and merge" stay off until every required check passed on the
+  head, with "waiting for required checks: <names>": a required check still running or not reported yet no longer
+  counts as passed (GitHub refused such a PR, approved with nothing red). → [Actions](actions.md#merge-queue-v3)

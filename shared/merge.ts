@@ -48,9 +48,29 @@ function readyBlockers(pr: PrDetail): string[] {
   if (pr.mergeable === 'CONFLICTING') out.push('merge conflicts with the base branch')
   if (pr.reviewDecision === 'CHANGES_REQUESTED') out.push('changes requested')
   else if (pr.reviewDecision === 'REVIEW_REQUIRED') out.push('approval required')
-  const failingRequired = pr.checks.filter((c) => c.required && c.status === 'failure')
-  if (failingRequired.length) out.push(`required checks failing: ${failingRequired.map((c) => c.name).join(', ')}`)
+  const { failing, waiting } = requiredCheckState(pr)
+  if (failing.length) out.push(`required checks failing: ${failing.join(', ')}`)
+  if (waiting.length) out.push(`waiting for required checks: ${waiting.join(', ')}`)
   // BLOCKED with none of the above: some other branch protection rule (e.g. unresolved conversations)
   if (!out.length && pr.mergeStateStatus === 'BLOCKED') out.push('blocked by branch protection')
+  // v127: GitHub hasn't worked it out yet (just after a push): never taken as "nothing in the way"
+  if (!out.length && pr.mergeStateStatus === 'UNKNOWN') out.push('GitHub is still checking whether it can go in')
   return out
+}
+
+/**
+ * v127: the required checks not passed on the head, by name: failing, or waiting (still running, or not reported at
+ * all: a required check missing from the rollup is not a pass). Required are the base's rules' (`requiredChecks`) and
+ * any check GitHub marks required. Passed: success, skipped or neutral, as GitHub counts them.
+ */
+export function requiredCheckState(pr: PrDetail): { failing: string[]; waiting: string[] } {
+  const names = [...new Set([...(pr.requiredChecks ?? []), ...pr.checks.filter((c) => c.required).map((c) => c.name)])]
+  const failing: string[] = []
+  const waiting: string[] = []
+  for (const name of names) {
+    const runs = pr.checks.filter((c) => c.name === name)
+    if (runs.some((c) => c.status === 'failure')) failing.push(name)
+    else if (!runs.length || runs.some((c) => c.status === 'pending')) waiting.push(name)
+  }
+  return { failing, waiting }
 }

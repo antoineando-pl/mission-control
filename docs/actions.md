@@ -408,6 +408,16 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
 - The backend re-reads the PR and refuses if the branch moved or the PR isn't queueable (draft, conflicts, approval
   missing, required checks failing: `queueBlockers` in `shared/merge.ts`), so neither a stale screen nor a new push
   can queue unseen code.
+- v127: **a required check counts as passed only once it reported a pass on the head** (success, skipped or
+  neutral). Until then the button is off with "waiting for required checks: <names>". The required ones are the base's
+  rules' (`requiredChecks`: its rulesets' `REQUIRED_STATUS_CHECKS` and its branch protection's contexts, read with the
+  PR) plus any check GitHub marks `isRequired`. A check that hasn't reported yet is in no context of the head's
+  rollup, so it can't be found from the checks alone: a PR approved with nothing red, one required check not started
+  (GitHub's `mergeStateStatus: UNKNOWN`), was queueable here and GitHub refused it ("blocked by branch protection").
+  `UNKNOWN` with no other reason also holds the button ("GitHub is still checking whether it can go in") until a
+  refetch reads GitHub's answer. Not "only when `CLEAN`": `UNSTABLE` (an optional check failing) merges on
+  github.com, and `BEHIND` doesn't stop a merge queue (only a direct merge, v108); any other rule GitHub enforces is
+  `BLOCKED`, which still says "blocked by branch protection".
 - No "jump to front". Tests mock GitHub; nothing is ever queued from a test (the smoke test only checks the button
   exists).
 
@@ -418,7 +428,7 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
   tab's "Squash and merge" is user-confirmed and sends `expectedHeadOid` = the commit shown, like the queue.
 - The backend (`mergePr`, `server/actions/pr.ts`) re-reads the PR and refuses if the branch moved or `mergeBlockers`
   finds a reason (closed, a merge queue on the base, a base other than the default branch, draft, conflicts, approval
-  missing or changes requested, required checks failing, branch protection), then sends `mergePullRequest` with
+  missing or changes requested, required checks failing or not passed yet (v127, as the queue), branch protection), then sends `mergePullRequest` with
   `mergeMethod: SQUASH`: one commit per PR on main, as the merge queue does for jeancaisse.
 - The branch is left alone: deleting the worktree deletes it (and GitHub's "Automatically delete head branches" the
   remote one). Only a stacked PR's own merge could need its base kept, and those never merge this way.

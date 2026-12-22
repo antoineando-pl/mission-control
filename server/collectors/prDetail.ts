@@ -67,8 +67,11 @@ export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: 
         createdAt requestedReviewer { ${REVIEWER} }
       } } }
       baseRef {
-        branchProtectionRule { requiredApprovingReviewCount requiresCodeOwnerReviews }
-        rules(first: 30) { nodes { type parameters { ... on PullRequestParameters { requiredApprovingReviewCount requireCodeOwnerReview } } } }
+        branchProtectionRule { requiredApprovingReviewCount requiresCodeOwnerReviews requiredStatusCheckContexts }
+        rules(first: 30) { nodes { type parameters {
+          ... on PullRequestParameters { requiredApprovingReviewCount requireCodeOwnerReview }
+          ... on RequiredStatusChecksParameters { requiredStatusChecks { context } }
+        } } }
       }
       reviews(last: ${TIMELINE_ITEMS}) { totalCount nodes {
         id state submittedAt ${COMMENT} onBehalfOf(first: 5) { nodes { name } }
@@ -328,6 +331,21 @@ export const requiresCodeOwners = (baseRef: Raw): boolean =>
   (baseRef?.rules?.nodes ?? []).some((n: Raw) => n?.type === 'PULL_REQUEST' && n.parameters?.requireCodeOwnerReview)
 
 /**
+ * v127: the status checks the base branch requires, by name: its rulesets' required status checks and its branch
+ * protection's, each once. A required check that hasn't reported on the head yet is in no context of its rollup, so
+ * `isRequired` alone can't tell it's missing
+ */
+export function requiredCheckNames(baseRef: Raw): string[] {
+  const names = [
+    ...(baseRef?.branchProtectionRule?.requiredStatusCheckContexts ?? []),
+    ...(baseRef?.rules?.nodes ?? [])
+      .filter((n: Raw) => n?.type === 'REQUIRED_STATUS_CHECKS')
+      .flatMap((n: Raw) => (n.parameters?.requiredStatusChecks ?? []).map((c: Raw) => c?.context)),
+  ].filter((n): n is string => typeof n === 'string' && n !== '')
+  return [...new Set(names)]
+}
+
+/**
  * `reviewAppBlock`: the repo's review apps block, null to read no review app links; `reviewAppCheck`:
  * its deploy check, null for no review app status; `usesReviews`: its Reviews switch (v77); `codeOwners`: a draft's
  * (v119, fetchCodeOwners)
@@ -387,6 +405,7 @@ export function mapPrDetail(
     reviewers: mapReviewers(pr, botReviewers, codeOwners),
     requiredApprovals: requiredApprovals(pr.baseRef),
     codeOwnersRequired: requiresCodeOwners(pr.baseRef),
+    requiredChecks: requiredCheckNames(pr.baseRef),
     submittedReviews: (pr.reviews?.nodes ?? []).map((r: Raw) => review(r, botReviewers)).filter(Boolean),
     threads: (pr.reviewThreads?.nodes ?? []).map((t: Raw) => ({
       id: t.id,

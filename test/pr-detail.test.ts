@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { checkStatus, mapCheck, mapPrDetail, prFiles, requiredApprovals, sortChecks, reviewAppLinks, reviewAppStatus, timelineSince } from '../server/collectors/prDetail.ts'
+import { checkStatus, mapCheck, mapPrDetail, prFiles, requiredApprovals, requiredCheckNames, sortChecks, reviewAppLinks, reviewAppStatus, timelineSince } from '../server/collectors/prDetail.ts'
 import { mergeBlockers, mergesDirectly, queueBlockers, updateBranchBlockers } from '../shared/merge.ts'
 import type { CheckStatus, PrCheck, PrDetail } from '../shared/types.ts'
 import { repoConfig } from './fixtures.ts'
@@ -269,6 +269,46 @@ describe('queueBlockers', () => {
     ])
     expect(queueBlockers({ ...ok, mergeQueue: { enabled: true, entry: { position: 3, state: 'QUEUED', enqueuedAt: null, estimatedTimeToMerge: null } } })).toEqual(['already in the merge queue'])
     expect(queueBlockers({ ...ok, mergeStateStatus: 'BLOCKED' })).toEqual(['blocked by branch protection'])
+  })
+  // v127: approved, nothing red, but a required check hasn't reported on the head yet (GitHub said UNKNOWN)
+  it('waits for a required check that is running or not reported yet', () => {
+    const check = (name: string, status: CheckStatus, required = true): PrCheck => ({ name, workflow: null, status, required, url: null, run: null })
+    const waiting: PrDetail = {
+      ...ok,
+      mergeStateStatus: 'UNKNOWN',
+      requiredChecks: ['CI summary', 'Lint count', 'Gate'],
+      checks: [check('Lint count', 'success'), check('Gate', 'success'), check('JS tests', 'pending', false)],
+    }
+    expect(queueBlockers(waiting)).toEqual(['waiting for required checks: CI summary'])
+    expect(queueBlockers({ ...waiting, checks: [...waiting.checks, check('CI summary', 'pending')] })).toEqual(['waiting for required checks: CI summary'])
+    expect(queueBlockers({ ...waiting, mergeStateStatus: 'CLEAN', checks: [...waiting.checks, check('CI summary', 'success')] })).toEqual([])
+    // Skipped and neutral pass, as GitHub counts them
+    expect(queueBlockers({ ...waiting, mergeStateStatus: 'CLEAN', checks: [...waiting.checks, check('CI summary', 'skipped')] })).toEqual([])
+    expect(queueBlockers({ ...waiting, checks: [check('Gate', 'failure')] })).toEqual([
+      'required checks failing: Gate',
+      'waiting for required checks: CI summary, Lint count',
+    ])
+    expect(mergeBlockers({ ...waiting, mergeQueue: { enabled: false, entry: null }, defaultBranch: 'main' })).toEqual(['waiting for required checks: CI summary'])
+  })
+  it('never takes UNKNOWN as nothing in the way', () => {
+    expect(queueBlockers({ ...ok, mergeStateStatus: 'UNKNOWN' })).toEqual(['GitHub is still checking whether it can go in'])
+    // An optional check failing (UNSTABLE) doesn't hold it, as on github.com
+    expect(queueBlockers({ ...ok, mergeStateStatus: 'UNSTABLE' })).toEqual([])
+  })
+})
+
+describe('requiredCheckNames', () => {
+  it('joins the rulesets’ required status checks and the branch protection’s, each once', () => {
+    expect(requiredCheckNames({
+      branchProtectionRule: { requiredStatusCheckContexts: ['build', 'lint'] },
+      rules: { nodes: [
+        { type: 'PULL_REQUEST', parameters: { requiredApprovingReviewCount: 2 } },
+        { type: 'REQUIRED_STATUS_CHECKS', parameters: { requiredStatusChecks: [{ context: 'lint' }, { context: 'CI summary' }] } },
+        { type: 'REQUIRED_SIGNATURES', parameters: null },
+      ] },
+    })).toEqual(['build', 'lint', 'CI summary'])
+    expect(requiredCheckNames(null)).toEqual([])
+    expect(mapPrDetail('repo', raw({ baseRef: { rules: { nodes: [{ type: 'REQUIRED_STATUS_CHECKS', parameters: { requiredStatusChecks: [{ context: 'tests' }] } }] } } }), [], [], 0).requiredChecks).toEqual(['tests'])
   })
 })
 
