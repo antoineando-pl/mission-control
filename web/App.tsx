@@ -97,6 +97,7 @@ import {
   type DevCollapsed,
   type Pins,
   type SortMode,
+  type StackMark,
 } from './lib/stages.ts'
 
 /** Where Esc never means "back to the overview": terminals, text fields, dialogs and the lightbox handle it */
@@ -542,7 +543,7 @@ export function App() {
   // "Delete all…" leaves out those being deleted already
   const deletable = (rows: Row[]) => rows.filter((r) => !jobOf(r))
 
-  const sidebarRow = (row: Row, stage: Stage | null) => {
+  const sidebarRow = (row: Row, stage: Stage | null, stackMark: StackMark | null = null) => {
     const info = infoOf(row)
     const key = rowKey(row)
     return (
@@ -559,6 +560,7 @@ export function App() {
         prs={prsState(repoInfo(row.worktree.repo), !!loaded[row.worktree.repo]?.prs)}
         selected={key === selectedKey}
         moved={moved.has(key)}
+        stackMark={stackMark}
         onClick={() => {
           if (hasTerminals) {
             if (key !== selectedKey) actions.open(row)

@@ -1,4 +1,5 @@
 import { BellRingingIcon } from '@phosphor-icons/react/BellRinging'
+import { GitBranchIcon } from '@phosphor-icons/react/GitBranch'
 import { HouseSimpleIcon } from '@phosphor-icons/react/HouseSimple'
 import { StackIcon } from '@phosphor-icons/react/Stack'
 import { GlobeIcon } from '@phosphor-icons/react/Globe'
@@ -7,12 +8,12 @@ import { Fragment, type MouseEvent } from 'react'
 import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import { REVIEW_APP_LABELS, reviewAppState } from '../../shared/reviewApp.ts'
 import { shortDevUrl, withoutDevTerminal } from '../../shared/devServer.ts'
-import { stackPosition } from '../../shared/stack.ts'
+import { isStackTip, rowKey, stackKey, stackPosition } from '../../shared/stack.ts'
 import type { WorktreeJob, WorktreeRow } from '../../shared/types.ts'
 import { useExit, useReducedMotion } from '../hooks/useNoteMotion.ts'
 import { ago } from '../lib/format.ts'
 import { CLOSE_MS } from '../lib/noteMotion.ts'
-import { nameBreaks, rowName, shortChange, steadyLine, type ChangeLine, type PrsState } from '../lib/stages.ts'
+import { nameBreaks, rowName, shortChange, steadyLine, type ChangeLine, type PrsState, type StackMark } from '../lib/stages.ts'
 import { jobWords } from '../lib/worktreeJobs.ts'
 import { Icon } from './Icon.tsx'
 import { ReviewAppGlyph } from './ReviewAppPower.tsx'
@@ -42,6 +43,8 @@ export function WrappedName({ name }: { name: string }) {
  * kept awake (v49), its state in a green pill, whatever it is. v63: an amber bell while one of its sticky notes' reminders is
  * due (the note's text in the tooltip); v91: it pops in when one just came due, and shrinks out when none is any more.
  * v47: a stacked PR says its place ("2/3"); one checked out nowhere is named by its branch, its place dashed.
+ * vNEXT: a branch on top of a stack with no PR yet says "top"; a stack's entries next to each other in a group are
+ * joined by a line through their glyphs, and the open (or hovered) entry's stack mates are lit wherever they are.
  * v95: while it is set up or deleted in the background, line 2 says so (the amber asterisk, "Deleting…", since when),
  * what it does now in the tooltip; a worktree being deleted has its name faded.
  */
@@ -57,6 +60,7 @@ export function SidebarRow({
   prs,
   selected,
   moved = false,
+  stackMark = null,
   onClick,
   onLeave,
   onContextMenu,
@@ -77,6 +81,8 @@ export function SidebarRow({
   selected: boolean
   /** It just moved to this group: it fades in */
   moved?: boolean
+  /** vNEXT: joined to its stack's entries next to it, lit with the open (or hovered) entry's stack; null outside a group */
+  stackMark?: StackMark | null
   onClick: () => void
   /** The pointer or the focus left the entry */
   onLeave?: () => void
@@ -95,9 +101,15 @@ export function SidebarRow({
   const app = row.reviewApp ? reviewAppState(row.reviewApp, now) : null
   const kept = !!row.reviewApp?.keepAwake && app !== 'uninstalled'
   const appLabel = app ? `Review app ${REVIEW_APP_LABELS[app].toLowerCase()}${kept ? ', kept awake' : ''}` : null
-  // v47: its place in its stack, and where a PR checked out nowhere opens
+  // v47: its place in its stack, and where a PR checked out nowhere opens; vNEXT: a branch on top with no PR yet
   const position = stackPosition(row)
-  const stackTitle = position ? `PR ${position} of a stack${row.offBranch ? `, checked out nowhere: opens in ${worktree.name}` : ''}` : null
+  const tip = isStackTip(row)
+  const stackSize = row.stack?.entries.length ?? 0
+  const stackTitle = position
+    ? `PR ${position} of a stack${row.offBranch ? `, checked out nowhere: opens in ${worktree.name}` : ''}`
+    : tip
+      ? `On top of a stack of ${stackSize} PR${stackSize === 1 ? '' : 's'}, no PR yet`
+      : null
   const name = rowName(row)
   const reminderLabel = dueReminders.length > 1 ? `${dueReminders.length} reminders due` : 'Reminder due'
   // v91: done or snoozed, the bell shrinks out
@@ -118,11 +130,14 @@ export function SidebarRow({
     ...(doing ? [doing.step] : []),
   ].join('\n')
   const age = job ? ago(job.startedAt, now) : line.at !== undefined ? ago(line.at, now) : null
+  const joins = stackMark ? `${stackMark.above ? ' stack-above' : ''}${stackMark.below ? ' stack-below' : ''}` : ''
   return (
-    <li>
+    <li className={joins ? joins.trim() : undefined}>
       <button
         type="button"
-        className={`side-row stage-${stage} ${selected ? 'selected' : ''} ${unseen ? 'unseen' : ''} ${oneLine ? 'one-line' : ''} ${moved ? 'moved' : ''}${job ? ` job job-${job.kind}` : ''}`}
+        className={`side-row stage-${stage} ${selected ? 'selected' : ''} ${unseen ? 'unseen' : ''} ${oneLine ? 'one-line' : ''} ${moved ? 'moved' : ''}${job ? ` job job-${job.kind}` : ''}${stackMark?.lit ? ' stack-lit' : ''}`}
+        data-stack={row.stack ? stackKey(row.stack) : undefined}
+        data-row-key={row.stack ? rowKey(row) : undefined}
         aria-current={selected ? 'page' : undefined}
         aria-busy={job ? true : undefined}
         onClick={onClick}
@@ -145,6 +160,12 @@ export function SidebarRow({
             <span className={`side-stack ${row.offBranch ? 'off-branch' : ''}`} title={stackTitle ?? undefined}>
               <Icon of={StackIcon} size="xs" label={stackTitle ?? undefined} />
               {position}
+            </span>
+          )}
+          {tip && (
+            <span className="side-stack" title={stackTitle ?? undefined}>
+              <Icon of={StackIcon} size="xs" label={stackTitle ?? undefined} />
+              top
             </span>
           )}
           {withoutDevTerminal(terminals, row.devServer).some((t) => !t.exited) && (
@@ -185,6 +206,7 @@ export function SidebarRow({
             {line.chip ? (
               <span className={`side-chip chip-${line.chip.tone}`}>
                 {line.chip.kind && <ChangeIcon kind={line.chip.kind} />}
+                {line.chip.icon === 'restack' && <Icon of={GitBranchIcon} size="xs" />}
                 <span className="side-chip-text">{line.chip.text}</span>
               </span>
             ) : (

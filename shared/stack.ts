@@ -113,6 +113,20 @@ export function stackPosition(row: Pick<WorktreeRow, 'stack' | 'pr'>): string | 
   return entry && row.stack ? `${row.stack.entries.indexOf(entry) + 1}/${row.stack.entries.length}` : null
 }
 
+/** vNEXT: a stack's key, the same in each of its rows: its bottom PR's */
+export const stackKey = (stack: Stack): PrKey => prKey(stack.entries[0]!.pr)
+
+/** vNEXT: the row is a branch started on top of its stack, with no PR in it yet (`Stack.tips`) */
+export const isStackTip = (row: Pick<WorktreeRow, 'stack' | 'pr' | 'worktree'>): boolean =>
+  !!row.stack && !stackEntryOf(row) && row.stack.tips.some((t) => t.path === row.worktree.path)
+
+/** vNEXT: a row's place in its stack, bottom first: its PR's index, a branch on top after them; null outside one */
+export function stackPlace(row: Pick<WorktreeRow, 'stack' | 'pr' | 'worktree'>): number | null {
+  if (!row.stack) return null
+  const entry = stackEntryOf(row)
+  return entry ? row.stack.entries.indexOf(entry) : row.stack.entries.length + Math.max(0, row.stack.tips.findIndex((t) => t.path === row.worktree.path))
+}
+
 /**
  * The entries your work lists for the PRs of a stack checked out in no worktree (`WorktreeRow.offBranch`), each
  * shown once, next to the worktree it opens in. Their `worktree` is that worktree's with the PR's branch: what it
