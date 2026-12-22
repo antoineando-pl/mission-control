@@ -258,6 +258,19 @@ keeps its fields.
     jeancaisse protects master: 2) and its `branchProtectionRule` (null there); null when neither says, or when
     GitHub refuses to show them (partial data is kept, so the rest of the PR still loads). Cost: still **1 point**,
     1.7–3 s as before (measured with `rateLimit { cost }` on three jeancaisse PRs).
+  - **Code owners** (v119): `reviewRequests`' `asCodeOwner` marks who GitHub asked as one (`PrReviewer.codeOwner`), and
+    the base's `requireCodeOwnerReview` (rulesets) / `requiresCodeOwnerReviews` (branch protection) says whether their
+    approval is needed (`codeOwnersRequired`). GitHub asks a draft's code owners only once it is ready, so for an
+    **open draft** (Reviews on) `fetchCodeOwners` (`server/collectors/codeOwners.ts`) works them out as GitHub will:
+    the base commit's CODEOWNERS (`.github/`, then the root, then `docs/`: the first found, `object(expression:
+    "<base oid>:<path>")`), its last rule matching each changed file (`files`, 100 a page, up to 3,000), the repo's
+    org teams by slug and users (never the PR's author; emails and other orgs' teams left out), their names in one
+    query. GitHub's CODEOWNERS reading (gitignore's, without `!` nor ranges; `/docs/*` stops at its directory) is
+    `patternRegex`. Everything is cached by what doesn't move: the base commit -> its CODEOWNERS blob, the blob -> its
+    rules, head + base -> the files, a slug or login -> its name; so a draft's tab refreshing every 30 s asks GitHub
+    nothing more until a commit moves (master moving: one small query, the 400 KB file only when it changed). On
+    jeancaisse: ~1–3 s more on a first read; matching 3,000 files against its 2,800 rules ~0.3 s. A failure there
+    leaves the reviewers as GitHub lists them, never the tab without its PR.
 - **Conflicting files** (PR tab, v8): GitHub only says a PR conflicts. When it does, `pr:conflicts` runs
   `git fetch --no-tags --no-write-fetch-head origin <base> refs/pull/N/head` in the main checkout (`origin/<base>`
   moves; the PR ref, which also covers forks, writes no ref), then

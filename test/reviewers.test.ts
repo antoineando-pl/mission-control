@@ -4,7 +4,7 @@ import { approvalOfPr } from '../shared/approval.ts'
 import { isReviewerRef, reviewerOf } from '../shared/rerequest.ts'
 import type { PrCheck, PrReviewer, ReviewerCandidates } from '../shared/types.ts'
 import { checksSticker } from '../web/lib/checks.ts'
-import { approvalsLine, firstAskedOf, pickerSections, whenOf, type PickerSection } from '../web/lib/reviewers.ts'
+import { approvalsLine, asksWhenReady, codeOwnerTitle, firstAskedOf, pickerSections, whenOf, type PickerSection } from '../web/lib/reviewers.ts'
 
 // v110: the summary card's topics in words (v111: and its Reviewers picker): the reviewers' heading line, a reviewer's time, the checks' sticker
 
@@ -21,6 +21,19 @@ const reviewer = (r: Partial<PrReviewer>): PrReviewer => ({
   ...r,
 })
 const check = (status: PrCheck['status']): PrCheck => ({ name: 'x', workflow: 'CI', status, required: false, url: null, run: null })
+
+// v119: a draft's code owners, not asked yet, and the tag's tooltip
+describe('code owners', () => {
+  it("says a draft's code owner is asked when ready, never someone asked or who reviewed", () => {
+    expect(asksWhenReady(reviewer({ codeOwner: true }))).toBe(true)
+    expect(asksWhenReady(reviewer({ codeOwner: true, requested: true }))).toBe(false)
+    expect(asksWhenReady(reviewer({ codeOwner: true, state: 'COMMENTED' }))).toBe(false)
+  })
+  it("says when the base's rules need their approval", () => {
+    expect(codeOwnerTitle(false)).toBe('Code owner: owns files this PR changes (CODEOWNERS)')
+    expect(codeOwnerTitle(true)).toContain("rules need a code owner's approval")
+  })
+})
 
 describe('approvalsLine', () => {
   it('counts the people who approved against the approvals required', () => {

@@ -181,6 +181,45 @@ describe('reviewers (v21)', () => {
     expect(requiredApprovals(null)).toBeNull()
     expect(requiredApprovals({ branchProtectionRule: null, rules: { nodes: [{ type: 'DELETION', parameters: null }] } })).toBeNull()
   })
+
+  // v119: code owners, asked as such or (a draft) read from CODEOWNERS
+  it('marks who is asked as a code owner', () => {
+    const asked = raw({ reviewRequests: { nodes: [
+      { asCodeOwner: true, requestedReviewer: { __typename: 'Team', name: 'Identity', slug: 'identity' } },
+      { asCodeOwner: false, requestedReviewer: reviewer('lucien') },
+    ] } })
+    expect(mapPrDetail('repo', asked, [], [], 0).reviewers.map((r) => [r.login, r.codeOwner ?? false])).toEqual([['lucien', false], ['Identity', true]])
+  })
+  it("adds a draft's code owners not asked yet, and marks those already listed", () => {
+    const draft = raw({
+      isDraft: true,
+      reviewRequests: { nodes: [{ requestedReviewer: { __typename: 'Team', name: 'Front', slug: 'front' } }] },
+      latestReviews: { nodes: [{ state: 'COMMENTED', submittedAt: '2026-11-25T12:00:00Z', author: reviewer('Marie') }] },
+    })
+    const owners = [
+      { kind: 'team' as const, login: 'front', name: 'Front' },
+      { kind: 'user' as const, login: 'marie', name: 'Marie Fontaine' },
+      { kind: 'team' as const, login: 'identity', name: 'Identity and Access' },
+      { kind: 'user' as const, login: 'lea', name: null },
+      // A secret team GitHub didn't name: its slug
+      { kind: 'team' as const, login: 'hidden-team', name: null },
+    ]
+    const pr = mapPrDetail('repo', draft, [], [], 0, null, null, true, owners)
+    expect(pr.reviewers).toEqual([
+      { login: 'Marie', name: null, kind: 'user', requested: false, requestedAt: null, state: 'COMMENTED', reviewedAt: '2026-11-25T12:00:00Z', codeOwner: true },
+      { login: 'lea', name: null, kind: 'user', requested: false, requestedAt: null, state: null, reviewedAt: null, codeOwner: true },
+      { login: 'Front', name: null, kind: 'team', slug: 'front', requested: true, requestedAt: null, state: null, reviewedAt: null, codeOwner: true },
+      { login: 'hidden-team', name: null, kind: 'team', slug: 'hidden-team', requested: false, requestedAt: null, state: null, reviewedAt: null, codeOwner: true },
+      { login: 'Identity and Access', name: null, kind: 'team', slug: 'identity', requested: false, requestedAt: null, state: null, reviewedAt: null, codeOwner: true },
+    ])
+  })
+  it('reads whether the base wants a code owner approval, from rulesets or branch protection', () => {
+    const pr = (baseRef: object | null) => mapPrDetail('repo', raw({ baseRef }), [], [], 0).codeOwnersRequired
+    expect(pr({ rules: { nodes: [{ type: 'PULL_REQUEST', parameters: { requiredApprovingReviewCount: 2, requireCodeOwnerReview: true } }] } })).toBe(true)
+    expect(pr({ branchProtectionRule: { requiresCodeOwnerReviews: true }, rules: null })).toBe(true)
+    expect(pr({ branchProtectionRule: null, rules: { nodes: [{ type: 'PULL_REQUEST', parameters: { requireCodeOwnerReview: false } }] } })).toBe(false)
+    expect(pr(null)).toBe(false)
+  })
 })
 
 describe('sortChecks', () => {

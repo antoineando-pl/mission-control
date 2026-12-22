@@ -1320,16 +1320,27 @@ button.thread-more:hover {
   align-items: center;
   gap: var(--sp-2);
   min-width: 0;
+  overflow: hidden;
+}
+/* v119: the name and its tags, the tags wrapping under the name on a narrow pane rather than over the state */
+.reviewer-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--sp-2);
+  min-width: 0;
 }
 .reviewer-name {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: var(--fw-medium);
 }
-/* "team", next to its name (v110: was the time column's first word) */
+/* "team", next to its name (v110: was the time column's first word); v119: "code owner" */
 .reviewer-kind {
   flex-shrink: 0;
+  white-space: nowrap;
   padding: 0 5px;
   border: 1px solid var(--divider);
   border-radius: var(--r-sm);

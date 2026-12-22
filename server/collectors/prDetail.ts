@@ -12,6 +12,8 @@ import type {
   YourReview,
 } from '../../shared/types.ts'
 import { githubOf, type RepoConfig } from '../config.ts'
+import { reviewerOf } from '../../shared/rerequest.ts'
+import { fetchCodeOwners, type CodeOwner } from './codeOwners.ts'
 import { FAILED, isBotAuthor, requestedReviewerNames, reviewAppLinks } from './github.ts'
 import { ghGraphql } from './prs.ts'
 
@@ -48,21 +50,21 @@ export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: 
     pullRequest(number: $number) {
       id number title url state isDraft body bodyHTML createdAt
       author { login }
-      baseRefName headRefName headRefOid additions deletions changedFiles
+      baseRefName baseRefOid headRefName headRefOid additions deletions changedFiles
       labels(first: 20) { nodes { name color } }
       mergeable mergeStateStatus reviewDecision
       isMergeQueueEnabled
       mergeQueueEntry { position state enqueuedAt estimatedTimeToMerge }
       repository { defaultBranchRef { name } }
-      reviewRequests(first: 30) { nodes { requestedReviewer { ${REVIEWER} } } }
+      reviewRequests(first: 30) { nodes { asCodeOwner requestedReviewer { ${REVIEWER} } } }
       latestOpinionatedReviews(first: 30) { nodes { state author { __typename login } } }
       latestReviews(first: 50) { nodes { state submittedAt author { __typename login ... on User { name } } } }
       requestEvents: timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: ${REQUEST_EVENTS}) { nodes { ... on ReviewRequestedEvent {
         createdAt requestedReviewer { ${REVIEWER} }
       } } }
       baseRef {
-        branchProtectionRule { requiredApprovingReviewCount }
-        rules(first: 30) { nodes { type parameters { ... on PullRequestParameters { requiredApprovingReviewCount } } } }
+        branchProtectionRule { requiredApprovingReviewCount requiresCodeOwnerReviews }
+        rules(first: 30) { nodes { type parameters { ... on PullRequestParameters { requiredApprovingReviewCount requireCodeOwnerReview } } } }
       }
       reviews(last: ${TIMELINE_ITEMS}) { totalCount nodes {
         id state submittedAt ${COMMENT} onBehalfOf(first: 5) { nodes { name } }
@@ -203,9 +205,10 @@ const newest = (a: string | null, b: string | null | undefined) => (b && (!a || 
 /**
  * Everyone asked to review or who reviewed: who is asked now (`reviewRequests`), when each was last asked (the latest
  * ReviewRequestedEvent naming them, among the last 50), their latest review (`latestReviews`, comments included).
+ * v119: who is asked as a code owner, and a draft's `codeOwners` (fetchCodeOwners), not asked yet unless they are.
  * Users, then teams, then bots; inside each, the latest activity first.
  */
-export function mapReviewers(pr: Raw, botReviewers: string[]): PrReviewer[] {
+export function mapReviewers(pr: Raw, botReviewers: string[], codeOwners: CodeOwner[] = []): PrReviewer[] {
   const byKey = new Map<string, PrReviewer>()
   const get = (node: Raw): PrReviewer | null => {
     const id = identity(node, botReviewers)
@@ -224,6 +227,7 @@ export function mapReviewers(pr: Raw, botReviewers: string[]): PrReviewer[] {
   for (const n of pr.reviewRequests?.nodes ?? []) {
     const r = get(n.requestedReviewer)
     if (r) r.requested = true
+    if (r && n.asCodeOwner) r.codeOwner = true
   }
   for (const n of pr.latestReviews?.nodes ?? []) {
     if (n.state === 'PENDING') continue
@@ -238,6 +242,26 @@ export function mapReviewers(pr: Raw, botReviewers: string[]): PrReviewer[] {
     const id = identity(e?.requestedReviewer, botReviewers)
     const r = id ? byKey.get(`${id.kind === 'team' ? 'team' : 'user'}:${id.login}`) : undefined
     if (r) r.requestedAt = newest(r.requestedAt, e.createdAt)
+  }
+  for (const o of codeOwners) {
+    const known = reviewerOf([...byKey.values()], o)
+    if (known) {
+      known.codeOwner = true
+      continue
+    }
+    const kind = o.kind === 'team' ? 'team' : isBotAuthor({ login: o.login }, botReviewers) ? 'bot' : 'user'
+    const login = o.kind === 'team' ? (o.name ?? o.login) : o.login
+    byKey.set(`${kind === 'team' ? 'team' : 'user'}:${login}`, {
+      login,
+      name: o.kind === 'team' ? null : o.name,
+      kind,
+      ...(o.kind === 'team' ? { slug: o.login } : {}),
+      requested: false,
+      requestedAt: null,
+      state: null,
+      reviewedAt: null,
+      codeOwner: true,
+    })
   }
   const activity = (r: PrReviewer) => newest(r.reviewedAt, r.requestedAt) ?? ''
   return [...byKey.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || activity(b).localeCompare(activity(a)) || a.login.localeCompare(b.login))
@@ -270,9 +294,15 @@ export function requiredApprovals(baseRef: Raw): number | null {
   return counts.length ? Math.max(...counts) : null
 }
 
+/** v119: whether the base branch wants a code owner's approval: any of its rulesets' pull request rules, or its branch protection */
+export const requiresCodeOwners = (baseRef: Raw): boolean =>
+  Boolean(baseRef?.branchProtectionRule?.requiresCodeOwnerReviews) ||
+  (baseRef?.rules?.nodes ?? []).some((n: Raw) => n?.type === 'PULL_REQUEST' && n.parameters?.requireCodeOwnerReview)
+
 /**
  * `reviewAppBlock`: the repo's review apps block, null to read no review app links; `reviewAppCheck`:
- * its deploy check, null for no review app status; `usesReviews`: its Reviews switch (v77)
+ * its deploy check, null for no review app status; `usesReviews`: its Reviews switch (v77); `codeOwners`: a draft's
+ * (v119, fetchCodeOwners)
  */
 export function mapPrDetail(
   repo: RepoId,
@@ -283,6 +313,7 @@ export function mapPrDetail(
   reviewAppBlock: string | null = null,
   reviewAppCheck: string | null = null,
   usesReviews = true,
+  codeOwners: CodeOwner[] = [],
 ): PrDetail {
   const rollup = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup
   const rawChecks = [...(rollup?.contexts?.nodes ?? []), ...extraChecks]
@@ -324,8 +355,9 @@ export function mapPrDetail(
       isBot: isBotAuthor(r.author, botReviewers),
     })),
     requestedReviewers: requestedReviewerNames(pr.reviewRequests?.nodes ?? []),
-    reviewers: mapReviewers(pr, botReviewers),
+    reviewers: mapReviewers(pr, botReviewers, codeOwners),
     requiredApprovals: requiredApprovals(pr.baseRef),
+    codeOwnersRequired: requiresCodeOwners(pr.baseRef),
     submittedReviews: (pr.reviews?.nodes ?? []).map((r: Raw) => review(r, botReviewers)).filter(Boolean),
     threads: (pr.reviewThreads?.nodes ?? []).map((t: Raw) => ({
       id: t.id,
@@ -405,5 +437,19 @@ export async function fetchPrDetail(repo: RepoConfig, number: number): Promise<P
     repo.reviewApps?.bodyBlock ?? null,
     repo.reviewApps?.deployCheck ?? null,
     repo.reviews,
+    await draftCodeOwners(repo, github, pr),
   )
+}
+
+/**
+ * v119: an open draft's code owners (GitHub asks them only once it is ready); none for a PR GitHub asked already, or
+ * when they can't be read (the rest of the PR tab still loads)
+ */
+async function draftCodeOwners(repo: RepoConfig, github: string, pr: Raw): Promise<CodeOwner[]> {
+  if (!repo.reviews || pr.state !== 'OPEN' || !pr.isDraft || !pr.baseRefOid || !pr.headRefOid) return []
+  try {
+    return await fetchCodeOwners(repo, github, { number: pr.number, baseRefOid: pr.baseRefOid, headRefOid: pr.headRefOid, author: pr.author?.login ?? '' })
+  } catch {
+    return []
+  }
 }

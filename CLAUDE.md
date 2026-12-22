@@ -191,6 +191,9 @@ server/collectors/       One file per data source; parsing functions are exporte
   reviews.ts             open PRs asking for my review (`review-requested:@me`: by name or through a team)
   prDetail.ts            the PR tab's data, one PR on demand (`pr:detail`)
   reviewerCandidates.ts  v111: who the Reviewers picker offers (`pr:reviewerCandidates`): suggestions, people, teams
+  codeOwners.ts          v119: a draft's code owners for the PR tab's Reviewers (GitHub asks them only once it is
+                         ready): its base's CODEOWNERS read as GitHub does (`patternRegex`, `ownersOf`) against its
+                         files, cached by commit (`fetchCodeOwners`, called by prDetail.ts)
   prFetch.ts             fetch of a PR's base + head into origin (shared by conflicts.ts and prDiff.ts)
   conflicts.ts           files a conflicting PR conflicts on: fetch base + PR head, `git merge-tree` (`pr:conflicts`)
   prDiff.ts              Reviews tab diff: fetch, then `git diff origin/<base>...<head>` parsed into hunks (`pr:diff`)
