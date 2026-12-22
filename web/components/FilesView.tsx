@@ -11,7 +11,7 @@ import { Banner } from './Banner.tsx'
 const REFRESH_MS = 3_000
 
 /**
- * Files tab: what the agent saved for the user in the worktree's artifacts directory (tmp/artifacts), as a grid of
+ * Artifacts tab: what the agent saved for the user in the worktree's artifacts directory (tmp/artifacts), as a grid of
  * thumbnails with one section per subfolder (its intent: "QA 1st round"), newest first. A click opens the file
  * in a lightbox; right-click for Quick Look, the editor, Finder, copy, and sending its path to the agent.
  */

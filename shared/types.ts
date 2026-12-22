@@ -201,6 +201,8 @@ export interface PullRequest {
    */
   headCommittedAt: string | null
   isDraft: boolean
+  /** v116: how many files it changes (the worktree's Files tab); null when GitHub didn't say */
+  changedFiles: number | null
   state: 'OPEN' | 'MERGED' | 'CLOSED'
   createdAt: string
   /** When it was merged or closed (ISO) */

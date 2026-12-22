@@ -35,6 +35,7 @@ export function PrView({
   before,
   wrapFixPrompt,
   notes,
+  onShowFile,
 }: {
   /** The PR shown (v68: its repo and number) */
   prRef: PrRef
@@ -54,6 +55,8 @@ export function PrView({
   wrapFixPrompt?: (prompt: string) => string
   /** v62: the worktree whose sticky notes show on the page (its path, and the repo's); none outside your own worktrees */
   notes?: { worktree: string; repo: string }
+  /** v116: a thread's "Show in the diff": the worktree's Files tab, on that file */
+  onShowFile?: (path: string) => void
 }) {
   const { repo, number } = prRef
   const {
@@ -159,7 +162,7 @@ export function PrView({
 
           <DescriptionSection pr={pr} onChanged={load} />
 
-          <TimelineSection pr={pr} onChanged={load} showUnresolved={showThreads} />
+          <TimelineSection pr={pr} onChanged={load} onShowFile={onShowFile} showUnresolved={showThreads} />
           {stickyNotes}
         </div>
       </div>

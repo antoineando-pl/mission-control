@@ -12,7 +12,7 @@ import { FAILED, isBotAuthor, requestedReviewerNames, reviewAppLinks, type Revie
 // their details and the branch lookups go in small requests sent in parallel (`collectPrs`).
 
 const PR_FIELDS = `
-  number title url baseRefName headRefName headRefOid isDraft state createdAt closedAt updatedAt body
+  number title url baseRefName headRefName headRefOid isDraft changedFiles state createdAt closedAt updatedAt body
   author { login }
   timelineItems(itemTypes: [BASE_REF_CHANGED_EVENT], last: 1) { nodes { ... on BaseRefChangedEvent { previousRefName } } }
   reviewDecision mergeStateStatus mergeQueueEntry { state }
@@ -135,6 +135,7 @@ export function mapPullRequest(repo: RepoId, n: any, botReviewers: string[], rev
     headRefOid: n.headRefOid ?? '',
     headCommittedAt: commit?.committedDate ?? null,
     isDraft: n.isDraft,
+    changedFiles: typeof n.changedFiles === 'number' ? n.changedFiles : null,
     state: n.state,
     createdAt: n.createdAt ?? n.updatedAt,
     closedAt: n.closedAt ?? null,

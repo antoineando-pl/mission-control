@@ -97,6 +97,7 @@ export const pr = (over: Partial<PullRequest> = {}): PullRequest => ({
   headRefOid: 'h1',
   headCommittedAt: '2026-11-25T09:00:00Z',
   isDraft: false,
+  changedFiles: 3,
   state: 'OPEN',
   createdAt: '2026-11-24T10:00:00Z',
   closedAt: null,

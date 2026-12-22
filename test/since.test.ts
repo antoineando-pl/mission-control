@@ -26,7 +26,7 @@ describe('the "Since 9:12" strip, against the baseline captured when the worktre
       'new commit a3f91c2, CI running',
       '3 files saved in QA 2nd round',
     ])
-    expect(strip.parts.map((p) => p.target)).toEqual([{ view: 'agent' }, { view: 'pr' }, { view: 'pr' }, { view: 'files', group: 'QA 2nd round' }])
+    expect(strip.parts.map((p) => p.target)).toEqual([{ view: 'agent' }, { view: 'pr' }, { view: 'pr' }, { view: 'artifacts', group: 'QA 2nd round' }])
   })
 
   it('keeps comparing with the baseline while the worktree stays open, though it is marked seen meanwhile', () => {

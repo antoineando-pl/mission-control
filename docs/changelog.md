@@ -502,3 +502,7 @@ One line per version; details live in the topic files.
   → [UI](ui.md#review-view-v11)
 - **v115** (2026-12-22): The Reviewers picker can ask a team for a review: GitHub wants a team as `org/slug`, it was sent
   the bare slug and refused. → [Actions](actions.md#ask-for-reviews-or-take-a-request-back-v111)
+- **v116** (2026-12-22): A worktree's tabs are PR | Files | Agent | Artifacts: Files shows its PR's changed files and
+  their diff like a review's (its threads to reply to and resolve, no line comments of your own), and "Show in the diff"
+  in the PR tab opens it; the tab that showed the agent's saved files is now Artifacts.
+  → [UI](ui.md#files-the-prs-diff-and-artifacts-v116)

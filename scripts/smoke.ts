@@ -3,13 +3,15 @@
 //      worktree from the list with the keyboard, start a shell from the UI, type a command
 //   1c. v72: Settings… (the app menu's ⌘, item) and the rail's gear open Settings; its Prerequisites card has a
 //       line per tool (the checks run for real, read-only), the editor CLI's never failed; Esc goes back
-//   1b. open its Files tab: the artifacts grid or its empty state (nothing is written in that worktree)
+//   1b. open its Artifacts tab (v116: was Files): the artifacts grid or its empty state (nothing is written in that
+//       worktree)
 //   2. quit and relaunch the app: the remembered route reopens the worktree, its terminal and output still there
 //   2b. v90: stop the (isolated) terminal daemon: the app starts another one and reopens that shell in it, with a toast;
 //       v103: stopped from Settings' Terminal daemon card (Restart, clicked twice), which then shows the new daemon
 //   3. start `opencode` in a scratch folder and check its UI renders (no prompt is sent; its data and state, its
 //      background service included, are in temp dirs, stopped at the end)
-//   3b. open a worktree that has a PR and check the PR tab loads (read-only: neither the queue button nor "address
+//   3b. open a worktree that has a PR and check the PR tab loads (v116: then its Files tab, the PR's diff, after a fetch
+//       of origin; read-only: neither the queue button nor "address
 //       all issues" is clicked; a conflicting PR does fetch origin to list its files; v111: the Reviewers picker opened
 //       and closed with Esc, no line picked); Esc goes back to Home
 //   3b'. v62: a sticky note on that PR tab (this profile's localStorage only): ⌘P, its two lines, Esc cancelling an
@@ -28,12 +30,12 @@
 //       ("Add to my review" and the submit buttons are not clicked); the Agent tab says "Findings ready"
 //   3m. a worktree on someone else's PR (v32), if there is one: not under "Your work"; opened from ⌘K the list shows
 //       "Your reviews" (v79); Home leaves it there; its entry under "Your reviews"
-//       opens it, "Reviewing" eyebrow, its "Review #N" tab is the review (Overview | Changes | Submit review; the
+//       opens it, "Reviewing" eyebrow, its "Review #N" tab is the review (Overview | Files | Submit review; the
 //       submit buttons are only checked)
 //   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check opencode opens in it
-//   4b. save artifacts in it: the Files tab groups them by folder, a click opens the lightbox, ←/→ and Esc work
-//   4c. seed an older look at it: reopened, the "Since …" toast says the files saved since, Files says "3 new", its
-//       link opens Files on their folder, × hides the toast
+//   4b. save artifacts in it: the Artifacts tab groups them by folder, a click opens the lightbox, ←/→ and Esc work
+//   4c. seed an older look at it: reopened, the "Since …" toast says the files saved since, Artifacts says "3 new", its
+//       link opens Artifacts on their folder, × hides the toast
 //   5. delete it from the context menu: the dialog lists uncommitted files and processes, then everything is gone
 //   1d. v73: Settings' Repositories card lists the copied repo, its page has its four switches (none flipped)
 //   6. v73: relaunched without MC_REPO_PATH on a temp settings.json listing the scratch repo: v94: the General card's
@@ -311,10 +313,11 @@ try {
   // The eyebrow says whose this is; the focus moved to the pane's heading (or a terminal took it)
   await page.waitForSelector('.panel-header .eyebrow.eb-work:has-text("Your work")')
   await page.waitForFunction(() => !!document.activeElement?.closest('.pane-heading, .terminal-view'), undefined, { timeout: 2_000 })
-  // v23: PR | Agent | Files; without a PR the PR tab is there but disabled, and the worktree opens on Agent
+  // v23: PR | Agent | Files; v116: PR | Files | Agent | Artifacts; without a PR the PR and Files tabs are there but
+  // disabled, and the worktree opens on Agent
   const tabs = (await page.locator('.view-tabs button').allInnerTexts()).map((t) => t.trim().split(/\s/)[0])
-  if (tabs.join(' ') !== 'PR Agent Files') throw new Error(`worktree tabs: ${JSON.stringify(tabs)}`)
-  if (!(await page.locator('.view-tabs button').first().isDisabled())) throw new Error('PR tab enabled without a PR')
+  if (tabs.join(' ') !== 'PR Files Agent Artifacts') throw new Error(`worktree tabs: ${JSON.stringify(tabs)}`)
+  for (const i of [0, 1]) if (!(await page.locator('.view-tabs button').nth(i).isDisabled())) throw new Error(`${tabs[i]} tab enabled without a PR`)
   await page.waitForSelector('.view-tabs button.on:has-text("Agent")', { timeout: 2_000 })
   await page.getByRole('button', { name: 'Shell', exact: true }).click()
   await page.waitForSelector('.terminal-view .xterm')
@@ -337,8 +340,8 @@ try {
   await page.waitForTimeout(300)
   await page.screenshot({ path: join(shots, 'mc-2-shell.png') })
 
-  step('Files tab: the artifacts grid or its empty state')
-  await page.locator('.view-tabs button', { hasText: 'Files' }).click()
+  step('Artifacts tab: the artifacts grid or its empty state')
+  await page.locator('.view-tabs button', { hasText: 'Artifacts' }).click()
   await page.waitForSelector('.files-view :is(.files-empty, .artifact-grid)', { timeout: 10_000 })
   await page.screenshot({ path: join(shots, 'mc-2b-files.png') })
   await page.locator('.view-tabs button', { hasText: 'Agent' }).click()
@@ -565,8 +568,13 @@ try {
   if (await page.locator('.sticky-note').count()) throw new Error('× did not delete the note')
   if ((await storedNotes()).length) throw new Error('a deleted note is still stored')
   step('the note opened at the summary card, kept its lines, moved, came back from the sidebar, survived a reload, went with ×')
-  step('back to the PR tab after another tab: shown from the cache at once, refetched in the background')
+  step('v116: its Files tab, the diff of the PR (after a fetch of origin), its lines taking no comment')
   await page.locator('.view-tabs button', { hasText: /^Files/ }).click()
+  await page.waitForSelector('.terminal-panel :is(.diff-main, .diff-view .banner, .diff-view > p.faint)', { timeout: 240_000 })
+  if (await page.locator('.terminal-panel .diff-table:not(.read-only)').count()) throw new Error("your own PR's diff takes line comments")
+  await page.screenshot({ path: join(shots, 'mc-3b-pr-files.png') })
+  step('back to the PR tab after another tab: shown from the cache at once, refetched in the background')
+  await page.locator('.view-tabs button', { hasText: 'Artifacts' }).click()
   await page.locator('.view-tabs button', { hasText: 'PR #' }).click()
   // 1.5 s (was 500 ms, which the Files tab's teardown on this machine overran even when the cache shows the tab): the
   // check that counts is the next line, no skeleton, since a fetch from scratch takes seconds
@@ -598,25 +606,27 @@ try {
   const onTab = (name: string | RegExp) => page.waitForSelector(`.view-tabs button.on:has-text("${name}")`, { timeout: 2_000 })
   const selectedName = async () => (await page.locator('.sidebar .side-row.selected .side-name').textContent()) ?? ''
   await page.keyboard.press('Control+Tab')
+  await onTab('Files')
+  await page.keyboard.press('Control+Tab')
   await onTab('Agent')
   await page.keyboard.press('Control+Tab')
-  await onTab('Files')
+  await onTab('Artifacts')
   await page.keyboard.press('Control+Tab')
   await onTab('PR #')
   await page.keyboard.press('Control+Shift+Tab')
-  await onTab('Files')
+  await onTab('Artifacts')
   const fromName = await selectedName()
   await page.keyboard.press('Alt+Tab')
   await page.waitForFunction((name) => document.querySelector('.sidebar .side-row.selected .side-name')?.textContent !== name, fromName, { timeout: 2_000 })
   const toName = await selectedName()
   await page.keyboard.press('Meta+ArrowLeft')
-  await onTab('Files')
+  await onTab('Artifacts')
   if ((await selectedName()) !== fromName) throw new Error('⌘← did not go back to the worktree left')
   await page.keyboard.press('Meta+ArrowRight')
   await page.waitForFunction((name) => document.querySelector('.sidebar .side-row.selected .side-name')?.textContent === name, toName, { timeout: 2_000 })
   await page.keyboard.press('Meta+ArrowLeft')
-  await onTab('Files')
-  step(`${fromName} › ${toName} and back, on its Files tab`)
+  await onTab('Artifacts')
+  step(`${fromName} › ${toName} and back, on its Artifacts tab`)
   await page.locator('.view-tabs button', { hasText: 'PR #' }).click()
   await page.waitForSelector('.pr-summary', { timeout: 30_000 })
 
@@ -900,10 +910,10 @@ try {
     await prTab.click()
     await page.waitForSelector('.review-detail.review-embedded .review-tabs', { timeout: 60_000 })
     const sub = (await page.locator('.review-embedded .review-tabs button').allInnerTexts()).map((t) => t.trim().split(/\s/)[0])
-    if (JSON.stringify(sub) !== JSON.stringify(['Overview', 'Changes', 'Submit'])) throw new Error(`review tabs: ${JSON.stringify(sub)}`)
+    if (JSON.stringify(sub) !== JSON.stringify(['Overview', 'Files', 'Submit'])) throw new Error(`review tabs: ${JSON.stringify(sub)}`)
     if (await page.locator('.terminal-panel h1').count() !== 1) throw new Error('the review worktree panel has more than one h1')
     await page.screenshot({ path: join(shots, 'mc-3m-review-worktree.png') })
-    await page.locator('.review-embedded .review-tabs button', { hasText: /^Changes/ }).click()
+    await page.locator('.review-embedded .review-tabs button', { hasText: /^Files/ }).click()
     await page.waitForSelector('.diff-main, .diff-view .banner, .diff-view > p.faint', { timeout: 240_000 })
     await page.screenshot({ path: join(shots, 'mc-3m-review-worktree-changes.png') })
     await page.locator('.review-embedded .review-tabs button', { hasText: /^Submit review/ }).click()
@@ -1097,14 +1107,14 @@ try {
   await page.screenshot({ path: join(shots, 'mc-5-new-worktree.png') })
   const wtPath = join(home, 'repo.abc-1-smoke')
 
-  step('Files tab: artifacts grouped by folder, with Quick Look thumbnails')
+  step('Artifacts tab: artifacts grouped by folder, with Quick Look thumbnails')
   const artifacts = join(wtPath, 'tmp/artifacts')
   mkdirSync(join(artifacts, 'QA 1st round'), { recursive: true })
   await page.screenshot({ path: join(artifacts, 'QA 1st round/new-worktree.png') })
   writeFileSync(join(artifacts, 'QA 1st round/findings.md'), '# Findings\n\n- the button overlaps its label\n')
   mkdirSync(join(artifacts, 'Presentation'))
   writeFileSync(join(artifacts, 'Presentation/slides.html'), '<!doctype html>\n<h1>Slides</h1>\n')
-  await page.locator('.view-tabs button', { hasText: 'Files' }).click()
+  await page.locator('.view-tabs button', { hasText: 'Artifacts' }).click()
   await page.waitForSelector('.artifact-group h2:has-text("QA 1st round")', { timeout: 10_000 })
   const groups = await page.locator('.artifact-group h2').allInnerTexts()
   if (groups.length !== 2 || !/^Presentation/.test(groups[0]!)) throw new Error(`groups: ${JSON.stringify(groups)}`)
@@ -1112,7 +1122,7 @@ try {
   await page.waitForSelector('.artifact-tile:has-text("new-worktree.png") .artifact-thumb img', { timeout: 15_000 })
   await page.screenshot({ path: join(shots, 'mc-5b-files.png') })
 
-  step('Files tab: the lightbox shows a file, ← goes to the previous one, Esc closes')
+  step('Artifacts tab: the lightbox shows a file, ← goes to the previous one, Esc closes')
   await page.locator('.artifact-tile', { hasText: 'new-worktree.png' }).click()
   await page.waitForSelector('.artifact-slide .file-viewer-image img', { timeout: 10_000 })
   await page.waitForTimeout(400) // fade-in
@@ -1143,7 +1153,7 @@ try {
   if ((await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) !== 1) throw new Error('⌘W closed the window')
   await page.locator('.side-row', { hasText: 'abc-1-smoke' }).click()
 
-  step('reopened after an older look: the "Since …" toast and Files "3 new"')
+  step('reopened after an older look: the "Since …" toast and Artifacts "3 new"')
   await toOverview(page)
   if (await page.locator('.overview .repo-tag').count()) throw new Error('Home tags its cards with a single repo')
   const seededPath = await page.evaluate(async () => {
@@ -1190,8 +1200,8 @@ try {
   const stripText = (await sinceStrip.innerText()).replace(/\s+/g, ' ').trim()
   // "Since 9:12", or "Since Fri 23:12" when the hour before crosses midnight
   if (!/^Since (\w{3} )?\d/.test(stripText) || !stripText.includes('3 files saved')) throw new Error(`toast: "${stripText}"`)
-  const filesTab = page.locator('.view-tabs button', { hasText: 'Files' })
-  if (!(await filesTab.innerText()).includes('3 new')) throw new Error(`Files tab: "${await filesTab.innerText()}"`)
+  const filesTab = page.locator('.view-tabs button', { hasText: 'Artifacts' })
+  if (!(await filesTab.innerText()).includes('3 new')) throw new Error(`Artifacts tab: "${await filesTab.innerText()}"`)
   step(`toast: "${stripText}"; tabs: "${(await page.locator('.view-tabs').innerText()).replace(/\s+/g, ' ')}"`)
   await page.screenshot({ path: join(shots, 'mc-5e-since-toast.png') })
   await sinceStrip.getByRole('button', { name: '3 files saved' }).click()

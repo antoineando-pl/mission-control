@@ -29,7 +29,7 @@ function PlainCode({ text }: { text: string }) {
 }
 
 /**
- * Read-only view of one file of the Files tab (in its lightbox): highlighted text with line numbers, images as
+ * Read-only view of one file of the Artifacts tab (in its lightbox): highlighted text with line numbers, images as
  * pictures fitted to the view (click for actual size), a notice for binary or huge files. Mounted per file
  * (`key`), so switching files starts fresh. `actions` are the header's buttons.
  */

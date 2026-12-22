@@ -33,7 +33,7 @@ holds the rules. The details and reasons are in `docs/ui.md` ("Look (v56): neo-b
 3. **Check it in the rendered UI before calling it done.** Take screenshots at the states that matter, and look at them.
    - `tmp/harness/` is the real worktree panel with a mocked `window.mc`.
      - Start it with `npx vite --config tmp/harness/vite.config.ts`, then open http://127.0.0.1:4310.
-     - Flags: `?view=pr|opencode|files`, `&toast`, `&long`, `&reviewing`, `&queue`, `&slow=ms` (slow PR fetches,
+     - Flags: `?view=pr|changes|agent|artifacts` (v116: `changes` the Files tab, with a synthetic diff), `&toast`, `&long`, `&reviewing`, `&queue`, `&slow=ms` (slow PR fetches,
        with reviewers and checks).
    - `npm run web` shows the rail, the list column and Home on real data, read-only.
    - Screenshot with the repo's Playwright from a node script (`import { chromium } from 'playwright'`); the

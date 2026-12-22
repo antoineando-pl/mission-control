@@ -75,7 +75,7 @@ import {
   type RepoCollapsed,
 } from './lib/repos.ts'
 import { escapeRoute, OVERVIEW, routeKey, SETTINGS, shownRoute, type Route } from './lib/route.ts'
-import { cycle, panelTabs, REVIEW_TABS, type NavKey } from './lib/navigation.ts'
+import { cycle, panelTabs, REVIEW_TABS, shownPanelView, type NavKey } from './lib/navigation.ts'
 import { commandResults, type CommandRun } from './lib/commands.ts'
 import { searchItems, type SearchTarget } from './lib/search.ts'
 import { agentTarget, selectedTarget } from './lib/selection.ts'
@@ -629,9 +629,9 @@ export function App() {
       actions.open(row)
       requestAnimationFrame(() => document.querySelector('.sidebar .side-row.selected')?.scrollIntoView({ block: 'nearest' }))
     } else if (route.kind === 'worktree' && target) {
-      const hasDev = !!target.row?.devServer?.terminalId
-      const current = (route.view === 'pr' && !shownPr) || (route.view === 'dev' && !hasDev) ? 'agent' : route.view
-      setRoute({ ...route, view: cycle(panelTabs(!!shownPr, hasDev), current, step) ?? current })
+      const of = { reviewing: !!target.row?.reviewing, hasDev: !!target.row?.devServer?.terminalId }
+      const current = shownPanelView(route.view, !!shownPr, of)
+      setRoute({ ...route, view: cycle(panelTabs(!!shownPr, of), current, step) ?? current })
     } else if (route.kind === 'review') {
       setRoute({ ...route, view: cycle(REVIEW_TABS, route.view, step) ?? route.view })
     }

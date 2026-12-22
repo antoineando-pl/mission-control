@@ -386,9 +386,13 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.diff-line .ln:hover {
+.diff-table:not(.read-only) .diff-line .ln:hover {
   color: var(--accent-text);
   background: var(--hover);
+}
+/* v116: your own PR's diff takes no line comment */
+.diff-table.read-only .ln {
+  cursor: default;
 }
 .diff-line .sign {
   width: 1%;

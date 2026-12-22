@@ -1,4 +1,4 @@
-// Syntax highlighting for the Files tab viewer: Shiki (VS Code's TextMate grammars) with its JavaScript
+// Syntax highlighting for the Artifacts tab viewer: Shiki (VS Code's TextMate grammars) with its JavaScript
 // regex engine (no WASM), GitHub's light theme like the rest of the app. The highlighter and each language are
 // loaded on first use, so only the languages actually viewed are ever downloaded and compiled.
 import type { HighlighterCore, LanguageInput } from 'shiki/core'

@@ -150,8 +150,8 @@ export function ReviewDetail({
   onStartAgentReview: (pr: PrDetail) => void
   /**
    * Shown as the PR tab of a worktree checked out on the PR (v32): the panel has the heading, the eyebrow, GitHub and
-   * the agent, so no header but the tabs (a level down), no agent review (button and tab), and the diff tab says
-   * "Changes" (the panel's Files tab is the artifacts)
+   * the agent, so no header but the tabs (a level down), and no agent review (button and tab). Its diff tab said
+   * "Changes" v32–v115, next to the panel's Files tab (the artifacts, Artifacts since v116)
    */
   embedded?: boolean
 }) {
@@ -215,7 +215,7 @@ export function ReviewDetail({
   const tabs = (
     <nav className={embedded ? 'review-tabs' : 'view-tabs'} role="tablist" aria-label="Review views">
       {tab('overview', GitPullRequestIcon, 'Overview')}
-      {tab('files', FileCodeIcon, `${embedded ? 'Changes' : 'Files'}${files}`)}
+      {tab('files', FileCodeIcon, `Files${files}`)}
       {tab(
         'submit',
         PaperPlaneTiltIcon,

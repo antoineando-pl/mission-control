@@ -32,8 +32,27 @@ export function cycle<T>(items: readonly T[], current: T | null, step: 1 | -1): 
   return items[(i + step + items.length) % items.length]
 }
 
-/** A worktree's tabs in the order shown: PR (only while there is one to show), Agent, Files, vNEXT: Dev server (while it has one) */
-export const panelTabs = (hasPr: boolean, hasDev = false): PanelView[] => [...(hasPr ? ['pr' as const] : []), 'agent', 'files', ...(hasDev ? ['dev' as const] : [])]
+/** What a worktree has, beyond a PR, that changes its tabs */
+export interface PanelTabsOf {
+  /** v116: a review worktree: its diff is in its Review tab, so no Files tab */
+  reviewing?: boolean
+  /** vNEXT: it has a dev server terminal */
+  hasDev?: boolean
+}
+
+/**
+ * A worktree's tabs in the order shown: PR and (v116) its Files, the diff (only while there is a PR to show; a review
+ * worktree's diff is in its Review tab), Agent, Artifacts, vNEXT: Dev server (while it has one)
+ */
+export function panelTabs(hasPr: boolean, { reviewing = false, hasDev = false }: PanelTabsOf = {}): PanelView[] {
+  const pr: PanelView[] = !hasPr ? [] : reviewing ? ['pr'] : ['pr', 'changes']
+  return [...pr, 'agent', 'artifacts', ...(hasDev ? ['dev' as const] : [])]
+}
+
+/** The tab a worktree shows for the one asked: a PR's tab without a PR to show (or the Dev server tab without one) falls back to Agent */
+export function shownPanelView(view: PanelView, hasPr: boolean, of: PanelTabsOf = {}): PanelView {
+  return panelTabs(hasPr, of).includes(view) ? view : hasPr && view === 'changes' ? 'pr' : 'agent'
+}
 
 /** A review view's tabs in the order shown */
 export const REVIEW_TABS: readonly ReviewView[] = ['overview', 'files', 'submit', 'agent']

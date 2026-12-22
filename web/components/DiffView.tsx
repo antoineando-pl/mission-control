@@ -17,10 +17,11 @@ import { MarkdownTextarea } from './MarkdownTextarea.tsx'
 import { Thread } from './PrComments.tsx'
 import { SegmentedControl } from './SegmentedControl.tsx'
 
-// The Reviews tab's "Files" view: the PR's changed files next to every file's diff, one after the other like on
-// github.com, highlighted, with the review threads and your draft comments under their lines. The list follows the
-// scroll and jumps to a file on click. Click a line number to comment on it (shift-click another line of the same
-// side to comment on the range). Comments stay in the draft until the review is submitted.
+// The review view's "Files" view (and, v116, a worktree's Files tab): the PR's changed files next to every file's diff,
+// one after the other like on github.com, highlighted, with the review threads and your draft comments under their
+// lines. The list follows the scroll and jumps to a file on click. In a review, click a line number to comment on it
+// (shift-click another line of the same side to comment on the range). Comments stay in the draft until the review is
+// submitted. On your own PR (no draft) the lines take no comment: its threads are still there to reply to and resolve.
 
 const STATUS: Record<DiffFile['status'], string> = { added: 'A', deleted: 'D', modified: 'M', renamed: 'R' }
 
@@ -176,9 +177,11 @@ function FileDiff({
   prAuthor: string
   drafts: DraftItem[]
   onChanged: () => Promise<void>
-  onDraft: (update: (d: ReviewDraft) => ReviewDraft) => void
+  /** Undefined: no comment on a line (your own PR's Files tab) */
+  onDraft?: (update: (d: ReviewDraft) => ReviewDraft) => void
 }) {
   const html = useHighlightedDiff(file)
+  const canComment = hasTerminals && !!onDraft
   const [composing, setComposing] = useState<Anchor | null>(null)
 
   // Threads and drafts by the line they're under; the others are listed above the diff
@@ -191,7 +194,7 @@ function FileDiff({
   const draftsElsewhere = drafts.filter((d) => !shown.has(at(d.side, d.line)))
 
   const clickLine = (l: DiffLine, side: DiffSide) => (e: MouseEvent) => {
-    if (!hasTerminals) return
+    if (!canComment) return
     const line = lineOf(l, side)
     if (line === null) return
     if (e.shiftKey && composing && composing.side === side && composing.line !== line) {
@@ -218,8 +221,8 @@ function FileDiff({
               key={d.id}
               item={d}
               editing={false}
-              onSave={(body) => onDraft((x) => ({ ...x, comments: x.comments.map((c) => (c.id === d.id ? { ...c, body } : c)) }))}
-              onDelete={() => onDraft((x) => ({ ...x, comments: x.comments.filter((c) => c.id !== d.id) }))}
+              onSave={(body) => onDraft?.((x) => ({ ...x, comments: x.comments.map((c) => (c.id === d.id ? { ...c, body } : c)) }))}
+              onDelete={() => onDraft?.((x) => ({ ...x, comments: x.comments.filter((c) => c.id !== d.id) }))}
             />
           ))}
           {composingHere && (
@@ -228,7 +231,7 @@ function FileDiff({
               item={{ body: '', line: composing.line, startLine: composing.startLine }}
               editing
               onSave={(body) => {
-                onDraft((x) => ({ ...x, comments: [...x.comments, { id: newId(), ...composing, body }] }))
+                onDraft?.((x) => ({ ...x, comments: [...x.comments, { id: newId(), ...composing, body }] }))
                 setComposing(null)
               }}
               onDelete={() => setComposing(null)}
@@ -257,8 +260,8 @@ function FileDiff({
               key={d.id}
               item={d}
               editing={false}
-              onSave={(body) => onDraft((x) => ({ ...x, comments: x.comments.map((c) => (c.id === d.id ? { ...c, body } : c)) }))}
-              onDelete={() => onDraft((x) => ({ ...x, comments: x.comments.filter((c) => c.id !== d.id) }))}
+              onSave={(body) => onDraft?.((x) => ({ ...x, comments: x.comments.map((c) => (c.id === d.id ? { ...c, body } : c)) }))}
+              onDelete={() => onDraft?.((x) => ({ ...x, comments: x.comments.filter((c) => c.id !== d.id) }))}
             />
           ))}
         </div>
@@ -272,7 +275,7 @@ function FileDiff({
       ) : file.hunks.length === 0 ? (
         <p className="faint">{file.status === 'renamed' ? 'Renamed without changes.' : 'No textual change.'}</p>
       ) : (
-        <table className="diff-table">
+        <table className={`diff-table ${canComment ? '' : 'read-only'}`}>
           <tbody>
             {file.hunks.map((h, hi) => (
               <Fragment key={hi}>
@@ -282,7 +285,7 @@ function FileDiff({
                 {h.lines.map((l, li) => {
                   const side = sideOf(l)
                   const code = html?.[hi]?.[li]
-                  const title = hasTerminals ? 'Comment on this line (shift-click another line for a range)' : undefined
+                  const title = canComment ? 'Comment on this line (shift-click another line for a range)' : undefined
                   return (
                     <Fragment key={li}>
                       <tr className={`diff-line ${l.kind} ${inRange(l, side) ? 'selected' : ''}`}>
@@ -330,7 +333,7 @@ function FileSection({
   prAuthor: string
   drafts: DraftItem[]
   onChanged: () => Promise<void>
-  onDraft: (update: (d: ReviewDraft) => ReviewDraft) => void
+  onDraft?: (update: (d: ReviewDraft) => ReviewDraft) => void
 }) {
   const ref = useRef<HTMLElement>(null)
   const headRef = useRef<HTMLElement>(null)
@@ -402,8 +405,9 @@ export function DiffView({
   onFile,
 }: {
   pr: PrDetail
-  draft: ReviewDraft
-  onDraft: (update: (d: ReviewDraft) => ReviewDraft) => void
+  /** The review's draft, whose line comments show under their lines; null: no comments here (your own PR) */
+  draft: ReviewDraft | null
+  onDraft?: (update: (d: ReviewDraft) => ReviewDraft) => void
   onChanged: () => Promise<void>
   /**
    * The file at the top of the diff (kept by the parent: the Overview and Submit tabs jump to a comment's file, and
@@ -443,7 +447,7 @@ export function DiffView({
   const current = visible.find((f) => f.path === selected) ?? visible[0] ?? null
   const index = current ? visible.indexOf(current) : -1
   const threadsOf = (path: string) => pr.threads.filter((t) => t.path === path)
-  const draftsOf = (path: string) => draft.comments.filter((c) => c.path === path)
+  const draftsOf = (path: string) => draft?.comments.filter((c) => c.path === path) ?? []
 
   useEffect(() => {
     if (!jumpTo || !diff) return

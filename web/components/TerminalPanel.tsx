@@ -4,6 +4,7 @@ import { PlusIcon } from '@phosphor-icons/react/Plus'
 import { StopCircleIcon } from '@phosphor-icons/react/StopCircle'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/ArrowSquareOut'
+import { FileCodeIcon } from '@phosphor-icons/react/FileCode'
 import { GitBranchIcon } from '@phosphor-icons/react/GitBranch'
 import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
 import { ImageSquareIcon } from '@phosphor-icons/react/ImageSquare'
@@ -18,12 +19,14 @@ import { useHarness } from '../hooks/useHarness.ts'
 import { shortenHome } from '../lib/format.ts'
 import type { AgentTarget } from '../lib/selection.ts'
 import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
+import { shownPanelView } from '../lib/navigation.ts'
 import { jobWords } from '../lib/worktreeJobs.ts'
 import { CopyLinkButton } from './CopyButton.tsx'
 import { DevServerLink, DevServerTab, devTabState, useDevServer } from './DevServerTab.tsx'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { FilesView } from './FilesView.tsx'
 import { Icon } from './Icon.tsx'
+import { PrFilesView } from './PrFilesView.tsx'
 import { PrView } from './PrView.tsx'
 import { PrStack } from './PrStack.tsx'
 import { restackPrompt, stackFixPrompt } from '../../shared/stack.ts'
@@ -35,20 +38,23 @@ import { AsteriskSpinner } from './Stickers.tsx'
 import { TerminalView } from './TerminalView.tsx'
 import { Toasts } from './Toast.tsx'
 
-export type PanelView = 'agent' | 'files' | 'pr' | 'dev'
+/** v116: 'changes' is the Files tab (the PR's diff), 'artifacts' the Artifacts tab (called Files until v116) */
+export type PanelView = 'agent' | 'artifacts' | 'changes' | 'pr' | 'dev'
 
 const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.command || 'shell'
 
 /**
  * The main pane for one worktree (or another directory with terminals). Header (v20): the eyebrow "Your work ·
  * ABC-123 · Your turn", the name and branch, GitHub / Linear / copy PR link at the right. Tabs (v23: PR first, the one a worktree opens on): PR (status,
- * threads, checks, merge queue; disabled while the branch has none, absent outside the repo's worktrees), OpenCode (its
- * terminals) and Files (what OpenCode saved for the user in the worktree's artifacts directory). A worktree on someone
- * else's PR (v32, `row.reviewing`) is a review: the eyebrow says "Reviewing · alice's PR" and its PR tab ("Review #N")
- * is the review view (description, diff with line comments, Submit review), not your own PR's. v95: while it is set
+ * threads, checks, merge queue; disabled while the branch has none, absent outside the repo's worktrees), v116: Files
+ * (the PR's changed files and their diff, like a review's; disabled with the PR tab), Agent (its terminals) and
+ * Artifacts (what the agent saved for the user in the worktree's artifacts directory; "Files" until v116). A worktree
+ * on someone else's PR (v32, `row.reviewing`) is a review: the eyebrow says "Reviewing · alice's PR" and its PR tab
+ * ("Review #N") is the review view (description, diff with line comments, Submit review), not your own PR's; it has
+ * no Files tab of its own, the review's has the diff. v95: while it is set
  * up or deleted in the background (`job`), the eyebrow says what it does now in place of its stage, and a new
  * worktree's Agent tab says its agent starts once its hook ran. vNEXT: once ⌘K's /dev started its dev server, a
- * "Dev server" tab after Files (its terminal, its state, Stop), and its URL among the header's links while it answers.
+ * "Dev server" tab after Artifacts (its terminal, its state, Stop), and its URL among the header's links while it answers.
  */
 export function TerminalPanel({
   name,
@@ -143,19 +149,23 @@ export function TerminalPanel({
   /** v78: the app's alerts (components/AppAlerts.tsx), shown with the panel's toasts, above its own */
   alerts?: ReactNode
 }) {
-  // The Files tab scrolls to this folder when a strip link opens it (`n` tells two clicks on the same folder apart)
+  // The Artifacts tab scrolls to this folder when a strip link opens it (`n` tells two clicks on the same folder apart)
   const [filesFocus, setFilesFocus] = useState<{ group: string | null; n: number } | null>(null)
+  // v116: the Files tab's file at the top, by PR: coming back lands where you were, "Show in the diff" picks one
+  const [diffFile, setDiffFile] = useState<{ pr: string; path: string } | null>(null)
   // v57: the toasts' height; each tab's body leaves that much room under its content
   const [toastRoom, setToastRoom] = useState(0)
   const go = (target: SinceTarget) => {
-    if (target.view === 'files') setFilesFocus((f) => ({ group: target.group, n: (f?.n ?? 0) + 1 }))
+    if (target.view === 'artifacts') setFilesFocus((f) => ({ group: target.group, n: (f?.n ?? 0) + 1 }))
     onView(target.view)
   }
   const newFiles = since.newFiles?.count ?? 0
   // vNEXT: its dev server; its terminal is its own tab's, not in `terminals`
   const dev = useDevServer(row?.devServer ?? null, row?.terminals ?? [], now)
-  // The PR tab falls back to the Agent tab when the branch has no PR (anymore), the Dev server tab when it has no terminal
-  const current: PanelView = (view === 'pr' && !pr) || (view === 'dev' && !dev.terminal) ? 'agent' : view
+  const reviewing = !!row?.reviewing
+  // The PR and Files tabs fall back to the Agent tab when the branch has no PR (anymore), the Dev server tab when it
+  // has no terminal
+  const current = shownPanelView(view, !!pr, { reviewing, hasDev: !!dev.terminal })
   const devTab = dev.terminal ? devTabState(dev.state, dev.terminal) : null
   const tab = (v: PanelView) => ({ role: 'tab', 'aria-selected': current === v, className: current === v ? 'on' : '', onClick: () => onView(v) }) as const
   // v64: the open tab's icon in Phosphor's fill weight, "chosen" said by shape too
@@ -164,7 +174,8 @@ export function TerminalPanel({
   const live = terminals.filter((t) => !t.exited).length
 
   const linkTitle = pr ? `Copy the link to PR #${pr.number}` : ''
-  const reviewing = !!row?.reviewing
+  const shownFile = pr && diffFile?.pr === prKey(pr) ? diffFile.path : null
+  const onDiffFile = (path: string) => pr && setDiffFile({ pr: prKey(pr), path })
   const author = pr?.author ?? review?.author ?? null
   // v47: the worktree's stack, and the shown PR's place in it
   const stack = !reviewing ? (row?.stack ?? null) : null
@@ -257,6 +268,21 @@ export function TerminalPanel({
               </button>
             )
           )}
+          {pr && !reviewing ? (
+            <button type="button" {...tab('changes')} title={`The files PR #${pr.number} changes, and their diff`}>
+              <Icon of={FileCodeIcon} weight={weight('changes')} />
+              Files
+              {pr.changedFiles ? <span className="faint">{pr.changedFiles}</span> : null}
+            </button>
+          ) : (
+            row &&
+            !reviewing && (
+              <button type="button" role="tab" aria-selected={false} disabled title={noPrs ?? 'No PR for this branch yet: its diff shows once it has one'}>
+                <Icon of={FileCodeIcon} />
+                Files
+              </button>
+            )
+          )}
           <button type="button" {...tab('agent')}>
             <Icon of={TerminalWindowIcon} weight={weight('agent')} />
             Agent{live > 1 ? <span className="faint"> {live}</span> : null}
@@ -264,9 +290,9 @@ export function TerminalPanel({
               <span className={`tab-state ${since.agentState.accent ? 'accent-state' : ''}`}>{since.agentState.text}</span>
             )}
           </button>
-          <button type="button" {...tab('files')}>
-            <Icon of={ImageSquareIcon} weight={weight('files')} />
-            Files
+          <button type="button" {...tab('artifacts')} title="What the agent saved for you here (screenshots, reports, pages)">
+            <Icon of={ImageSquareIcon} weight={weight('artifacts')} />
+            Artifacts
             {newFiles > 0 ? (
               <span className="new-pill">{newFiles} new</span>
             ) : row?.artifacts?.count ? (
@@ -306,6 +332,10 @@ export function TerminalPanel({
             before={stackList}
             wrapFixPrompt={stack && stackEntry ? (fix) => stackFixPrompt(fix, stack, stackEntry, path) : undefined}
             notes={row ? { worktree: row.worktree.path, repo: repoPath } : undefined}
+            onShowFile={(path) => {
+              onDiffFile(path)
+              onView('changes')
+            }}
           />
         ) : current === 'dev' && dev.terminal ? (
           <DevServerTab
@@ -319,7 +349,9 @@ export function TerminalPanel({
               onStopDev(force)
             }}
           />
-        ) : current === 'files' ? (
+        ) : current === 'changes' && pr ? (
+          <PrFilesView key={prKey(pr)} prRef={pr} file={shownFile} onFile={onDiffFile} />
+        ) : current === 'artifacts' ? (
           <FilesView
             key={path}
             root={path}

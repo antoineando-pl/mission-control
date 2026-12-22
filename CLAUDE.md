@@ -4,7 +4,7 @@ Antoine's local work cockpit for my repos (jeancaisse, mission-control…), mean
 tool. Multi-repo: the repos are data (`~/.mission-control/settings.json`, added from Settings › Add repository…). An
 Electron app with one section per repo and one row per git worktree (live OpenCode sessions, PR state: CI, reviews,
 unresolved threads, conflicts; git state), an embedded terminal per worktree to run `opencode` and shells, the files
-OpenCode saved there for me (screenshots, reports, HTML in `tmp/artifacts/<intent>/`, Files tab), plus a Reviews tab of the PRs asking for my
+OpenCode saved there for me (screenshots, reports, HTML in `tmp/artifacts/<intent>/`, Artifacts tab), plus a Reviews tab of the PRs asking for my
 review, each opened in-app (description, threads, diff, line comments, approve / request changes / comment) and
 optionally reviewed locally by OpenCode first. macOS only. No hosting, no auth, nothing sent
 anywhere except the `gh` calls the user already makes, and (v22) the images the user pastes into a comment, uploaded
@@ -206,10 +206,10 @@ server/collectors/       One file per data source; parsing functions are exporte
                          source `appUpdate`, 10 min, the app only: a fetch of that branch, the changelog's version there)
   devServers.ts          vNEXT: whether each worktree's dev server port answers (per-repo source `devServers`, 4 s,
                          only with a dev server set up): a TCP connect to localhost, nothing sent
-  artifacts.ts           Files tab: what OpenCode saved in `<worktree>/tmp/artifacts/<intent>/` (`config.artifactsDir`),
+  artifacts.ts           Artifacts tab (Files until v116): what OpenCode saved in `<worktree>/tmp/artifacts/<intent>/` (`config.artifactsDir`),
                          grouped by subfolder (`files:artifacts`); only paths below it can be read. Also the
                          `artifacts` source: a per-worktree summary (count, newest files) for "N new files"
-  files.ts               file contents for the Files tab's viewer (`files:read`); thumbnails (Quick Look) and
+  files.ts               file contents for the Artifacts tab's viewer (`files:read`); thumbnails (Quick Look) and
                          Quick Look itself are in electron/ipc/files.ts
 server/sources.ts        Starts all collectors (Source<T>: periodic refresh, keeps last good value + error). v70: one
                          `repoSources` per repo (worktrees, gitStatus, prs, reviews, stacks, artifacts, reviewApps + its
@@ -301,7 +301,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          v110: SummaryTopic (a topic of the merge box, ThreadsTopic, ChecksTopic), v111:
                          ReviewersPicker (the Reviewers heading's picker), ApprovalPill,
                          PrChecks, RerunFailedJobs, PrReviewers, PrStack, PrSections,
-                         PrComments, PrSkeleton, StickyNotes), FilesView (Files: ArtifactTile, ArtifactLightbox,
+                         PrComments, PrSkeleton, StickyNotes), v116: PrFilesView (the Files tab: the PR's diff, DiffView with no draft),
+                         FilesView (Artifacts: ArtifactTile, ArtifactLightbox,
                          FileViewer), SinceToast, SessionInfo (OpenCode's state in words, v80), GitState. The review
                          view: ReviewDetail (v100: a worktree panel's header and tabs, its Overview the PR tab's cards,
                          ReviewSummary its summary card), DiffView (the diff, line comments), ReviewSubmit (the draft and
@@ -311,7 +312,7 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          Shared pieces: Buttons, SegmentedControl, Switch, Icon, StatusSticker, Stickers, CopyButton (and
                          `CopyLinkButton`, a pane header's link),
                          MarkdownTextarea (comment boxes, image paste), StageGroupHeader, ErrorBoundary (one per tab).
-  hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Files, PR tabs).
+  hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Artifacts, PR tabs).
   hooks/useLocalStorage.ts  `useState` kept under a localStorage key, read through a `parse` that migrates or rejects old
                          values: the `mc.*` keys but `mc.notes` (useNotes' own store) and review drafts
                          (lib/reviewDraft.ts); docs/reference.md lists them.
@@ -325,7 +326,7 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          review worktrees), avatar (initials, tint): pure, test/route.test.ts and test/overview.test.ts;
                          home (v79: Home's header line, its columns `homeColumns`, a card's repo tag `homeRepoTag`,
                          context, session and blockers `cardBlockers`; test/home.test.ts); since (v21:
-                         the open worktree against its baseline when opened: the "Since 9:12" toast, Files' "N new",
+                         the open worktree against its baseline when opened: the "Since 9:12" toast, Artifacts' "N new",
                          the Agent tab's state; test/since.test.ts); timeline (v41: the PR's conversation as one
                          timeline, reviews holding their threads, a thread's commented lines; test/timeline.test.ts);
                          navigation (v51: the ⌥Tab / ⌃Tab / ⌘← ⌘→ keys, cycling, the history of places visited;
@@ -597,7 +598,7 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   it is busy), with no confirmation, and (v10) the Reviews tab's "Agent review" (v94: was "OpenCode review"), which starts an `opencode --prompt`
   terminal with a local review prompt (`shared/review.ts`) in the PR's own empty directory (v12,
   `~/.mission-control/reviews/pr-N`; v94, Claude Code: `claude --session-id <uuid> -n review-pr-N --settings <file>
-  -- <prompt>` in its shared review folder), shown in the review view's Agent tab, and (v16) the Files tab's "Send to
+  -- <prompt>` in its shared review folder), shown in the review view's Agent tab, and (v16) the Artifacts tab's (Files until v116) "Send to
   agent", which types an artifact's path into the worktree's running OpenCode **without Enter**, for the user to
   finish the message, and (v47) the PR tab's stack "Restack", sent like "address all issues", and (v82) a ⌘K
   command on Enter or a click on it (`/terminal` and the user's terminal commands in a new tab, OpenCode commands and

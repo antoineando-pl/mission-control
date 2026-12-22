@@ -9,13 +9,13 @@ import { Icon } from './Icon.tsx'
 
 declare module 'yet-another-react-lightbox' {
   interface SlideTypes {
-    /** A file of the Files tab, drawn by FileViewer */
+    /** A file of the Artifacts tab, drawn by FileViewer */
     artifact: { type: 'artifact'; path: string }
   }
 }
 
 /**
- * The Files tab's lightbox: one artifact at a time over the app, in the existing FileViewer, with ←/→ through
+ * The Artifacts tab's lightbox: one artifact at a time over the app, in the existing FileViewer, with ←/→ through
  * every file in grid order and Esc (or a click beside it) to close. "Send to agent" types its path into the
  * prompt of the worktree's agent, without sending it.
  */

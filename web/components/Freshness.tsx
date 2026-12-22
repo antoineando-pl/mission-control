@@ -13,7 +13,7 @@ export const SOURCE_LABELS: Record<SourceName, string> = {
   gitStatus: 'Git status',
   prs: 'GitHub',
   reviews: 'Reviews',
-  artifacts: 'Files',
+  artifacts: 'Artifacts',
   agentReviews: 'Agent reviews',
   reviewApps: 'Review apps',
   stacks: 'Stacked PRs',

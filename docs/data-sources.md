@@ -307,7 +307,7 @@ keeps its fields.
     (`MC_OPENCODE_URL`, `test/fake-opencode.ts`) holding a synthetic review, so it never reads the real sessions.
   - Superseded (v37): Claude Code transcripts in `~/.claude/projects/<review dir>/` (and the main checkout's, for
     pre-v12 reviews), read from `config.reviewClaudeDir`. Reviews that ran under Claude Code no longer show.
-- **Artifacts** (Files tab, v16): `artifacts.ts` walks `<worktree>/tmp/artifacts` (`config.artifactsDir`,
+- **Artifacts** (Files tab, v16; the Artifacts tab since v116): `artifacts.ts` walks `<worktree>/tmp/artifacts` (`config.artifactsDir`,
   `MC_ARTIFACTS_DIR`) over IPC (`files:artifacts`) every 3 s while the tab is open: files grouped by first
   subfolder, dotfiles skipped, symlinked folders not followed, 4 levels deep, 500 files at most (the tab says when
   there are more). A missing directory is an empty tab, not an error. Reads, thumbnails, Quick Look and the editor
@@ -326,7 +326,7 @@ keeps its fields.
     `~/.claude/CLAUDE.md` for Claude Code.
   - **Artifacts summary** (v18, background source `artifacts`, every 15 s, `config.intervals.artifacts`): the same
     walk for every worktree, digested into `WorktreeRow.artifacts` (`ArtifactSummary`: count, newest mtime, the 50
-    newest files' mtimes and folders), so the seen state can say "3 new files in QA 2nd round" without the Files tab
+    newest files' mtimes and folders), so the seen state can say "3 new files in QA 2nd round" without the Artifacts tab
     open. Its own source rather than inside `gitStatus` (60 s, ~30 s per pass on jeancaisse) or `worktrees` (10 s,
     must stay fast): a few `readdir`s per worktree, the directory usually missing or small (2–4 ms for 12
     worktrees). A worktree whose walk fails is left out (its row says null, "not looked at", which flags nothing).

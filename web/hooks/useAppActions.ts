@@ -175,7 +175,7 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
     })
 
   /**
-   * Files tab, on the user's click: types `text` (an artifact's path) into OpenCode's prompt in `terminalId`
+   * Artifacts tab, on the user's click: types `text` (an artifact's path) into OpenCode's prompt in `terminalId`
    * without Enter, and shows that terminal, for the user to finish the message and send it.
    */
   const prefillAgent = (path: string, terminalId: string, text: string) =>

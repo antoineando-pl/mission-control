@@ -31,7 +31,7 @@ export const SETTINGS: Route = { kind: 'settings' }
 /** v73: a repo's Settings page */
 export const repoSettings = (repo: RepoId): Route => ({ kind: 'settings', repo })
 
-const PANEL_VIEWS: readonly PanelView[] = ['agent', 'files', 'pr', 'dev']
+const PANEL_VIEWS: readonly PanelView[] = ['agent', 'artifacts', 'changes', 'pr', 'dev']
 const REVIEW_VIEWS: readonly ReviewView[] = ['overview', 'files', 'submit', 'agent']
 
 /** The agent's tab as older builds stored it: 'claude' before v37, 'opencode' v37 to v94 */
@@ -42,6 +42,8 @@ export function parseRoute(stored: unknown): Route {
   if (!stored || typeof stored !== 'object') return OVERVIEW
   const raw = stored as Record<string, unknown>
   const r: Record<string, unknown> = { ...raw, view: renamedView(raw.view) }
+  // v116: a worktree's Files tab (artifacts) is Artifacts now; its Files tab is the diff ('changes')
+  if (r.kind === 'worktree' && r.view === 'files') r.view = 'artifacts'
   if (r.kind === 'worktree' && typeof r.path === 'string' && r.path)
     return {
       kind: 'worktree',

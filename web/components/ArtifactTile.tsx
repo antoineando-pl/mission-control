@@ -6,7 +6,7 @@ import { ago, formatBytes } from '../lib/format.ts'
 const THUMB_PX = 220
 
 /**
- * One file of the Files tab's grid: its Quick Look thumbnail (any type macOS previews: images, PDF, HTML,
+ * One file of the Artifacts tab's grid: its Quick Look thumbnail (any type macOS previews: images, PDF, HTML,
  * video…), or its extension when there is none, then its name and age. Click opens it in the lightbox.
  */
 export function ArtifactTile({

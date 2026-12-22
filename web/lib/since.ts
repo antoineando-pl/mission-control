@@ -8,7 +8,7 @@ import { runEndLabel, waitingLabel } from './stages.ts'
 // marked the worktree seen (App.tsx), kept while it stays open. Pure, tested in test/since.test.ts.
 
 /** The tab a strip part links to; files also say which folder */
-export type SinceTarget = { view: 'agent' } | { view: 'pr' } | { view: 'files'; group: string | null }
+export type SinceTarget = { view: 'agent' } | { view: 'pr' } | { view: 'artifacts'; group: string | null }
 
 export interface SincePart {
   kind: ChangeKind
@@ -67,7 +67,7 @@ function partText(c: Change, row: WorktreeRow, all: Change[], now: number): stri
 
 const targetOf = (c: Change): SinceTarget | null => {
   if (c.kind === 'session-finished') return { view: 'agent' }
-  if (c.kind === 'new-files') return { view: 'files', group: c.detail ?? null }
+  if (c.kind === 'new-files') return { view: 'artifacts', group: c.detail ?? null }
   return PR_KINDS.has(c.kind) ? { view: 'pr' } : null
 }
 

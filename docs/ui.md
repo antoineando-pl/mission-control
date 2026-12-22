@@ -13,7 +13,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
 | Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
 | Stages, "what changed", the agent's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
-| A worktree: PR, Agent and Files tabs | [Open worktree](#open-worktree), [The Dev server tab (vNEXT)](#the-dev-server-tab-vnext), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above; its summary card in [The summary card as a merge box (vNEXT)](#the-summary-card-as-a-merge-box-vnext) | |
+| A worktree: PR, Files, Agent and Artifacts tabs | [Open worktree](#open-worktree) (v116: [Files and Artifacts](#files-the-prs-diff-and-artifacts-v116)), [The Dev server tab (vNEXT)](#the-dev-server-tab-vnext), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above; its summary card in [The summary card as a merge box (v110)](#the-summary-card-as-a-merge-box-v110) | |
 | Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11), [The review view like the PR tab (v100)](#the-review-view-like-the-pr-tab-v100) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
 | Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Terminal daemon card (v103)](#the-terminal-daemon-card-v103), [The Commands cards (v82)](#the-commands-cards-v82) | |
 | Notifications | [Notifications (v39)](#notifications-v39) | |
@@ -942,7 +942,8 @@ labels, the overview's area titles, the panes' eyebrows).
     Changes N | Submit review**. Embedded, it has no h1 (an h2: the panel's name is the page's heading), no eyebrow
     and no GitHub button (the panel has them), no OpenCode review button or tab (the panel's OpenCode tab is the worktree's
     OpenCode; two "OpenCode" tabs would read the same), and "Files N" says "Changes N" next to the panel's Files
-    (artifacts). Drafts are the same as the review view's (`draftKey(N)`), so a draft started in either shows in both.
+    (artifacts). (v116: the panel's tab is Artifacts, so it says "Files N" again; the panel has no Files tab of its
+    own for a review worktree.) Drafts are the same as the review view's (`draftKey(N)`), so a draft started in either shows in both.
   - Considered: a "Worktree" tab in the review view (one view per PR). Antoine chose to keep the worktree panel,
     which already holds the terminals and files.
 - **Pane headers with eyebrows**: the worktree panel says "**Your work** · FRO-1880 · Your turn" above its name (the
@@ -1920,7 +1921,8 @@ card, the conversation) on white. Reading a review and your own PR meant two lay
 ## Open worktree
 
 ~~Sidebar with the worktree rows, and a panel~~ (v20: the main pane next to the persistent sidebar) with three tabs:
-~~**OpenCode | Files | PR**~~ (v23: **PR | OpenCode | Files**; v94: **PR | Agent | Files**). Opening a worktree (sidebar, overview, its context menu)
+~~**OpenCode | Files | PR**~~ (v23: **PR | OpenCode | Files**; v94: **PR | Agent | Files**; v116: **PR | Files | Agent |
+Artifacts**, [below](#files-the-prs-diff-and-artifacts-v116)). Opening a worktree (sidebar, overview, its context menu)
 lands on its PR tab when the branch has a PR (open, or its latest merged / closed one; v47: or the worktree is on a
 stack, [Stacked PRs](#stacked-prs-v47)), since the PR's state is what
 I open a worktree to check; without one the PR tab stays in place, disabled ("No PR for this branch yet"), and the
@@ -1963,7 +1965,7 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   while the worktree stays open (the row is marked seen at every snapshot meanwhile), so the toast doesn't vanish
   under me, and grows if something else happens. It is `changesSince(row, baseline)` in its priority order ("New
   worktree" left out: the header says so), parts in `sinceLabel`'s time format, each a link where there is one:
-  Agent finished → Agent tab, files → Files tab scrolled to their folder, PR changes (CI, threads, commits,
+  Agent finished → Agent tab, files → Files tab (v116: Artifacts) scrolled to their folder, PR changes (CI, threads, commits,
   approvals, conflicts) → PR tab. The new commit says its short SHA and CI on it (running / passed) unless a CI change
   already does. × hides it until the worktree is opened again (the dismissal is the open worktree's, in App's
   baseline: switching tabs keeps it, opening another worktree drops it with the baseline); nothing changed, no toast.
@@ -1975,7 +1977,8 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   (`runEndLabel`): "Waiting for you" (accent) only when its last reply asks you something (`SessionRun.asks`, a guess
   from its closing lines, [data-sources.md](data-sources.md)), else "Done" (faint), "Failed" (accent) on an error,
   "Interrupted". The review view's Agent tab says the same of its live session (`liveState`, "Agent · Done"
-  in its terminal bar), and Home's cards' session line ("Done", "Idle" before any run ended); **Files** says "3 new" (accent pill) for the files saved since the
+  in its terminal bar), and Home's cards' session line ("Done", "Idle" before any run ended); **Files** (v116:
+  **Artifacts**) says "3 new" (accent pill) for the files saved since the
   baseline (`newFilesSince`, from the 50 newest of the artifacts summary), else its file count, faint. On the Files
   tab, those files' tiles carry a "New" tag and an accent border.
 - **Agent** (v94: was "OpenCode"): the worktree's terminals, with "New agent / New shell" and kill; when empty,
@@ -1986,7 +1989,7 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
   session runs there from the start and nothing is attached by hand; Antoine asked for it once all his work moved into
   Mission Control. A session from elsewhere is still named under the empty tab's buttons. Superseded (v37): v6–v36 hid
   it then (two Claude Code processes would write one transcript).
-- **Files** (v16): what the agent saved for me in the worktree, to look at right after it says it's done (a visual QA's
+- **Files** (v16; v116: **Artifacts**, the name Files going to the PR's diff): what the agent saved for me in the worktree, to look at right after it says it's done (a visual QA's
   screenshots, a report, an HTML page). The agent saves them in `tmp/artifacts/<intent>/` (`config.artifactsDir`,
   [data-sources.md](data-sources.md)); the tab shows them as a grid of thumbnails, one section per subfolder titled
   with its name as the agent wrote it ("QA 1st round", "Video comparison"), newest section and newest file first; files
@@ -2165,9 +2168,9 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
 
 A worktree's dev server, started by ⌘K's `/dev` ([actions.md](actions.md#dev-server-vnext)): v32's never-merged
 branch, rebuilt on today's panel. Antoine asked for `/dev` as the way in, so there is no "Start dev server" button in
-the tab row (v32 had one): the tab row stays PR | Agent | Files until a server was started.
+the tab row (v32 had one): the tab row stays PR | Agent | Files (v116: PR | Files | Agent | Artifacts) until a server was started.
 
-- **Dev server tab**, after Files (`components/DevServerTab.tsx`), there once `/dev` started one in this worktree
+- **Dev server tab**, after Files (v116: after Artifacts) (`components/DevServerTab.tsx`), there once `/dev` started one in this worktree
   (`WorktreeRow.devServer.terminalId`), its terminal no longer listed in the Agent tab: its state after its name
   ("Starting", "Running", "Stopped", "Exited (1)" in the accent for a crash), then the same dark frame as the Agent
   tab's, its bar saying where it stands (the amber asterisk and "Starting · waiting for localhost:3010 to answer"; a
@@ -2181,6 +2184,30 @@ the tab row (v32 had one): the tab row stays PR | Agent | Files until a server w
   terminal icon next to it, not a status (no green).
 - Considered: a toggle at the right of the tab row (v32's), turned down for `/dev`; a green globe (v32's), turned down
   for the neutral icon rule (v64).
+
+### Files: the PR's diff, and Artifacts (v116)
+
+Antoine asked for it: the worktree panel showed my own PR's conversation and checks but not its code, which only the
+review view's Files tab had. So the panel's tabs are **PR #N | Files N | Agent | Artifacts**:
+
+- **Files** is the review view's Files (`DiffView`): the changed files (status letter, threads, +/−, a filter) next to
+  every file's diff, after a fetch of the base and the PR head (`pr:diff`), its count GitHub's `changedFiles` (the
+  snapshot's PR). Next to the PR tab, since both are the PR's: disabled with it when the branch has none (its tooltip
+  says the diff shows once there is one), and it shows the PR the PR tab shows (a stacked PR picked there). The PR's
+  threads sit under their lines, to reply to and resolve; **no line comments of my own** (`draft={null}`: no
+  "Comment on this line", the line numbers don't react), since there is no review to submit on my own PR. A thread's
+  "Show in the diff" in the PR tab's conversation now opens Files on its file; the file at the top is kept per PR, so
+  coming back lands on it. The PR detail is the PR tab's cache entry, so it shows at once from either.
+- **Artifacts** is the tab called Files v16–v115 (what the agent saved in `tmp/artifacts/`), renamed with nothing
+  else changed: its "3 new" pill, the "Since" toast's link, the lightbox. The route stored by an older build with the
+  `files` view reopens on Artifacts (`parseRoute`); internally the views are `changes` (Files) and `artifacts`.
+- A **review worktree** (v32) has no Files tab of its own: its Review #N tab holds the review's, with line comments
+  and Submit review; that inner tab says "Files" again (it said "Changes" v32–v115, next to the panel's Files,
+  then the artifacts).
+- ⌃Tab goes through them in that order (`panelTabs`); a Files tab asked for without a PR falls back to Agent, and in a
+  review worktree to its Review tab (`shownPanelView`).
+- Considered: the diff as a card on the PR tab (too long for a page of cards, and the file list wants the pane's
+  height), and Files after Agent (it belongs with the PR it shows).
 
 ### Set up or deleted in the background (v95)
 

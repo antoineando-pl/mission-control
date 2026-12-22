@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cycle, emptyHistory, HISTORY_SIZE, navigationKey, panelTabs, samePlace, travel, visit, type NavHistory } from '../web/lib/navigation.ts'
+import { cycle, emptyHistory, HISTORY_SIZE, navigationKey, panelTabs, samePlace, shownPanelView, travel, visit, type NavHistory } from '../web/lib/navigation.ts'
 import { sectionRows, sidebarOrder } from '../web/lib/repos.ts'
 import { OVERVIEW, type Route } from '../web/lib/route.ts'
 import { rowKey } from '../shared/stack.ts'
@@ -52,11 +52,22 @@ describe('cycling through a list', () => {
   it('has nothing to go to in an empty list', () => {
     expect(cycle([], null, 1)).toBeNull()
   })
-  it("lists a worktree's PR tab only while it has a PR", () => {
-    expect(panelTabs(true)).toEqual(['pr', 'agent', 'files'])
-    expect(panelTabs(false)).toEqual(['agent', 'files'])
+  it("lists a worktree's PR and Files tabs only while it has a PR", () => {
+    expect(panelTabs(true)).toEqual(['pr', 'changes', 'agent', 'artifacts'])
+    expect(panelTabs(false)).toEqual(['agent', 'artifacts'])
+    // v116: a review worktree's diff is in its Review tab
+    expect(panelTabs(true, { reviewing: true })).toEqual(['pr', 'agent', 'artifacts'])
     // vNEXT: the Dev server tab, last, while the worktree has one
-    expect(panelTabs(true, true)).toEqual(['pr', 'agent', 'files', 'dev'])
+    expect(panelTabs(true, { hasDev: true })).toEqual(['pr', 'changes', 'agent', 'artifacts', 'dev'])
+  })
+  it('shows the agent instead of a PR tab with no PR, and the review instead of Files in a review worktree', () => {
+    expect(shownPanelView('changes', true)).toBe('changes')
+    expect(shownPanelView('changes', false)).toBe('agent')
+    expect(shownPanelView('pr', false)).toBe('agent')
+    expect(shownPanelView('changes', true, { reviewing: true })).toBe('pr')
+    expect(shownPanelView('artifacts', false)).toBe('artifacts')
+    expect(shownPanelView('dev', true)).toBe('agent')
+    expect(shownPanelView('dev', true, { hasDev: true })).toBe('dev')
   })
 })
 
@@ -88,13 +99,13 @@ describe('⌥Tab across repo sections (v74)', () => {
 describe('history', () => {
   const a = wt('/r/a', 'agent', 't1')
   const b = wt('/r/b', 'pr')
-  const c = wt('/r/c', 'files')
+  const c = wt('/r/c', 'artifacts')
 
   it('tells places apart by tab, terminal and stacked PR, not by a missing PR', () => {
     expect(samePlace(a, { ...a })).toBe(true)
     expect(samePlace(b, { ...b, pr: null })).toBe(true)
     expect(samePlace(b, { ...b, pr: 12 })).toBe(false)
-    expect(samePlace(a, { ...a, view: 'files' })).toBe(false)
+    expect(samePlace(a, { ...a, view: 'changes' })).toBe(false)
     expect(samePlace(a, { ...a, terminalId: 't2' })).toBe(false)
     expect(samePlace({ kind: 'review', number: 1, view: 'files' }, { kind: 'review', number: 1, view: 'submit' })).toBe(false)
     expect(samePlace({ kind: 'review', repo: 'a', number: 1, view: 'files' }, { kind: 'review', repo: 'a', number: 1, view: 'files' })).toBe(true)
@@ -127,7 +138,7 @@ describe('history', () => {
   })
 
   it('counts a tab change as a place', () => {
-    const files = { ...b, view: 'files' as const }
+    const files = { ...b, view: 'changes' as const }
     const h = visit(visit(emptyHistory, a, b), b, files)
     expect(travel(h, files, -1, always)!.route).toBe(b)
   })

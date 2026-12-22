@@ -553,7 +553,7 @@ function GeneralCard({
           >
             <FieldInput id="general-editor" value={shown?.editor ?? ''} error={errors.editor} onChange={(v) => edit({ editor: v })} placeholder="cursor" />
           </Field>
-          <Field id="general-artifacts" label="Artifacts directory" hint="Where the agent saves files for you, in each worktree (the Files tab)" error={errors.artifactsDir}>
+          <Field id="general-artifacts" label="Artifacts directory" hint="Where the agent saves files for you, in each worktree (the Artifacts tab)" error={errors.artifactsDir}>
             <FieldInput id="general-artifacts" value={shown?.artifactsDir ?? ''} error={errors.artifactsDir} onChange={(v) => edit({ artifactsDir: v })} placeholder="tmp/artifacts" />
           </Field>
         </fieldset>
