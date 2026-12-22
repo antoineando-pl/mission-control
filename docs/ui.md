@@ -98,7 +98,8 @@ scrolled under half cut, glyphs at 1.4:1 on its blue, and long coloured state li
   tile alone, atop the rail; the wordmark is gone); ~~a thin ink
   scrollbar on the work list~~ (superseded below: every scroller has the style's scrollbar).
 - **Main pane**: folder tabs. The open tab of a worktree and of the review view is framed in ink on the header's line,
-  tinted (`--accent-subtle`, `--review-subtle` in a review), the others flat; v15's coloured underline is gone, the only
+  tinted (`--accent-subtle`, `--review-subtle` in a review), the others flat; a hovered one's tint stops above the
+  header's line (v124: it covered it), which only the open tab breaks; v15's coloured underline is gone, the only
   coloured line on the page. GitHub labels never break inside ("sidekiq-review-" / "app"): a label moves to the next
   line whole.
 - Considered: filling the open tab with the solid blue, like the chosen toggle. Its text tones (`--text-3`, the

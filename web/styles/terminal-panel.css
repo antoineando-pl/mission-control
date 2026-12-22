@@ -90,6 +90,13 @@
 .panel-header .view-tabs button {
   padding: 7px 14px 8px;
 }
+/* The other tabs stop above the ink line: their hover tint is painted inside a transparent bottom border as thick
+   as the line, so the tab keeps its height and the line stays drawn under it */
+.panel-header .view-tabs button:not(.on) {
+  border-bottom: var(--bw) solid transparent;
+  padding-bottom: calc(8px - var(--bw));
+  background-clip: padding-box;
+}
 /* v57: folder tabs. The open one is framed in ink and tinted, joined to the page below; the others are flat */
 .view-tabs {
   display: flex;

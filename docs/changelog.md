@@ -533,3 +533,5 @@ One line per version; details live in the topic files.
   → [UI](ui.md#files-the-prs-diff-and-artifacts-v116), [data sources](data-sources.md)
 - **v123** (2026-12-22): On a narrow pane the PR tab's reviewers no longer lose their names: each takes two lines, the
   name (and Re-request) then its state and time. → [UI](ui.md#the-summary-card-as-a-merge-box-v110)
+- **v124** (2026-12-22): A hovered tab of a worktree or review no longer covers the ink line under the tabs: only the
+  open tab breaks it. → [UI](ui.md#look-v56-neo-brutalism)
