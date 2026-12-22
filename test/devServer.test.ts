@@ -19,7 +19,7 @@ import {
 } from '../shared/devServer.ts'
 import type { TerminalInfo } from '../shared/ptyd-protocol.ts'
 
-// vNEXT: a worktree's dev server (⌘K's /dev). Synthetic commands and paths only; nothing is started
+// v120: a worktree's dev server (⌘K's /dev). Synthetic commands and paths only; nothing is started
 
 const command = 'bin/serve --offset=10'
 const term = (over: Partial<TerminalInfo> = {}): TerminalInfo => ({

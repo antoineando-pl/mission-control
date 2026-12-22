@@ -389,7 +389,7 @@ export interface RepoInfo {
   hooks: { afterCreate: string | null; beforeRemove: string | null }
   /** Its Linear ticket key in lower case; null: Linear off */
   ticketKey: string | null
-  /** Its features as they apply: prs is false without a GitHub name; vNEXT: devServer, its dev server set up */
+  /** Its features as they apply: prs is false without a GitHub name; v120: devServer, its dev server set up */
   features: { prs: boolean; linear: boolean; reviewApps: boolean; setupCommand: string | null; devServer: boolean }
   /** Its own sources' statuses: only those it runs (a repo without GitHub has no prs, reviews, stacks nor reviewApps) */
   sources: Partial<Record<RepoSourceName, SourceStatus>>
@@ -443,12 +443,12 @@ export interface WorktreeRow {
    * `Snapshot.rows`
    */
   offBranch?: boolean
-  /** vNEXT: its local dev server (shared/devServer.ts, ⌘K's /dev); null when its repo has none set up */
+  /** v120: its local dev server (shared/devServer.ts, ⌘K's /dev); null when its repo has none set up */
   devServer: DevServer | null
 }
 
 /**
- * vNEXT: a worktree's local dev server: the repo's command, run by /dev in a terminal of its own, on the worktree's port
+ * v120: a worktree's local dev server: the repo's command, run by /dev in a terminal of its own, on the worktree's port
  * (the repo's port, plus an offset the app gives each worktree the first time: 0 for the main checkout)
  */
 export interface DevServer {
@@ -1145,7 +1145,7 @@ export interface RepoSettings {
    */
   hooks: { afterCreate: string; beforeRemove: string }
   /**
-   * vNEXT: its local dev server, started by ⌘K's /dev (shared/devServer.ts): `command` runs in the worktree with
+   * v120: its local dev server, started by ⌘K's /dev (shared/devServer.ts): `command` runs in the worktree with
    * `{port}` (`port` plus the worktree's offset) and `{portOffset}` (0 in the main checkout, 10, 20… in a worktree)
    */
   devServer: { enabled: boolean; command: string; port: number }

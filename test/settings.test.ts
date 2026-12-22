@@ -216,7 +216,7 @@ describe('parseSettings', () => {
     )
   })
 
-  it('vNEXT: a dev server: none in an older file; its command checked once switched on, its port always', () => {
+  it('v120: a dev server: none in an older file; its command checked once switched on, its port always', () => {
     const { devServer: _, ...old } = acme()
     expect(parseSettings({ version: 1, repos: [old] }, home).repos[0]!.devServer).toEqual({ enabled: false, command: '', port: 3000 })
     const dev = (devServer: object) => () => parseSettings({ version: 1, repos: [{ ...old, devServer }] }, home)
@@ -226,7 +226,7 @@ describe('parseSettings', () => {
     expect(dev({ port: 80 })).toThrow(/devServer\.port must be a port/)
   })
 
-  it('vNEXT: a repo file without commands and a dev server set up gets /dev', () => {
+  it('v120: a repo file without commands and a dev server set up gets /dev', () => {
     const { commands: _, ...old } = acme()
     expect(parseSettings({ version: 1, repos: [old] }, home).repos[0]!.commands.map((c) => c.name)).toEqual(['review-app', 'wake', 'dev'])
   })

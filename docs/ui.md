@@ -1030,13 +1030,13 @@ labels, the overview's area titles, the panes' eyebrows).
     a PR with none, and says so. Never a constant naming a repo: a repo gets `/review-app` because its settings list it.
   - **Defaults**: a settings file without commands (every file before v82) gets `defaultCommands()` (`/address`,
     `/github`, `/linear`, `/editor`, `/terminal`, `/wt`, `/review`, `/settings`; v89: `/rebuild`; v101: `/rename`), and each repo without commands, if its
-    review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`; vNEXT: and `/dev` with
+    review apps are on, `/review-app` (opens `{reviewApp}`) and `/wake` (`defaultRepoCommands`; v120: and `/dev` with
     a dev server set up). Once saved, the lists are the user's: an emptied list stays empty.
-  - **`/dev`** (vNEXT, the app's action "Start the worktree's dev server", a repo command: jeancaisse's): on the open
+  - **`/dev`** (v120, the app's action "Start the worktree's dev server", a repo command: jeancaisse's): on the open
     worktree (or the PR number typed), "Starts it at localhost:3010, in a terminal tab of its own · #4821"; with it
     running, "Running at localhost:3010: shows its tab"; off with the reason while its port answers outside Mission
     Control, or when the repo has no dev server ("jeancaisse has no dev server: Settings › jeancaisse › Dev server").
-    See "The Dev server tab" and [actions.md](actions.md#dev-server-vnext).
+    See "The Dev server tab" and [actions.md](actions.md#dev-server-v120).
   - **What is listed**: "/" lists what can run here (ready, or waiting for something to type); "/rev" the commands
     starting with it, those that can't run included, greyed with the reason ("#4830 has no review app yet: its deploy
     job hasn't linked one"); "/name " (a space) only that one. Matching is by the start of the name, like the search's
@@ -1580,7 +1580,7 @@ the left and the field on the right (one column on a narrow pane):
   list; the switch disabled with "No GitHub remote" when origin isn't GitHub), Linear (workspace, ticket keys, shown upper-case, stored lower-case), Review apps
   (PR body block, deploy check, Kubernetes context · namespace, sign-in hint; its hint says the KEDA `pr<N>-rollout`
   naming is the supported one, and that it needs kubectl: no fields for the naming), New worktrees (the setup tab's
-  switch and its command); vNEXT: **Dev server** (after New worktrees: its command, with `{port}` and `{portOffset}`
+  switch and its command); v120: **Dev server** (after New worktrees: its command, with `{port}` and `{portOffset}`
   named in its hint, and the main checkout's port; switched on, `/dev` joins the Commands card below, unless a command
   already starts it or `/dev` is taken, so turning the feature on also gives the way to use it, as a line to keep,
   rename or remove before Save).
@@ -2202,9 +2202,9 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
 - Each tab renders inside an error boundary (v6): an unexpected payload shows an error with "retry" in that panel
   instead of blanking the whole window.
 
-### The Dev server tab (vNEXT)
+### The Dev server tab (v120)
 
-A worktree's dev server, started by ⌘K's `/dev` ([actions.md](actions.md#dev-server-vnext)): v32's never-merged
+A worktree's dev server, started by ⌘K's `/dev` ([actions.md](actions.md#dev-server-v120)): v32's never-merged
 branch, rebuilt on today's panel. Antoine asked for `/dev` as the way in, so there is no "Start dev server" button in
 the tab row (v32 had one): the tab row stays PR | Agent | Files (v116: PR | Files | Agent | Artifacts) until a server was started.
 

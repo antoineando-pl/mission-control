@@ -57,7 +57,7 @@ describe('cycling through a list', () => {
     expect(panelTabs(false)).toEqual(['agent', 'artifacts'])
     // v116: a review worktree's diff is in its Review tab
     expect(panelTabs(true, { reviewing: true })).toEqual(['pr', 'agent', 'artifacts'])
-    // vNEXT: the Dev server tab, last, while the worktree has one
+    // v120: the Dev server tab, last, while the worktree has one
     expect(panelTabs(true, { hasDev: true })).toEqual(['pr', 'agent', 'artifacts', 'changes', 'dev'])
   })
   it('shows the agent instead of a PR tab with no PR, and the review instead of Files in a review worktree', () => {

@@ -54,7 +54,7 @@ const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.
  * ("Review #N") is the review view (description, diff with line comments, Submit review), not your own PR's; it has
  * no Files tab of its own, the review's has the diff. v95: while it is set
  * up or deleted in the background (`job`), the eyebrow says what it does now in place of its stage, and a new
- * worktree's Agent tab says its agent starts once its hook ran. vNEXT: once ⌘K's /dev started its dev server, a
+ * worktree's Agent tab says its agent starts once its hook ran. v120: once ⌘K's /dev started its dev server, a
  * "Dev server" tab after Artifacts (its terminal, its state, Stop), and its URL among the header's links while it answers.
  */
 export function TerminalPanel({
@@ -111,7 +111,7 @@ export function TerminalPanel({
   /** Types `text` into OpenCode's prompt in `terminalId` without sending it, then shows that terminal */
   onPrefillAgent: (terminalId: string, text: string) => void
   onKill: (terminalId: string) => void
-  /** vNEXT: its dev server started again (resolves once it did, or failed: the alert says why), and stopped (`force`: its terminal killed) */
+  /** v120: its dev server started again (resolves once it did, or failed: the alert says why), and stopped (`force`: its terminal killed) */
   onStartDev: () => Promise<void>
   onStopDev: (force: boolean) => void
   /** The worktree, for the header's eyebrow, branch and links; null for another directory */
@@ -161,7 +161,7 @@ export function TerminalPanel({
     onView(target.view)
   }
   const newFiles = since.newFiles?.count ?? 0
-  // vNEXT: its dev server; its terminal is its own tab's, not in `terminals`
+  // v120: its dev server; its terminal is its own tab's, not in `terminals`
   const dev = useDevServer(row?.devServer ?? null, row?.terminals ?? [], now)
   const reviewing = !!row?.reviewing
   // The PR and Files tabs fall back to the Agent tab when the branch has no PR (anymore), the Dev server tab when it
