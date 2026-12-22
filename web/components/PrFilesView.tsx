@@ -7,7 +7,7 @@ import { Banner } from './Banner.tsx'
 import { Button } from './Buttons.tsx'
 import { DiffSkeleton } from './DiffSkeleton.tsx'
 import { DiffView } from './DiffView.tsx'
-import { ImageUploadPr } from './MarkdownTextarea.tsx'
+import { CommentPr } from './MarkdownTextarea.tsx'
 
 const REFRESH_MS = 30_000
 
@@ -58,7 +58,7 @@ export function PrFilesView({
     )
 
   return (
-    <ImageUploadPr.Provider value={pr}>
+    <CommentPr.Provider value={pr}>
       <div className="review-body">
         {error && (
           <Banner>
@@ -67,6 +67,6 @@ export function PrFilesView({
         )}
         <DiffView pr={pr} draft={null} onChanged={load} file={file} onFile={onFile} />
       </div>
-    </ImageUploadPr.Provider>
+    </CommentPr.Provider>
   )
 }

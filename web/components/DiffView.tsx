@@ -148,7 +148,7 @@ function DraftEditor({
         }}
       />
       <div className="comment-box-actions">
-        <span className="faint">markdown · paste or drop images · ⌘↵ to save</span>
+        <span className="faint">markdown · @ to mention · paste or drop images · ⌘↵ to save</span>
         <div className="spacer" />
         <button type="button" onClick={() => (item.body ? setEditing(false) : onDelete())}>
           Cancel

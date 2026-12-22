@@ -290,7 +290,7 @@ export function DescriptionEditor({
       </div>
       <div className="card-foot desc-foot">
         <span className="faint">
-          {tab === 'preview' ? 'As GitHub renders it' : 'Markdown · paste or drop images · ⌘↵ to save'}
+          {tab === 'preview' ? 'As GitHub renders it' : 'Markdown · @ to mention · paste or drop images · ⌘↵ to save'}
           {changed && ' · kept as a draft until saved'}
         </span>
         <span className="spacer" />

@@ -20,6 +20,7 @@ import { commentOnPr, replyToThread, setThreadResolved, submitReview } from '../
 import { fetchConflicts } from '../../server/collectors/conflicts.ts'
 import { fetchPrDetail } from '../../server/collectors/prDetail.ts'
 import { fetchPrDiff } from '../../server/collectors/prDiff.ts'
+import { collectMentionCandidates } from '../../server/collectors/mentionCandidates.ts'
 import { collectReviewerCandidates } from '../../server/collectors/reviewerCandidates.ts'
 import { findReviewFindings } from '../../server/collectors/reviewFindings.ts'
 import { reviewDirOf } from '../../shared/review.ts'
@@ -110,6 +111,11 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   ipcMain.handle('pr:reviewerCandidates', (_, pr: unknown, query: unknown) => {
     const { ref, repo } = resolve(pr)
     return collectReviewerCandidates(repo, ref.number, typeof query === 'string' ? query : '')
+  })
+  // vNEXT: who an "@" in a comment box or the description offers (read only)
+  ipcMain.handle('pr:mentionCandidates', (_, pr: unknown, query: unknown) => {
+    const { ref, repo } = resolve(pr)
+    return collectMentionCandidates(repo, ref.number, typeof query === 'string' ? query : '')
   })
   ipcMain.handle('pr:addReviewer', async (_, pr: unknown, who: unknown) => {
     const { ref, repo } = resolve(pr)

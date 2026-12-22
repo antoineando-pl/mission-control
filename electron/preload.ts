@@ -47,6 +47,7 @@ const bridge: MissionControlBridge = {
     markReady: (pr) => ipcRenderer.invoke('pr:markReady', pr),
     rerequestReview: (pr, login) => ipcRenderer.invoke('pr:rerequestReview', pr, login),
     reviewerCandidates: (pr, query) => ipcRenderer.invoke('pr:reviewerCandidates', pr, query),
+    mentionCandidates: (pr, query) => ipcRenderer.invoke('pr:mentionCandidates', pr, query),
     addReviewer: (pr, who) => ipcRenderer.invoke('pr:addReviewer', pr, who),
     removeReviewer: (pr, who) => ipcRenderer.invoke('pr:removeReviewer', pr, who),
     rerunFailedJobs: (pr, head) => ipcRenderer.invoke('pr:rerunFailedJobs', pr, head),

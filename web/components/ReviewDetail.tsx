@@ -22,7 +22,7 @@ import { Banner } from './Banner.tsx'
 import { CopyLinkButton } from './CopyButton.tsx'
 import { DiffView } from './DiffView.tsx'
 import { Icon } from './Icon.tsx'
-import { ImageUploadPr } from './MarkdownTextarea.tsx'
+import { CommentPr } from './MarkdownTextarea.tsx'
 import { PrHeadCard } from './PrHeadCard.tsx'
 import { DescriptionSection } from './PrSections.tsx'
 import { PrSkeleton } from './PrSkeleton.tsx'
@@ -267,7 +267,7 @@ export function ReviewDetail({
   // The first load: every tab waits for the PR, on the PR tab's skeleton (or its error and Retry)
   if (!pr)
     return (
-      <ImageUploadPr.Provider value={null}>
+      <CommentPr.Provider value={null}>
         <section className={`review-detail ${embedded ? 'review-embedded' : ''}`}>
           {header}
           <div className="pr-view" aria-busy={!error}>
@@ -290,7 +290,7 @@ export function ReviewDetail({
             </div>
           </div>
         </section>
-      </ImageUploadPr.Provider>
+      </CommentPr.Provider>
     )
 
   const onDraft = (update: (d: ReviewDraft) => ReviewDraft) =>
@@ -324,7 +324,7 @@ export function ReviewDetail({
   )
 
   return (
-    <ImageUploadPr.Provider value={pr}>
+    <CommentPr.Provider value={pr}>
       <section className={`review-detail ${embedded ? 'review-embedded' : ''}`}>
         {header}
         {/* v100: the PR tab's page: its cards on the graph paper (header, summary, description, conversation) */}
@@ -376,6 +376,6 @@ export function ReviewDetail({
           </div>
         )}
       </section>
-    </ImageUploadPr.Provider>
+    </CommentPr.Provider>
   )
 }

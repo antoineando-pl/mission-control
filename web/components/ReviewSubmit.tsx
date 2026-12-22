@@ -207,7 +207,7 @@ export function ReviewSubmit({
         <div className="comment-box">
           <MarkdownTextarea
             rows={8}
-            placeholder="Leave a review summary (markdown, paste or drop images)…"
+            placeholder="Leave a review summary (markdown, @ to mention, paste or drop images)…"
             value={draft.body}
             onValueChange={(update) => onDraft((d) => ({ ...d, body: update(d.body), headOid: d.headOid ?? pr.headRefOid }))}
           />

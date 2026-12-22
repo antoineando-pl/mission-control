@@ -1565,6 +1565,46 @@ button.topic-heading-button > .ic {
   border-top: 1px solid var(--divider);
   font-size: var(--fs-xs);
 }
+/* vNEXT: the "@" list of a comment box or the description, at the "@" (placed by MentionMenu, in the body): the
+   Reviewers picker's frame and lines, over dialogs */
+.mention-menu {
+  position: fixed;
+  z-index: 50;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  padding: 4px 6px;
+  background: var(--surface);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-base);
+  color: var(--text);
+}
+.mention-menu .reviewer-options {
+  max-height: 260px;
+  margin-top: 0;
+}
+.mention-menu [role='group']:first-child .reviewer-group {
+  padding-top: 2px;
+}
+/* The handle is what gets typed: the name gives way first */
+.mention-menu .reviewer-option-name {
+  flex-shrink: 0;
+  max-width: 75%;
+}
+.mention-menu .reviewer-option-hint {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}
+.mention-note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 6px;
+  font-size: var(--fs-sm);
+}
 /* The review app's buttons among a PR header's actions (v31; v27: faint links in the meta line). Accent outline when
    it runs the head commit, amber while deploying or on an older commit, red when the deploy failed: always clickable */
 button.review-app {
