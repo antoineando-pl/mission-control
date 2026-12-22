@@ -33,37 +33,44 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   // v68: every PR comes as a `PrRef`, checked here (a repo of the settings, a positive number); its repo's config
   // is the one used, never "the" repo
   const resolve = (ref: unknown): { ref: PrRef; repo: RepoConfig } => resolvePrRef(ref, config.repos)
-  ipcMain.handle('pr:detail', (_, pr: unknown) => {
+  // v118: what the PR tab reads is checked against the list, which reads that PR again when it shows it otherwise
+  ipcMain.handle('pr:detail', async (_, pr: unknown) => {
     const { ref, repo } = resolve(pr)
-    return fetchPrDetail(repo, ref.number)
+    const detail = await fetchPrDetail(repo, ref.number)
+    sources.prRead(detail)
+    return detail
   })
   // Fetches origin (base branch + PR head): asked by the PR tab only when GitHub reports conflicts
   ipcMain.handle('pr:conflicts', (_, pr: unknown, base: string, head: string) => {
     const { ref, repo } = resolve(pr)
     return fetchConflicts(repo, ref.number, base, head)
   })
-  // Merge queue: user-confirmed in the UI; the PR list is refreshed so badges follow
+  // Merge queue: user-confirmed in the UI; the PR list is refreshed so badges follow (v118: that PR read again first, at once)
   ipcMain.handle('pr:enqueue', async (_, pr: unknown, head: string) => {
     const { ref, repo } = resolve(pr)
     const entry = await enqueuePr(repo, ref.number, head)
+    void sources.refreshPr(ref)
     void sources.refresh(repo.id)
     return entry
   })
   ipcMain.handle('pr:dequeue', async (_, pr: unknown) => {
     const { ref, repo } = resolve(pr)
     await dequeuePr(repo, ref.number)
+    void sources.refreshPr(ref)
     void sources.refresh(repo.id)
   })
   // Direct merge (v77, no merge queue on the default branch): user-confirmed in the UI
   ipcMain.handle('pr:merge', async (_, pr: unknown, head: string) => {
     const { ref, repo } = resolve(pr)
     await mergePr(repo, ref.number, head)
+    void sources.refreshPr(ref)
     void sources.refresh(repo.id)
   })
   // Update the branch with its base (v108): on the user's click, no confirmation (like github.com's "Update branch")
   ipcMain.handle('pr:updateBranch', async (_, pr: unknown, head: string) => {
     const { ref, repo } = resolve(pr)
     await updatePrBranch(repo, ref.number, head)
+    void sources.refreshPr(ref)
     void sources.refresh(repo.id)
   })
   // v109: the description card's Save, on the user's click (re-read first: refused when GitHub's description moved)
@@ -71,7 +78,10 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
     const { ref, repo } = resolve(pr)
     const result = await updatePrBody(repo, ref.number, body, expectedBody)
     // The PR list reads the review app links from the description
-    if (result.saved) void sources.refresh(repo.id)
+    if (result.saved) {
+      void sources.refreshPr(ref)
+      void sources.refresh(repo.id)
+    }
     return result
   })
   // v109: the description editor's Preview, GitHub's rendering of the draft (nothing saved)
@@ -85,12 +95,14 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
     await markPrReady(repo, ref.number)
     // v48: no longer a draft, so no longer kept awake (the PR list would tell within a few minutes)
     sources.keepReviewAppAwake(ref, false)
+    void sources.refreshPr(ref)
     void sources.refresh(repo.id)
   })
   // Re-request a review (v44): on the user's click, no confirmation (like github.com's)
   ipcMain.handle('pr:rerequestReview', async (_, pr: unknown, login: string) => {
     const { ref, repo } = resolve(pr)
     await rerequestReview(repo, ref.number, login)
+    void sources.refreshPr(ref)
     void sources.refresh(repo.id)
   })
   // v111: the Reviewers picker. Who it offers (read only), then asking or no longer asking someone, each on the user's
@@ -102,17 +114,20 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   ipcMain.handle('pr:addReviewer', async (_, pr: unknown, who: unknown) => {
     const { ref, repo } = resolve(pr)
     await addReviewer(repo, ref.number, who as ReviewerRef)
+    void sources.refreshPr(ref)
     void sources.refresh(repo.id)
   })
   ipcMain.handle('pr:removeReviewer', async (_, pr: unknown, who: unknown) => {
     const { ref, repo } = resolve(pr)
     await removeReviewer(repo, ref.number, who as ReviewerRef)
+    void sources.refreshPr(ref)
     void sources.refresh(repo.id)
   })
   // Re-run failed jobs (v53): on the user's click, no confirmation (like github.com's); the PR list follows CI
   ipcMain.handle('pr:rerunFailedJobs', async (_, pr: unknown, head: string) => {
     const { ref, repo } = resolve(pr)
     const runs = await rerunFailedJobs(repo, ref.number, head)
+    void sources.refreshPr(ref)
     void sources.refresh(repo.id)
     return runs
   })
@@ -144,8 +159,9 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
   })
   // Posting, each on the user's click (a review after a confirmation); lists refreshed so cards and badges follow
   ipcMain.handle('pr:submitReview', async (_, req: SubmitReview) => {
-    const { repo } = resolve({ repo: req?.repo, number: req?.number })
+    const { ref, repo } = resolve({ repo: req?.repo, number: req?.number })
     const res = await submitReview(repo, req)
+    void sources.refreshPr(ref)
     void sources.refresh(repo.id)
     return res
   })

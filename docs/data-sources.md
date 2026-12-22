@@ -200,6 +200,20 @@ keeps its fields.
 - **PR detail** (PR tab): loaded on demand, see [ui.md](ui.md). Its review threads come 100 a page, oldest first,
   and every page is read (v112; up to 1,000 threads): a long-reviewed PR has 150+, and reading only the first 100
   dropped the newest reviews' line comments, leaving an approval with its text alone.
+- **The list and the PR tab agree** (v118, `shared/prSync.ts`): one PR is read by two queries, the `prs` list's
+  (every 90 s: the list's badges, Home, stages) and the PR tab's (every 30 s while open), so the list could say
+  "Conflicts" a minute after the tab showed the branch merely behind. Whichever read last is the truth, in both
+  directions: `pr:detail` hands what it read to `sources.prRead`, and when it differs from the list's PR on what both
+  show (`prStateDiff`: state, draft, title, base, head, merge state, review decision, CI, queue, unresolved threads,
+  reviewers asked, human approvals; a field one side can't tell is skipped: `UNKNOWN` merge state, more threads or
+  reviewers than the list reads), the list reads that PR again at once with its own query (`collectPr`, ~0.6 s) and
+  patches it in (`withPrs`); the window has it at its next snapshot poll. The other way, PrView reads again when the
+  list's PR changes to something it doesn't show. Every action on a PR (queue, merge, ready, update branch,
+  reviewers…) reads it again too, rather than waiting for the repo's full read, which may have started before the
+  action. Reads are ordered by when they started: a full read keeps the PRs read on their own since it started, and a
+  one-PR read is dropped if a full read, or another read of that PR, started after it. Considered: patching the list
+  from the PR tab's read (it lacks fields the list needs: CI's times, failing counts, the previous base); one query for
+  both (the PR tab's costs 2–3 s a PR, too much for the list's ~20 PRs).
 - **Review app** (v27): a repo's deploy job (jeancaisse's `deploy_review_app`) writes the PR's review app in its body,
   between `<!--- start of review_app -->` and `<!--- end of review_app -->` ("🔗 [Preview](https://pr187215.example-staging.com)").
   GitHub has no field for it (no deployment on the PR, no check with that URL), so the PR detail query reads `body`

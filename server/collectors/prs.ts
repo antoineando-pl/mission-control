@@ -276,6 +276,32 @@ export async function ghGraphql(query: string, vars: Record<string, unknown> = {
   return parsed.data
 }
 
+/**
+ * v118: `data` with these PRs read since in place of its own (by number: in `open`, and for every branch whose PR it
+ * is); one no longer open leaves `open`. A PR it doesn't list stays out: the next full read places it
+ */
+export function withPrs(data: PrData, prs: PullRequest[]): PrData {
+  if (!prs.length) return data
+  const byNumber = new Map(prs.map((p) => [p.number, p]))
+  return {
+    ...data,
+    open: data.open.flatMap((p) => {
+      const fresh = byNumber.get(p.number)
+      return !fresh ? [p] : fresh.state === 'OPEN' ? [fresh] : []
+    }),
+    byBranch: new Map([...data.byBranch].map(([b, p]) => [b, byNumber.get(p.number) ?? p])),
+  }
+}
+
+/** v118: one PR read as the list reads it (the same fields and mapping), null when GitHub returns none */
+export async function collectPr(repo: RepoConfig, number: number): Promise<PullRequest | null> {
+  const github = repo.github
+  if (!github) return null
+  const data = (await ghGraphql(buildDetailQuery(github, [{ kind: 'pr', number }]))) as any
+  const node = data?.repo?.[`p${number}`]
+  return node && typeof node === 'object' ? mapPullRequest(repo.id, node, repo.botReviewers, repo.reviewApps?.bodyBlock ?? null, repo.reviews) : null
+}
+
 export async function collectPrs(repo: RepoConfig, branches: string[], defaultBranch?: string): Promise<PrData> {
   // No GitHub repo (origin elsewhere, or its pull requests switched off): no PR to read
   const github = repo.github

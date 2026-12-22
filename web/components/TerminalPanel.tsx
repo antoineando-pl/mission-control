@@ -327,6 +327,7 @@ export function TerminalPanel({
             agentElsewhere={externalSessions.length > 0}
             onSendToAgent={onSendToAgent}
             reviewApp={row?.pr?.number === pr.number ? row.reviewApp : (stackEntry?.reviewApp ?? null)}
+            listed={row?.pr?.number === pr.number ? row.pr : (stackEntry?.pr ?? null)}
             now={now}
             onWakeReviewApp={() => onWakeReviewApps([pr])}
             onKeepReviewAppAwake={(on) => onKeepReviewAppAwake(pr, on)}
