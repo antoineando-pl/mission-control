@@ -137,7 +137,8 @@ export async function addReviewer(repo: RepoConfig, number: number, ref: Reviewe
   await ghGraphql(REQUEST_REVIEWS, {
     id: pr.id,
     users: ref.kind === 'user' ? [ref.login] : [],
-    teams: ref.kind === 'team' ? [ref.login] : [],
+    // GraphQL wants `org/slug` for a team (REST's DELETE below takes the bare slug); the PR's teams are its org's
+    teams: ref.kind === 'team' ? [`${githubOf(repo).split('/')[0]}/${ref.login}`] : [],
   })
 }
 

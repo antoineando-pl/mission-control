@@ -513,8 +513,8 @@ sign-in window, the token), on an image pasted or dropped in a comment box ([ui.
   is missing or signed out.
 - **Asking** (`addReviewer`, `server/actions/pr.ts`): the backend re-reads the PR and refuses unless it is open, the
   person isn't its author and isn't asked already; then `requestReviewsByLogin` with `union: true` written in the query
-  (else GitHub replaces the other requested reviewers), a user by login, a team by slug (`teamSlugs`; the PR detail
-  now reads each team's `slug`). Someone who reviewed is asked again, as on github.com.
+  (else GitHub replaces the other requested reviewers), a user by login, a team by slug (`teamSlugs`, which wants `org/slug`:
+  the repo's owner is prefixed, v115; a bare slug was refused; the PR detail now reads each team's `slug`). Someone who reviewed is asked again, as on github.com.
 - **Taking a request back** (`removeReviewer`): re-read, refused unless the PR is open and the request is there now
   (`reviewerOf`, `shared/rerequest.ts`); then GitHub's REST `DELETE /repos/{owner}/{repo}/pulls/{n}/requested_reviewers`
   through `gh api --input -` (GraphQL has no such mutation). A review they left stays: nothing here dismisses one.

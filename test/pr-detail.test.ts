@@ -507,7 +507,7 @@ describe('addReviewer and removeReviewer (v111)', async () => {
     expect(mutations()).toHaveLength(2)
     expect(mutations()[0]!.query).toContain('union: true')
     expect(mutations()[0]!.vars).toEqual({ id: 'PR_1', users: ['marie'], teams: [] })
-    expect(mutations()[1]!.vars).toEqual({ id: 'PR_1', users: [], teams: ['back'] })
+    expect(mutations()[1]!.vars).toEqual({ id: 'PR_1', users: [], teams: ['o/back'] })
   })
   it('asks someone who reviewed again, like github.com', async () => {
     gh.pr = asked()

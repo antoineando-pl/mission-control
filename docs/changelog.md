@@ -500,3 +500,5 @@ One line per version; details live in the topic files.
   cards inside the review's card; a thread has no bands inside any more (its code in a thin frame and wrapped, no
   scrollbar, "Show N lines above" a quiet row, Reply and a small Resolve under the comments).
   → [UI](ui.md#review-view-v11)
+- **v115** (2026-12-22): The Reviewers picker can ask a team for a review: GitHub wants a team as `org/slug`, it was sent
+  the bare slug and refused. → [Actions](actions.md#ask-for-reviews-or-take-a-request-back-v111)
