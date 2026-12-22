@@ -2249,7 +2249,7 @@ second, right after PR):
   height). Superseded (v117): Files next to PR (v116, "it belongs with the PR it shows"); Antoine asked for
   PR | Agent | Artifacts | Files, so the tabs used all day (PR, Agent) stay where they were before v116 and the
   artifacts keep their place, the diff coming last (before Dev server, when there is one).
-- **Files while git fetches (vNEXT).** The fetch of the base and the PR head takes seconds (~15 s on jeancaisse), and
+- **Files while git fetches (v122).** The fetch of the base and the PR head takes seconds (~15 s on jeancaisse), and
   until then the tab said "0 files · loading…" over a blank page. Now GitHub's list of the changed files comes with
   the PR detail (`files(first: 100)`, `PrDetail.files`; the query's cost didn't change, measured with
   `rateLimit { cost }`). The file list is real at once: names, M/A letters, +/−, threads, the filter, Prev / Next,
@@ -2264,7 +2264,7 @@ second, right after PR):
   the whole wait), and the steps in a card ("PR ✓ · fetching ✱ 6 s · diffing ○"; it needs the fetch and the diff as
   two calls, and it is louder than the rest of the app). Antoine picked list first from the proposals
   (`tmp/artifacts/Files loading and Artifacts empty proposals/`).
-- **Artifacts with nothing saved (vNEXT)**: a small stack of blank prints in ink frames, the top one shaped like a
+- **Artifacts with nothing saved (v122)**: a small stack of blank prints in ink frames, the top one shaped like a
   tile (its picture, its name and age), held by a strip of the sticky notes' paper tape, with "Nothing pinned up
   yet" and one line on where the agent saves (`tmp/artifacts/`, one board per folder). There are no actions and no
   motion. Antoine picked it from three proposals and asked for no actions on it (an "Ask for screenshots" agent

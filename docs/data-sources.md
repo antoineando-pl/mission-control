@@ -289,7 +289,7 @@ keeps its fields.
   - **Since your review**: `git diff <my last review's commit> <head>` limited to the PR's files (`:(literal)`
     pathspecs). Commits merged in from the base also show there, on those files only. The reviewed commit is fetched
     by id if missing locally; after a force-push and GitHub's gc it can be gone, which the view says.
-  - **Its files while it is fetched** (vNEXT): the PR detail query also reads `files(first: 100) { totalCount nodes
+  - **Its files while it is fetched** (v122): the PR detail query also reads `files(first: 100) { totalCount nodes
     { path additions deletions changeType } }` (`prFiles`: `PrDetail.files`, null unless it is the whole list), so
     the Files tab lists them before git has the diff. The cost is unchanged (2 points with or without it, measured
     with `rateLimit { cost }` on a mission-control PR). Only the list: the diff itself still comes from git.

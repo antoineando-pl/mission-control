@@ -400,7 +400,7 @@ function FileSection({
 }
 
 /**
- * vNEXT: a file GitHub listed with the PR while git fetches for its diff: FileSection's header as it will be, its
+ * v122: a file GitHub listed with the PR while git fetches for its diff: FileSection's header as it will be, its
  * body hatched, so nothing moves when the diff replaces it
  */
 function PendingFile({ file, threads, i }: { file: PrFileSummary; threads: PrThread[]; i: number }) {
@@ -475,7 +475,7 @@ export function DiffView({
   )
 
   const files = diff?.files ?? []
-  // vNEXT: while git fetches for the diff, the files GitHub listed with the PR (not in "Since your review", which lists
+  // v122: while git fetches for the diff, the files GitHub listed with the PR (not in "Since your review", which lists
   // fewer): their names, counts and threads show at once, their bodies hatched
   const waiting = !diff && !error
   const pending = waiting && !sinceOid ? pr.files : null
@@ -501,7 +501,7 @@ export function DiffView({
     setJumpTo(null)
   }, [jumpTo, listed, diff, visible, onFile])
 
-  // vNEXT: the diff replacing the files listed while it was fetched makes them taller: back to the file you were on
+  // v122: the diff replacing the files listed while it was fetched makes them taller: back to the file you were on
   const hadDiff = useRef(diff !== null)
   useEffect(() => {
     if (!diff) hadDiff.current = false

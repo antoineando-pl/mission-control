@@ -14,7 +14,7 @@ const REFRESH_MS = 30_000
 /**
  * v116: a worktree's Files tab, its PR's changed files and their diff, as the review view's Files shows them (DiffView),
  * with the PR's threads under their lines to reply to and resolve, but no line comment of your own (there is no review
- * to submit on your own PR). Same PR detail cache entry as the PR tab, so it shows at once from either. vNEXT: until
+ * to submit on your own PR). Same PR detail cache entry as the PR tab, so it shows at once from either. v122: until
  * the detail is there, the diff's skeleton (`DiffSkeleton`), as many rows as the snapshot says it changes files.
  */
 export function PrFilesView({

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { AsteriskSpinner } from './Stickers.tsx'
 
-// vNEXT: the Files tab's diff before git has it, on the real layout's classes (DiffView's), hatched like the PR tab's
+// v122: the Files tab's diff before git has it, on the real layout's classes (DiffView's), hatched like the PR tab's
 // skeleton (v59, `.sk` in pr.css): it shows only after --skeleton-delay, its blocks fading in one after another
 
 /** A hatched block; `i` orders its fade-in */

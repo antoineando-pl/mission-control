@@ -37,7 +37,7 @@ const CHECK_CONTEXTS = `
 const REVIEWER = '__typename ... on User { login name } ... on Team { name slug } ... on Bot { login }'
 /** Latest review request events read, for when each reviewer was asked (a large repo's PRs can ask 20+ users and teams) */
 const REQUEST_EVENTS = 50
-/** vNEXT: the changed files listed with the PR, for the Files tab while git fetches; a bigger PR waits for the diff */
+/** v122: the changed files listed with the PR, for the Files tab while git fetches; a bigger PR waits for the diff */
 const PR_FILES = 100
 
 /** A page of review threads, oldest first */
@@ -144,7 +144,7 @@ const CHANGE_STATUS: Record<string, PrFileSummary['status']> = {
 }
 
 /**
- * vNEXT: GitHub's list of the files a PR changes, in its order (by path, as git's diff), or null when it isn't the
+ * v122: GitHub's list of the files a PR changes, in its order (by path, as git's diff), or null when it isn't the
  * whole list (more than `PR_FILES`, or not read): the Files tab then waits for the diff's
  */
 export function prFiles(files: Raw): PrFileSummary[] | null {

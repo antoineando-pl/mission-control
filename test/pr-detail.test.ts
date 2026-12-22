@@ -127,7 +127,7 @@ describe('mapPrDetail', () => {
     // A pending viewerLatestReview is not a submitted review
     expect(mapPrDetail('repo', raw({ viewerLatestReview: { state: 'PENDING' } }), [], [], 0).viewerLatestReview).toBeNull()
   })
-  it('lists the changed files GitHub gives with the PR, only when it gives them all (vNEXT)', () => {
+  it('lists the changed files GitHub gives with the PR, only when it gives them all (v122)', () => {
     const files = { totalCount: 3, nodes: [
       { path: 'a.ts', additions: 3, deletions: 1, changeType: 'MODIFIED' },
       { path: 'b.ts', additions: 5, deletions: 0, changeType: 'ADDED' },

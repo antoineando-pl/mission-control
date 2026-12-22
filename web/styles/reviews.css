@@ -348,7 +348,7 @@
 .file-diff-pending {
   background: var(--surface);
 }
-/* vNEXT: the diff before git has it (DiffSkeleton.tsx): hatched blocks (`.sk`, pr.css) on the list's and the files'
+/* v122: the diff before git has it (DiffSkeleton.tsx): hatched blocks (`.sk`, pr.css) on the list's and the files'
    real frames, a list row's height, a diff line's; the diff fades in once it replaces them */
 .diff-files .sk-file-row {
   display: flex;

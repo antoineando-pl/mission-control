@@ -94,7 +94,7 @@ export function FilesView({
       {error && <Banner onDismiss={() => setError(null)}>{error}</Banner>}
       {artifacts && files.length === 0 && (
         <div className="files-empty">
-          {/* vNEXT: a small stack of blank prints, taped down: the board waiting for the agent's */}
+          {/* v122: a small stack of blank prints, taped down: the board waiting for the agent's */}
           <div className="print-stack" aria-hidden="true">
             <span className="print print-3" />
             <span className="print print-2" />
