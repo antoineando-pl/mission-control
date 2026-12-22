@@ -4,6 +4,7 @@ import type {
   AppUpdate,
   ArtifactSummary,
   PrKey,
+  PrDetail,
   Prerequisite,
   PrRef,
   PullRequest,
@@ -19,6 +20,7 @@ import type {
 } from '../shared/types.ts'
 import { reviewDirOf, type ReviewSession } from '../shared/review.ts'
 import { prKey, prRefOf } from '../shared/prKey.ts'
+import { prStateDiff } from '../shared/prSync.ts'
 import { ReviewAppWaker } from './actions/reviewApp.ts'
 import { KeepAwake } from './actions/keepAwake.ts'
 import { WorktreeNames } from './actions/worktreeNames.ts'
@@ -28,7 +30,7 @@ import { collectArtifactSummaries } from './collectors/artifacts.ts'
 import { collectAppUpdate } from './collectors/appUpdate.ts'
 import { collectAgentReviews } from './collectors/agentReviews.ts'
 import { collectDevServers } from './collectors/devServers.ts'
-import { collectPrs, type PrData } from './collectors/prs.ts'
+import { collectPr, collectPrs, withPrs, type PrData } from './collectors/prs.ts'
 import { collectReviewAppPods } from './collectors/reviewApps.ts'
 import { collectReviewRequests } from './collectors/reviews.ts'
 import { collectStackGit, emptyStackGit, type StackGit } from './collectors/stacks.ts'
@@ -96,6 +98,17 @@ export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter,
     iv.gitStatus,
   )
   const github = repo.github
+  // v118: a PR read again on its own (the PR tab read it otherwise, or an action changed it) is patched into the list.
+  // Every read takes a place in the order reads started, so a read that started earlier never overwrites a later one:
+  // a full read keeps the PRs read on their own since it started, a one-PR read is dropped if a full read started after
+  let reads = 0
+  let fullRead = 0
+  const prReads = new Map<number, number>()
+  const prReading = new Set<number>()
+  const listedPr = (number: number) => {
+    const { open, byBranch } = prsValue()
+    return open.find((p) => p.number === number) ?? [...byBranch.values()].find((p) => p.number === number) ?? null
+  }
   const prs = github
     ? new Source<PrData>(
         'prs',
@@ -104,11 +117,36 @@ export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter,
           if (!worktrees.status.updatedAt) await worktrees.refresh()
           await init()
           const branches = worktrees.value.map((w) => w.branch).filter((b): b is string => b !== null)
-          return collectPrs(repo, branches, base)
+          const order = ++reads
+          const data = await collectPrs(repo, branches, base)
+          fullRead = order
+          const newer: PullRequest[] = []
+          for (const [number, at] of prReads) {
+            const pr = at > order ? listedPr(number) : null
+            if (pr) newer.push(pr)
+            else prReads.delete(number)
+          }
+          return withPrs(data, newer)
         },
         iv.prs,
       )
     : null
+  /** v118: reads this PR again as the list does and puts it in the list (errors logged: the next full read retries) */
+  const refreshPr = async (number: number): Promise<void> => {
+    if (!prs) return
+    const order = ++reads
+    prReading.add(number)
+    try {
+      const pr = await collectPr(repo, number)
+      if (!pr || order < fullRead || (prReads.get(number) ?? 0) > order) return
+      prReads.set(number, order)
+      prs.update((v) => withPrs(v, [pr]))
+    } catch (e) {
+      console.error(`[prs] #${number}: ${e instanceof Error ? e.message : e}`)
+    } finally {
+      prReading.delete(number)
+    }
+  }
   // v47: local git about stacked PRs (restack needed, branches started on a stack), from the PRs and worktrees known
   const stacks = prs
     ? new Source<StackGit>(
@@ -249,6 +287,15 @@ export function repoSources(repo: RepoConfig, config: Config, gitLimit: Limiter,
     },
     waker,
     refresh: () => Promise.all(all.map((s) => s.refresh())).then(() => undefined),
+    refreshPr,
+    /**
+     * v118: what the PR tab just read of one of its PRs: when the list shows that PR otherwise, it reads it again now
+     * (once at a time), so the list and the tab agree within a snapshot rather than at the next full read
+     */
+    prRead: (detail: PrDetail) => {
+      const listed = listedPr(detail.number)
+      if (listed && !prReading.has(detail.number) && prStateDiff(listed, detail).length) void refreshPr(detail.number)
+    },
     /** vNEXT: probes its dev servers' ports again now (after a start or a stop) */
     refreshDevServers: () => devServers?.refresh(true),
     refreshWorktrees: async () => {
@@ -408,6 +455,10 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
       ),
     /** Faster refresh of local sessions only, e.g. right after a terminal was created */
     refreshSessions: () => sessions.refresh(),
+    /** v118: reads one PR again for the list now (after an action on it): a read that starts after this call */
+    refreshPr: (ref: PrRef) => repoById(ref.repo)?.refreshPr(ref.number) ?? Promise.resolve(),
+    /** v118: the PR tab read this PR: the list follows if it shows it otherwise */
+    prRead: (detail: PrDetail) => repoById(detail.repo)?.prRead(detail),
     /**
      * Re-lists worktrees after creating or removing one (in `repo`, else every repo), then refreshes their git status
      * and PRs. Always a fresh run: one that started before the change would return the old list.

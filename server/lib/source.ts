@@ -52,6 +52,11 @@ export class Source<T> {
     return this.inFlight
   }
 
+  /** Changes the value in place between runs (v118: one PR read again), its status untouched */
+  update(change: (value: T) => T): void {
+    this.value = change(this.value)
+  }
+
   start(): this {
     void this.refresh()
     this.timer = setInterval(() => void this.refresh(), this.intervalMs)

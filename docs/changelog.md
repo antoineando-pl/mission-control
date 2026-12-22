@@ -508,3 +508,9 @@ One line per version; details live in the topic files.
   → [UI](ui.md#files-the-prs-diff-and-artifacts-v116)
 - **v117** (2026-12-22): A worktree's tabs are PR | Agent | Artifacts | Files: the PR's diff moves from second to last
   (before Dev server), ⌃Tab following the same order. → [UI](ui.md#files-the-prs-diff-and-artifacts-v116)
+- **v118** (2026-12-22): The list and the PR tab no longer disagree about a PR: when the PR tab reads it otherwise
+  (conflicts gone, out of draft, CI done…) the list reads that PR again at once, the PR tab reads again when the list
+  changes, and an action on a PR re-reads it straight away. → [Data sources](data-sources.md#sources)
+- **v119** (2026-12-22): The PR tab's Reviewers show the code owners: a draft's, which GitHub asks only once it is
+  ready, read from the base's CODEOWNERS ("Asked when ready"), and a "code owner" tag on whoever owns the PR's files.
+  → [UI](ui.md#code-owners-in-the-reviewers-topic-v119)

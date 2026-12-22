@@ -488,6 +488,23 @@ Antoine picked the **merge box**.
   and the reviewers (the checks lose 300 px, the rail's rows wrap at 700 px, and the rail would stack under on a
   narrower pane, taking the main button from the top right).
 - v111: the Reviewers heading opens [the Reviewers picker](#the-reviewers-picker-v111).
+- v119: [code owners](#code-owners-in-the-reviewers-topic-v119) in its lines.
+
+### Code owners in the Reviewers topic (v119)
+
+GitHub doesn't ask the code owners of a draft for their review until it is ready, yet github.com's sidebar lists them
+from the start (a team added "automatically because they are codeowners" didn't show in the PR tab). So:
+
+- **A draft's code owners** are read from the base's CODEOWNERS against the PR's files (`server/collectors/codeOwners.ts`,
+  [Data sources](data-sources.md#sources)) and get a line each, like the people and teams asked: **"Asked when ready"**
+  with the neutral sticker (nothing waits on them yet; its tooltip says GitHub asks them once the draft is ready for
+  review), no time. One already listed (asked by hand, or who reviewed) keeps its line and gets the tag.
+- **"code owner"**, a tag after the name (after "team" for a team), also on a ready PR's teams and people GitHub asked
+  as code owners (`asCodeOwner`). Its tooltip says what makes them one, and when the base branch's rules want a code
+  owner's approval, that too. The name and its tags wrap under each other on a narrow pane rather than run over the
+  state's column.
+- Turned down: github.com's shield icon (an icon alone would need a label, and the tag reads in a glance like "team"),
+  and a "code owners" count in the heading line (`approvalsLine` counts approvals; who must approve is on the lines).
 
 ### The Reviewers picker (v111)
 

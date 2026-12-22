@@ -1,5 +1,5 @@
 import { Button } from './Buttons.tsx'
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { prQueryKey } from '../lib/queryCache.ts'
 import { ago } from '../lib/format.ts'
@@ -13,7 +13,8 @@ import { PrSkeleton } from './PrSkeleton.tsx'
 import { PrSummary } from './PrSummary.tsx'
 import { ReviewAppStrip } from './ReviewAppPower.tsx'
 import { StickyNotes } from './StickyNotes.tsx'
-import type { PrRef, ReviewApp } from '../../shared/types.ts'
+import type { PrRef, PullRequest, ReviewApp } from '../../shared/types.ts'
+import { listedState, prStateDiff } from '../../shared/prSync.ts'
 
 const REFRESH_MS = 30_000
 
@@ -29,6 +30,7 @@ export function PrView({
   agentElsewhere,
   onSendToAgent,
   reviewApp,
+  listed = null,
   now,
   onWakeReviewApp,
   onKeepReviewAppAwake,
@@ -44,6 +46,8 @@ export function PrView({
   onSendToAgent: (prompt: string) => void
   /** v46: the worktree's review app (from the snapshot), null without one */
   reviewApp: ReviewApp | null
+  /** v118: the PR as the list shows it (from the snapshot): when it changes to something the tab doesn't show, the tab reads again */
+  listed?: PullRequest | null
   now: number
   /** Wakes it; undefined in browser mode */
   onWakeReviewApp?: () => Promise<void>
@@ -70,6 +74,12 @@ export function PrView({
     REFRESH_MS,
   )
 
+  // v118: the list read this PR otherwise than the tab shows it: whichever read last is the truth, so read again now
+  // rather than at the next poll. Only on a change of the list's PR (its key): a tab read the list then takes up agrees
+  const listedKey = listed && JSON.stringify(listedState(listed))
+  useEffect(() => {
+    if (listed && pr && prStateDiff(listed, pr).length) void load()
+  }, [listedKey])
   // GitHub only says that the PR conflicts: list the files by fetching and merging locally. Once per head and
   // base per visit (and per refresh click), not on every poll, since a fetch of a large repo is slow.
   const conflicting = pr?.state === 'OPEN' && pr.mergeable === 'CONFLICTING'

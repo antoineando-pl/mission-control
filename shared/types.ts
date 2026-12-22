@@ -764,6 +764,11 @@ export interface PrReviewer {
   reviewedAt: string | null
   /** v111: a team's slug, what GitHub's requests take (its name is `login`); null for users and bots, or not read */
   slug?: string | null
+  /**
+   * v119: owns files the PR changes: asked as a code owner (`asCodeOwner`), or on a draft, read from its base's
+   * CODEOWNERS. A draft's code owner isn't asked yet (`requested` false, no review): GitHub asks them once it is ready
+   */
+  codeOwner?: boolean
 }
 
 /** v111: someone the Reviewers picker can ask or stop asking: a user's login, a team's slug */
@@ -855,6 +860,8 @@ export interface PrDetail {
    * doesn't say (not readable, or no rule)
    */
   requiredApprovals: number | null
+  /** v119: the base branch's rules want a code owner's approval (a ruleset's or its branch protection's) */
+  codeOwnersRequired?: boolean
   /**
    * Links of the review app a CI job wrote in the PR body (v27, `reviewApps.bodyBlock` (repo settings)): https only, in the block's
    * order; empty when the PR has none

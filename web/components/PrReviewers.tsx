@@ -8,7 +8,7 @@ import { canRerequest } from '../../shared/rerequest.ts'
 import { prRef } from '../../shared/prKey.ts'
 import type { PrDetail, PrReviewer } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
-import { approvalsLine, firstAskedOf, whenOf } from '../lib/reviewers.ts'
+import { approvalsLine, asksWhenReady, codeOwnerTitle, firstAskedOf, whenOf } from '../lib/reviewers.ts'
 import { reviewSticker, type StickerKind } from '../lib/statusSticker.ts'
 import { Avatar } from './Avatar.tsx'
 import { Banner } from './Banner.tsx'
@@ -30,8 +30,10 @@ const STATES: Record<string, string> = {
 /**
  * Their state in words with its sticker (v64, `reviewSticker`; the words black, the sticker carries the colour): their
  * latest review, else "No response" ("Nobody picked it up" for a team). A comment isn't a verdict: a bold bubble.
+ * v119: a draft's code owner, neither asked nor reviewed yet: "Asked when ready", with nothing waiting on them yet.
  */
 function stateOf(r: PrReviewer): { text: string; sticker: StickerKind | null } {
+  if (asksWhenReady(r)) return { text: 'Asked when ready', sticker: 'neutral' }
   const known = r.state ? STATES[r.state] : undefined
   return {
     text: known ?? (r.kind === 'team' ? 'Nobody picked it up' : 'No response'),
@@ -171,10 +173,20 @@ export function PrReviewers({
                       <Icon of={UsersThreeIcon} size="xs" />
                     </span>
                   )}
-                  <span className="reviewer-name">{r.name ?? r.login}</span>
-                  {r.kind === 'team' && <span className="reviewer-kind">team</span>}
+                  <span className="reviewer-label">
+                    <span className="reviewer-name">{r.name ?? r.login}</span>
+                    {r.kind === 'team' && <span className="reviewer-kind">team</span>}
+                    {r.codeOwner && (
+                      <span className="reviewer-kind" title={codeOwnerTitle(!!pr.codeOwnersRequired)}>
+                        code owner
+                      </span>
+                    )}
+                  </span>
                 </span>
-                <span className="reviewer-state with-icon">
+                <span
+                  className="reviewer-state with-icon"
+                  title={asksWhenReady(r) ? 'GitHub asks code owners for their review once the draft is ready for review' : undefined}
+                >
                   {state.sticker ? <StatusSticker kind={state.sticker} /> : <Icon of={ChatCircleIcon} />}
                   {state.text}
                 </span>

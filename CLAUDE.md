@@ -108,6 +108,8 @@ shared/harness.ts        v94: the coding agent ("harness") the app starts and dr
 shared/rerequest.ts      PR tab's "Re-request" (v44): who can be asked for their review again (`canRerequest`); v111: the
                          Reviewers picker's reviewer (`reviewerOf`, `isReviewerRef`).
 shared/rerun.ts          PR tab's "Re-run failed jobs" (v53): which Actions runs of the head to re-run (`rerunPlan`).
+shared/prSync.ts         v118: what the list's PR and the PR tab's both show (`prStateDiff`): when they differ, the one
+                         read last wins (the list re-reads that PR, `sources.prRead` / `refreshPr`; PrView re-reads).
 shared/descriptionMerge.ts  v109: the description editor's three-way line merge (`merge3`) and their change to show
                          (`changedLines`), compared on `\n` (`sameBody`), GitHub's limit `BODY_MAX`. Pure.
 shared/appUpdate.ts      v89: the installed app's version against main (`changelogVersion`, `parseAppBuild`,
@@ -189,6 +191,9 @@ server/collectors/       One file per data source; parsing functions are exporte
   reviews.ts             open PRs asking for my review (`review-requested:@me`: by name or through a team)
   prDetail.ts            the PR tab's data, one PR on demand (`pr:detail`)
   reviewerCandidates.ts  v111: who the Reviewers picker offers (`pr:reviewerCandidates`): suggestions, people, teams
+  codeOwners.ts          v119: a draft's code owners for the PR tab's Reviewers (GitHub asks them only once it is
+                         ready): its base's CODEOWNERS read as GitHub does (`patternRegex`, `ownersOf`) against its
+                         files, cached by commit (`fetchCodeOwners`, called by prDetail.ts)
   prFetch.ts             fetch of a PR's base + head into origin (shared by conflicts.ts and prDiff.ts)
   conflicts.ts           files a conflicting PR conflicts on: fetch base + PR head, `git merge-tree` (`pr:conflicts`)
   prDiff.ts              Reviews tab diff: fetch, then `git diff origin/<base>...<head>` parsed into hunks (`pr:diff`)
@@ -398,7 +403,9 @@ what the shells ran are still lost). So:
 from several sources), add a test next to the parser. To show it on Home (v79; only if it blocks the PR or says what
 OpenCode does, else in a tooltip): its words in `web/lib/home.ts` (`cardContext`, `cardSession`, `cardBlockers`, tested
 in `test/home.test.ts`), drawn by `HomeWorkCard.tsx` / `HomeReviewCard.tsx` (props passed in `App.tsx`, `.home-card*`
-in overview.css); in the list, `SidebarRow.tsx` and the state line in `web/lib/stages.ts`.
+in overview.css); in the list, `SidebarRow.tsx` and the state line in `web/lib/stages.ts`. (v118) A PR field both the
+list (`PullRequest`) and the PR tab (`PrDetail`) show goes in `SharedPrState` (`shared/prSync.ts`), so the two follow
+each other, tested in test/pr-sync.test.ts.
 
 **An agent session state** (v80, like "Asks for approval"; "An OpenCode session state" until v94): the field on
 `Session` / `SessionWaiting` /

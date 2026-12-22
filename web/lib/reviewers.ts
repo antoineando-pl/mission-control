@@ -37,6 +37,14 @@ export function whenOf(r: Pick<PrReviewer, 'reviewedAt' | 'requestedAt' | 'reque
   return parts.join(' · ')
 }
 
+/** v119: the "code owner" tag's tooltip: what makes them one, and whether the base's rules need their approval */
+export function codeOwnerTitle(required: boolean): string {
+  return `Code owner: owns files this PR changes (CODEOWNERS)${required ? ". The base branch's rules need a code owner's approval to merge" : ''}`
+}
+
+/** v119: a draft's code owner, neither asked nor reviewed: GitHub asks them once it is ready */
+export const asksWhenReady = (r: Pick<PrReviewer, 'requested' | 'state'>) => !r.requested && !r.state
+
 /** v111: one line of the Reviewers picker: someone to ask (`asked` false) or whose request to take back */
 export interface PickerOption {
   key: string

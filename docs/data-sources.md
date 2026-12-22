@@ -200,6 +200,20 @@ keeps its fields.
 - **PR detail** (PR tab): loaded on demand, see [ui.md](ui.md). Its review threads come 100 a page, oldest first,
   and every page is read (v112; up to 1,000 threads): a long-reviewed PR has 150+, and reading only the first 100
   dropped the newest reviews' line comments, leaving an approval with its text alone.
+- **The list and the PR tab agree** (v118, `shared/prSync.ts`): one PR is read by two queries, the `prs` list's
+  (every 90 s: the list's badges, Home, stages) and the PR tab's (every 30 s while open), so the list could say
+  "Conflicts" a minute after the tab showed the branch merely behind. Whichever read last is the truth, in both
+  directions: `pr:detail` hands what it read to `sources.prRead`, and when it differs from the list's PR on what both
+  show (`prStateDiff`: state, draft, title, base, head, merge state, review decision, CI, queue, unresolved threads,
+  reviewers asked, human approvals; a field one side can't tell is skipped: `UNKNOWN` merge state, more threads or
+  reviewers than the list reads), the list reads that PR again at once with its own query (`collectPr`, ~0.6 s) and
+  patches it in (`withPrs`); the window has it at its next snapshot poll. The other way, PrView reads again when the
+  list's PR changes to something it doesn't show. Every action on a PR (queue, merge, ready, update branch,
+  reviewers…) reads it again too, rather than waiting for the repo's full read, which may have started before the
+  action. Reads are ordered by when they started: a full read keeps the PRs read on their own since it started, and a
+  one-PR read is dropped if a full read, or another read of that PR, started after it. Considered: patching the list
+  from the PR tab's read (it lacks fields the list needs: CI's times, failing counts, the previous base); one query for
+  both (the PR tab's costs 2–3 s a PR, too much for the list's ~20 PRs).
 - **Review app** (v27): a repo's deploy job (jeancaisse's `deploy_review_app`) writes the PR's review app in its body,
   between `<!--- start of review_app -->` and `<!--- end of review_app -->` ("🔗 [Preview](https://pr187215.example-staging.com)").
   GitHub has no field for it (no deployment on the PR, no check with that URL), so the PR detail query reads `body`
@@ -244,6 +258,19 @@ keeps its fields.
     jeancaisse protects master: 2) and its `branchProtectionRule` (null there); null when neither says, or when
     GitHub refuses to show them (partial data is kept, so the rest of the PR still loads). Cost: still **1 point**,
     1.7–3 s as before (measured with `rateLimit { cost }` on three jeancaisse PRs).
+  - **Code owners** (v119): `reviewRequests`' `asCodeOwner` marks who GitHub asked as one (`PrReviewer.codeOwner`), and
+    the base's `requireCodeOwnerReview` (rulesets) / `requiresCodeOwnerReviews` (branch protection) says whether their
+    approval is needed (`codeOwnersRequired`). GitHub asks a draft's code owners only once it is ready, so for an
+    **open draft** (Reviews on) `fetchCodeOwners` (`server/collectors/codeOwners.ts`) works them out as GitHub will:
+    the base commit's CODEOWNERS (`.github/`, then the root, then `docs/`: the first found, `object(expression:
+    "<base oid>:<path>")`), its last rule matching each changed file (`files`, 100 a page, up to 3,000), the repo's
+    org teams by slug and users (never the PR's author; emails and other orgs' teams left out), their names in one
+    query. GitHub's CODEOWNERS reading (gitignore's, without `!` nor ranges; `/docs/*` stops at its directory) is
+    `patternRegex`. Everything is cached by what doesn't move: the base commit -> its CODEOWNERS blob, the blob -> its
+    rules, head + base -> the files, a slug or login -> its name; so a draft's tab refreshing every 30 s asks GitHub
+    nothing more until a commit moves (master moving: one small query, the 400 KB file only when it changed). On
+    jeancaisse: ~1–3 s more on a first read; matching 3,000 files against its 2,800 rules ~0.3 s. A failure there
+    leaves the reviewers as GitHub lists them, never the tab without its PR.
 - **Conflicting files** (PR tab, v8): GitHub only says a PR conflicts. When it does, `pr:conflicts` runs
   `git fetch --no-tags --no-write-fetch-head origin <base> refs/pull/N/head` in the main checkout (`origin/<base>`
   moves; the PR ref, which also covers forks, writes no ref), then
