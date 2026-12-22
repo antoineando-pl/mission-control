@@ -1565,7 +1565,7 @@ button.topic-heading-button > .ic {
   border-top: 1px solid var(--divider);
   font-size: var(--fs-xs);
 }
-/* vNEXT: the "@" list of a comment box or the description, at the "@" (placed by MentionMenu, in the body): the
+/* v126: the "@" list of a comment box or the description, at the "@" (placed by MentionMenu, in the body): the
    Reviewers picker's frame and lines, over dialogs */
 .mention-menu {
   position: fixed;

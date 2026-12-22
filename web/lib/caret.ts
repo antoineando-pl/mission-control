@@ -1,4 +1,4 @@
-// vNEXT: where a character of a textarea is drawn, in the viewport, for what opens at the cursor (the "@" list).
+// v126: where a character of a textarea is drawn, in the viewport, for what opens at the cursor (the "@" list).
 // A textarea doesn't say: a hidden copy of it, styled the same, holds the text before the character, then a mark at
 // the character, which is measured. DOM only, not unit-tested.
 

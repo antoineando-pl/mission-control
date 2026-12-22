@@ -1928,14 +1928,14 @@ the approvers and Agent review: [The review view like the PR tab](#the-review-vi
   - Older activity than the timeline loaded (latest 50 comments, reviews and commits) is left out, with a link to
     GitHub, rather than shown with holes ([data-sources.md](data-sources.md)).
 - **Images in comments** (v22): pasting or dropping an image in any comment box of a PR (reply, conversation, line
-  comment, review body; `MarkdownTextarea`, with the PR from the `CommentPr` context (`ImageUploadPr` until vNEXT) of the review view and the
+  comment, review body; `MarkdownTextarea`, with the PR from the `CommentPr` context (`ImageUploadPr` until v126) of the review view and the
   PR tab) does what github.com does: `![Uploading image (3)…]()` on a line of its own at the cursor, replaced by
   `![image](https://github.com/user-attachments/assets/…)` once uploaded, or removed with the error under the box.
   Placeholders are numbered (every pasted screenshot is "image.png"); the box keeps taking typing meanwhile, and
   posting / saving / submitting is disabled while one is left ("an image is still uploading"). The first paste
   opens a github.com sign-in window ([actions.md](actions.md)). Text pastes, and image pastes in browser mode, are
   left to the browser.
-- **"@" mentions** (vNEXT): Antoine asked to tag people with "@" in a comment and in the PR description, as on
+- **"@" mentions** (v126): Antoine asked to tag people with "@" in a comment and in the PR description, as on
   github.com, where only typing the exact login worked. Every box that takes images takes mentions (the same
   `MarkdownTextarea` and `CommentPr`: replies, conversation, line comments, review body, the description editor; not
   in browser mode). An "@" at the start of a word (not in an email, not in code) opens a list at the "@", under its

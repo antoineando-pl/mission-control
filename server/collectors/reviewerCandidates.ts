@@ -17,7 +17,7 @@ const PEOPLE_QUERY = `query($owner: String!, $name: String!, $number: Int!, $q: 
   }
 }`
 
-// Apart: on a repo owned by a user there is no organization, and a token without read:org can't list teams (vNEXT:
+// Apart: on a repo owned by a user there is no organization, and a token without read:org can't list teams (v126:
 // the "@" suggestions read them too, mentionCandidates.ts)
 export const TEAMS_QUERY = `query($owner: String!, $q: String, $first: Int!) {
   organization(login: $owner) { teams(first: $first, query: $q) { nodes { name slug } } }

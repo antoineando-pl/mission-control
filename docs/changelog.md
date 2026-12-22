@@ -538,3 +538,7 @@ One line per version; details live in the topic files.
 - **v125** (2026-12-22): Resolving a thread in the PR tab is instant: it shows Resolved and folds to its line at once,
   the counts following, while GitHub takes it (put back with the error if it refuses); on Unresolved it stays listed,
   folded, until the filter is picked again. → [UI](ui.md#review-view-v11)
+- **v126** (2026-12-22): **"@" mentions**: typing "@" in a PR's comment box (reply, conversation, line comment, review) or its description
+  opens a list at the "@", as on github.com: the people in the PR first, then whoever can be mentioned in the repo,
+  then teams once you type; ↑ ↓ and ↵ (or a click) write `@login`, Esc closes it.
+  → [UI](ui.md), [data sources](data-sources.md)

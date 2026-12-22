@@ -293,7 +293,7 @@ keeps its fields.
     { path additions deletions changeType } }` (`prFiles`: `PrDetail.files`, null unless it is the whole list), so
     the Files tab lists them before git has the diff. The cost is unchanged (2 points with or without it, measured
     with `rateLimit { cost }` on a mission-control PR). Only the list: the diff itself still comes from git.
-- **Who an "@" offers** (vNEXT, `server/collectors/mentionCandidates.ts`, `pr:mentionCandidates`, read only, on
+- **Who an "@" offers** (v126, `server/collectors/mentionCandidates.ts`, `pr:mentionCandidates`, read only, on
   demand while an "@" is typed in a PR's comment box or description, 150 ms after the last key, each search kept for the
   app's lifetime in the window, `hooks/useMentionCandidates.ts`): one query for the PR's `author` and `participants`
   (50), the repo's `mentionableUsers` matching what follows the "@" (20; GitHub's own list of who can be mentioned

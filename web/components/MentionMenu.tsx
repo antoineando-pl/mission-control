@@ -14,7 +14,7 @@ const MARGIN = 8
 const ROOM_BELOW = 240
 
 /**
- * vNEXT: the "@" list, under the "@" being typed (above it near the window's bottom), like github.com's: the PR's
+ * v126: the "@" list, under the "@" being typed (above it near the window's bottom), like github.com's: the PR's
  * participants, then people, then teams, the line picked with ↑ ↓ highlighted. The focus stays in the text box, which
  * owns the keys (↵ or ⇥ picks, Esc closes) and points at the line with `aria-activedescendant`; a click picks too.
  * Drawn in the body, so no frame or scroll of the box cuts it; it follows the box when the page scrolls.

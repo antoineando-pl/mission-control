@@ -1,4 +1,4 @@
-// vNEXT: "@" in a PR's comment boxes and its description, like github.com: the name being typed after an "@" at the
+// v126: "@" in a PR's comment boxes and its description, like github.com: the name being typed after an "@" at the
 // cursor, the people and teams it offers (the PR's participants first), and the edit that writes the one picked.
 // Pure: test/mentions.test.ts; components/MentionMenu.tsx draws the list, components/MarkdownTextarea.tsx types it.
 import type { MentionCandidate, MentionCandidates } from '../../shared/types.ts'

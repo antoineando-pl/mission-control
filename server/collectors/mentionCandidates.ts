@@ -3,7 +3,7 @@ import { githubOf, type RepoConfig } from '../config.ts'
 import { ghGraphql } from './prs.ts'
 import { CANDIDATES, TEAMS_QUERY } from './reviewerCandidates.ts'
 
-// vNEXT: who an "@" typed in a PR's comment box or description offers, read on demand while it is typed (GET only,
+// v126: who an "@" typed in a PR's comment box or description offers, read on demand while it is typed (GET only,
 // nothing written): the PR's author and participants, the people GitHub lets you mention in its repo matching the
 // search, and the owner's teams matching it, as github.com's own suggestions do. GraphQL payloads are loosely typed on
 // purpose: this file is the only one that knows them.

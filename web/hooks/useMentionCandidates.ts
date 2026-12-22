@@ -19,7 +19,7 @@ const keep = (key: string, value: MentionCandidates) => {
 }
 
 /**
- * vNEXT: who an "@" offers for `query` (null: no "@" being typed, nothing read), read from GitHub once the typing
+ * v126: who an "@" offers for `query` (null: no "@" being typed, nothing read), read from GitHub once the typing
  * pauses. The last list read stays while the next one is (lib/mentions.ts matches the PR's participants against the
  * query itself); one read before is shown at once.
  */

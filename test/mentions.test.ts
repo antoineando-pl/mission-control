@@ -4,7 +4,7 @@ import type { MentionCandidates } from '../shared/types.ts'
 import { applyEdit } from '../web/lib/markdownEdit.ts'
 import { insertMention, MAX_OPTIONS, mentionAt, mentionSections } from '../web/lib/mentions.ts'
 
-// vNEXT: "@" in comment boxes and the description: the name typed at the cursor, the list, the edit
+// v126: "@" in comment boxes and the description: the name typed at the cursor, the list, the edit
 
 /** The token at the "|" of `marked` */
 const at = (marked: string) => {

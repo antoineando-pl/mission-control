@@ -191,7 +191,7 @@ server/collectors/       One file per data source; parsing functions are exporte
   reviews.ts             open PRs asking for my review (`review-requested:@me`: by name or through a team)
   prDetail.ts            the PR tab's data, one PR on demand (`pr:detail`)
   reviewerCandidates.ts  v111: who the Reviewers picker offers (`pr:reviewerCandidates`): suggestions, people, teams
-  mentionCandidates.ts   vNEXT: who an "@" in a comment box or the description offers (`pr:mentionCandidates`): the
+  mentionCandidates.ts   v126: who an "@" in a comment box or the description offers (`pr:mentionCandidates`): the
                          PR's participants, the repo's mentionable people, teams as `org/slug`
   codeOwners.ts          v119: a draft's code owners for the PR tab's Reviewers (GitHub asks them only once it is
                          ready): its base's CODEOWNERS read as GitHub does (`patternRegex`, `ownersOf`) against its
@@ -319,7 +319,7 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          DeleteWorktreeDialog (opened by WorktreeDialogs), DiscardChangesDialog, SearchPalette.
                          Shared pieces: Buttons, SegmentedControl, Switch, Icon, StatusSticker, Stickers, CopyButton (and
                          `CopyLinkButton`, a pane header's link),
-                         MarkdownTextarea (comment boxes, image paste; vNEXT: "@" mentions, its list MentionMenu, the PR
+                         MarkdownTextarea (comment boxes, image paste; v126: "@" mentions, its list MentionMenu, the PR
                          from the `CommentPr` context), StageGroupHeader, ErrorBoundary (one per tab).
   hooks/usePolling.ts    Periodic refresh while mounted, skipping a tick while the last one runs (Artifacts, PR tabs).
   hooks/useLocalStorage.ts  `useState` kept under a localStorage key, read through a `parse` that migrates or rejects old
@@ -373,7 +373,7 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          glyphs, `reviewAppWhy`), reviewDraft (a review's draft: `draftKey`, `mergeFindings`,
                          `commentableLines`), reviewers (v110: the Reviewers topic's words, `approvalsLine`, `whenOf`; v111: the picker's lines, `pickerSections`), descriptionDraft (v109: the description being edited, `againstGithub`;
                          its store hooks/useDescDraft.ts, the editor components/DescriptionEditor.tsx), markdownEdit
-                         (v109: the description editor's typing helpers, `MarkdownTextarea`'s `helpers`), mentions (vNEXT:
+                         (v109: the description editor's typing helpers, `MarkdownTextarea`'s `helpers`), mentions (v126:
                          the "@" being typed `mentionAt`, the list `mentionSections`, `insertMention`; test/mentions.test.ts;
                          caret.ts places the list at the "@"), imagePaste (v22: upload placeholders in a comment box), worktreeJobs (v95:
                          a row's background job, `jobWords`, the toasts once ended `jobNews`; hooks/useWorktreeJobs.ts

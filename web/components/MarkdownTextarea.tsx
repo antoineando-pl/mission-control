@@ -10,7 +10,7 @@ import { MentionMenu } from './MentionMenu.tsx'
 
 /**
  * The PR its comment boxes and description write on: images pasted in them are uploaded from its page, and "@" offers
- * its participants and its repo's people (vNEXT; `CommentPr` until then). Null: both are off.
+ * its participants and its repo's people (v126; `CommentPr` until then). Null: both are off.
  */
 export const CommentPr = createContext<PrRef | null>(null)
 
@@ -23,7 +23,7 @@ const imagesOf = (files: FileList | undefined): File[] => [...(files ?? [])].fil
  * v109: with `helpers`, the typing helpers of lib/markdownEdit.ts (a mark typed over a selection wraps it, ⌘B / ⌘I /
  * ⌘E, a URL pasted over a selection, lists carried on by Enter), made through the browser's own editing so ⌘Z undoes
  * them.
- * vNEXT: "@" mentions, like github.com: an "@" opens the list of people and teams to mention (components/MentionMenu,
+ * v126: "@" mentions, like github.com: an "@" opens the list of people and teams to mention (components/MentionMenu,
  * lib/mentions.ts); while it shows, ↑ ↓ move in it, ↵ or ⇥ writes the one picked, Esc closes it for that "@" (and
  * reaches nothing else). Off where images are.
  */

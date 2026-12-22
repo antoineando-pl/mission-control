@@ -112,7 +112,7 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
     const { ref, repo } = resolve(pr)
     return collectReviewerCandidates(repo, ref.number, typeof query === 'string' ? query : '')
   })
-  // vNEXT: who an "@" in a comment box or the description offers (read only)
+  // v126: who an "@" in a comment box or the description offers (read only)
   ipcMain.handle('pr:mentionCandidates', (_, pr: unknown, query: unknown) => {
     const { ref, repo } = resolve(pr)
     return collectMentionCandidates(repo, ref.number, typeof query === 'string' ? query : '')
