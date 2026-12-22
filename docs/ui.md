@@ -1095,7 +1095,8 @@ labels, the overview's area titles, the panes' eyebrows).
     repo's section pins its own, inside the one scroll (see "Repos").
   - Inside a group, ~~the main checkout first~~ (v33: pinned above them), the **oldest worktree first** (`Worktree.createdAt`, see
     [data-sources.md](data-sources.md); unknown dates last), then by name. Nothing the user does moves a row, so no
-    pins here: a row moves only when its PR does.
+    pins here: a row moves only when its PR does. (vNEXT) A stack's entries in the group sit next to each other, where
+    the first of them sorts ([Stacked PRs](#stacked-prs-v47)), in both groupings.
   - Every dev status group folds; **Merged / closed** is folded by default (`mc.devCollapsed`, apart from the stage
     groups' `mc.collapsed`); a folded group still shows the open worktree.
   - An entry is the same `SidebarRow` as under OpenCode status: its **stage glyph** (what OpenCode is doing, or whether
@@ -1306,8 +1307,28 @@ tab, and its seen state (one PR per worktree path, so the other PR read as all n
   (`rowName`), with a dashed "1/2" stack badge (a solid one on a worktree's row), opening in its stack's worktree
   (`hostPath`) on its PR (`route.pr`). It has no sessions, terminals, files or git state: those belong to the branch
   checked out there, so its glyph never says working (no OpenCode can be on a branch nobody checked out). Its right-click
-  is the PR's menu ("Create worktree…" checks it out apart). Not counted in "N worktrees". A worktree's stack entries
-  sit next to each other in a group, the bottom first.
+  is the PR's menu ("Create worktree…" checks it out apart). Not counted in "N worktrees". ~~A worktree's stack entries
+  sit next to each other in a group, the bottom first.~~ (vNEXT: every worktree's, below.)
+- **A stack together in the list, each entry in its own group** (vNEXT, option 2 of `tmp/artifacts/Stack grouping/`,
+  picked by Antoine on 2026-12-22). Before, only the PRs of one worktree were kept together: a stack over several
+  worktrees was mixed with the rest of its group by age, and nothing tied its entries in different groups.
+  - **Side by side in a group** (`stackTogether`, `web/lib/stages.ts`, both groupings): within the group of its own
+    dev status or stage, a stack's entries sit next to each other where the first of them sorts, the bottom first,
+    a branch on top after its PRs (`stackPlace`). Entries next to each other are joined by a line through their glyphs
+    (`stackMarks`, `.stack-above` / `.stack-below`, decorative).
+  - **Its mates lit**: while an entry is open, the rest of its stack is marked wherever it is (a `--selected-hover`
+    bar on the left edge, its badge filled `--selected`); hovering or focusing a stacked entry lights its stack instead
+    (`Sidebar`'s `pointed`, read from the rows' `data-stack`). The entry itself is not lit: it is open or under the
+    pointer already.
+  - **A branch on top with no PR yet** (`isStackTip`) has a "top" stack badge ("On top of a stack of 3 PRs, no PR
+    yet" in its tooltip), so it reads as part of the stack.
+  - **"Needs restack"** (an amber chip with a branch icon) is line 2's blocker on a PR whose base was squash-merged
+    (`steadyLine`, after CI failed / conflicts / changes requested), so the sidebar says what the PR tab's Restack is
+    for.
+  - Turned down in round 1: a stack as a block (a header, its entries indented, foldable) in its
+    bottom PR's group; a "Stacks" group of its own; a third "Stack" grouping; its entries moved together into one group.
+    Antoine: an entry never leaves its state group. Also a letter per stack in its badge ("A 2/3"): arbitrary, and the
+    letters would change as stacks come and go.
 - **Seen by PR** (`SeenState.prs`, `SeenStackPr`; by PR number until v69, by PR key since): a stacked PR's changes compare with what was seen of it,
   whichever branch the worktree had then, so switching branches flags nothing. A PR new to a stack starts from what
   its worktree saw of it while alone (or, on the upgrade, as it is); one opened after that is "PR opened". Opening a

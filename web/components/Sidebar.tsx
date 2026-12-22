@@ -3,14 +3,15 @@ import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
 import { FolderSimpleIcon } from '@phosphor-icons/react/FolderSimple'
 import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
 import { TerminalWindowIcon } from '@phosphor-icons/react/TerminalWindow'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { STAGE_LABELS, type Stage } from '../../shared/attention.ts'
 import { DEV_STATUS_LABELS, type DevStatus } from '../../shared/devStatus.ts'
+import { rowKey, stackKey } from '../../shared/stack.ts'
 import type { SourceStatus, WorktreeRow } from '../../shared/types.ts'
 import type { ReviewItem } from '../lib/overview.ts'
 import type { SideList } from '../lib/rail.ts'
 import type { RepoSection } from '../lib/repos.ts'
-import { shownRows, type DevGroup, type SortMode, type StageGroup } from '../lib/stages.ts'
+import { shownRows, stackMarks, type DevGroup, type SortMode, type StackMark, type StageGroup } from '../lib/stages.ts'
 import { Icon } from './Icon.tsx'
 import { SIDE_LIST_ID } from './Rail.tsx'
 import { StageGlyph, UnseenDot } from './StageGlyph.tsx'
@@ -94,7 +95,7 @@ export function Sidebar({
   onDevToggle: (status: DevStatus) => () => void
   /** The open entry (`rowKey`: v47, a stack's PR checked out nowhere has its own), null when none is */
   selectedKey: string | null
-  renderRow: (row: WorktreeRow, stage: Stage | null) => ReactNode
+  renderRow: (row: WorktreeRow, stage: Stage | null, stackMark?: StackMark | null) => ReactNode
   /** v46: the "Waiting for QA" group's "Wake N" (its rows' review apps); undefined in browser mode */
   wakeQa?: (rows: WorktreeRow[]) => ReactNode
   /** v92: the "Merged / closed" group's "Delete all…"; undefined in browser mode */
@@ -107,6 +108,21 @@ export function Sidebar({
   const worktrees = sections.reduce((n, s) => n + s.count, 0)
   // A folded group still shows the open worktree
   const shownIn = (rows: WorktreeRow[], folded: boolean) => shownRows(rows, folded, selectedKey)
+  // vNEXT: the stack lit (its other entries marked, whatever group they are in): the hovered or focused entry's, else
+  // the open entry's
+  const [pointed, setPointed] = useState<{ stack: string; row: string } | null>(null)
+  const openRow = selectedKey ? sections.flatMap((s) => [...(s.main ? [s.main] : []), ...s.rest]).find((r) => rowKey(r) === selectedKey) : undefined
+  const litStack = pointed?.stack ?? (openRow?.stack ? stackKey(openRow.stack) : null)
+  const litRow = pointed ? pointed.row : selectedKey
+  const point = (target: EventTarget) => {
+    const el = target instanceof Element ? target.closest<HTMLElement>('[data-stack]') : null
+    const next = el?.dataset.stack && el.dataset.rowKey ? { stack: el.dataset.stack, row: el.dataset.rowKey } : null
+    if (next?.stack !== pointed?.stack || next?.row !== pointed?.row) setPointed(next)
+  }
+  const rowsOf = (rows: WorktreeRow[], stage: Stage | null) => {
+    const marks = stackMarks(rows, litStack, litRow)
+    return rows.map((row, i) => renderRow(row, stage, marks[i]!))
+  }
   // v74: a section's groups; under a repo's header their ids carry the repo (the fold state stays one per group name)
   const groupsOf = (s: SidebarSection) => {
     const id = (part: string) => (multi ? `side-${s.repo.id}-${part}` : `side-${part}`)
@@ -126,7 +142,7 @@ export function Sidebar({
               action={status === 'qa' ? wakeQa?.(rows) : status === 'merged' ? deleteMerged?.(rows) : undefined}
             />
             <ul id={id(`dev-list-${status}`)} className="side-list">
-              {shownIn(rows, isDevCollapsed(status)).map((row) => renderRow(row, null))}
+              {rowsOf(shownIn(rows, isDevCollapsed(status)), null)}
             </ul>
           </section>
         ))
@@ -143,7 +159,7 @@ export function Sidebar({
               onToggle={onToggle(stage)}
             />
             <ul id={id(stage)} className="side-list">
-              {shownIn(rows, isCollapsed(stage)).map((row) => renderRow(row, stage))}
+              {rowsOf(shownIn(rows, isCollapsed(stage)), stage)}
             </ul>
           </section>
         ))
@@ -191,7 +207,14 @@ export function Sidebar({
             </div>
           </section>
         ) : (
-          <section className="side-territory side-card terr-work" aria-labelledby="side-work">
+          <section
+            className="side-territory side-card terr-work"
+            aria-labelledby="side-work"
+            onMouseOver={(e) => point(e.target)}
+            onFocus={(e) => point(e.target)}
+            onMouseLeave={() => setPointed(null)}
+            onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPointed(null)}
+          >
             <div className="terr-label">
               <Icon of={TerminalWindowIcon} size="sm" />
               <span id="side-work">Your work</span>
@@ -231,7 +254,7 @@ export function Sidebar({
                 {sections.map((s) => (
                   <RepoSectionView key={s.repo.id} section={s}>
                     {s.folded ? (
-                      s.shown.length > 0 && <ul className="side-list side-folded">{s.shown.map((row) => renderRow(row, null))}</ul>
+                      s.shown.length > 0 && <ul className="side-list side-folded">{rowsOf(s.shown, null)}</ul>
                     ) : (
                       <>
                         {pinned(s.main)}

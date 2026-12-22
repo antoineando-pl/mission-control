@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { changesSince, emptySeen, recordFirstSight, stageOf, type Change, type Stage } from '../shared/attention.ts'
 import type { DevStatus } from '../shared/devStatus.ts'
-import type { WorktreeRow } from '../shared/types.ts'
+import type { Stack, StackEntry, WorktreeRow } from '../shared/types.ts'
+import { isStackTip, rowKey, stackKey, stackPlace } from '../shared/stack.ts'
 import {
   activityOf,
   asksYou,
@@ -19,6 +20,8 @@ import {
   sessionState,
   shortChange,
   splitMain,
+  stackMarks,
+  stackTogether,
   steadyLine,
 } from '../web/lib/stages.ts'
 import { pr, row, session, worktree } from './fixtures.ts'
@@ -286,5 +289,61 @@ describe('sessions and names', () => {
     expect(group!.rows.map((r) => r.pr!.number)).toEqual([1, 2])
     const fresh = recordFirstSight(emptySeen, [named('top', { pr: top, stack, sessions: [session({ statusUpdatedAt: 5 })] })], NOW)
     expect(pinnedStage(off, fresh, { '/r/top': emptySeen })).toBe(stageOf(off, fresh))
+  })
+})
+
+describe('vNEXT: a stack in its groups', () => {
+  // A stack over two worktrees (api, ui), its bottom checked out nowhere, a branch on top (csv) with no PR yet
+  const p1 = pr({ number: 1, headRefName: 'me/schema' })
+  const p2 = pr({ number: 2, headRefName: 'me/api', baseRefName: 'me/schema' })
+  const p3 = pr({ number: 3, headRefName: 'me/ui', baseRefName: 'me/api' })
+  const entry = (p: typeof p1, depth: number, path: string | null, restack: StackEntry['restack'] = null): StackEntry => ({
+    pr: p, depth, worktreePath: path, worktreeName: null, hostPath: path ?? '/r/api', reviewApp: null, linear: null, restack,
+  })
+  const stack: Stack = { entries: [entry(p1, 0, null), entry(p2, 1, '/r/api'), entry(p3, 2, '/r/ui')], tips: [{ path: '/r/csv', name: 'csv', branch: 'me/csv' }] }
+  const at = (name: string, createdAt: number, over: Partial<WorktreeRow> = {}) => row({ worktree: worktree({ path: `/r/${name}`, name, createdAt }), ...over })
+  const api = at('api', 1, { pr: p2, stack, sessions: [session({ statusUpdatedAt: 50 })] })
+  const off = { ...api, pr: p1, offBranch: true, sessions: [] }
+  const ui = at('ui', 3, { pr: p3, stack, sessions: [session({ statusUpdatedAt: 10 })] })
+  const csv = at('csv', 4, { stack, sessions: [session({ statusUpdatedAt: 5 })] })
+  const other = at('other', 2, { pr: pr({ number: 9 }), sessions: [session({ statusUpdatedAt: 30 })] })
+  const order = (rows: WorktreeRow[]) => rows.map((r) => r.pr?.number ?? r.worktree.name)
+
+  it('keeps its entries next to each other within a group, bottom first, a branch on top last, where the first sorts', () => {
+    expect(order(groupByDevStatus([other, csv, ui, off, api], () => 'review')[0]!.rows)).toEqual([1, 2, 3, 'csv', 9])
+    // By activity: the stack sits where its most recent entry (api, 50) sorts
+    expect(order(groupByStage([other, csv, ui, off, api], () => 'waiting')[0]!.rows)).toEqual([1, 2, 3, 'csv', 9])
+    expect(order(stackTogether([ui, other, api]))).toEqual([2, 3, 9])
+  })
+  it('never moves an entry out of the group of its own status', () => {
+    const groups = groupByDevStatus([other, csv, ui, off, api], (r) => (r === off ? 'approved' : r === csv ? 'wip' : 'review'))
+    expect(groups.map((g) => [g.status, order(g.rows)])).toEqual([
+      ['wip', ['csv']],
+      ['review', [2, 3, 9]],
+      ['approved', [1]],
+    ])
+  })
+  it('joins neighbours of one stack, and lights the open entry\'s mates, not that entry', () => {
+    const rows = [off, api, other, ui]
+    expect(stackMarks(rows, stackKey(stack), rowKey(api))).toEqual([
+      { above: false, below: true, lit: true },
+      { above: true, below: false, lit: false },
+      { above: false, below: false, lit: false },
+      { above: false, below: false, lit: true },
+    ])
+    expect(stackMarks(rows, null, null).every((m) => !m.lit)).toBe(true)
+  })
+  it('tells a branch on top with no PR yet, and places it after the PRs', () => {
+    expect(isStackTip(csv)).toBe(true)
+    expect(isStackTip(api)).toBe(false)
+    expect([off, api, ui, csv].map(stackPlace)).toEqual([0, 1, 2, 3])
+    expect(stackPlace(other)).toBeNull()
+  })
+  it('says "Needs restack" on the PR whose base was squash-merged', () => {
+    const merged = { number: 0, title: 'Base', url: 'https://github.com/o/r/pull/0', headRefName: 'me/base', headRefOid: 'm1' }
+    const restacked: Stack = { ...stack, entries: [entry(p1, 0, null, merged), ...stack.entries.slice(1)] }
+    const line = steadyLine({ ...off, stack: restacked }, 'waiting')
+    expect(line.chip).toEqual({ text: 'Needs restack', tone: 'warn', icon: 'restack' })
+    expect(steadyLine(off, 'waiting').chip?.text).toBe('Needs approval')
   })
 })

@@ -868,6 +868,36 @@ button.sync > .ic {
 .side-stack.off-branch {
   border-style: dashed;
 }
+/* vNEXT: a stack's entries next to each other in a group are joined by a line through their glyphs (decorative) */
+.side-list > li:is(.stack-above, .stack-below) {
+  position: relative;
+}
+.side-list > li.stack-above::before,
+.side-list > li.stack-below::after {
+  content: '';
+  position: absolute;
+  left: 17px;
+  width: var(--bw);
+  background: var(--text-3);
+  pointer-events: none;
+  z-index: 1;
+}
+.side-list > li.stack-above::before {
+  top: -1px;
+  height: 8px;
+}
+.side-list > li.stack-below::after {
+  top: 25px;
+  bottom: 0;
+}
+/* vNEXT: the open (or hovered) entry's stack mates, wherever they are: a bar on their left edge, their badge filled */
+.side-list button.side-row.stack-lit {
+  box-shadow: inset 4px 0 0 var(--selected-hover);
+}
+.side-row.stack-lit .side-stack {
+  color: var(--text);
+  background: var(--selected);
+}
 /* Line 2 (v57): the PR's tag in monospace, one chip, "+N", or plain words; the age at the end */
 .side-sub {
   grid-row: 2;
