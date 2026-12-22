@@ -43,7 +43,7 @@ export function WrappedName({ name }: { name: string }) {
  * kept awake (v49), its state in a green pill, whatever it is. v63: an amber bell while one of its sticky notes' reminders is
  * due (the note's text in the tooltip); v91: it pops in when one just came due, and shrinks out when none is any more.
  * v47: a stacked PR says its place ("2/3"); one checked out nowhere is named by its branch, its place dashed.
- * vNEXT: a branch on top of a stack with no PR yet says "top"; a stack's entries next to each other in a group are
+ * v121: a branch on top of a stack with no PR yet says "top"; a stack's entries next to each other in a group are
  * joined by a line through their glyphs, and the open (or hovered) entry's stack mates are lit wherever they are.
  * v95: while it is set up or deleted in the background, line 2 says so (the amber asterisk, "Deleting…", since when),
  * what it does now in the tooltip; a worktree being deleted has its name faded.
@@ -81,7 +81,7 @@ export function SidebarRow({
   selected: boolean
   /** It just moved to this group: it fades in */
   moved?: boolean
-  /** vNEXT: joined to its stack's entries next to it, lit with the open (or hovered) entry's stack; null outside a group */
+  /** v121: joined to its stack's entries next to it, lit with the open (or hovered) entry's stack; null outside a group */
   stackMark?: StackMark | null
   onClick: () => void
   /** The pointer or the focus left the entry */
@@ -101,7 +101,7 @@ export function SidebarRow({
   const app = row.reviewApp ? reviewAppState(row.reviewApp, now) : null
   const kept = !!row.reviewApp?.keepAwake && app !== 'uninstalled'
   const appLabel = app ? `Review app ${REVIEW_APP_LABELS[app].toLowerCase()}${kept ? ', kept awake' : ''}` : null
-  // v47: its place in its stack, and where a PR checked out nowhere opens; vNEXT: a branch on top with no PR yet
+  // v47: its place in its stack, and where a PR checked out nowhere opens; v121: a branch on top with no PR yet
   const position = stackPosition(row)
   const tip = isStackTip(row)
   const stackSize = row.stack?.entries.length ?? 0

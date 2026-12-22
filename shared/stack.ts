@@ -113,14 +113,14 @@ export function stackPosition(row: Pick<WorktreeRow, 'stack' | 'pr'>): string | 
   return entry && row.stack ? `${row.stack.entries.indexOf(entry) + 1}/${row.stack.entries.length}` : null
 }
 
-/** vNEXT: a stack's key, the same in each of its rows: its bottom PR's */
+/** v121: a stack's key, the same in each of its rows: its bottom PR's */
 export const stackKey = (stack: Stack): PrKey => prKey(stack.entries[0]!.pr)
 
-/** vNEXT: the row is a branch started on top of its stack, with no PR in it yet (`Stack.tips`) */
+/** v121: the row is a branch started on top of its stack, with no PR in it yet (`Stack.tips`) */
 export const isStackTip = (row: Pick<WorktreeRow, 'stack' | 'pr' | 'worktree'>): boolean =>
   !!row.stack && !stackEntryOf(row) && row.stack.tips.some((t) => t.path === row.worktree.path)
 
-/** vNEXT: a row's place in its stack, bottom first: its PR's index, a branch on top after them; null outside one */
+/** v121: a row's place in its stack, bottom first: its PR's index, a branch on top after them; null outside one */
 export function stackPlace(row: Pick<WorktreeRow, 'stack' | 'pr' | 'worktree'>): number | null {
   if (!row.stack) return null
   const entry = stackEntryOf(row)

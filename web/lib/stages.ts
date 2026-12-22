@@ -97,7 +97,7 @@ export interface StageGroup {
   rows: WorktreeRow[]
 }
 
-/** Non-empty groups in `STAGES` order; inside one, most recent activity first, then by name (vNEXT: a stack's entries together) */
+/** Non-empty groups in `STAGES` order; inside one, most recent activity first, then by name (v121: a stack's entries together) */
 export function groupByStage(rows: WorktreeRow[], stageFor: (row: WorktreeRow) => Stage): StageGroup[] {
   const sorted = [...rows].sort((a, b) => activityOf(b) - activityOf(a) || byName(a, b))
   return STAGES.map((stage) => ({ stage, rows: stackTogether(sorted.filter((r) => stageFor(r) === stage)) })).filter((g) => g.rows.length > 0)
@@ -119,7 +119,7 @@ export interface DevGroup {
 
 /**
  * Non-empty groups in `DEV_STATUSES` order; inside one, the main checkout first, then the oldest worktree first
- * (`createdAt`; unknown ones last), then by name. Stable: neither the seen state nor activity moves a row. vNEXT: a
+ * (`createdAt`; unknown ones last), then by name. Stable: neither the seen state nor activity moves a row. v121: a
  * stack's entries together (`stackTogether`).
  */
 export function groupByDevStatus(rows: WorktreeRow[], statusFor: (row: WorktreeRow) => DevStatus): DevGroup[] {
@@ -129,7 +129,7 @@ export function groupByDevStatus(rows: WorktreeRow[], statusFor: (row: WorktreeR
 }
 
 /**
- * vNEXT: a group's rows with each stack's entries next to each other, bottom first (a branch on top after its PRs),
+ * v121: a group's rows with each stack's entries next to each other, bottom first (a branch on top after its PRs),
  * where the first of them sorts. Only within the group: an entry never leaves the group of its own status or stage
  * (v47: a worktree's own stack entries were kept together; now every worktree of the stack's are)
  */
@@ -149,7 +149,7 @@ export function stackTogether(rows: WorktreeRow[]): WorktreeRow[] {
   return out
 }
 
-/** vNEXT: how a sidebar entry sits in its stack: joined to the entry above / below (same stack, next to it), lit */
+/** v121: how a sidebar entry sits in its stack: joined to the entry above / below (same stack, next to it), lit */
 export interface StackMark {
   above: boolean
   below: boolean
@@ -157,7 +157,7 @@ export interface StackMark {
   lit: boolean
 }
 
-/** vNEXT: each shown row's joins to its neighbours, and whether it is lit (`litStack`, except `litRow` itself) */
+/** v121: each shown row's joins to its neighbours, and whether it is lit (`litStack`, except `litRow` itself) */
 export function stackMarks(rows: WorktreeRow[], litStack: string | null, litRow: string | null): StackMark[] {
   const keyOf = (r: WorktreeRow | undefined) => (r?.stack ? stackKey(r.stack) : null)
   return rows.map((r, i) => {
@@ -209,7 +209,7 @@ export interface LineChip {
   text: string
   tone: ChipTone
   kind?: ChangeKind
-  /** vNEXT: a blocker with no change kind: its icon ("Needs restack": a branch) */
+  /** v121: a blocker with no change kind: its icon ("Needs restack": a branch) */
   icon?: 'restack'
 }
 
@@ -357,7 +357,7 @@ export function steadyLine(row: WorktreeRow, stage: Stage, prs: PrsState = 'load
     if (hasFailedCi(pr)) blockers.push({ text: 'CI failed', tone: 'bad', kind: 'ci-failed' })
     if (pr.mergeStateStatus === 'DIRTY') blockers.push({ text: 'Conflicts', tone: 'bad', kind: 'conflicts' })
     if (pr.reviewDecision === 'CHANGES_REQUESTED') blockers.push({ text: 'Changes requested', tone: 'bad', kind: 'changes-requested' })
-    // vNEXT: the PR it was stacked on was squash-merged: its branch needs a restack (the PR tab's Restack)
+    // v121: the PR it was stacked on was squash-merged: its branch needs a restack (the PR tab's Restack)
     if (stackEntryOf(row)?.restack) blockers.push({ text: 'Needs restack', tone: 'warn', icon: 'restack' })
     if (pr.unresolvedThreads > 0)
       blockers.push({ text: `${pr.unresolvedThreads} thread${pr.unresolvedThreads === 1 ? '' : 's'}`, tone: 'warn', kind: 'new-threads' })

@@ -868,7 +868,7 @@ button.sync > .ic {
 .side-stack.off-branch {
   border-style: dashed;
 }
-/* vNEXT: a stack's entries next to each other in a group are joined by a line through their glyphs (decorative) */
+/* v121: a stack's entries next to each other in a group are joined by a line through their glyphs (decorative) */
 .side-list > li:is(.stack-above, .stack-below) {
   position: relative;
 }
@@ -890,7 +890,7 @@ button.sync > .ic {
   top: 25px;
   bottom: 0;
 }
-/* vNEXT: the open (or hovered) entry's stack mates, wherever they are: a bar on their left edge, their badge filled */
+/* v121: the open (or hovered) entry's stack mates, wherever they are: a bar on their left edge, their badge filled */
 .side-list button.side-row.stack-lit {
   box-shadow: inset 4px 0 0 var(--selected-hover);
 }

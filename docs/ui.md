@@ -1095,7 +1095,7 @@ labels, the overview's area titles, the panes' eyebrows).
     repo's section pins its own, inside the one scroll (see "Repos").
   - Inside a group, ~~the main checkout first~~ (v33: pinned above them), the **oldest worktree first** (`Worktree.createdAt`, see
     [data-sources.md](data-sources.md); unknown dates last), then by name. Nothing the user does moves a row, so no
-    pins here: a row moves only when its PR does. (vNEXT) A stack's entries in the group sit next to each other, where
+    pins here: a row moves only when its PR does. (v121) A stack's entries in the group sit next to each other, where
     the first of them sorts ([Stacked PRs](#stacked-prs-v47)), in both groupings.
   - Every dev status group folds; **Merged / closed** is folded by default (`mc.devCollapsed`, apart from the stage
     groups' `mc.collapsed`); a folded group still shows the open worktree.
@@ -1308,8 +1308,8 @@ tab, and its seen state (one PR per worktree path, so the other PR read as all n
   (`hostPath`) on its PR (`route.pr`). It has no sessions, terminals, files or git state: those belong to the branch
   checked out there, so its glyph never says working (no OpenCode can be on a branch nobody checked out). Its right-click
   is the PR's menu ("Create worktree…" checks it out apart). Not counted in "N worktrees". ~~A worktree's stack entries
-  sit next to each other in a group, the bottom first.~~ (vNEXT: every worktree's, below.)
-- **A stack together in the list, each entry in its own group** (vNEXT, option 2 of `tmp/artifacts/Stack grouping/`,
+  sit next to each other in a group, the bottom first.~~ (v121: every worktree's, below.)
+- **A stack together in the list, each entry in its own group** (v121, option 2 of `tmp/artifacts/Stack grouping/`,
   picked by Antoine on 2026-12-22). Before, only the PRs of one worktree were kept together: a stack over several
   worktrees was mixed with the rest of its group by age, and nothing tied its entries in different groups.
   - **Side by side in a group** (`stackTogether`, `web/lib/stages.ts`, both groupings): within the group of its own

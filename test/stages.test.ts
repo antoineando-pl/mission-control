@@ -292,7 +292,7 @@ describe('sessions and names', () => {
   })
 })
 
-describe('vNEXT: a stack in its groups', () => {
+describe('v121: a stack in its groups', () => {
   // A stack over two worktrees (api, ui), its bottom checked out nowhere, a branch on top (csv) with no PR yet
   const p1 = pr({ number: 1, headRefName: 'me/schema' })
   const p2 = pr({ number: 2, headRefName: 'me/api', baseRefName: 'me/schema' })

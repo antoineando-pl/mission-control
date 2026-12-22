@@ -108,7 +108,7 @@ export function Sidebar({
   const worktrees = sections.reduce((n, s) => n + s.count, 0)
   // A folded group still shows the open worktree
   const shownIn = (rows: WorktreeRow[], folded: boolean) => shownRows(rows, folded, selectedKey)
-  // vNEXT: the stack lit (its other entries marked, whatever group they are in): the hovered or focused entry's, else
+  // v121: the stack lit (its other entries marked, whatever group they are in): the hovered or focused entry's, else
   // the open entry's
   const [pointed, setPointed] = useState<{ stack: string; row: string } | null>(null)
   const openRow = selectedKey ? sections.flatMap((s) => [...(s.main ? [s.main] : []), ...s.rest]).find((r) => rowKey(r) === selectedKey) : undefined
