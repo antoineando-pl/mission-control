@@ -348,6 +348,60 @@
 .file-diff-pending {
   background: var(--surface);
 }
+/* vNEXT: the diff before git has it (DiffSkeleton.tsx): hatched blocks (`.sk`, pr.css) on the list's and the files'
+   real frames, a list row's height, a diff line's; the diff fades in once it replaces them */
+.diff-files .sk-file-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* A row's: its button's 2 px padding around a line of text */
+  height: calc(var(--lh-base) + 4px);
+  padding: 0 8px;
+}
+.sk-letter {
+  width: 10px;
+}
+.sk-counts {
+  width: 52px;
+  margin-left: auto;
+}
+.diff-file-head.sk-head {
+  align-items: center;
+  padding: 8px 10px;
+}
+.sk-path {
+  width: min(300px, 50%);
+}
+.sk-path.sk-path-short {
+  width: min(220px, 40%);
+}
+.sk-badge {
+  width: 64px;
+  height: 18px;
+}
+.sk-diff-lines {
+  padding: 4px 0;
+  background: var(--surface);
+}
+.sk-diff-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* A diff line's: .diff-table's 12 px at 1.5 */
+  height: 18px;
+  padding: 0 10px;
+}
+.sk-gutter {
+  width: 22px;
+  height: 9px;
+}
+.sk-code {
+  height: 9px;
+  margin-left: 14px;
+}
+.diff-main.from-wait .file-diff {
+  animation: fade-in var(--dur-base) var(--ease-out) both;
+}
 .file-diff {
   overflow-x: auto;
   background: var(--surface);

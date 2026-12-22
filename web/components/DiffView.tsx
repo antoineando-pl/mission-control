@@ -4,7 +4,7 @@ import { CaretDownIcon } from '@phosphor-icons/react/CaretDown'
 import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
 import { ChatCircleIcon } from '@phosphor-icons/react/ChatCircle'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import type { DiffFile, DiffLine, DiffSide, PrDetail, PrDiff, PrThread } from '../../shared/types.ts'
+import type { DiffFile, DiffLine, DiffSide, PrDetail, PrDiff, PrFileSummary, PrThread } from '../../shared/types.ts'
 import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { prQueryKey } from '../lib/queryCache.ts'
 import { ago } from '../lib/format.ts'
@@ -13,9 +13,11 @@ import { hasPendingUpload } from '../lib/imagePaste.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { newId, type DraftItem, type ReviewDraft } from '../lib/reviewDraft.ts'
 import { Icon } from './Icon.tsx'
+import { SkeletonFileRows, SkeletonFiles, SkeletonLines } from './DiffSkeleton.tsx'
 import { MarkdownTextarea } from './MarkdownTextarea.tsx'
 import { Thread } from './PrComments.tsx'
 import { SegmentedControl } from './SegmentedControl.tsx'
+import { AsteriskSpinner } from './Stickers.tsx'
 
 // The review view's "Files" view (and, v116, a worktree's Files tab): the PR's changed files next to every file's diff,
 // one after the other like on github.com, highlighted, with the review threads and your draft comments under their
@@ -24,6 +26,7 @@ import { SegmentedControl } from './SegmentedControl.tsx'
 // submitted. On your own PR (no draft) the lines take no comment: its threads are still there to reply to and resolve.
 
 const STATUS: Record<DiffFile['status'], string> = { added: 'A', deleted: 'D', modified: 'M', renamed: 'R' }
+const NO_FILES: readonly PrFileSummary[] = []
 
 /** How far outside the visible part of the pane a file's diff is already rendered (and highlighted) */
 const RENDER_AHEAD = '1500px 0px'
@@ -396,6 +399,35 @@ function FileSection({
   )
 }
 
+/**
+ * vNEXT: a file GitHub listed with the PR while git fetches for its diff: FileSection's header as it will be, its
+ * body hatched, so nothing moves when the diff replaces it
+ */
+function PendingFile({ file, threads, i }: { file: PrFileSummary; threads: PrThread[]; i: number }) {
+  const open = threads.filter((t) => !t.isResolved).length
+  return (
+    <section className="diff-file" data-path={file.path}>
+      <header className="diff-file-head">
+        <button type="button" className="ghost icon-button diff-file-toggle" disabled aria-label={`Fold ${file.path}`}>
+          <Icon of={CaretDownIcon} size="xs" />
+        </button>
+        <span className="path">{file.path}</span>
+        <span className="badge faint">{file.status}</span>
+        <span className="good-text">+{file.additions}</span> <span className="bad">−{file.deletions}</span>
+        {open > 0 && (
+          <span className="warn-text with-icon" title={`${open} unresolved thread(s)`}>
+            <Icon of={ChatCircleIcon} label="Unresolved threads:" />
+            {open}
+          </span>
+        )}
+      </header>
+      <div className="file-diff">
+        <SkeletonLines n={Math.min(Math.max(file.additions + file.deletions, 2), 8)} from={i} />
+      </div>
+    </section>
+  )
+}
+
 export function DiffView({
   pr,
   draft,
@@ -443,22 +475,41 @@ export function DiffView({
   )
 
   const files = diff?.files ?? []
-  const visible = useMemo(() => files.filter((f) => f.path.toLowerCase().includes(filter.toLowerCase())), [files, filter])
+  // vNEXT: while git fetches for the diff, the files GitHub listed with the PR (not in "Since your review", which lists
+  // fewer): their names, counts and threads show at once, their bodies hatched
+  const waiting = !diff && !error
+  const pending = waiting && !sinceOid ? pr.files : null
+  const listed: readonly PrFileSummary[] = diff?.files ?? pending ?? NO_FILES
+  const count = diff ? files.length : (pending?.length ?? pr.changedFiles)
+  // The diff replacing the hatching fades in; one shown from the cache at once doesn't
+  const [fromWait, setFromWait] = useState(false)
+  if (waiting && !fromWait) setFromWait(true)
+  const visible = useMemo(() => listed.filter((f) => f.path.toLowerCase().includes(filter.toLowerCase())), [listed, filter])
   const current = visible.find((f) => f.path === selected) ?? visible[0] ?? null
   const index = current ? visible.indexOf(current) : -1
   const threadsOf = (path: string) => pr.threads.filter((t) => t.path === path)
   const draftsOf = (path: string) => draft?.comments.filter((c) => c.path === path) ?? []
 
   useEffect(() => {
-    if (!jumpTo || !diff) return
-    if (!diff.files.some((f) => f.path === jumpTo)) return setJumpTo(null) // not in this diff (since your review)
+    if (!jumpTo || listed.length === 0) return
+    if (!listed.some((f) => f.path === jumpTo)) return diff ? setJumpTo(null) : undefined // not in this diff (since your review)
     const el = [...(viewRef.current?.querySelectorAll<HTMLElement>('.diff-file') ?? [])].find((s) => s.dataset.path === jumpTo)
     if (!el) return setFilter('') // filtered out: shown at the next render
     el.scrollIntoView({ block: 'start' })
     pinned.current = true
     onFile(jumpTo)
     setJumpTo(null)
-  }, [jumpTo, diff, visible, onFile])
+  }, [jumpTo, listed, diff, visible, onFile])
+
+  // vNEXT: the diff replacing the files listed while it was fetched makes them taller: back to the file you were on
+  const hadDiff = useRef(diff !== null)
+  useEffect(() => {
+    if (!diff) hadDiff.current = false
+    else if (!hadDiff.current) {
+      hadDiff.current = true
+      if (selected) setJumpTo(selected)
+    }
+  }, [diff, selected])
 
   // The file under the sticky toolbar is the current one: the list highlights it and keeps it in sight. Not after a
   // jump until you scroll yourself: the files above it rendering move the scroll, and a short last file can't reach
@@ -528,11 +579,18 @@ export function DiffView({
             ]}
           />
         )}
-        <span className="muted">
-          {files.length} file{files.length === 1 ? '' : 's'}
-          {diff && ` · computed ${ago(diff.fetchedAt)} ago`}
-          {loading && (diff ? ' · refreshing…' : ' · loading…')}
-        </span>
+        {waiting ? (
+          <span className="muted with-icon sk-loading" role="status">
+            <AsteriskSpinner />
+            {count} file{count === 1 ? '' : 's'} · fetching {pr.baseRefName} and the PR head for the diff…
+          </span>
+        ) : (
+          <span className="muted">
+            {count} file{count === 1 ? '' : 's'}
+            {diff && ` · computed ${ago(diff.fetchedAt)} ago`}
+            {loading && (diff ? ' · refreshing…' : ' · loading…')}
+          </span>
+        )}
         <div className="spacer" />
         {current && (
           <>
@@ -556,12 +614,18 @@ export function DiffView({
           {diff && ` — showing the one computed ${ago(diff.fetchedAt)} ago`}
         </div>
       )}
-      {!diff && !error && <p className="muted">Fetching {pr.baseRefName} and the PR head, then diffing…</p>}
       {diff && files.length === 0 && <p className="faint">No changes{sinceOid ? ' since your review' : ''}.</p>}
-      {files.length > 0 && (
-        <div className="diff-layout">
-          <aside className="diff-files" ref={listRef}>
-            <input className="diff-filter" placeholder="Filter files" value={filter} onChange={(e) => setFilter(e.target.value)} />
+      {(listed.length > 0 || waiting) && (
+        <div className="diff-layout" aria-busy={waiting || undefined}>
+          <aside className={`diff-files ${listed.length === 0 ? 'sk-card' : ''}`} ref={listRef}>
+            <input
+              className="diff-filter"
+              placeholder="Filter files"
+              value={filter}
+              disabled={listed.length === 0}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+            {listed.length === 0 && <SkeletonFileRows count={pr.changedFiles} />}
             <ul>
               {visible.map((f) => {
                 const open = threadsOf(f.path).filter((t) => !t.isResolved).length
@@ -590,19 +654,23 @@ export function DiffView({
               })}
             </ul>
           </aside>
-          <div className="diff-main">
-            {visible.length === 0 && <p className="faint">No file matches “{filter}”.</p>}
-            {visible.map((f) => (
-              <FileSection
-                key={`${f.path}:${diff?.headOid}:${diff?.sinceOid}`}
-                file={f}
-                threads={threadsOf(f.path)}
-                prAuthor={pr.author}
-                drafts={draftsOf(f.path)}
-                onChanged={onChanged}
-                onDraft={onDraft}
-              />
-            ))}
+          <div className={`diff-main ${fromWait && diff ? 'from-wait' : ''}`}>
+            {listed.length > 0 && visible.length === 0 && <p className="faint">No file matches “{filter}”.</p>}
+            {listed.length === 0 && <SkeletonFiles />}
+            {diff
+              ? // From the diff, so they are its files
+                (visible as DiffFile[]).map((f) => (
+                  <FileSection
+                    key={`${f.path}:${diff.headOid}:${diff.sinceOid}`}
+                    file={f}
+                    threads={threadsOf(f.path)}
+                    prAuthor={pr.author}
+                    drafts={draftsOf(f.path)}
+                    onChanged={onChanged}
+                    onDraft={onDraft}
+                  />
+                ))
+              : visible.map((f, i) => <PendingFile key={f.path} file={f} threads={threadsOf(f.path)} i={i} />)}
           </div>
         </div>
       )}

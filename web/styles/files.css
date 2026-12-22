@@ -9,10 +9,81 @@
 .files-view > .banner {
   margin: 8px 0 0;
 }
+/* vNEXT: nothing saved yet: a small stack of blank prints taped down, then what goes here */
 .files-empty {
-  max-width: 560px;
+  max-width: 460px;
   margin: 48px auto;
   text-align: center;
+}
+.files-empty h2 {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-md-h2);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.files-empty p {
+  margin: 0;
+}
+/* The prints: the top one a tile's shape (its picture, its name and age), two more under it casting the stack's
+   shadow, the tape over its top */
+.print-stack {
+  position: relative;
+  width: 150px;
+  height: 130px;
+  margin: 0 auto var(--sp-6);
+}
+.print {
+  position: absolute;
+  inset: 0;
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.print-3 {
+  transform: translate(16px, 12px);
+  background: var(--surface-subtle);
+  box-shadow: var(--shadow-2);
+}
+.print-2 {
+  transform: translate(8px, 6px);
+}
+.print-1 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+}
+.print-face {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-sm);
+  background: var(--hover);
+  color: var(--text-2);
+}
+.print-line {
+  width: 80%;
+  height: 6px;
+  border-radius: var(--r-sm);
+  background: var(--press);
+}
+.print-line.short {
+  width: 50%;
+}
+/* The sticky notes' paper tape (pr.css .note-tape), as a plain strip */
+.print-tape {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 64px;
+  height: 18px;
+  margin-left: -32px;
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: var(--note-tape);
 }
 .files-truncated {
   margin: 16px 0 0;

@@ -4,6 +4,7 @@ import type {
   PrComment,
   PrCommit,
   PrDetail,
+  PrFileSummary,
   RepoId,
   SubmittedReview,
   PrReviewer,
@@ -34,6 +35,8 @@ const CHECK_CONTEXTS = `
 const REVIEWER = '__typename ... on User { login name } ... on Team { name slug } ... on Bot { login }'
 /** Latest review request events read, for when each reviewer was asked (a large repo's PRs can ask 20+ users and teams) */
 const REQUEST_EVENTS = 50
+/** vNEXT: the changed files listed with the PR, for the Files tab while git fetches; a bigger PR waits for the diff */
+const PR_FILES = 100
 
 /** A page of review threads, oldest first */
 const THREADS = `pageInfo { hasNextPage endCursor } nodes {
@@ -49,6 +52,7 @@ export const PR_DETAIL_QUERY = `query($owner: String!, $name: String!, $number: 
       id number title url state isDraft body bodyHTML createdAt
       author { login }
       baseRefName headRefName headRefOid additions deletions changedFiles
+      files(first: ${PR_FILES}) { totalCount nodes { path additions deletions changeType } }
       labels(first: 20) { nodes { name color } }
       mergeable mergeStateStatus reviewDecision
       isMergeQueueEnabled
@@ -126,6 +130,30 @@ export function mapCheck(c: Raw): PrCheck {
     url: (isRun ? c.detailsUrl : c.targetUrl) ?? null,
     run: isRun ? workflowRun(c) : null,
   }
+}
+
+const CHANGE_STATUS: Record<string, PrFileSummary['status']> = {
+  ADDED: 'added',
+  COPIED: 'added',
+  DELETED: 'deleted',
+  RENAMED: 'renamed',
+  MODIFIED: 'modified',
+  CHANGED: 'modified',
+}
+
+/**
+ * vNEXT: GitHub's list of the files a PR changes, in its order (by path, as git's diff), or null when it isn't the
+ * whole list (more than `PR_FILES`, or not read): the Files tab then waits for the diff's
+ */
+export function prFiles(files: Raw): PrFileSummary[] | null {
+  const nodes: Raw[] = files?.nodes ?? []
+  if (nodes.length === 0 || nodes.length < (files.totalCount ?? 0)) return null
+  return nodes.map((f) => ({
+    path: f.path,
+    status: CHANGE_STATUS[f.changeType] ?? 'modified',
+    additions: f.additions ?? 0,
+    deletions: f.deletions ?? 0,
+  }))
 }
 
 const ORDER: Record<CheckStatus, number> = { failure: 0, pending: 1, neutral: 2, success: 3, skipped: 4 }
@@ -312,6 +340,7 @@ export function mapPrDetail(
     additions: pr.additions,
     deletions: pr.deletions,
     changedFiles: pr.changedFiles,
+    files: prFiles(pr.files),
     labels: (pr.labels?.nodes ?? []).map((l: Raw) => ({ name: l.name, color: l.color })),
     mergeable: pr.mergeable,
     mergeStateStatus: pr.mergeStateStatus ?? null,
