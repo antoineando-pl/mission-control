@@ -535,3 +535,6 @@ One line per version; details live in the topic files.
   name (and Re-request) then its state and time. → [UI](ui.md#the-summary-card-as-a-merge-box-v110)
 - **v124** (2026-12-22): A hovered tab of a worktree or review no longer covers the ink line under the tabs: only the
   open tab breaks it. → [UI](ui.md#look-v56-neo-brutalism)
+- **v125** (2026-12-22): Resolving a thread in the PR tab is instant: it shows Resolved and folds to its line at once,
+  the counts following, while GitHub takes it (put back with the error if it refuses); on Unresolved it stays listed,
+  folded, until the filter is picked again. → [UI](ui.md#review-view-v11)

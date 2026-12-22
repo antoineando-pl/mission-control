@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PrCommit, PrDetail, SubmittedReview, PrThread } from '../../shared/types.ts'
 import { ago } from '../lib/format.ts'
 import { hasTerminals } from '../lib/mode.ts'
-import { buildTimeline, hiddenLabel, reviewVerb, threadsBelowLabel, unresolvedThreads, type TimelineItem } from '../lib/timeline.ts'
+import { buildTimeline, hiddenLabel, listedUnresolved, reviewVerb, threadsBelowLabel, unresolvedThreads, type TimelineItem } from '../lib/timeline.ts'
 import { Avatar } from './Avatar.tsx'
 import { Icon } from './Icon.tsx'
 import { Age, AuthorName, Comment, CommentBox, GhHtml, Thread } from './PrComments.tsx'
@@ -136,10 +136,16 @@ export function TimelineSection({
   showUnresolved?: number
 }) {
   const [filter, setFilter] = useState<'all' | 'unresolved'>('all')
+  // v125: the threads Unresolved listed since it was picked, so one resolved there folds in place rather than going
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set())
+  const show = (f: 'all' | 'unresolved') => {
+    setFilter(f)
+    setKept(new Set())
+  }
   const [shownAsk, setShownAsk] = useState(showUnresolved)
   if (shownAsk !== showUnresolved) {
     setShownAsk(showUnresolved)
-    setFilter('unresolved')
+    show('unresolved')
   }
   const section = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -149,6 +155,8 @@ export function TimelineSection({
   }, [showUnresolved])
   const { items, olderOnGitHub } = buildTimeline(pr)
   const unresolved = unresolvedThreads(pr)
+  if (filter === 'unresolved' && unresolved.some((t) => !kept.has(t.id))) setKept(new Set([...kept, ...unresolved.map((t) => t.id)]))
+  const listed = listedUnresolved(pr, kept)
   const shared: Shared = { prAuthor: pr.author, onChanged, onShowFile }
   const canComment = hasTerminals && pr.state === 'OPEN'
   return (
@@ -161,7 +169,7 @@ export function TimelineSection({
             size="mini"
             label="Show"
             value={filter}
-            onChange={setFilter}
+            onChange={show}
             options={[
               { value: 'all', label: 'All' },
               { value: 'unresolved', label: <>Unresolved <span className={unresolved.length ? 'warn-text' : 'faint'}>{unresolved.length}</span></> },
@@ -180,9 +188,9 @@ export function TimelineSection({
         )}
       </div>
       {filter === 'unresolved' ? (
-        unresolved.length ? (
+        unresolved.length || listed.length ? (
           <div className="timeline-threads">
-            {unresolved.map((t) => (
+            {listed.map((t) => (
               <Thread key={t.id} t={t} {...shared} />
             ))}
           </div>

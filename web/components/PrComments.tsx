@@ -4,13 +4,22 @@ import { CaretDownIcon } from '@phosphor-icons/react/CaretDown'
 import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
 import { DotsThreeIcon } from '@phosphor-icons/react/DotsThree'
 import { FileMagnifyingGlassIcon } from '@phosphor-icons/react/FileMagnifyingGlass'
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
-import type { PrComment, PrThread } from '../../shared/types.ts'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import type { PrComment, PrDetail, PrThread } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
 import { highlightLines, langFor } from '../lib/highlight.ts'
 import { hasPendingUpload } from '../lib/imagePaste.ts'
 import { hasTerminals } from '../lib/mode.ts'
-import { commentedLineCount, hiddenLabel, parseThreadHunk, threadLineLabel } from '../lib/timeline.ts'
+import { cacheUpdate } from '../lib/queryCache.ts'
+import {
+  commentedLineCount,
+  hiddenLabel,
+  optimisticResolution,
+  parseThreadHunk,
+  threadLineLabel,
+  withThread,
+  type ThreadResolution,
+} from '../lib/timeline.ts'
 import { Avatar } from './Avatar.tsx'
 import { Button } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
@@ -304,30 +313,45 @@ export function Thread({
 }) {
   const [open, setOpen] = useState(compact || !t.isResolved)
   const [replying, setReplying] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
   const actions = !!onChanged && hasTerminals
   const blocked = useBlocked('pr-actions')
   const blockedTip = blocked ? blockedTitle(blocked) : undefined
+  // v125: optimistic, in every view of this PR (the cached detail): marked at once, a resolved thread folds to its
+  // line (the focus on it), and the click is put back with its error if GitHub refuses
+  const patch = (change: ThreadResolution) =>
+    cacheUpdate<PrDetail>('detail', (pr) => withThread(pr, t.id, change))
   const resolve = async (resolved: boolean) => {
-    setBusy(true)
+    const before: ThreadResolution = { isResolved: t.isResolved, resolvedBy: t.resolvedBy, canResolve: t.canResolve, canUnresolve: t.canUnresolve }
+    setPending(true)
     setError(null)
+    patch(optimisticResolution(t, resolved))
+    if (resolved && !compact) {
+      setReplying(false)
+      setOpen(false)
+      toggle.current?.focus()
+    }
     try {
       await window.mc!.pr.resolveThread(t.id, resolved)
-      await onChanged!()
     } catch (e) {
+      patch(before)
+      setOpen(true)
       setError(errorMessage(e))
+      return
     } finally {
-      setBusy(false)
+      setPending(false)
     }
+    await onChanged!().catch(() => undefined)
   }
   const resolveButton =
     actions && !t.isResolved && t.canResolve ? (
-      <Button size="small" busy={busy} busyLabel="Resolving…" disabled={!!blocked} title={blockedTip} onClick={() => void resolve(true)}>
+      <Button size="small" disabled={!!blocked || pending} title={blockedTip} onClick={() => void resolve(true)}>
         Resolve
       </Button>
     ) : actions && t.isResolved && t.canUnresolve ? (
-      <Button size="small" busy={busy} busyLabel="Unresolving…" disabled={!!blocked} title={blockedTip} onClick={() => void resolve(false)}>
+      <Button size="small" disabled={!!blocked || pending} title={blockedTip} onClick={() => void resolve(false)}>
         Unresolve
       </Button>
     ) : null
@@ -342,7 +366,7 @@ export function Thread({
     <div className={`pr-thread ${t.isResolved ? 'resolved' : ''} ${compact ? 'compact' : ''} ${open ? 'open' : ''}`}>
       {!compact ? (
         <div className="pr-thread-head">
-          <button type="button" className="thread-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button ref={toggle} type="button" className="thread-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
             <Icon of={open ? CaretDownIcon : CaretRightIcon} size="xs" />
             <ThreadPath path={t.path} />
           </button>

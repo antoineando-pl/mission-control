@@ -1914,6 +1914,16 @@ the approvers and Agent review: [The review view like the PR tab](#the-review-vi
     finish reading. Resolved threads start folded to their line. Superseded (v41–v113): a "Write a reply…" field and a
     full-width Resolve on a band, "X marked this conversation as resolved" under a folded one. In the Files tab's diff
     a thread under its line keeps only the comments and Reply.
+  - **Resolving is optimistic** (v125): Resolve marks the thread Resolved and folds it to its line at once (the focus
+    on that line, so the keyboard doesn't lose its place), and the counts follow (Unresolved N, the summary's Threads),
+    before GitHub answers; Unresolve the same, unfolded. The change is written in the cached PR detail
+    (`cacheUpdate`, `web/lib/queryCache.ts`, as a fetch started at the click, so a poll already running can't put the
+    old state back), so the PR tab, the review view and the Files tab's diff all show it; who resolved it comes with
+    the refetch that follows. If GitHub refuses, the thread is put back as it was, unfolded, its error above Reply.
+    On Unresolved, a thread resolved there stays listed, folded, until the filter is picked again
+    (`listedUnresolved`): the list doesn't jump under the pointer, and a refusal has a thread to show its error on.
+    Superseded (v11–v124): "Resolving…" until GitHub answered and the PR was read again (a second or two), the thread
+    still open, then gone from Unresolved at once.
   - **Suggested changes** show as the small diff GitHub renders in the comment (numbered, highlighted, red / green).
   - Older activity than the timeline loaded (latest 50 comments, reviews and commits) is left out, with a link to
     GitHub, rather than shown with holes ([data-sources.md](data-sources.md)).

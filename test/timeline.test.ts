@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PrComment, PrCommit, PrDetail, PrThread, SubmittedReview } from '../shared/types.ts'
-import { buildTimeline, commentedLineCount, parseThreadHunk, threadLineLabel, threadsBelowLabel, unresolvedCounts, unresolvedThreads } from '../web/lib/timeline.ts'
+import { buildTimeline, commentedLineCount, listedUnresolved, optimisticResolution, parseThreadHunk, threadLineLabel, threadsBelowLabel, unresolvedCounts, unresolvedThreads, withThread } from '../web/lib/timeline.ts'
 
 // Synthetic PR conversation (no real data)
 const comment = (createdAt: string, over: Partial<PrComment> = {}): PrComment => ({
@@ -90,6 +90,29 @@ describe('unresolvedThreads', () => {
   it('lists the unresolved threads in code order', () => {
     const threads = [thread('t1', null, { path: 'b.ts' }), thread('t2', null, { isResolved: true }), thread('t3', null, { path: 'a.ts' })]
     expect(unresolvedThreads({ threads }).map((t) => t.id)).toEqual(['t3', 't1'])
+  })
+})
+
+describe('resolving a thread (optimistic)', () => {
+  it('keeps the threads Unresolved listed, resolved since, in code order', () => {
+    const threads = [thread('t1', null, { path: 'b.ts', isResolved: true }), thread('t2', null, { isResolved: true }), thread('t3', null, { path: 'a.ts' })]
+    expect(listedUnresolved({ threads }, new Set(['t1'])).map((t) => t.id)).toEqual(['t3', 't1'])
+    expect(listedUnresolved({ threads }, new Set()).map((t) => t.id)).toEqual(['t3'])
+  })
+
+  it('marks the click at once: resolved, now unresolvable, who resolved it left to the refetch', () => {
+    const t = thread('t1', null, { canResolve: true })
+    expect(optimisticResolution(t, true)).toEqual({ isResolved: true, resolvedBy: null, canResolve: false, canUnresolve: true })
+    const done = thread('t2', null, { isResolved: true, resolvedBy: 'sam', canUnresolve: true })
+    expect(optimisticResolution(done, false)).toEqual({ isResolved: false, resolvedBy: null, canResolve: true, canUnresolve: false })
+  })
+
+  it('changes only that thread, and only in a PR that has it', () => {
+    const pr = { threads: [thread('t1', null), thread('t2', null)] }
+    const next = withThread(pr, 't2', { isResolved: true })!
+    expect(next.threads.map((t) => t.isResolved)).toEqual([false, true])
+    expect(pr.threads[1]!.isResolved).toBe(false)
+    expect(withThread(pr, 'nope', { isResolved: true })).toBeNull()
   })
 })
 

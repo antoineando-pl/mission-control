@@ -32,6 +32,18 @@ export function cachePut(key: string, value: unknown, seq: number): boolean {
   return true
 }
 
+/**
+ * v125: an optimistic change, `update` applied to every entry of `kind` (it returns null to leave one alone),
+ * written as a fetch started now, so a fetch already running doesn't put back what it read before the change.
+ */
+export function cacheUpdate<T>(kind: 'detail' | 'conflicts' | 'diff', update: (value: T) => T | null): void {
+  for (const [key, value] of [...values]) {
+    if (!key.startsWith(`${kind}:`)) continue
+    const next = update(value as T)
+    if (next !== null) cachePut(key, next, nextSeq())
+  }
+}
+
 export function cacheSubscribe(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)

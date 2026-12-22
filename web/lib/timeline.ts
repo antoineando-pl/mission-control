@@ -16,6 +16,29 @@ export const byCodeOrder = (a: PrThread, b: PrThread) => a.path.localeCompare(b.
 
 export const unresolvedThreads = (pr: Pick<PrDetail, 'threads'>) => pr.threads.filter((t) => !t.isResolved).sort(byCodeOrder)
 
+/**
+ * v125: what Unresolved lists: the open threads, and those it listed since it was picked (`kept`), resolved since,
+ * so a thread resolved there folds in place instead of the list jumping under the pointer.
+ */
+export const listedUnresolved = (pr: Pick<PrDetail, 'threads'>, kept: ReadonlySet<string>) =>
+  pr.threads.filter((t) => !t.isResolved || kept.has(t.id)).sort(byCodeOrder)
+
+export type ThreadResolution = Pick<PrThread, 'isResolved' | 'resolvedBy' | 'canResolve' | 'canUnresolve'>
+
+/** v125: a resolve or unresolve as the click makes it, before GitHub answers (who resolved it comes with the refetch) */
+export const optimisticResolution = (t: ThreadResolution, resolved: boolean): ThreadResolution => ({
+  isResolved: resolved,
+  resolvedBy: resolved ? t.resolvedBy : null,
+  canResolve: !resolved,
+  canUnresolve: resolved,
+})
+
+/** v125: `pr` with thread `id` changed, or null when it has no such thread */
+export function withThread<P extends Pick<PrDetail, 'threads'>>(pr: P, id: string, change: Partial<PrThread>): P | null {
+  if (!pr.threads.some((t) => t.id === id)) return null
+  return { ...pr, threads: pr.threads.map((t) => (t.id === id ? { ...t, ...change } : t)) }
+}
+
 /** A bot opened it: its first comment is a bot's (a person replying doesn't make it theirs) */
 export const isBotThread = (t: PrThread) => t.comments[0]?.isBot ?? false
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { cacheClear, cacheGet, cachePut, cacheSubscribe, nextSeq, prQueryKey } from '../web/lib/queryCache.ts'
+import { cacheClear, cacheGet, cachePut, cacheSubscribe, cacheUpdate, nextSeq, prQueryKey } from '../web/lib/queryCache.ts'
 
 describe('queryCache', () => {
   beforeEach(cacheClear)
@@ -45,5 +45,15 @@ describe('queryCache', () => {
     cachePut(prQueryKey('detail', { repo: 'a', number: 7 }), 'a', nextSeq())
     expect(cacheGet(prQueryKey('detail', { repo: 'b', number: 7 }))).toBeUndefined()
     expect(prQueryKey('conflicts', { repo: 'a', number: 7 }, 'main', 'h1')).not.toBe(prQueryKey('conflicts', { repo: 'b', number: 7 }, 'main', 'h1'))
+  })
+
+  it('updates every entry of a kind at once, and a fetch started before the update loses', () => {
+    const poll = nextSeq()
+    cachePut('detail:a#1', { n: 1 }, nextSeq())
+    cachePut('detail:a#2', { n: 2 }, nextSeq())
+    cachePut('diff:a#1', { n: 1 }, nextSeq())
+    cacheUpdate<{ n: number }>('detail', (v) => (v.n === 1 ? { n: 10 } : null))
+    expect([cacheGet('detail:a#1'), cacheGet('detail:a#2'), cacheGet('diff:a#1')]).toEqual([{ n: 10 }, { n: 2 }, { n: 1 }])
+    expect(cachePut('detail:a#1', { n: 1 }, poll)).toBe(false)
   })
 })
