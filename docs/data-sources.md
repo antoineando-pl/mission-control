@@ -293,6 +293,14 @@ keeps its fields.
     { path additions deletions changeType } }` (`prFiles`: `PrDetail.files`, null unless it is the whole list), so
     the Files tab lists them before git has the diff. The cost is unchanged (2 points with or without it, measured
     with `rateLimit { cost }` on a mission-control PR). Only the list: the diff itself still comes from git.
+- **Who an "@" offers** (vNEXT, `server/collectors/mentionCandidates.ts`, `pr:mentionCandidates`, read only, on
+  demand while an "@" is typed in a PR's comment box or description, 150 ms after the last key, each search kept for the
+  app's lifetime in the window, `hooks/useMentionCandidates.ts`): one query for the PR's `author` and `participants`
+  (50), the repo's `mentionableUsers` matching what follows the "@" (20; GitHub's own list of who can be mentioned
+  there, wider than the Reviewers picker's `assignableUsers`) and the `viewer`, left out (naming yourself does
+  nothing); once something is typed, the owner organization's `teams` matching it (the part after "org/" when there is
+  one), named `org/slug`, none when they can't be read (a repo owned by a user, a token without read:org). Bots aren't
+  left out: mentioning one is how some are asked to act. Tests: `test/mentions.test.ts`.
 - **Viewer state of a PR** (v11, in the PR detail query): `viewerDidAuthor`, `viewerLatestReview { state submittedAt
   commit { oid } }`, the viewer's pending review (`reviews(states: PENDING)` only returns your own), and per thread
   `diffSide`, `startLine` and `viewerCanReply/Resolve/Unresolve`. The review requests query also reads the commit of

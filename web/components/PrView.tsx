@@ -4,7 +4,7 @@ import { useCachedQuery } from '../hooks/useCachedQuery.ts'
 import { prQueryKey } from '../lib/queryCache.ts'
 import { ago } from '../lib/format.ts'
 import { Banner } from './Banner.tsx'
-import { ImageUploadPr } from './MarkdownTextarea.tsx'
+import { CommentPr } from './MarkdownTextarea.tsx'
 import { DescriptionSection } from './PrSections.tsx'
 import { TimelineSection } from './PrTimeline.tsx'
 import type { AgentTarget } from '../lib/selection.ts'
@@ -103,7 +103,7 @@ export function PrView({
 
   if (!pr)
     return (
-      <ImageUploadPr.Provider value={null}>
+      <CommentPr.Provider value={null}>
         <div className="pr-view" aria-busy={!error}>
           <div className="pr-page">
             {before}
@@ -125,11 +125,11 @@ export function PrView({
             {stickyNotes}
           </div>
         </div>
-      </ImageUploadPr.Provider>
+      </CommentPr.Provider>
     )
 
   return (
-    <ImageUploadPr.Provider value={pr}>
+    <CommentPr.Provider value={pr}>
       <div className={`pr-view ${fromSkeleton ? 'pr-arrived' : ''}`}>
         <div className="pr-page">
           {before}
@@ -176,6 +176,6 @@ export function PrView({
           {stickyNotes}
         </div>
       </div>
-    </ImageUploadPr.Provider>
+    </CommentPr.Provider>
   )
 }

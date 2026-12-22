@@ -14,6 +14,7 @@ import type {
   Prerequisite,
   PrRef,
   ReviewerCandidates,
+  MentionCandidates,
   ReviewerRef,
   RemovalPlan,
   RepoId,
@@ -162,6 +163,8 @@ export interface MissionControlBridge {
     rerequestReview(pr: PrRef, login: string): Promise<void>
     /** v111: the Reviewers picker's people and teams: GitHub's suggestions, then those matching `query` */
     reviewerCandidates(pr: PrRef, query: string): Promise<ReviewerCandidates>
+    /** vNEXT: who an "@" typed in a comment box or the description offers, `query` being what follows it */
+    mentionCandidates(pr: PrRef, query: string): Promise<MentionCandidates>
     /** v111: asks a person or a team for their review (refused on a closed PR, its author, or someone asked already) */
     addReviewer(pr: PrRef, who: ReviewerRef): Promise<void>
     /** v111: takes back a review request (refused unless it is still there); a review left stays */

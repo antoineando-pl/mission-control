@@ -42,7 +42,7 @@ export function pasteLink(text: string, start: number, end: number, pasted: stri
 const ITEM = /^(\s*)([-*+]|(\d+)([.)]))(\s+)(\[[ xX]\]\s+)?/
 
 /** Whether `at` is inside a fenced code block (an odd number of ``` lines above it) */
-const inFence = (text: string, at: number) => (text.slice(0, at).match(/^\s*(```|~~~)/gm)?.length ?? 0) % 2 === 1
+export const inFence = (text: string, at: number) => (text.slice(0, at).match(/^\s*(```|~~~)/gm)?.length ?? 0) % 2 === 1
 
 /**
  * Enter in a list item (`- `, `* `, `1. `, `- [ ] `): the next item's marker on the new line (numbers counted on, a

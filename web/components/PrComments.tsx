@@ -131,7 +131,7 @@ export function CommentBox({
       />
       {error && <div className="bad">{error}</div>}
       <div className="comment-box-actions">
-        <span className="faint">markdown · paste or drop images · ⌘↵ to post</span>
+        <span className="faint">markdown · @ to mention · paste or drop images · ⌘↵ to post</span>
         <div className="spacer" />
         {onCancel && (
           <button type="button" onClick={onCancel} disabled={busy}>

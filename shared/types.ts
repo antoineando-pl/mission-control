@@ -794,6 +794,22 @@ export interface ReviewerCandidates {
   teamsError: string | null
 }
 
+/** vNEXT: someone an "@" in a comment box or the description can name */
+export interface MentionCandidate {
+  kind: 'user' | 'team'
+  /** What follows the "@": a login, a team's `org/slug` */
+  handle: string
+  /** A user's display name, a team's name */
+  name: string | null
+}
+
+/** vNEXT: who an "@" offers: the PR's participants, the people who can be mentioned in its repo and the teams matching the search */
+export interface MentionCandidates {
+  participants: MentionCandidate[]
+  users: MentionCandidate[]
+  teams: MentionCandidate[]
+}
+
 export interface MergeQueueEntry {
   position: number | null
   /** QUEUED, AWAITING_CHECKS, MERGEABLE, UNMERGEABLE, LOCKED */
