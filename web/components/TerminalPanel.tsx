@@ -46,9 +46,10 @@ const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.
 /**
  * The main pane for one worktree (or another directory with terminals). Header (v20): the eyebrow "Your work ·
  * ABC-123 · Your turn", the name and branch, GitHub / Linear / copy PR link at the right. Tabs (v23: PR first, the one a worktree opens on): PR (status,
- * threads, checks, merge queue; disabled while the branch has none, absent outside the repo's worktrees), v116: Files
- * (the PR's changed files and their diff, like a review's; disabled with the PR tab), Agent (its terminals) and
- * Artifacts (what the agent saved for the user in the worktree's artifacts directory; "Files" until v116). A worktree
+ * threads, checks, merge queue; disabled while the branch has none, absent outside the repo's worktrees), Agent (its
+ * terminals), Artifacts (what the agent saved for the user in the worktree's artifacts directory; "Files" until v116)
+ * and v116: Files (the PR's changed files and their diff, like a review's; disabled with the PR tab; vNEXT: after
+ * Artifacts, was second). A worktree
  * on someone else's PR (v32, `row.reviewing`) is a review: the eyebrow says "Reviewing · alice's PR" and its PR tab
  * ("Review #N") is the review view (description, diff with line comments, Submit review), not your own PR's; it has
  * no Files tab of its own, the review's has the diff. v95: while it is set
@@ -268,21 +269,6 @@ export function TerminalPanel({
               </button>
             )
           )}
-          {pr && !reviewing ? (
-            <button type="button" {...tab('changes')} title={`The files PR #${pr.number} changes, and their diff`}>
-              <Icon of={FileCodeIcon} weight={weight('changes')} />
-              Files
-              {pr.changedFiles ? <span className="faint">{pr.changedFiles}</span> : null}
-            </button>
-          ) : (
-            row &&
-            !reviewing && (
-              <button type="button" role="tab" aria-selected={false} disabled title={noPrs ?? 'No PR for this branch yet: its diff shows once it has one'}>
-                <Icon of={FileCodeIcon} />
-                Files
-              </button>
-            )
-          )}
           <button type="button" {...tab('agent')}>
             <Icon of={TerminalWindowIcon} weight={weight('agent')} />
             Agent{live > 1 ? <span className="faint"> {live}</span> : null}
@@ -299,6 +285,21 @@ export function TerminalPanel({
               <span className="faint">{row.artifacts.count}</span>
             ) : null}
           </button>
+          {pr && !reviewing ? (
+            <button type="button" {...tab('changes')} title={`The files PR #${pr.number} changes, and their diff`}>
+              <Icon of={FileCodeIcon} weight={weight('changes')} />
+              Files
+              {pr.changedFiles ? <span className="faint">{pr.changedFiles}</span> : null}
+            </button>
+          ) : (
+            row &&
+            !reviewing && (
+              <button type="button" role="tab" aria-selected={false} disabled title={noPrs ?? 'No PR for this branch yet: its diff shows once it has one'}>
+                <Icon of={FileCodeIcon} />
+                Files
+              </button>
+            )
+          )}
           {devTab && (
             <button type="button" {...tab('dev')}>
               <Icon of={GlobeIcon} weight={weight('dev')} />

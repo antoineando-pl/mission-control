@@ -13,7 +13,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
 | Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
 | Stages, "what changed", the agent's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
-| A worktree: PR, Files, Agent and Artifacts tabs | [Open worktree](#open-worktree) (v116: [Files and Artifacts](#files-the-prs-diff-and-artifacts-v116)), [The Dev server tab (vNEXT)](#the-dev-server-tab-vnext), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above; its summary card in [The summary card as a merge box (v110)](#the-summary-card-as-a-merge-box-v110) | |
+| A worktree: PR, Agent, Artifacts and Files tabs | [Open worktree](#open-worktree) (v116: [Files and Artifacts](#files-the-prs-diff-and-artifacts-v116)), [The Dev server tab (vNEXT)](#the-dev-server-tab-vnext), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above; its summary card in [The summary card as a merge box (v110)](#the-summary-card-as-a-merge-box-v110) | |
 | Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11), [The review view like the PR tab (v100)](#the-review-view-like-the-pr-tab-v100) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
 | Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Terminal daemon card (v103)](#the-terminal-daemon-card-v103), [The Commands cards (v82)](#the-commands-cards-v82) | |
 | Notifications | [Notifications (v39)](#notifications-v39) | |
@@ -2188,11 +2188,12 @@ the tab row (v32 had one): the tab row stays PR | Agent | Files (v116: PR | File
 ### Files: the PR's diff, and Artifacts (v116)
 
 Antoine asked for it: the worktree panel showed my own PR's conversation and checks but not its code, which only the
-review view's Files tab had. So the panel's tabs are **PR #N | Files N | Agent | Artifacts**:
+review view's Files tab had. So the panel's tabs are **PR #N | Agent | Artifacts | Files N** (v117; v116 had Files
+second, right after PR):
 
 - **Files** is the review view's Files (`DiffView`): the changed files (status letter, threads, +/−, a filter) next to
   every file's diff, after a fetch of the base and the PR head (`pr:diff`), its count GitHub's `changedFiles` (the
-  snapshot's PR). Next to the PR tab, since both are the PR's: disabled with it when the branch has none (its tooltip
+  snapshot's PR). It goes with the PR tab, since both are the PR's: disabled with it when the branch has none (its tooltip
   says the diff shows once there is one), and it shows the PR the PR tab shows (a stacked PR picked there). The PR's
   threads sit under their lines, to reply to and resolve; **no line comments of my own** (`draft={null}`: no
   "Comment on this line", the line numbers don't react), since there is no review to submit on my own PR. A thread's
@@ -2207,7 +2208,9 @@ review view's Files tab had. So the panel's tabs are **PR #N | Files N | Agent |
 - ⌃Tab goes through them in that order (`panelTabs`); a Files tab asked for without a PR falls back to Agent, and in a
   review worktree to its Review tab (`shownPanelView`).
 - Considered: the diff as a card on the PR tab (too long for a page of cards, and the file list wants the pane's
-  height), and Files after Agent (it belongs with the PR it shows).
+  height). Superseded (v117): Files next to PR (v116, "it belongs with the PR it shows"); Antoine asked for
+  PR | Agent | Artifacts | Files, so the tabs used all day (PR, Agent) stay where they were before v116 and the
+  artifacts keep their place, the diff coming last (before Dev server, when there is one).
 
 ### Set up or deleted in the background (v95)
 

@@ -41,12 +41,14 @@ export interface PanelTabsOf {
 }
 
 /**
- * A worktree's tabs in the order shown: PR and (v116) its Files, the diff (only while there is a PR to show; a review
- * worktree's diff is in its Review tab), Agent, Artifacts, vNEXT: Dev server (while it has one)
+ * A worktree's tabs in the order shown: PR, Agent, Artifacts, then (v116) Files, the PR's diff (vNEXT: after
+ * Artifacts; PR and Files only while there is a PR to show, a review worktree's diff being in its Review tab), vNEXT:
+ * Dev server (while it has one)
  */
 export function panelTabs(hasPr: boolean, { reviewing = false, hasDev = false }: PanelTabsOf = {}): PanelView[] {
-  const pr: PanelView[] = !hasPr ? [] : reviewing ? ['pr'] : ['pr', 'changes']
-  return [...pr, 'agent', 'artifacts', ...(hasDev ? ['dev' as const] : [])]
+  const pr: PanelView[] = hasPr ? ['pr'] : []
+  const files: PanelView[] = hasPr && !reviewing ? ['changes'] : []
+  return [...pr, 'agent', 'artifacts', ...files, ...(hasDev ? ['dev' as const] : [])]
 }
 
 /** The tab a worktree shows for the one asked: a PR's tab without a PR to show (or the Dev server tab without one) falls back to Agent */

@@ -53,12 +53,12 @@ describe('cycling through a list', () => {
     expect(cycle([], null, 1)).toBeNull()
   })
   it("lists a worktree's PR and Files tabs only while it has a PR", () => {
-    expect(panelTabs(true)).toEqual(['pr', 'changes', 'agent', 'artifacts'])
+    expect(panelTabs(true)).toEqual(['pr', 'agent', 'artifacts', 'changes'])
     expect(panelTabs(false)).toEqual(['agent', 'artifacts'])
     // v116: a review worktree's diff is in its Review tab
     expect(panelTabs(true, { reviewing: true })).toEqual(['pr', 'agent', 'artifacts'])
     // vNEXT: the Dev server tab, last, while the worktree has one
-    expect(panelTabs(true, { hasDev: true })).toEqual(['pr', 'changes', 'agent', 'artifacts', 'dev'])
+    expect(panelTabs(true, { hasDev: true })).toEqual(['pr', 'agent', 'artifacts', 'changes', 'dev'])
   })
   it('shows the agent instead of a PR tab with no PR, and the review instead of Files in a review worktree', () => {
     expect(shownPanelView('changes', true)).toBe('changes')

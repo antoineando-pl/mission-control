@@ -506,3 +506,5 @@ One line per version; details live in the topic files.
   their diff like a review's (its threads to reply to and resolve, no line comments of your own), and "Show in the diff"
   in the PR tab opens it; the tab that showed the agent's saved files is now Artifacts.
   → [UI](ui.md#files-the-prs-diff-and-artifacts-v116)
+- **v117** (2026-12-22): A worktree's tabs are PR | Agent | Artifacts | Files: the PR's diff moves from second to last
+  (before Dev server), ⌃Tab following the same order. → [UI](ui.md#files-the-prs-diff-and-artifacts-v116)
