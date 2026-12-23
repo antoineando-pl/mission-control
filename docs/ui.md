@@ -2230,7 +2230,9 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     reader's reading, and its sticky notes' ⌘P does nothing), its fetches paused (`useCachedQuery`'s `paused`): it
     refetches as it shows again, as a remount did. A review worktree's Review tab is kept the same way (its own
     tab, Overview / Files / Submit, too). Another worktree, or another PR of the stack, still starts afresh: only
-    one PR tab is kept, the open worktree's. Turned down: `display: none` (the scroll position isn't reliably kept
+    one PR tab is kept, the open worktree's (`keptPrPlace` / `keepsPrTab`, `web/lib/navigation.ts`, tested in
+    test/navigation.test.ts; the smoke test's step 3b checks the same element comes back at its scroll). Turned
+    down: `display: none` (the scroll position isn't reliably kept
     and the sticky notes measure zero-sized cards), and keeping every tab mounted (a hidden diff or artifacts grid
     polling for nothing; the terminals already outlive their tab in ptyd).
   - **Refreshing, shown in place** (v50): the tab refetches as soon as it opens and every 30 s, and the header's

@@ -13,7 +13,8 @@
 //   3b. open a worktree that has a PR and check the PR tab loads (v116: then its Files tab, the PR's diff, after a fetch
 //       of origin; read-only: neither the queue button nor "address
 //       all issues" is clicked; a conflicting PR does fetch origin to list its files; v111: the Reviewers picker opened
-//       and closed with Esc, no line picked); Esc goes back to Home
+//       and closed with Esc, no line picked; v129: back from its Files and Artifacts tabs, the same PR tab at its
+//       scroll, never mounted again); Esc goes back to Home
 //   3b'. v62: a sticky note on that PR tab (this profile's localStorage only): ⌘P, its two lines, Esc cancelling an
 //       edit, dragged inside the tab, refused on the sidebar, kept after a reload, deleted with ×
 //   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout pinned above them, then the oldest first,
@@ -569,6 +570,12 @@ try {
   if ((await storedNotes()).length) throw new Error('a deleted note is still stored')
   step('the note opened at the summary card, kept its lines, moved, came back from the sidebar, survived a reload, went with ×')
   step('v116: its Files tab, the diff of the PR (after a fetch of origin), its lines taking no comment')
+  // v129: the PR tab stays mounted behind the other tabs: the same element, at the same scroll, when it shows again
+  const prScroll = await page.locator('.pr-view').evaluate((el) => {
+    el.setAttribute('data-smoke-kept', '1')
+    el.scrollTo(0, Math.min(300, el.scrollHeight - el.clientHeight))
+    return el.scrollTop
+  })
   await page.locator('.view-tabs button', { hasText: /^Files/ }).click()
   await page.waitForSelector('.terminal-panel :is(.diff-main, .diff-view .banner, .diff-view > p.faint)', { timeout: 240_000 })
   if (await page.locator('.terminal-panel .diff-table:not(.read-only)').count()) throw new Error("your own PR's diff takes line comments")
@@ -580,6 +587,10 @@ try {
   // check that counts is the next line, no skeleton, since a fetch from scratch takes seconds
   await page.waitForSelector('.pr-summary', { timeout: 1500 })
   if (await page.locator('.pr-skeleton').count()) throw new Error('PR tab loading again')
+  const kept = await page.locator('.pr-view').evaluate((el) => ({ same: el.hasAttribute('data-smoke-kept'), scroll: el.scrollTop }))
+  if (!kept.same) throw new Error('the PR tab was mounted again after other tabs (v129: it stays mounted)')
+  if (Math.abs(kept.scroll - prScroll) > 1) throw new Error(`the PR tab lost its scroll: ${prScroll} before, ${kept.scroll} after`)
+  step(`v129: the same PR tab, at its scroll (${prScroll} px)`)
   // v50: while it refetches, the previous values stay, each status badge's icon a spinner; none once it is done
   // v59: the spinners are ink asterisks, and the headings keep their height (a "Refreshing…" note made them 2 px taller);
   // v61: the cards' head bands too

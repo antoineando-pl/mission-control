@@ -19,7 +19,7 @@ import { useHarness } from '../hooks/useHarness.ts'
 import { shortenHome } from '../lib/format.ts'
 import type { AgentTarget } from '../lib/selection.ts'
 import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
-import { shownPanelView } from '../lib/navigation.ts'
+import { keepsPrTab, keptPrPlace, shownPanelView } from '../lib/navigation.ts'
 import { jobWords } from '../lib/worktreeJobs.ts'
 import { CopyLinkButton } from './CopyButton.tsx'
 import { DevServerLink, DevServerTab, devTabState, useDevServer } from './DevServerTab.tsx'
@@ -173,9 +173,10 @@ export function TerminalPanel({
   // scroll are where they were when you come back; until the worktree or its PR shown changes
   const prPlace = pr ? `${path}|${prKey(pr)}|${reviewing}` : null
   const [keptPr, setKeptPr] = useState<string | null>(null)
-  if (current === 'pr' && prPlace && keptPr !== prPlace) setKeptPr(prPlace)
+  const nextKept = keptPrPlace(keptPr, current, prPlace)
+  if (nextKept !== keptPr) setKeptPr(nextKept)
   const prTabOn = current === 'pr'
-  const keepPr = !!pr && keptPr === prPlace
+  const keepPr = keepsPrTab(nextKept, prPlace)
   // v64: the open tab's icon in Phosphor's fill weight, "chosen" said by shape too
   const weight = (v: PanelView) => (current === v ? 'fill' : 'bold')
   const selected = terminals.find((t) => t.id === selectedId) ?? terminals[0] ?? null

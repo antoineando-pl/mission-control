@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cycle, emptyHistory, HISTORY_SIZE, navigationKey, panelTabs, samePlace, shownPanelView, travel, visit, type NavHistory } from '../web/lib/navigation.ts'
+import { cycle, emptyHistory, HISTORY_SIZE, keepsPrTab, keptPrPlace, navigationKey, panelTabs, samePlace, shownPanelView, travel, visit, type NavHistory } from '../web/lib/navigation.ts'
 import { sectionRows, sidebarOrder } from '../web/lib/repos.ts'
 import { OVERVIEW, type Route } from '../web/lib/route.ts'
 import { rowKey } from '../shared/stack.ts'
@@ -68,6 +68,34 @@ describe('cycling through a list', () => {
     expect(shownPanelView('artifacts', false)).toBe('artifacts')
     expect(shownPanelView('dev', true)).toBe('agent')
     expect(shownPanelView('dev', true, { hasDev: true })).toBe('dev')
+  })
+})
+
+describe('the PR tab kept while another tab shows (v129)', () => {
+  const a = '/r/repo.feat|me/repo#12|false'
+  it('is not kept before it was shown', () => {
+    expect(keptPrPlace(null, 'agent', a)).toBe(null)
+    expect(keepsPrTab(null, a)).toBe(false)
+  })
+  it('is kept once shown, through the other tabs', () => {
+    let kept = keptPrPlace(null, 'pr', a)
+    expect(keepsPrTab(kept, a)).toBe(true)
+    for (const v of ['agent', 'artifacts', 'changes', 'dev'] as const) {
+      kept = keptPrPlace(kept, v, a)
+      expect(keepsPrTab(kept, a)).toBe(true)
+    }
+  })
+  it('is dropped once the worktree or its PR changes, until that one is shown', () => {
+    const kept = keptPrPlace(null, 'pr', a)
+    for (const b of ['/r/repo.other|me/repo#12|false', '/r/repo.feat|me/repo#13|false', '/r/repo.feat|me/repo#12|true']) {
+      expect(keepsPrTab(keptPrPlace(kept, 'agent', b), b)).toBe(false)
+      expect(keepsPrTab(keptPrPlace(kept, 'pr', b), b)).toBe(true)
+    }
+  })
+  it('keeps nothing once the branch has no PR', () => {
+    const kept = keptPrPlace(null, 'pr', a)
+    expect(keptPrPlace(kept, 'pr', null)).toBe(kept)
+    expect(keepsPrTab(kept, null)).toBe(false)
   })
 })
 

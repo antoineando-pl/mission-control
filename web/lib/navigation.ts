@@ -59,6 +59,20 @@ export function shownPanelView(view: PanelView, hasPr: boolean, of: PanelTabsOf 
 /** A review view's tabs in the order shown */
 export const REVIEW_TABS: readonly ReviewView[] = ['overview', 'files', 'submit', 'agent']
 
+/**
+ * v129: the PR tab is kept mounted (hidden) while another tab of the worktree shows. `place` names the PR tab the
+ * worktree would show (its path, PR and whether it reviews it; null without a PR), `kept` the one kept so far. It is
+ * kept once shown, and dropped once the worktree or its PR changes.
+ */
+export function keptPrPlace(kept: string | null, shown: PanelView, place: string | null): string | null {
+  return shown === 'pr' && place !== null ? place : kept
+}
+
+/** v129: whether the PR tab `place` stays mounted, shown or hidden */
+export function keepsPrTab(kept: string | null, place: string | null): boolean {
+  return place !== null && kept === place
+}
+
 /** The same place: what the pane shows, on the same tab and terminal (v47: and the same stacked PR) */
 export function samePlace(a: Route, b: Route): boolean {
   if (a.kind === 'worktree' && b.kind === 'worktree')
