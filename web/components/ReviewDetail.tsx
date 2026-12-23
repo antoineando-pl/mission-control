@@ -130,6 +130,7 @@ export function ReviewDetail({
   onStartAgentReview,
   legacyRepo,
   embedded = false,
+  inactive = false,
 }: {
   /** The PR reviewed (v68: its repo and number) */
   prRef: PrRef
@@ -154,6 +155,8 @@ export function ReviewDetail({
    * "Changes" v32–v115, next to the panel's Files tab (the artifacts, Artifacts since v116)
    */
   embedded?: boolean
+  /** v129: embedded, kept mounted while another tab of the worktree shows: nothing fetched */
+  inactive?: boolean
 }) {
   const setView = onView
   const [file, setFile] = useState<string | null>(null)
@@ -183,6 +186,7 @@ export function ReviewDetail({
     prQueryKey('detail', prRef),
     useCallback(() => window.mc!.pr.detail({ repo, number }), [repo, number]),
     REFRESH_MS,
+    inactive,
   )
   // v59: the page fades in once, when it replaces the skeleton (not when it shows from the cache at once)
   const [fromSkeleton, setFromSkeleton] = useState(false)

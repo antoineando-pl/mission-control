@@ -141,6 +141,27 @@
   outline-offset: -2px;
 }
 
+/* The open tab's body, under the header. v129: the PR tab, once shown, stays in it while another tab shows: laid
+   out at the same size but hidden (and inert), so its scroll and a reply being written are there when you come back */
+.panel-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.panel-kept {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.panel-kept.off {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
 /* OpenCode tab: one dark frame, inset in the light panel, holding the terminal toolbar and the terminal (or the
    empty state), so the page goes from light to dark only once, at the frame's edge */
 .agent-body {

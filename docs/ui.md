@@ -2222,6 +2222,17 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     memory only: a PR is worth seeing at once while switching, not after a restart, and nothing on disk can go
     stale across days. 40 entries at most (a big PR's diff weighs a few MB), oldest written dropped first. A
     fetch started before a newer one never overwrites its result (a poll in flight during an action).
+  - **Kept while another tab shows** (v129): leaving the PR tab for another tab of the same worktree (Agent,
+    Artifacts, Files, Dev server) no longer unmounts it: a reply half-written in a thread, a comment box, the
+    conversation's filter and the scroll were lost each time you went to check something in the agent. Once shown,
+    the tab stays mounted behind the other one (`TerminalPanel`'s `.panel-kept.off`: laid out at the same size,
+    `visibility: hidden` and `inert`, so its scroll position holds, nothing in it takes the focus or a screen
+    reader's reading, and its sticky notes' ⌘P does nothing), its fetches paused (`useCachedQuery`'s `paused`): it
+    refetches as it shows again, as a remount did. A review worktree's Review tab is kept the same way (its own
+    tab, Overview / Files / Submit, too). Another worktree, or another PR of the stack, still starts afresh: only
+    one PR tab is kept, the open worktree's. Turned down: `display: none` (the scroll position isn't reliably kept
+    and the sticky notes measure zero-sized cards), and keeping every tab mounted (a hidden diff or artifacts grid
+    polling for nothing; the terminals already outlive their tab in ptyd).
   - **Refreshing, shown in place** (v50): the tab refetches as soon as it opens and every 30 s, and the header's
     "Refreshing…" alone didn't tell a value that came back the same from one not checked yet. While the detail is
     fetched again, the previous values stay and each status badge's icon (approval, CI, conflicts, unresolved) and

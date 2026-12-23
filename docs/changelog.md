@@ -547,3 +547,5 @@ One line per version; details live in the topic files.
   counts as passed (GitHub refused such a PR, approved with nothing red). → [Actions](actions.md#merge-queue-v3)
 - **v128** (2026-12-22): "Fix conflicts" next to "Update branch" on a conflicting PR: asks the agent to resolve the
   merge conflicts only, sent like "Address all issues". → [Actions](actions.md#address-all-issues-v8)
+- **v129** (2026-12-23): the PR tab stays mounted while another tab of the worktree shows: a reply being written,
+  the conversation's filter and the scroll are still there when you come back from the Agent tab. → [UI](ui.md#open-worktree)

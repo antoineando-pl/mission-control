@@ -187,8 +187,10 @@ export function StickyNotes({ worktree, repo, now }: { worktree: string; repo: s
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (!e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'p') return
-      e.preventDefault()
       const el = layer.current
+      // v129: a PR tab kept mounted behind another tab of the worktree is inert: its notes are not the ones shown
+      if (el?.closest('[inert]')) return
+      e.preventDefault()
       if (!el || document.querySelector('.modal-backdrop, .yarl__root, .search-palette')) return
       const page = el.getBoundingClientRect()
       const tab = el.closest<HTMLElement>('.pr-view')

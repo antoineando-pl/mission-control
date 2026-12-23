@@ -24,8 +24,9 @@ interface Status {
  * `query`'s result for `key`, from the cache at once, then fetched again on mount, on a new key, and every
  * `refreshMs` (null: once). `query` must only depend on what `key` says (wrap it in useCallback); a null key
  * fetches nothing. The result outlives the component, so coming back to a view doesn't wait for the fetch.
+ * `paused`: no fetch while a kept tab is hidden; fetched again as it shows (usePolling).
  */
-export function useCachedQuery<T>(key: string | null, query: () => Promise<T>, refreshMs: number | null): CachedQuery<T> {
+export function useCachedQuery<T>(key: string | null, query: () => Promise<T>, refreshMs: number | null, paused = false): CachedQuery<T> {
   const data = useSyncExternalStore(cacheSubscribe, () => (key === null ? undefined : cacheGet<T>(key)))
   const [status, setStatus] = useState<Status>({ key, running: null, error: null })
 
@@ -42,7 +43,7 @@ export function useCachedQuery<T>(key: string | null, query: () => Promise<T>, r
     }
   }, [key, query])
 
-  usePolling(refresh, refreshMs)
+  usePolling(refresh, refreshMs, paused)
 
   const current = status.key === key ? status : null
   return { data: data ?? null, loading: current?.running != null, error: current?.error ?? null, refresh }

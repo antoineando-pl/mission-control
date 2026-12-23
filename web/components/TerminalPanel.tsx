@@ -169,6 +169,13 @@ export function TerminalPanel({
   const current = shownPanelView(view, !!pr, { reviewing, hasDev: !!dev.terminal })
   const devTab = dev.terminal ? devTabState(dev.state, dev.terminal) : null
   const tab = (v: PanelView) => ({ role: 'tab', 'aria-selected': current === v, className: current === v ? 'on' : '', onClick: () => onView(v) }) as const
+  // v129: once shown, the PR tab stays mounted (hidden) while another tab shows, so a reply being written and the
+  // scroll are where they were when you come back; until the worktree or its PR shown changes
+  const prPlace = pr ? `${path}|${prKey(pr)}|${reviewing}` : null
+  const [keptPr, setKeptPr] = useState<string | null>(null)
+  if (current === 'pr' && prPlace && keptPr !== prPlace) setKeptPr(prPlace)
+  const prTabOn = current === 'pr'
+  const keepPr = !!pr && keptPr === prPlace
   // v64: the open tab's icon in Phosphor's fill weight, "chosen" said by shape too
   const weight = (v: PanelView) => (current === v ? 'fill' : 'bold')
   const selected = terminals.find((t) => t.id === selectedId) ?? terminals[0] ?? null
@@ -316,65 +323,77 @@ export function TerminalPanel({
         {alerts}
       </Toasts>
 
-      <ErrorBoundary key={`${path}:${current}`}>
-        {current === 'pr' && pr && reviewing ? (
-          <EmbeddedReview key={prKey(pr)} prRef={pr} request={review} now={now} legacyRepo={legacyRepo} />
-        ) : current === 'pr' && pr ? (
-          <PrView
-            key={prKey(pr)}
-            prRef={pr}
-            agent={agent}
-            agentElsewhere={externalSessions.length > 0}
-            onSendToAgent={onSendToAgent}
-            reviewApp={row?.pr?.number === pr.number ? row.reviewApp : (stackEntry?.reviewApp ?? null)}
-            listed={row?.pr?.number === pr.number ? row.pr : (stackEntry?.pr ?? null)}
-            now={now}
-            onWakeReviewApp={() => onWakeReviewApps([pr])}
-            onKeepReviewAppAwake={(on) => onKeepReviewAppAwake(pr, on)}
-            before={stackList}
-            wrapFixPrompt={stack && stackEntry ? (fix) => stackFixPrompt(fix, stack, stackEntry, path) : undefined}
-            notes={row ? { worktree: row.worktree.path, repo: repoPath } : undefined}
-            onShowFile={(path) => {
-              onDiffFile(path)
-              onView('changes')
-            }}
-          />
-        ) : current === 'dev' && dev.terminal ? (
-          <DevServerTab
-            dev={row?.devServer ?? null}
-            terminal={dev.terminal}
-            state={dev.state}
-            stoppingFor={dev.stoppingFor}
-            onStart={onStartDev}
-            onStop={(force) => {
-              if (!force) dev.markStopping()
-              onStopDev(force)
-            }}
-          />
-        ) : current === 'changes' && pr ? (
-          <PrFilesView key={prKey(pr)} prRef={pr} changedFiles={pr.changedFiles} file={shownFile} onFile={onDiffFile} />
-        ) : current === 'artifacts' ? (
-          <FilesView
-            key={path}
-            root={path}
-            agent={agent}
-            onPrefillAgent={onPrefillAgent}
-            newAfter={since.newFiles?.after ?? null}
-            focus={filesFocus}
-          />
-        ) : (
-          <AgentTab
-            name={name}
-            settingUp={job?.kind === 'create' ? jobWords(job).step : null}
-            terminals={terminals}
-            selected={selected}
-            externalSessions={externalSessions}
-            onSelect={onSelect}
-            onStart={onStart}
-            onKill={onKill}
-          />
+      <div className="panel-body">
+        {keepPr && pr && (
+          <div className={`panel-kept${prTabOn ? '' : ' off'}`} inert={!prTabOn}>
+            <ErrorBoundary key={`${path}:pr`}>
+              {reviewing ? (
+                <EmbeddedReview key={prKey(pr)} prRef={pr} request={review} now={now} legacyRepo={legacyRepo} inactive={!prTabOn} />
+              ) : (
+                <PrView
+                  key={prKey(pr)}
+                  prRef={pr}
+                  agent={agent}
+                  agentElsewhere={externalSessions.length > 0}
+                  onSendToAgent={onSendToAgent}
+                  reviewApp={row?.pr?.number === pr.number ? row.reviewApp : (stackEntry?.reviewApp ?? null)}
+                  listed={row?.pr?.number === pr.number ? row.pr : (stackEntry?.pr ?? null)}
+                  now={now}
+                  onWakeReviewApp={() => onWakeReviewApps([pr])}
+                  onKeepReviewAppAwake={(on) => onKeepReviewAppAwake(pr, on)}
+                  before={stackList}
+                  wrapFixPrompt={stack && stackEntry ? (fix) => stackFixPrompt(fix, stack, stackEntry, path) : undefined}
+                  notes={row ? { worktree: row.worktree.path, repo: repoPath } : undefined}
+                  onShowFile={(path) => {
+                    onDiffFile(path)
+                    onView('changes')
+                  }}
+                  inactive={!prTabOn}
+                />
+              )}
+            </ErrorBoundary>
+          </div>
         )}
-      </ErrorBoundary>
+        {!prTabOn && (
+          <ErrorBoundary key={`${path}:${current}`}>
+            {current === 'dev' && dev.terminal ? (
+              <DevServerTab
+                dev={row?.devServer ?? null}
+                terminal={dev.terminal}
+                state={dev.state}
+                stoppingFor={dev.stoppingFor}
+                onStart={onStartDev}
+                onStop={(force) => {
+                  if (!force) dev.markStopping()
+                  onStopDev(force)
+                }}
+              />
+            ) : current === 'changes' && pr ? (
+              <PrFilesView key={prKey(pr)} prRef={pr} changedFiles={pr.changedFiles} file={shownFile} onFile={onDiffFile} />
+            ) : current === 'artifacts' ? (
+              <FilesView
+                key={path}
+                root={path}
+                agent={agent}
+                onPrefillAgent={onPrefillAgent}
+                newAfter={since.newFiles?.after ?? null}
+                focus={filesFocus}
+              />
+            ) : (
+              <AgentTab
+                name={name}
+                settingUp={job?.kind === 'create' ? jobWords(job).step : null}
+                terminals={terminals}
+                selected={selected}
+                externalSessions={externalSessions}
+                onSelect={onSelect}
+                onStart={onStart}
+                onKill={onKill}
+              />
+            )}
+          </ErrorBoundary>
+        )}
+      </div>
     </section>
   )
 }
@@ -385,11 +404,13 @@ function EmbeddedReview({
   request,
   now,
   legacyRepo,
+  inactive,
 }: {
   prRef: PrRef
   request: ReviewRequest | null
   now: number
   legacyRepo: RepoId | null
+  inactive: boolean
 }) {
   const [view, setView] = useState<ReviewView>('overview')
   return (
@@ -405,6 +426,7 @@ function EmbeddedReview({
       onStartAgentReview={() => {}}
       legacyRepo={legacyRepo}
       embedded
+      inactive={inactive}
     />
   )
 }

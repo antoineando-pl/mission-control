@@ -38,6 +38,7 @@ export function PrView({
   wrapFixPrompt,
   notes,
   onShowFile,
+  inactive = false,
 }: {
   /** The PR shown (v68: its repo and number) */
   prRef: PrRef
@@ -61,6 +62,8 @@ export function PrView({
   notes?: { worktree: string; repo: string }
   /** v116: a thread's "Show in the diff": the worktree's Files tab, on that file */
   onShowFile?: (path: string) => void
+  /** v129: kept mounted while another tab of the worktree shows (a reply being written, the scroll): nothing fetched */
+  inactive?: boolean
 }) {
   const { repo, number } = prRef
   const {
@@ -72,13 +75,14 @@ export function PrView({
     prQueryKey('detail', prRef),
     useCallback(() => window.mc!.pr.detail({ repo, number }), [repo, number]),
     REFRESH_MS,
+    inactive,
   )
 
   // v118: the list read this PR otherwise than the tab shows it: whichever read last is the truth, so read again now
   // rather than at the next poll. Only on a change of the list's PR (its key): a tab read the list then takes up agrees
   const listedKey = listed && JSON.stringify(listedState(listed))
   useEffect(() => {
-    if (listed && pr && prStateDiff(listed, pr).length) void load()
+    if (!inactive && listed && pr && prStateDiff(listed, pr).length) void load()
   }, [listedKey])
   // GitHub only says that the PR conflicts: list the files by fetching and merging locally. Once per head and
   // base per visit (and per refresh click), not on every poll, since a fetch of a large repo is slow.
@@ -89,6 +93,7 @@ export function PrView({
     conflicting && base && head ? prQueryKey('conflicts', prRef, base, head) : null,
     useCallback(() => window.mc!.pr.conflicts({ repo, number }, base!, head!), [repo, number, base, head]),
     null,
+    inactive,
   )
 
   // v59: the page fades in once, when it replaces the skeleton (not when it shows from the cache at once)
