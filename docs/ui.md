@@ -8,7 +8,8 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Area | Current sections | History |
 | --- | --- | --- |
 | The look, tokens, motion | [Look (v56)](#look-v56-neo-brutalism) and its subsections v57–v64, [Click again to confirm (v87)](#click-again-to-confirm-v87), [The agent in words (v94)](#the-agent-in-words-vnext), [The app's alerts as toasts (v78)](#the-apps-alerts-as-toasts-v78), [The update toast (v89)](#the-update-toast-v89) | Look (v17), Look (v14): superseded where they conflict |
-| Window layout: rail and list column | [The rail (v79)](#the-rail-v79) (also v81: the open entry stays in view), the list's rows and groupings in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection) ("Your work's groupings (v24)" and below) | Layout (v20)'s top bar, "Since you last looked" button and footer: superseded by v79 |
+| Window layout: rail and list column | [The rail (v79)](#the-rail-v79) (also v81, v132: the open entry stays in view), the list's rows and groupings in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection) ("Your work's groupings (v24)" and below) | Layout (v20)'s top bar, "Since you last looked" button and footer: superseded by v79 |
+| Worktree tabs over the main pane, ⌥Tab, ⌘1…9, ⌘W, ⇧⌘T | [Worktree tabs (v132)](#worktree-tabs-v132) | v51's ⌥Tab through the list (keyboard navigation in Layout (v20)): superseded by v132 |
 | ⌘K: search and commands | "Search (v52)" and "⌘K commands (v82)" in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection), keyboard navigation (v51) next to them | |
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
 | Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
@@ -982,6 +983,9 @@ labels, the overview's area titles, the panes' eyebrows).
   **⌘W** (v28, the app menu's File › Close) does the same from anywhere, terminals included (the menu catches it
   before the page): it closes the worktree or review shown, and only closes the window from the overview, where it
   used to quit the app from any view. Not while a dialog or the lightbox is open; ⇧⌘W still closes the window.
+  v132: File › Close tab: a worktree or review shown is a tab, and ⌘W closes that tab (the most recently used tab left
+  shows, else Home); from Settings or All reviews it still goes Home, from Home it closes the window. **⇧⌘T** (File ›
+  Reopen closed tab) reopens the last one closed. See [Worktree tabs (v132)](#worktree-tabs-v132).
   **⌘R** (v130, View › Refresh) fetches everything again, from anywhere, terminals included: the snapshot's collectors
   (as the sync status's Refresh, which does the same since v130) and the open view's own fetches, every `usePolling`
   on screen (the PR tab and its conflicts, the Files tab's diff, the review view, Artifacts and the file open; a tab
@@ -991,11 +995,14 @@ labels, the overview's area titles, the panes' eyebrows).
 - **Navigation keys (v51, `web/lib/navigation.ts`, `NavigationKeys`)**, from anywhere, terminals included (window
   capture phase, before xterm), app only, not while a dialog or the lightbox is open. Every list wraps around: next on
   the last goes to the first.
-  - **⌥Tab / ⌥⇧Tab**: the next / previous worktree of "Your work" as the sidebar lists it (the main checkout, then each
+  - ~~**⌥Tab / ⌥⇧Tab**: the next / previous worktree of "Your work" as the sidebar lists it (the main checkout, then each
     group's rows in the current grouping; a folded group's only the open one; a stacked PR's entry included), opened
     as a click would (`open`). From a view that isn't one of them (overview, a review), the first / the last.
-    (v74) With more than one repo, section by section (see "Repos").
-    ⌘Tab was asked for, but macOS keeps it for its app switcher: the app never receives it.
+    (v74) With more than one repo, section by section (see "Repos").~~
+    ⌘Tab was asked for, but macOS keeps it for its app switcher: the app never receives it. Superseded (v132): ⌥Tab is
+    the worktree tabs' recent switcher (hold ⌥, press Tab), and ⌘1…⌘9 open the tabs, see
+    [Worktree tabs (v132)](#worktree-tabs-v132): stepping through 19 worktrees in list order was no way back to the 4
+    you were switching between.
   - **⌃Tab / ⌃⇧Tab**: the next / previous tab of the worktree (PR, only while it has one to show, OpenCode, Files) or
     of the review view (Overview, Files, Submit review, OpenCode). Not the terminals of the OpenCode tab.
   - **⌘← / ⌘→**: back / forward through the places visited. Every route change is one (`visit`): another worktree,
@@ -1194,8 +1201,8 @@ on screen together, only their counts on the rail.
   whenever the route opens something, so the open entry is always in view (`listForRoute`, `web/lib/rail.ts`): a
   worktree (a click, ⌥Tab, ⌘K, a notification, a stacked PR, ⌘← / ⌘→, a new worktree) shows Work, a review worktree
   (`reviewing`), a review or All reviews shows Reviews; Home and Settings leave it; the first load keeps the list stored.
-  Followed while rendering, so ⌥Tab's scroll to the open entry finds it.
-- **The open entry stays in view (v81, `web/lib/reveal.ts`, `useRevealSelected`)**, like VS Code's explorer
+  Followed while rendering, so the reveal right after (below) finds the open entry.
+- ~~**The open entry stays in view (v81, `web/lib/reveal.ts`, `useRevealSelected`)**, like VS Code's explorer
   revealing the active file: when you work in the main pane (a key, a wheel or trackpad scroll, a click inside
   `.pane`: typing in OpenCode, scrolling the PR) and the list's open entry isn't wholly in view (scrolled away, or
   under the sticky repo and group headers: their `scroll-margin-top`), the list scrolls back to it (`block: 'nearest'`,
@@ -1204,10 +1211,86 @@ on screen together, only their counts on the rail.
   (scrolled, clicked or typed in it), so its own scroll isn't fought; at most one reveal per 500 ms (a smooth scroll
   restarted on each wheel event would never arrive). Not for the rail, a dialog or the lightbox. Considered: a
   "Reveal" button or key (VS Code has both), turned down since Antoine asked for it to happen by itself; revealing on
-  every snapshot refresh, turned down since a list you scrolled to look at would jump back without you doing anything.
+  every snapshot refresh, turned down since a list you scrolled to look at would jump back without you doing anything.~~
+  Superseded (v132): the list jumped back while working in the pane (typing to the agent, scrolling the PR); it now
+  follows switches instead. **The list shows the open entry whenever it changes** (`openEntryKey`: another worktree,
+  stacked PR or review, however it was opened: a tab, the switcher, ⌘1…9, a row, Home, ⌘K, a notification, ⌘← / ⌘→),
+  smoothly, `block: 'nearest'`, instant under reduced motion, and only if it isn't wholly in view (under the sticky
+  headers counts as out). Even right after you touched the list: v81's one-second hold-off is gone, an explicit switch
+  always reveals. Still at once when the list opens or switches (Reviews / Work). Nothing happens while you work in the
+  pane, nor on a tab or terminal change inside the same worktree.
 - **⌘\ and the toggle** hide or show the list column only (`mc.sidebar` keeps meaning "the list is shown"); the rail
   stays and is the way back, so v20's `.side-show` button at the pane's top left and the headers' room for it are gone.
   The grid is `64px 300px 1fr`, `64px 1fr` with the list hidden.
+
+## Worktree tabs (v132)
+
+Antoine switches between 3 to 6 worktrees and reviews at a time, and the list was no help for that: sorted by
+status, a row moving group as its PR moved, the review in the other list, ⌥Tab stepping through all 19 worktrees, and a
+click always landing on the PR tab, a second click away from the agent he was talking to. So the main pane has a tab
+strip, like VS Code's. Proposals and mockups (four options: a strip, an "Open" card in the list column, pins on the
+rail, a keyboard-only switcher) were in `tmp/`; he picked the strip, with the switcher's most-recent order for ⌥Tab.
+
+- **Every item opened gets a tab** (`web/lib/tabs.ts`, `follow`): a worktree (review worktrees and another
+  directory's terminals included), keyed by its path, or a review (the review view), keyed by its `prKey`. A stacked PR
+  checked out nowhere opens in its worktree's tab (`route.pr` is part of that tab's route). No preview tabs (VS Code's
+  italic tab that the next click replaces): turned down for "every open is a tab", simpler to predict. Opening what
+  has a tab goes to that tab. Home, Settings, a repo's Settings page and All reviews aren't tabs: places on the rail.
+  While one shows, the strip stays with no tab chosen.
+- **Each tab reopens where it was left**: its route (view, terminal, stacked PR) is saved on every change inside it.
+  A plain open (a list row, a Home card, ⌘K, a review's Open, a tab click, the switcher, ⌘1…9) goes back to it
+  (`openRoute`) rather than to the PR tab `open` picked until v132; the worktree already shown takes its own route (a
+  click on its row while its stacked PR shows goes to its own PR). An open aiming at one place (a notification to the
+  Agent tab, a terminal opened, `/dev`'s Dev server tab, Read findings, a stacked PR's entry, a reminder) goes there,
+  and that becomes the saved route. A new item opens where it opened before.
+- **Order**: the order opened, a new tab at the end; nothing reorders by itself, a drag moves a tab (HTML drag and
+  drop, the tabs moving under the pointer). How recently each was used is kept apart (`recent`), for ⌥Tab and for
+  where closing lands.
+- **Kept across restarts**: `mc.openTabs` (the tabs with their routes, and the most-recent order), read through
+  `parseOpenTabs`, which drops anything that isn't a tab. In browser mode nothing is ever a tab and there is no strip
+  (a worktree has no panel there, a review opens on GitHub).
+- **A tab leaves by itself** only once its place can't be shown: a deleted worktree (`shownRoute`'s rule), a review of
+  a repo no longer set up (a review whose request is gone still shows its view). Only once every repo's worktrees were
+  listed, with none failing (`pruneTabs`): a first load or a failing source never empties the strip. A merged or closed
+  worktree's tab stays, with its Clean up glyph, until it is closed or the worktree deleted (deleting it from the app
+  drops its tab at once).
+- **Closing a tab** only takes it out of the strip: its terminals keep running in ptyd. The most recently used tab
+  left shows, else Home. The last 20 closed are kept in memory for ⇧⌘T, which puts one back where it stood, on its
+  saved route (a closed tab whose place is gone is skipped).
+- **The strip** (`components/TabStrip.tsx`, `.tab-strip` in sidebar.css), app only: 40 px at the top of the main pane,
+  over every view (it stays mounted across routes), on `--surface-sidebar` with an ink line under it (an inset shadow,
+  so the sideways scroll doesn't clip the chosen tab running over it). A tab: the stage glyph (a worktree) or the
+  author's avatar (a review, a review worktree), the name (`Worktree.name`, renamed ones included; a review "#N
+  title", "#N" once its request is gone), a `RepoTag` when the tabs mix repos on any repo's but the first (Home's
+  `homeRepoTag`), then its unseen dot or, on the chosen tab and on hover (and while the × has the focus), its ×. The
+  chosen tab is white, framed in ink on three sides and joined to the pane below (the worktree's own folder tabs a level
+  down, on white, so the two levels read apart); the others flat, 1 px `--divider` lines between them, a hover tint.
+  They share the width, 120 to 240 px each (`--open-tab-min/max`); past that the strip scrolls sideways (the wheel
+  too), keeping the chosen one in view. No tab yet: a faint "Worktrees and reviews you open get a tab here". Not
+  built: the mockups' "N more" menu at the end (the switcher lists them all) and folding the worktree's title line into
+  the strip (Antoine kept the header as it is).
+- **Mouse**: a click opens, a middle click or the × closes, a drag moves, a right click opens a native menu (Close tab,
+  Close other tabs, Close tabs to the right; `app:tabMenu`). **Tooltip**: its name and repo, its state as the list's
+  state line says it (`stateLine`), "Reopens on: Agent › shell" (`reopensOn`), its key (⌘2; ⌘9 on the last past 8).
+- **Accessibility**: `role="tablist"` "Open tabs", each tab a `role="tab"` button with `aria-selected` and a name with
+  its state ("selectablecard-undrift, Stuck, jeancaisse"), ←/→ (Home, End) move between them; the × is a separate
+  button next to it, "Close <name>", never inside it. Every tab and × has the focus ring. Motion: a background tint
+  only, nothing moving that the user didn't drag.
+- **⌥Tab: the recent tabs switcher** (`components/TabSwitcher.tsx`, ⌘K's `.search-result` rows in its frame), like
+  macOS's ⌘Tab. Hold ⌥ and press Tab: the highlight starts on the tab used just before the current one (the first when
+  no tab is chosen); Tab / ⇧Tab move it, wrapping; releasing ⌥ opens it (Enter too); Esc, or the window losing the
+  focus (no keyup comes then), cancels; a click on a row opens it. Each row: glyph or avatar, name, "Here now · Agent"
+  or its state and "reopens on …", its repo tag, what it is (Your work, Review, Reviewing). The list shows only after
+  150 ms held, so a quick ⌥Tab just swaps to the previous tab without flashing it. From anywhere, terminals included
+  (window capture phase), not over a dialog or the lightbox, nothing with fewer than 2 tabs; the focus stays where it
+  was.
+- **Keys**: ⌘1…⌘8 open the nth tab, ⌘9 the last (`navigationKey`'s `tab-N`, from anywhere, terminals included). ⌘W
+  (File › Close tab) closes the tab shown; from Settings or All reviews it goes Home, from Home it closes the window, as
+  before; not while a dialog or the lightbox is open. ⇧⌘T (File › Reopen closed tab, `app:reopenTab`) reopens the last
+  closed. Unchanged: ⌃Tab / ⌃⇧Tab (the worktree's or review's own tabs), ⌘← / ⌘→ (the history), Esc (Home; the tab
+  stays), ⌘K. v51's ⌥Tab through the list, `sidebarOrder`, is gone.
+- **The list follows the open item** instead of the pane's activity: see "The open entry stays in view" in
+  [The rail (v79)](#the-rail-v79), superseded by v132.
 
 ## Repos (v74)
 
@@ -1244,7 +1327,7 @@ two main checkouts can't both be pinned).
 - **Scrolling**: with sections, the whole list scrolls inside the card (one scroll, so a long jeancaisse list never
   hides the other repo's header for good: fold it, or move the small repo first). Each section's header sticks to
   the list's top while its section scrolls under it, the next one pushes it away, and its group headers stick under it
-  (their hairline tucked under its ink line). A row scrolled to (⌥Tab) stops below the headers stuck over it
+  (their hairline tucked under its ink line). A row scrolled to (the reveal) stops below the headers stuck over it
   (`scroll-margin-top`). A folded section with nothing under it keeps its header's line transparent, the section's
   own line is there, so headers keep one height (a folded last group's hairline gives way to it too).
 - **Between sections** (v96): a 12 px band of the canvas (`--surface-sidebar`), an ink line on each side, so each repo
@@ -1259,9 +1342,9 @@ two main checkouts can't both be pinned).
   (`steadyLine`, one line when that is all it has to say; Home's card too, v79: `cardContext`). In Dev grouping its rows all land
   in **WIP** (`devStatusOf`: no PR yet), the natural group: no new group for them, nothing to tell apart in a repo
   that never has a PR.
-- **⌥Tab / ⌥⇧Tab** (`sidebarOrder`) follow the sections in repo order: each section's main checkout, then its groups'
-  rows as shown; a folded section gives only its open entry, so ⌥Tab skips it otherwise. ⌘K lists every section's
-  work in that order too.
+- ~~**⌥Tab / ⌥⇧Tab** (`sidebarOrder`) follow the sections in repo order: each section's main checkout, then its groups'
+  rows as shown; a folded section gives only its open entry, so ⌥Tab skips it otherwise.~~ Superseded (v132): ⌥Tab
+  goes through the worktree tabs, whatever repo they're in. ⌘K lists every section's work in that order.
 - Still to come (step 10): the overview's and ⌘K's repo tags, notifications naming the repo, the New worktree dialog's
   repo choice (the "+" creates in the first repo until then), "Sessions outside your repos". Done in v75, below.
 

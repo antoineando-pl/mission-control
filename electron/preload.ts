@@ -29,6 +29,12 @@ const bridge: MissionControlBridge = {
       ipcRenderer.on('app:refresh', handler)
       return () => ipcRenderer.off('app:refresh', handler)
     },
+    onReopenTab: (listener) => {
+      const handler = () => listener()
+      ipcRenderer.on('app:reopenTab', handler)
+      return () => ipcRenderer.off('app:reopenTab', handler)
+    },
+    tabMenu: (can) => ipcRenderer.invoke('app:tabMenu', can),
   },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),

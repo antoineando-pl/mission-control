@@ -13,7 +13,7 @@ import type { WorktreeJob, WorktreeRow } from '../../shared/types.ts'
 import { useExit, useReducedMotion } from '../hooks/useNoteMotion.ts'
 import { ago } from '../lib/format.ts'
 import { CLOSE_MS } from '../lib/noteMotion.ts'
-import { nameBreaks, rowName, shortChange, steadyLine, type ChangeLine, type PrsState, type StackMark } from '../lib/stages.ts'
+import { nameBreaks, rowName, stateLine, type ChangeLine, type PrsState, type StackMark } from '../lib/stages.ts'
 import { jobWords } from '../lib/worktreeJobs.ts'
 import { Icon } from './Icon.tsx'
 import { ReviewAppGlyph } from './ReviewAppPower.tsx'
@@ -89,10 +89,7 @@ export function SidebarRow({
   onContextMenu?: (e: MouseEvent) => void
 }) {
   const { worktree, terminals } = row
-  // Stuck (v35) leads over what changed: it is the one thing to step in for; so does (v80) a question or an approval
-  // OpenCode waits for
-  const waits = stage === 'your-turn' && row.sessions.some((s) => s.waiting)
-  const line = changes && stage !== 'stuck' && !waits ? shortChange(changes, row) : steadyLine(row, stage, prs)
+  const line = stateLine(row, stage, changes, prs)
   // v57: with nothing new, a row with nothing to say but "No PR" (or "Merged") is one line too
   const oneLine = !job && !changes && !worktree.isMain && (stage === 'cleanup' || line.quiet !== null)
   const doing = job ? jobWords(job) : null

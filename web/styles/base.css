@@ -224,6 +224,12 @@
   /* v73, a Settings field's label column (its name over its hint), and its control's widest */
   --field-label-width: 340px;
   --field-control-max: 560px;
+  /* v132, the worktree tabs over the main pane: the strip's height, a tab's height (the chosen one's runs over the
+     strip's ink line), and how wide a tab gets as they share the strip */
+  --tab-strip-height: 40px;
+  --open-tab-height: 32px;
+  --open-tab-min: 120px;
+  --open-tab-max: 240px;
   color-scheme: light;
 }
 

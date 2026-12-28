@@ -2,23 +2,32 @@ import type { PanelView } from '../components/TerminalPanel.tsx'
 import type { ReviewView } from '../components/ReviewDetail.tsx'
 import type { Route } from './route.ts'
 
-// Keyboard navigation (v51): ⌥Tab / ⌥⇧Tab go to the next / previous worktree of the sidebar's "Your work", ⌃Tab /
-// ⌃⇧Tab to the next / previous tab of the worktree or review shown, ⌘← / ⌘→ back and forward through the places
-// visited (every route change: worktree, tab, terminal, review). Pure, tested in test/navigation.test.ts.
+// Keyboard navigation (v51): ⌃Tab / ⌃⇧Tab go to the next / previous tab of the worktree or review shown, ⌘← / ⌘→
+// back and forward through the places visited (every route change: worktree, tab, terminal, review). v132: ⌘1…⌘9 open
+// the worktree tabs (web/lib/tabs.ts), and ⌥Tab holds their recent switcher (`switcherKey`); until v132 ⌥Tab / ⌥⇧Tab
+// went to the next / previous worktree of the sidebar's "Your work". Pure, tested in test/navigation.test.ts.
 
-export type NavKey = 'next-worktree' | 'previous-worktree' | 'next-tab' | 'previous-tab' | 'back' | 'forward'
+/** v132: ⌘1…⌘9 */
+export type TabNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
+export type NavKey = 'next-tab' | 'previous-tab' | 'back' | 'forward' | `tab-${TabNumber}`
 
 type Keys = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>
 
 /** What a key press asks for, if anything. ⌘Tab can't be used: macOS keeps it for its app switcher */
 export function navigationKey(e: Keys): NavKey | null {
-  if (e.key === 'Tab' && e.altKey && !e.metaKey && !e.ctrlKey) return e.shiftKey ? 'previous-worktree' : 'next-worktree'
   if (e.key === 'Tab' && e.ctrlKey && !e.metaKey && !e.altKey) return e.shiftKey ? 'previous-tab' : 'next-tab'
   if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
     if (e.key === 'ArrowLeft') return 'back'
     if (e.key === 'ArrowRight') return 'forward'
+    if (/^[1-9]$/.test(e.key)) return `tab-${Number(e.key) as TabNumber}`
   }
   return null
+}
+
+/** v132: ⌥Tab / ⌥⇧Tab, the recent tabs switcher's next / previous (components/TabSwitcher.tsx holds ⌥) */
+export function switcherKey(e: Keys): 1 | -1 | null {
+  if (e.key !== 'Tab' || !e.altKey || e.metaKey || e.ctrlKey) return null
+  return e.shiftKey ? -1 : 1
 }
 
 /**

@@ -7,11 +7,13 @@ import {
   markRowsSeen,
   migrateSeen,
   recordSight,
+  STAGE_LABELS,
   upgradeSeen,
   type SeenState,
   type Stage,
   type StoredSeen,
 } from '../shared/attention.ts'
+import { changeLabel } from '../shared/attention.ts'
 import { devStatusOf, type DevStatus } from '../shared/devStatus.ts'
 import { worktreeTerminalId } from '../shared/notifications.ts'
 import { DEFAULT_HARNESS, harnessCommands } from '../shared/harness.ts'
@@ -41,8 +43,10 @@ import { Sidebar, type SidebarSection } from './components/Sidebar.tsx'
 import { SidebarReviewRow } from './components/SidebarReviewRow.tsx'
 import { SidebarReviewWorktreeRow } from './components/SidebarReviewWorktreeRow.tsx'
 import { SidebarRow } from './components/SidebarRow.tsx'
+import { TabStrip } from './components/TabStrip.tsx'
+import { TabSwitcher } from './components/TabSwitcher.tsx'
 import { Toasts } from './components/Toast.tsx'
-import { TerminalPanel } from './components/TerminalPanel.tsx'
+import { TerminalPanel, terminalLabel } from './components/TerminalPanel.tsx'
 import { commonPrefix } from './components/NewWorktreeDialog.tsx'
 import { WorktreeDialogs } from './components/WorktreeDialogs.tsx'
 import { useAppActions } from './hooks/useAppActions.ts'
@@ -60,7 +64,7 @@ import { notesToPrune } from './lib/notes.ts'
 import { homeColumns, homeRepoTag, homeSub } from './lib/home.ts'
 import { listForRoute, parseSideList, type SideList } from './lib/rail.ts'
 import { dueTexts, justDueAt, reminderItems } from './lib/reminderList.ts'
-import { agentBadge, listedReviews, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
+import { agentBadge, askedLine, listedReviews, reviewWorktreeOf, sinceTime, unlistedReviewWorktrees } from './lib/overview.ts'
 import {
   defaultRepo,
   noPrsReason,
@@ -70,12 +74,13 @@ import {
   repoTagOf,
   sectionRows,
   showsRepo,
-  sidebarOrder,
   urgentStage,
   type RepoCollapsed,
 } from './lib/repos.ts'
 import { escapeRoute, OVERVIEW, routeKey, SETTINGS, shownRoute, type Route } from './lib/route.ts'
 import { cycle, panelTabs, REVIEW_TABS, shownPanelView, type NavKey } from './lib/navigation.ts'
+import { openEntryKey } from './lib/reveal.ts'
+import { keysToTheRight, reopensOn, tabKey, type OpenTab, type TabItem, type TabRoute } from './lib/tabs.ts'
 import { commandResults, type CommandRun } from './lib/commands.ts'
 import { searchItems, type SearchTarget } from './lib/search.ts'
 import { agentTarget, selectedTarget } from './lib/selection.ts'
@@ -92,6 +97,7 @@ import {
   parseDevCollapsed,
   parseSortMode,
   pinnedStage,
+  stateLine,
   type ChangeLine,
   type Collapsed,
   type DevCollapsed,
@@ -269,8 +275,8 @@ export function App() {
   // frame can come late, and stole the focus from a switch focused meanwhile. Not on the first load
   const key = snapshot ? routeKey(route) : null
   // v79: a route opening something (a worktree, a review, All reviews) shows the list its entry is in, so the open
-  // entry is in view; not on the first load (the list stored stays). While rendering, so a scroll to the open entry
-  // right after (⌥Tab) finds it
+  // entry is in view; not on the first load (the list stored stays). While rendering, so the reveal right after
+  // (useRevealSelected) finds the entry
   const [followedKey, setFollowedKey] = useState<string | null>(null)
   if (snapshot && key !== followedKey) {
     setFollowedKey(key)
@@ -291,8 +297,8 @@ export function App() {
     return () => cancelAnimationFrame(frame)
   }, [key])
 
-  // v81: the list column keeps the open entry in view while you work in the main pane
-  useRevealSelected(snapshot && sidebarOpen ? sideList : null, key)
+  // v81: the list column keeps the open entry in view; v132: whenever it changes (not while you work in the pane)
+  useRevealSelected(snapshot && sidebarOpen ? sideList : null, snapshot ? openEntryKey(route, selectedKey) : null)
 
   // Esc in the main pane (not in a terminal, a text field, a dialog or the lightbox) goes back to the overview;
   // ⌘\ shows or hides the list column (v79: the rail stays); ⌘K (v52, app only) opens or closes the search, from a terminal too. Capture
@@ -326,18 +332,39 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [setRoute, setSidebarOpen])
 
+  // v132: the worktree tabs. One leaves by itself only when its place can't be shown any more (shownRoute's rule: a
+  // deleted worktree; a review of a repo no longer set up), and only once every repo's worktrees were listed with no
+  // error: a first load or a failing source never empties the strip. A merged worktree's tab stays
+  const tabs = actions.tabs
+  const currentTab = tabKey(route)
+  const canShowTab = (r: TabRoute) => (r.kind === 'worktree' ? worktreeExists(r.path) : !!snapshot?.repos.some((x) => x.id === r.repo))
+  const tabsPrunable = worktreesLoaded && !!snapshot?.repos.every((r) => !r.sources.worktrees?.error)
+  useEffect(() => {
+    if (tabsPrunable) tabs.prune(canShowTab)
+    // Once per snapshot: the tabs' places are the snapshot's
+  }, [snapshot, tabsPrunable])
+
   // ⌘W (v28, the app menu's Close) closes what the main pane shows, back to the overview, even from a terminal;
-  // from the overview it closes the window. Nothing while a dialog or the lightbox is open: Esc closes those
+  // from the overview it closes the window. v132: a tab shown, it closes that tab (the most recent one left shows,
+  // else Home). Nothing while a dialog or the lightbox is open: Esc closes those. ⇧⌘T (v132, File › Reopen closed
+  // tab) reopens the last tab closed. Read through a ref, so the menu's listeners are added once
   const onOverview = route.kind === 'overview'
-  useEffect(
-    () =>
-      window.mc?.app.onCloseRequest(() => {
+  const menuKeys = useRef({ close: () => {}, reopen: () => {} })
+  useEffect(() => {
+    menuKeys.current = {
+      close: () => {
         if (document.querySelector('.modal-backdrop, .yarl__root')) return
-        if (onOverview) window.mc!.app.closeWindow()
+        if (currentTab) tabs.close([currentTab])
+        else if (onOverview) window.mc!.app.closeWindow()
         else setRoute(OVERVIEW)
-      }),
-    [onOverview, setRoute],
-  )
+      },
+      reopen: () => {
+        if (!document.querySelector('.modal-backdrop, .yarl__root')) tabs.reopen(canShowTab)
+      },
+    }
+  })
+  useEffect(() => window.mc?.app.onCloseRequest(() => menuKeys.current.close()), [])
+  useEffect(() => window.mc?.app.onReopenTab(() => menuKeys.current.reopen()), [])
 
   // Notifications (v39): the main process skips the shown worktree's while the window is focused; a click opens its tab
   useEffect(() => window.mc?.app.setShown(selectedPath), [selectedPath])
@@ -400,8 +427,11 @@ export function App() {
    */
   const openReview = (pr: ReviewRequest, view: ReviewView = 'overview') => {
     const worktree = view === 'overview' ? worktreeOf(pr) : null
+    const to: Route = { kind: 'review', repo: pr.repo, number: pr.number, view }
     if (hasTerminals && worktree) actions.open(worktree)
-    else if (hasTerminals) setRoute({ kind: 'review', repo: pr.repo, number: pr.number, view })
+    // v132: opened plainly, back where its tab was left; to watch the agent or read its findings, there
+    else if (hasTerminals && view === 'overview') tabs.openPlace(to)
+    else if (hasTerminals) setRoute(to)
     else window.open(pr.url, '_blank', 'noreferrer')
   }
   /** "OpenCode review": starts it unless one runs, then opens the PR's view on its OpenCode tab */
@@ -617,21 +647,15 @@ export function App() {
   const stack = target?.row && !target.row.reviewing ? target.row.stack : null
   const shownPr = target ? ((routePr !== null && stack?.entries.find((e) => e.pr.number === routePr)?.pr) || target.pr || stack?.entries.at(-1)?.pr || null) : null
 
-  // v51: the worktrees ⌥Tab goes through, as the sidebar lists them (the main checkout, then each group's rows; a
-  // folded group's only the open one); v74: section by section, a folded one's only the open one
-  const sideOrder = sidebarOrder(sections)
   const onNavKey = (key: NavKey) => {
     const step: 1 | -1 = key.startsWith('next') ? 1 : -1
     if (key === 'back' || key === 'forward') {
       const canShow = (r: Route) =>
         r.kind !== 'worktree' || (worktreeExists(r.path) && (!r.terminalId || terminals.some((t) => t.id === r.terminalId)))
       actions.travelTo(key === 'back' ? -1 : 1, canShow)
-    } else if (key.endsWith('worktree')) {
-      const next = cycle(sideOrder.map(rowKey), selectedKey, step)
-      const row = sideOrder.find((r) => rowKey(r) === next)
-      if (!row || next === selectedKey) return
-      actions.open(row)
-      requestAnimationFrame(() => document.querySelector('.sidebar .side-row.selected')?.scrollIntoView({ block: 'nearest' }))
+    } else if (key.startsWith('tab-')) {
+      // v132: ⌘1…⌘9, the worktree tabs (v51's ⌥Tab through the list is gone: ⌥Tab is the tabs' switcher)
+      tabs.openNth(Number(key.slice(4)))
     } else if (route.kind === 'worktree' && target) {
       const of = { reviewing: !!target.row?.reviewing, hasDev: !!target.row?.devServer?.terminalId }
       const current = shownPanelView(route.view, !!shownPr, of)
@@ -639,6 +663,61 @@ export function App() {
     } else if (route.kind === 'review') {
       setRoute({ ...route, view: cycle(REVIEW_TABS, route.view, step) ?? route.view })
     }
+  }
+
+  // v132: what each worktree tab shows and says (TabStrip, TabSwitcher)
+  const tabRepos = new Set(
+    tabs.tabs.tabs.map(({ route: t }) => (t.kind === 'review' ? t.repo : (snapshot.rows.find((r) => r.worktree.path === t.path)?.worktree.repo ?? null))),
+  )
+  const tabItem = (tab: OpenTab): TabItem => {
+    const r = tab.route
+    if (r.kind === 'review') {
+      const request = snapshot.reviewRequests.find((p) => samePr(p, r)) ?? null
+      const item = reviewItems.find((i) => samePr(i.pr, r)) ?? null
+      return {
+        key: tab.key,
+        name: request ? `#${r.number} ${request.title}` : `#${r.number}`,
+        lead: { kind: 'avatar', login: request?.author ?? null },
+        repoTag: tabRepos.size > 1 ? homeRepoTag(snapshot.repos, r.repo) : null,
+        repoName: repoTagOf(snapshot.repos, r.repo),
+        unseen: !!item?.changes,
+        stateShort: 'Review',
+        state: item?.changes ? changeLabel(item.changes.lead) : request ? askedLine(request, now) : 'No longer asks for your review',
+        reopens: reopensOn(r),
+        kind: 'Review',
+        review: true,
+      }
+    }
+    const row = snapshot.rows.find((x) => x.worktree.path === r.path) ?? null
+    const terminal = r.terminalId ? terminals.find((t) => t.id === r.terminalId) : undefined
+    const reopens = reopensOn(r, terminal ? terminalLabel(terminal) : null)
+    if (!row) {
+      const name = r.path.split('/').pop() || r.path
+      return { key: tab.key, name, lead: { kind: 'directory' }, repoTag: null, repoName: null, unseen: false, stateShort: 'Terminals', state: `Terminals in ${name}`, reopens, kind: 'Terminals', review: false }
+    }
+    const { stage, changes } = infoOf(row)
+    const line = stateLine(row, stage, changes, prsState(repoInfo(row.worktree.repo), !!loaded[row.worktree.repo]?.prs))
+    const author = (row.pr ?? row.closedPr)?.author ?? null
+    return {
+      key: tab.key,
+      name: row.worktree.name,
+      lead: row.reviewing ? { kind: 'avatar', login: author } : { kind: 'stage', stage },
+      repoTag: tabRepos.size > 1 ? homeRepoTag(snapshot.repos, row.worktree.repo) : null,
+      repoName: repoTagOf(snapshot.repos, row.worktree.repo),
+      unseen: !!changes,
+      stateShort: row.reviewing ? 'Reviewing' : STAGE_LABELS[stage],
+      state: `${STAGE_LABELS[stage]}: ${line.text}`,
+      reopens,
+      kind: row.reviewing ? 'Reviewing' : row.worktree.isMain ? 'Main checkout' : 'Your work',
+      review: row.reviewing,
+    }
+  }
+  const tabItems = hasTerminals ? tabs.tabs.tabs.map(tabItem) : []
+  const tabMenu = async (key: string) => {
+    const picked = await window.mc!.app.tabMenu({ others: tabs.tabs.tabs.length > 1, right: keysToTheRight(tabs.tabs, key).length > 0 })
+    if (picked === 'close') tabs.close([key])
+    else if (picked === 'close-others') tabs.closeOthers(key)
+    else if (picked === 'close-right') tabs.closeToTheRight(key)
   }
 
   // v78: at the bottom right of the main pane, over its content: in the worktree panel's toasts, else the pane's
@@ -930,12 +1009,16 @@ export function App() {
             className={`pane pane-${route.kind}${!inPanel && paneToastRoom ? ' has-toasts' : ''}`}
             style={!inPanel ? ({ '--toast-room': `${paneToastRoom}px` } as CSSProperties) : undefined}
           >
+            {hasTerminals && (
+              <TabStrip items={tabItems} current={currentTab} onOpen={tabs.openTab} onClose={(k) => tabs.close([k])} onMove={tabs.move} onMenu={(k) => void tabMenu(k)} />
+            )}
             {main}
             {!inPanel && <Toasts onHeight={setPaneToastRoom}>{alerts}</Toasts>}
           </main>
           <WorktreeDialogs snapshot={snapshot} actions={actions} />
           {actions.leaving && <DiscardChangesDialog name={actions.leaving.name} onDiscard={actions.discardAndLeave} onKeep={actions.keepEditing} />}
           {hasTerminals && <NavigationKeys onKey={onNavKey} />}
+          {hasTerminals && <TabSwitcher tabs={tabs.tabs} current={currentTab} itemOf={(k) => tabItems.find((t) => t.key === k) ?? null} onPick={tabs.openTab} />}
           {hasTerminals && searching && (
             <SearchPalette
               items={searchItems({

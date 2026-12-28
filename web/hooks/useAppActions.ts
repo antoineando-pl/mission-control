@@ -11,6 +11,7 @@ import { emptyHistory, samePlace, travel, visit, type NavHistory } from '../lib/
 import { LEGACY_ROUTE_KEYS, legacyRoute, OVERVIEW, parseRoute, type Route } from '../lib/route.ts'
 import { useLocalStorage } from './useLocalStorage.ts'
 import { forgetNotes } from './useNotes.ts'
+import { useTabs } from './useTabs.ts'
 
 /** Shows a directory's terminals in the main pane (a worktree, or another directory), on its OpenCode tab */
 const terminalRoute = (path: string, terminalId: string | null): Route => ({ kind: 'worktree', path, view: 'agent', terminalId })
@@ -62,6 +63,9 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
     guarded(next, () => storeRoute(next))
   }
 
+  // v132: the worktree tabs over the main pane, each saving its route
+  const tabs = useTabs(route, setRoute)
+
   /** ⌘← (-1) / ⌘→ (1): back or forward to the nearest place visited that `canShow` still shows */
   const travelTo = (dir: -1 | 1, canShow: (r: Route) => boolean) => {
     const to = travel(history.current, lastRoute.current, dir, canShow)
@@ -77,16 +81,20 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
   /**
    * Opens a worktree on its PR tab, or on its OpenCode tab while the branch has no PR (v23). The OpenCode tab shows its
    * running opencode terminal if any, else its first terminal, else the empty panel. v47: a stack's PR checked out
-   * nowhere opens the worktree it lives in, on its PR tab showing that PR.
+   * nowhere opens the worktree it lives in, on its PR tab showing that PR. v132: a worktree with a tab goes back to
+   * where it was left in it (`openPlace`); a stack's PR checked out nowhere still opens on that PR.
    */
-  const open = (row: Row) =>
-    setRoute({
+  const open = (row: Row) => {
+    const target: Route = {
       kind: 'worktree',
       path: row.worktree.path,
       view: row.pr || row.closedPr || row.stack ? 'pr' : 'agent',
       terminalId: worktreeTerminalId(row),
       pr: row.offBranch ? (row.pr?.number ?? null) : null,
-    })
+    }
+    if (row.offBranch) setRoute(target)
+    else tabs.openPlace(target)
+  }
 
   /** Opens a directory's panel on one of its terminals (the overview's other sessions and terminals). */
   const openTerminal = (path: string, terminalId: string | null) => setRoute(terminalRoute(path, terminalId))
@@ -223,6 +231,7 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
   /** A deleted worktree: its notes go, its panel closes if open */
   const forgetWorktree = (path: string) => {
     forgetNotes(path)
+    tabs.forget(path)
     setRoute((r) => (r.kind === 'worktree' && r.path === path ? OVERVIEW : r))
   }
 
@@ -263,6 +272,7 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
   return {
     route,
     setRoute,
+    tabs,
     travelTo,
     /** v74: the page shown has changes not saved (its name), or none (null): leaving it asks */
     setUnsaved: (name: string | null) => {

@@ -37,6 +37,165 @@
   padding-bottom: var(--toast-room);
 }
 
+/* v132: the worktree tabs, at the top of the main pane over every view (TabStrip). On the canvas blue with an ink
+   line under it, drawn as an inset shadow so the tabs paint over it (a border would be clipped by the sideways
+   scroll): the chosen tab, white and framed on three sides, covers it and joins the pane below, like the worktree's
+   own folder tabs a level down. The others are flat, 1 px dividers between them, stopping above the line */
+.tab-strip {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-0-5);
+  height: var(--tab-strip-height);
+  padding: 0 var(--sp-2);
+  background: var(--surface-sidebar);
+  box-shadow: inset 0 calc(-1 * var(--bw)) 0 var(--border);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.tab-strip::-webkit-scrollbar {
+  display: none;
+}
+.tab-strip-empty {
+  align-self: center;
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.open-tab {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  min-width: var(--open-tab-min);
+  max-width: var(--open-tab-max);
+  height: var(--open-tab-height);
+  margin-bottom: var(--bw);
+  border: var(--bw) solid transparent;
+  border-bottom: none;
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.open-tab + .open-tab::before {
+  content: '';
+  position: absolute;
+  top: var(--sp-2);
+  bottom: var(--sp-2);
+  left: calc(-1 * var(--bw) - var(--sp-0-5) / 2 - 0.5px);
+  width: 1px;
+  background: var(--divider);
+}
+.open-tab:hover {
+  background: var(--hover);
+}
+.open-tab.on {
+  height: calc(var(--open-tab-height) + var(--bw));
+  margin-bottom: 0;
+  background: var(--surface);
+  border-color: var(--border);
+}
+.open-tab.on::before,
+.open-tab:hover::before,
+.open-tab.on + .open-tab::before,
+.open-tab:hover + .open-tab::before {
+  display: none;
+}
+.open-tab.dragging {
+  opacity: 0.55;
+}
+/* The tab itself: a flat button over the whole tab, its end kept for the unseen dot or the × */
+button.open-tab-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  font-weight: var(--fw-medium);
+  color: var(--text-2);
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: inherit;
+  box-shadow: none;
+}
+button.open-tab-main:hover,
+button.open-tab-main:active {
+  background: transparent;
+}
+.open-tab:hover button.open-tab-main,
+.open-tab.on button.open-tab-main {
+  color: var(--text);
+}
+button.open-tab-main:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
+}
+.open-tab-lead {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.open-tab-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.open-tab.unseen .open-tab-name {
+  font-weight: var(--fw-semibold);
+}
+.open-tab.review .unseen-dot {
+  background: var(--review);
+}
+/* The unseen dot and the × share the end: the × over it on the chosen tab, on hover and while it has the focus */
+.open-tab-end {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+button.open-tab-close {
+  position: absolute;
+  top: 50%;
+  right: var(--sp-1);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  color: var(--text-2);
+  background: transparent;
+  border: none;
+  border-radius: var(--r-sm);
+  box-shadow: none;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+.open-tab.on button.open-tab-close,
+.open-tab:hover button.open-tab-close,
+button.open-tab-close:focus-visible {
+  opacity: 1;
+}
+.open-tab.on .open-tab-end,
+.open-tab:hover .open-tab-end,
+.open-tab:has(.open-tab-close:focus-visible) .open-tab-end {
+  visibility: hidden;
+}
+button.open-tab-close:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+button.open-tab-close:active {
+  background: var(--press);
+}
+.open-tab.on button.open-tab-close:hover {
+  background: var(--hover);
+}
+
 /* v79: the rail, on the sidebar's blue with an ink line on its right. Above the list column, so the sync popover
    opens over it */
 .rail {

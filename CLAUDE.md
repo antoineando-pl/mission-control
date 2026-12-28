@@ -268,10 +268,11 @@ electron/appEnv.ts       Imported first (v65): the login shell's environment in 
 electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: settings, v120: dev), each a `register<Area>Handlers(ctx:
                          IpcContext)` (ipc/context.ts: config, sources, ptyd, v95: jobs) registered in ipc/index.ts (which also
                          answers `mc:snapshot` and `mc:refresh`). The `app:*` channels live with what they drive:
-                         appMenu.ts (`app:close`, `app:closeWindow`), notifications.ts (`app:shown`, `app:open`,
+                         appMenu.ts (`app:close`, `app:closeWindow`, v132: `app:reopenTab`, `app:tabMenu`), notifications.ts (`app:shown`, `app:open`,
                          `app:remind`).
 electron/menu.ts         popupMenu: native context menus that resolve with the item picked (or null).
-electron/appMenu.ts      The application menu: ⌘W (`app:close`), v72: the app menu spelt out with Settings… ⌘,
+electron/appMenu.ts      The application menu: ⌘W (`app:close`; v132: File › Close tab), v132: ⇧⌘T (`app:reopenTab`) and a
+                         worktree tab's right-click menu (`app:tabMenu`), v72: the app menu spelt out with Settings… ⌘,
                          (`app:openSettings`, the page routes to Settings), v130: View › Refresh ⌘R (`app:refresh`:
                          the collectors and every `usePolling` on screen, `web/lib/refreshNow.ts`; the window's
                          reload is ⇧⌘R), Notifications.
@@ -288,7 +289,7 @@ scripts/                 build-electron.ts (esbuild), dev.ts (`npm run dev`: vit
 web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rail, the list column next to it, the
                          Sidebar, showing one list, `mc.sideList`) and the main pane, which shows the route
                          (lib/route.ts: overview (v79: Home) | worktree | review | all reviews | v72: settings,
-                         v73: a repo's settings page, `mc.route`);
+                         v73: a repo's settings page, `mc.route`), v132: the worktree tabs' strip over it;
                          hooks/useSnapshot.ts polls the snapshot every 3 s; hooks/useAppActions.ts holds the route
                          and what the user does (open, terminals, menus, dialogs).
   components/            One component per file; Banner (⚠ errors), Toast (+ Toasts: a view's toasts, v57; v78:
@@ -308,6 +309,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          DiscardChangesDialog (leaving a page with changes not saved: useAppActions' route setter
                          holds the route until Discard / Keep editing; a page says so with `setUnsaved`), v75: RepoTag
                          (an item's repo where repos mix: Home's cards of another repo than the first, ⌘K, a PR worktree dialog's title).
+                         v132: TabStrip (the worktree tabs over the main pane, app only; `TabLead`, a tab's glyph or
+                         avatar) and TabSwitcher (⌥Tab's recent tabs switcher, ⌘K's rows, its own window listeners).
                          The worktree view: TerminalPanel (its header, tabs and terminals; TerminalView one xterm),
                          PrView (the PR tab: PrHeadCard (v100: the header card, shared with the review view),
                          PrSummary with its merge / queue / ready buttons, PrBadges,
@@ -335,6 +338,9 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          conflicts, diff show at once when coming back, then refetch.
   hooks/useNoteMotion.ts  v91: `useReducedMotion` (what Web Animations check) and `useExit` (what goes stays shown
                          while it leaves), for the sticky notes' motion (lib/noteMotion.ts) and the list's bell.
+  hooks/useTabs.ts       v132: the worktree tabs' state (`mc.openTabs`, the closed ones for ⇧⌘T in memory), following
+                         the route while rendering; used by useAppActions (`actions.tabs`: `open` goes back to a tab's
+                         saved route through `openPlace`).
   lib/                   format (ago, shortenHome, errorMessage…), selection (open panel), highlight (Shiki),
                          stages (stage groups, the state line, the latest session: pure, test/stages.test.ts),
                          route (the route, its migration), overview (reviews to do, OpenCode's review in words, "since",
@@ -344,8 +350,11 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          the open worktree against its baseline when opened: the "Since 9:12" toast, Artifacts' "N new",
                          the Agent tab's state; test/since.test.ts); timeline (v41: the PR's conversation as one
                          timeline, reviews holding their threads, a thread's commented lines; test/timeline.test.ts);
-                         navigation (v51: the ⌥Tab / ⌃Tab / ⌘← ⌘→ keys, cycling, the history of places visited;
-                         test/navigation.test.ts; the keys are caught by components/NavigationKeys.tsx); search (v52:
+                         navigation (v51: the ⌃Tab / ⌘← ⌘→ keys, cycling, the history of places visited; v132: ⌘1…⌘9
+                         and ⌥Tab's `switcherKey`; test/navigation.test.ts; the keys are caught by
+                         components/NavigationKeys.tsx, ⌥Tab by TabSwitcher.tsx); tabs (v132: the worktree tabs, pure:
+                         `tabKey` (a path, a `prKey`), `follow`, `openRoute`, closing / reopening, `moveTab`, `pruneTabs`,
+                         the switcher's order, `reopensOn`, the tooltip, `parseOpenTabs`; test/tabs.test.ts); search (v52:
                          ⌘K's items and their ranking; test/search.test.ts; the palette is components/SearchPalette.tsx);
                          stickers (v58: the merge queue's spinner and burst, shapes and motion; test/stickers.test.ts;
                          played by components/Stickers.tsx); buttons (v59: the shared Button's classes,
@@ -364,13 +373,14 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          a disabled action's tooltip; test/prerequisites-ui.test.ts); settingsForm (v73: the
                          Repositories card's chips, a repo page's form and its validation, adding a folder, the
                          reorder, the General card's checks; test/settings-form.test.ts); repos (v74: Your work's
-                         sections, `showsRepo`, `repoSections`, the fold `mc.repoCollapsed`, `sectionRows` and
-                         `sidebarOrder` (what a section shows, ⌥Tab), the folded header's `urgentStage`, `prsState`
+                         sections, `showsRepo`, `repoSections`, the fold `mc.repoCollapsed`, `sectionRows` (what a
+                         section shows), the folded header's `urgentStage`, `prsState`
                          for "No PRs"; v75: `repoTagOf` (⌘K's tag),
                          `defaultRepo` (the New worktree dialog's), `noPrsReason`; test/repos.test.ts); rail (v79:
                          the list shown, `mc.sideList`, and `listForRoute`, the list a route opening something shows;
                          the rail's accessible names; test/rail.test.ts); reveal (v81: when the list scrolls back to
-                         its open entry, `hooks/useRevealSelected.ts` listens; test/reveal.test.ts); commands
+                         its open entry; v132: whenever it changes, `openEntryKey`, no longer on work in the pane;
+                         `hooks/useRevealSelected.ts`; test/reveal.test.ts); commands
                          (v82: ⌘K's "/" commands, what each would do here or why not, `commandResults`, the branch
                          `/wt` makes, `branchFromPrompt`; run by App.tsx `runCommand`; edited by
                          components/CommandsEditor.tsx, its form in settingsForm; test/commands.test.ts). Also: mode
@@ -476,7 +486,7 @@ Grouping, the state line and the sidebar's short form live in `web/lib/stages.ts
 `test/stages.test.ts`. (v74) With more than one repo each repo's section runs the groupings on its own rows
 (`repoSections`, `web/lib/repos.ts`), so a new stage, dev status or group must work per section: ids made per repo
 (`Sidebar.tsx` `groupsOf`), its fold one per group name for every section, anything it does (like Waiting for QA's
-"Wake N") for that section's rows only, and its rows in `sectionRows` (⌥Tab). Which group a row shows in can be
+"Wake N") for that section's rows only, and its rows in `sectionRows` (what the section shows). Which group a row shows in can be
 pinned by the UI (`pinnedStage`: the open row, a row
 just clicked, read against the seen state from before it was looked at, never a frozen stage); never by changing
 `stageOf`.
@@ -544,8 +554,14 @@ is not an item: see "A ⌘K command" above.
 useAppActions' `notice` (done) or `actionError` (failed); a view's own news is a `<Toast>` in its `<Toasts>`. Tested in
 test/alerts.test.ts; `.toast*` in base.css.
 
-**A list row kind**: it sets `aria-current="page"` while it is the open entry: `useRevealSelected` (v81) finds the
-entry to scroll back to by that, and ⌥Tab's order is `sidebarOrder` / `sectionRows` (`web/lib/repos.ts`).
+**A list row kind**: it sets `aria-current="page"` while it is the open entry: `useRevealSelected` (v81; v132: whenever
+the open entry changes, `openEntryKey`) finds the entry to scroll to by that. What a section shows is `sectionRows`
+(`web/lib/repos.ts`). (v132) ⌥Tab no longer goes through the list: it switches between the worktree tabs.
+
+**A tab** (v132, the strip over the main pane): what can be one is `tabRoute` / `tabKey` (`web/lib/tabs.ts`: a
+worktree by path, a review by `prKey`), what it shows `TabItem`, filled by App.tsx `tabItem`; a plain open goes through
+`actions.tabs.openPlace` (back to the saved route), an open aiming at one place through `setRoute`. Tested in
+test/tabs.test.ts.
 
 **Something remembered in the window** (a localStorage key): `useLocalStorage('mc.<name>', initial, parse)` with a pure
 `parse<Name>` in `web/lib/` that rejects or migrates what older builds stored, and its test; anything about a PR keyed by

@@ -377,3 +377,18 @@
 .search-result.disabled .search-kind {
   color: var(--text-disabled);
 }
+
+/* v132: ⌥Tab's recent tabs switcher (TabSwitcher): the ⌘K palette's frame and rows, a title in place of the field,
+   the keys at the foot. No field: the focus stays where it was, the keys are read at the window */
+.tab-switcher-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4) var(--sp-2);
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-weight: var(--fw-bold);
+}
+.tab-switcher .search-result {
+  cursor: default;
+}

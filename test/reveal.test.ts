@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activityZone, LIST_GRACE_MS, mayReveal, outOfView, REVEAL_COOLDOWN_MS } from '../web/lib/reveal.ts'
+import { openEntryKey, outOfView } from '../web/lib/reveal.ts'
 
 const list = { top: 100, bottom: 500 }
 
@@ -24,30 +24,17 @@ describe('outOfView', () => {
   })
 })
 
-describe('mayReveal', () => {
-  it('reveals when nothing happened before', () => {
-    expect(mayReveal(10_000, null, null)).toBe(true)
-  })
-  it('leaves the list alone right after the user touched it', () => {
-    expect(mayReveal(10_000, 10_000 - LIST_GRACE_MS + 1, null)).toBe(false)
-    expect(mayReveal(10_000, 10_000 - LIST_GRACE_MS, null)).toBe(true)
-  })
-  it('waits between two reveals', () => {
-    expect(mayReveal(10_000, null, 10_000 - REVEAL_COOLDOWN_MS + 1)).toBe(false)
-    expect(mayReveal(10_000, null, 10_000 - REVEAL_COOLDOWN_MS)).toBe(true)
-  })
-})
-
-describe('activityZone', () => {
-  const inside = (...selectors: string[]) => ({ closest: (s: string) => (s.split(', ').some((one) => selectors.includes(one)) ? {} : null) })
-  it('tells the list column from the main pane', () => {
-    expect(activityZone(inside('.sidebar'))).toBe('list')
-    expect(activityZone(inside('.pane'))).toBe('pane')
-  })
-  it('counts a dialog, the lightbox, the rail or nothing for nothing', () => {
-    expect(activityZone(inside('.pane', '.modal-backdrop'))).toBeNull()
-    expect(activityZone(inside('.yarl__root'))).toBeNull()
-    expect(activityZone(inside('.rail'))).toBeNull()
-    expect(activityZone(null)).toBeNull()
+describe('the open entry the list follows (v132)', () => {
+  const wt = (path: string, view: 'pr' | 'agent' = 'pr', terminalId: string | null = null) => ({ kind: 'worktree' as const, path, view, terminalId })
+  it('changes with the worktree, the stacked PR shown or the review, not with its tab or terminal', () => {
+    expect(openEntryKey(wt('/r/a'), '/r/a')).toBe(openEntryKey(wt('/r/a', 'agent', 't1'), '/r/a'))
+    expect(openEntryKey(wt('/r/a'), '/r/a')).not.toBe(openEntryKey(wt('/r/b'), '/r/b'))
+    expect(openEntryKey(wt('/r/a'), '/r/a')).not.toBe(openEntryKey(wt('/r/a'), '/r/a#42'))
+    expect(openEntryKey({ kind: 'review', repo: 'acme', number: 3, view: 'overview' }, null)).not.toBe(
+      openEntryKey({ kind: 'review', repo: 'other', number: 3, view: 'files' }, null),
+    )
+    expect(openEntryKey({ kind: 'review', repo: 'acme', number: 3, view: 'overview' }, null)).toBe(
+      openEntryKey({ kind: 'review', repo: 'acme', number: 3, view: 'files' }, null),
+    )
   })
 })

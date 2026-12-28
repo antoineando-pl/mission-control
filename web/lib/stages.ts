@@ -384,6 +384,16 @@ export function steadyLine(row: WorktreeRow, stage: Stage, prs: PrsState = 'load
   return shortLine({ text, tone: 'neutral', at: session?.statusUpdatedAt, words: text, quiet: noPr && idle ? noPr : null })
 }
 
+/**
+ * The list's state line of an entry (SidebarRow's line 2; v132: a tab's tooltip and the switcher's): what changed, else
+ * where it stands (`steadyLine`). Stuck (v35) leads over what changed: it is the one thing to step in for; so does (v80)
+ * a question or an approval the agent waits for
+ */
+export function stateLine(row: WorktreeRow, stage: Stage, changes: ChangeLine | null, prs: PrsState = 'loaded'): ShortLine {
+  const waits = stage === 'your-turn' && row.sessions.some((s) => s.waiting)
+  return changes && stage !== 'stuck' && !waits ? shortChange(changes, row) : steadyLine(row, stage, prs)
+}
+
 /** v74: a row's repo has PRs ('loaded', or 'loading' before their first read) or not ('off': switched off, no GitHub) */
 export type PrsState = 'loading' | 'loaded' | 'off'
 

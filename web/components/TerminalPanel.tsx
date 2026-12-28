@@ -41,7 +41,9 @@ import { Toasts } from './Toast.tsx'
 /** v116: 'changes' is the Files tab (the PR's diff), 'artifacts' the Artifacts tab (called Files until v116) */
 export type PanelView = 'agent' | 'artifacts' | 'changes' | 'pr' | 'dev'
 
-const label = (t: TerminalInfo) => t.title.replace(/^[^\w[(]+/, '').trim() || t.command || 'shell'
+/** A terminal's name in its tab (v132: and where a worktree tab reopens): its title, else its command, else "shell" */
+export const terminalLabel = (t: Pick<TerminalInfo, 'title' | 'command'>) => t.title.replace(/^[^\w[(]+/, '').trim() || t.command || 'shell'
+const label = terminalLabel
 
 /**
  * The main pane for one worktree (or another directory with terminals). Header (v20): the eyebrow "Your work ·

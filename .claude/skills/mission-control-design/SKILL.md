@@ -161,6 +161,9 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
   `<StageGlyph>`.
 - **A new main-pane view** is a `Route` kind with an `h1.pane-heading` (`tabIndex={-1}`) and `.pane-head`. Esc goes back
   to Home (the `overview` route).
+- **Worktree tabs** (v132, `TabStrip`, `docs/ui.md` "Worktree tabs"): the 40 px strip sits over every main-pane view,
+  so a view's header starts under it. A worktree or review a click opens plainly goes back to its tab's saved route
+  (`actions.tabs.openPlace`, `actions.open`); a recent-items list reuses ⌘K's `.search-result` rows (`TabSwitcher`).
 - **CSS** goes in its area's file (`web/styles/<area>.css`). `base.css` is for shared pieces only. The import order in
   `main.tsx` matters.
 - **React:** no `useMemo` / `useCallback` / `React.memo`, since the React Compiler handles them. No `'use no memo'`:

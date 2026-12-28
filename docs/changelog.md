@@ -555,3 +555,7 @@ One line per version; details live in the topic files.
 - **v131** (2026-12-28): an HTML artifact opens as its page in the Artifacts tab's viewer (scripts, images and fonts
   next to it included), its source one click away (Page | Source); links in it open in the browser.
   → [UI](ui.md#files-the-prs-diff-and-artifacts-v116)
+- **v132** (2026-12-28): worktree tabs over the main pane: every worktree or review you open gets a tab that reopens
+  where you left it (tab, terminal, stacked PR); ⌥Tab is a hold-to-switch list of the tabs, most recent first (no
+  longer the list's next worktree), ⌘1…⌘9 open them, ⌘W closes the tab, ⇧⌘T reopens it. The list column no longer
+  scrolls back while you work in the pane: it shows the open entry whenever it changes. → [UI](ui.md#worktree-tabs-v132)

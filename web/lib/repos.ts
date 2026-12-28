@@ -56,7 +56,7 @@ export function parseRepoCollapsed(stored: unknown): RepoCollapsed {
 
 /**
  * The entries a section shows, in order: its main checkout, then its groups' (a folded group's only the open entry,
- * `shownRows`). A folded section shows only the open entry, wherever it sits, like a folded group. The ⌥Tab order
+ * `shownRows`). A folded section shows only the open entry, wherever it sits, like a folded group
  */
 export function sectionRows(
   main: WorktreeRow | null,
@@ -67,9 +67,6 @@ export function sectionRows(
   const rows = [...(main ? [main] : []), ...groups.flatMap((g) => shownRows(g.rows, g.folded, selectedKey))]
   return folded ? rows.filter((r) => rowKey(r) === selectedKey) : rows
 }
-
-/** ⌥Tab / ⌥⇧Tab's worktrees: section by section in repo order, each as it shows (`sectionRows`) */
-export const sidebarOrder = (sections: { shown: WorktreeRow[] }[]) => sections.flatMap((s) => s.shown)
 
 /** A folded section's glyph: its entries' most urgent stage (`STAGES` order, its main checkout included); null for none */
 export function urgentStage(rows: WorktreeRow[], stageFor: (row: WorktreeRow) => Stage): Stage | null {

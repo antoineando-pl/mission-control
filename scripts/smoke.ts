@@ -15,6 +15,9 @@
 //       all issues" is clicked; a conflicting PR does fetch origin to list its files; v111: the Reviewers picker opened
 //       and closed with Esc, no line picked; v129: back from its Files and Artifacts tabs, the same PR tab at its
 //       scroll, never mounted again); Esc goes back to Home
+//   3b''. v132: worktree tabs: ⌥Tab swaps to the tab used before (a quick press, the switcher never shown), a tab per
+//       worktree opened, the open one chosen; File › Close tab (⌘W) closes it, the most recent left shows; File ›
+//       Reopen closed tab (⇧⌘T) brings it back on the tab it was left on
 //   3b'. v62: a sticky note on that PR tab (this profile's localStorage only): ⌘P, its two lines, Esc cancelling an
 //       edit, dragged inside the tab, refused on the sidebar, kept after a reload, deleted with ×
 //   3a. the sidebar's dev status groups (the default: WIP … Merged / closed, the main checkout pinned above them, then the oldest first,
@@ -46,7 +49,8 @@
 //      linked worktree (the folder picker answered by the main process), moved up, then removed (its folders stay);
 //      v74: leaving the page with a change not saved asks first (Esc: kept; Home on the rail: discarded)
 //   7. v74: relaunched on a temp settings.json with two scratch repos and one whose folder is gone: a section each in
-//      that order, both mains pinned, "No PRs", the unreadable one says so, ⌥Tab across them, a fold from the keyboard;
+//      that order, both mains pinned, "No PRs", the unreadable one says so, ⌥Tab between their tabs (v132), a fold
+//      from the keyboard;
 //      step 4's one-repo run (MC_REPO_PATH) shows no repo header
 //      v75: a worktree created in the second repo from the New worktree dialog's repo choice (opened on the open
 //      worktree's repo; folder and setup tab follow the choice), the second repo's card tagged on Home (the first's
@@ -614,7 +618,7 @@ try {
       throw new Error(`the PR tab's headings change height while it refetches: ${busyHeights.join(', ')} → ${after.join(', ')}`)
   }
 
-  step('v51: ⌃Tab / ⌃⇧Tab cycle the tabs, ⌥Tab goes to the next worktree, ⌘← / ⌘→ back and forward, tab included')
+  step('v51: ⌃Tab / ⌃⇧Tab cycle the tabs, v132: ⌥Tab swaps to the tab used before, ⌘← / ⌘→ back and forward, tab included')
   const onTab = (name: string | RegExp) => page.waitForSelector(`.view-tabs button.on:has-text("${name}")`, { timeout: 2_000 })
   const selectedName = async () => (await page.locator('.sidebar .side-row.selected .side-name').textContent()) ?? ''
   await page.keyboard.press('Control+Tab')
@@ -628,9 +632,17 @@ try {
   await page.keyboard.press('Control+Shift+Tab')
   await onTab('Artifacts')
   const fromName = await selectedName()
-  await page.keyboard.press('Alt+Tab')
+  // v132: another worktree opened from the list gets a tab; a quick ⌥Tab swaps back to this one, on its Artifacts tab,
+  // and again to the other (until v132 ⌥Tab went to the list's next worktree)
+  await page.locator('.sidebar .side-row:not(.selected)').first().click()
   await page.waitForFunction((name) => document.querySelector('.sidebar .side-row.selected .side-name')?.textContent !== name, fromName, { timeout: 2_000 })
   const toName = await selectedName()
+  await page.keyboard.press('Alt+Tab')
+  await onTab('Artifacts')
+  if ((await selectedName()) !== fromName) throw new Error('⌥Tab did not swap back to the tab used before')
+  if (await page.locator('.tab-switcher').count()) throw new Error('a quick ⌥Tab showed the switcher')
+  await page.keyboard.press('Alt+Tab')
+  await page.waitForFunction((name) => document.querySelector('.sidebar .side-row.selected .side-name')?.textContent === name, toName, { timeout: 2_000 })
   await page.keyboard.press('Meta+ArrowLeft')
   await onTab('Artifacts')
   if ((await selectedName()) !== fromName) throw new Error('⌘← did not go back to the worktree left')
@@ -639,6 +651,31 @@ try {
   await page.keyboard.press('Meta+ArrowLeft')
   await onTab('Artifacts')
   step(`${fromName} › ${toName} and back, on its Artifacts tab`)
+
+  step('v132: a tab per worktree opened, the open one chosen; File › Close tab (⌘W) closes it, ⇧⌘T reopens it')
+  const tabNames = () => page.locator('.tab-strip .open-tab .open-tab-name').allTextContents()
+  const chosenTab = () => page.locator('.tab-strip .open-tab.on .open-tab-name').textContent()
+  const strip = await tabNames()
+  if (!strip.includes(fromName) || strip.length < 2) throw new Error(`the tabs: ${strip.join(', ')} (opened ${fromName}, ${toName})`)
+  if ((await chosenTab()) !== fromName) throw new Error(`the chosen tab is ${await chosenTab()}, not ${fromName}`)
+  await page.screenshot({ path: join(shots, 'mc-3b-tab-strip.png') })
+  // The menu items ⌘W and ⇧⌘T trigger (Playwright's key presses never reach the native menu)
+  const fileMenu = (id: string) =>
+    app.evaluate(({ BrowserWindow, Menu }, id) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById(id)
+      if (!item) throw new Error(`no ${id} menu item`)
+      item.click(undefined, BrowserWindow.getAllWindows()[0])
+    }, id)
+  await fileMenu('close-pane')
+  await page.waitForFunction((name) => ![...document.querySelectorAll('.tab-strip .open-tab-name')].some((e) => e.textContent === name), fromName, { timeout: 2_000 })
+  // The most recent tab left shows: the other one's (a stacked PR's entry shows in its worktree's tab, named for the
+  // worktree, so the list's open entry says which)
+  if ((await page.locator('.sidebar .side-row.selected .side-name').textContent()) !== toName) throw new Error(`closing the tab did not show the most recent left (${toName})`)
+  await page.screenshot({ path: join(shots, 'mc-3b-tab-closed.png') })
+  await fileMenu('reopen-tab')
+  await page.waitForFunction((name) => document.querySelector('.tab-strip .open-tab.on .open-tab-name')?.textContent === name, fromName, { timeout: 2_000 })
+  await onTab('Artifacts')
+  step(`${fromName}'s tab closed (${toName} shown) and reopened on Artifacts; ${strip.length} tabs`)
   await page.locator('.view-tabs button', { hasText: 'PR #' }).click()
   await page.waitForSelector('.pr-summary', { timeout: 30_000 })
 
@@ -1156,15 +1193,19 @@ try {
   if (!(await page.locator('.terminal-panel').count())) throw new Error("the lightbox's Esc also left the worktree")
   await page.locator('.view-tabs button', { hasText: 'Agent' }).click()
 
-  step('⌘W (File › Close) closes the worktree, not the window: back to Home')
+  step('⌘W (File › Close tab) closes the tab shown, not the window; the last one closed, back to Home')
   // The menu item ⌘W triggers (Playwright's key presses never reach the native menu)
   const closePane = () =>
     app.evaluate(({ BrowserWindow, Menu }) => {
       const item = Menu.getApplicationMenu()?.getMenuItemById('close-pane')
-      if (!item) throw new Error('no File › Close menu item')
+      if (!item) throw new Error('no File › Close tab menu item')
       item.click(undefined, BrowserWindow.getAllWindows()[0])
     })
-  await closePane()
+  // v132: each closes the tab shown, the most recent one left showing next, until none is left
+  for (let n = await page.locator('.tab-strip .open-tab').count(); n > 0; n--) {
+    await closePane()
+    await page.waitForFunction((n) => document.querySelectorAll('.tab-strip .open-tab').length < n, n, { timeout: 5_000 })
+  }
   await page.waitForSelector('.overview .pane-heading', { timeout: 5_000 })
   if ((await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) !== 1) throw new Error('⌘W closed the window')
   await page.locator('.side-row', { hasText: 'abc-1-smoke' }).click()
@@ -1351,7 +1392,7 @@ try {
   await app.close()
 
   // v74: two repos (and one whose folder is gone) in the temp settings.json: a section each, in its order
-  step('two repos: a section each with its header and its pinned main checkout, a fold, ⌥Tab across them')
+  step('two repos: a section each with its header and its pinned main checkout, a fold, ⌥Tab between their tabs')
   writeFileSync(
     settingsJson,
     JSON.stringify(
@@ -1376,30 +1417,31 @@ try {
   if (!(await feat.innerText()).includes('No PRs')) throw new Error(`a row of a repo without PRs: "${await feat.innerText()}"`)
   await page.locator('.side-repo[data-repo="gone"] .side-repo-error').waitFor({ timeout: 30_000 })
   await page.screenshot({ path: join(shots, 'mc-12-two-repos.png') })
-  // ⌥Tab from scratch's main checkout goes to second's, then to its worktree
+  // v132: scratch's main checkout and second's worktree opened, a tab each (second's tagged with its repo); ⌥Tab swaps
+  // between them across the sections (until v132 it went through the list, section by section)
   await page.locator('.side-repo[data-repo="scratch"] .side-pinned .side-row').click()
   await page.waitForSelector('.side-repo[data-repo="scratch"] .side-row.selected')
+  await feat.click()
+  await page.waitForSelector('.side-repo[data-repo="second"] .side-row.selected:has-text("feat")', { timeout: 5_000 })
+  if (!(await page.locator('.tab-strip .open-tab.on .repo-tag').count())) throw new Error("the second repo's tab has no repo tag")
   await page.locator('.pane .pane-heading').focus()
   await page.keyboard.press('Alt+Tab')
-  await page.waitForSelector('.side-repo[data-repo="second"] .side-pinned .side-row.selected', { timeout: 5_000 })
+  await page.waitForSelector('.side-repo[data-repo="scratch"] .side-pinned .side-row.selected', { timeout: 5_000 })
   await page.keyboard.press('Alt+Tab')
   await page.waitForSelector('.side-repo[data-repo="second"] .side-row.selected:has-text("feat")', { timeout: 5_000 })
-  // Folded from the keyboard: only its open entry stays, its header says it's folded; ⌥Tab then skips it
+  // Folded from the keyboard: only its open entry stays, its header says it's folded; ⌥Tab back to scratch's tab
+  // leaves nothing of it shown
   await secondHead.focus()
   await page.keyboard.press('Enter')
   if ((await secondHead.getAttribute('aria-expanded')) !== 'false') throw new Error('the repo section did not fold')
   if ((await page.locator('.side-repo[data-repo="second"] .side-row').count()) !== 1 || !(await feat.count())) throw new Error('a folded section shows more than its open entry')
   await page.screenshot({ path: join(shots, 'mc-12b-repo-folded.png') })
-  await page.locator('.side-repo[data-repo="scratch"] .side-pinned .side-row').click()
-  await page.waitForSelector('.side-repo[data-repo="second"] .side-row', { state: 'detached', timeout: 5_000 })
-  await page.locator('.pane .pane-heading').focus()
   await page.keyboard.press('Alt+Tab')
-  await page.waitForSelector('.side-repo[data-repo="scratch"] .side-row.selected', { timeout: 5_000 })
-  await page.waitForTimeout(300)
-  if (await page.locator('.side-repo[data-repo="second"] .side-row').count()) throw new Error('⌥Tab went into a folded section')
+  await page.waitForSelector('.side-repo[data-repo="scratch"] .side-pinned .side-row.selected', { timeout: 5_000 })
+  await page.waitForSelector('.side-repo[data-repo="second"] .side-row', { state: 'detached', timeout: 5_000 })
   await secondHead.click()
   if ((await secondHead.getAttribute('aria-expanded')) !== 'true' || !(await feat.isVisible())) throw new Error('the repo section did not unfold')
-  step(`sections ${repoOrder.join(', ')}: pinned mains, "No PRs", the unreadable one said so, folded and unfolded, ⌥Tab followed them`)
+  step(`sections ${repoOrder.join(', ')}: pinned mains, "No PRs", the unreadable one said so, folded and unfolded, ⌥Tab between their tabs`)
 
   // v75: the "+" opens on the open worktree's repo (scratch's main checkout is open); the choice moves it to second,
   // whose prefix, folder and setup tab (none) the form takes

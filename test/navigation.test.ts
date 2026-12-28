@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cycle, emptyHistory, HISTORY_SIZE, keepsPrTab, keptPrPlace, navigationKey, panelTabs, samePlace, shownPanelView, travel, visit, type NavHistory } from '../web/lib/navigation.ts'
-import { sectionRows, sidebarOrder } from '../web/lib/repos.ts'
+import { cycle, emptyHistory, HISTORY_SIZE, keepsPrTab, keptPrPlace, navigationKey, panelTabs, samePlace, shownPanelView, switcherKey, travel, visit, type NavHistory } from '../web/lib/navigation.ts'
 import { OVERVIEW, type Route } from '../web/lib/route.ts'
-import { rowKey } from '../shared/stack.ts'
-import { row, worktree } from './fixtures.ts'
 
 const press = (key: string, mods: { meta?: boolean; ctrl?: boolean; alt?: boolean; shift?: boolean } = {}) =>
   navigationKey({ key, metaKey: !!mods.meta, ctrlKey: !!mods.ctrl, altKey: !!mods.alt, shiftKey: !!mods.shift })
@@ -13,15 +10,33 @@ const wt = (path: string, view: WorktreeRoute['view'] = 'pr', terminalId: string
 const always = () => true
 
 describe('navigation keys', () => {
-  it('⌥Tab / ⌥⇧Tab go through the worktrees, ⌃Tab / ⌃⇧Tab through the tabs', () => {
-    expect(press('Tab', { alt: true })).toBe('next-worktree')
-    expect(press('Tab', { alt: true, shift: true })).toBe('previous-worktree')
+  it('⌃Tab / ⌃⇧Tab go through the tabs', () => {
     expect(press('Tab', { ctrl: true })).toBe('next-tab')
     expect(press('Tab', { ctrl: true, shift: true })).toBe('previous-tab')
   })
   it('⌘← / ⌘→ go back and forward', () => {
     expect(press('ArrowLeft', { meta: true })).toBe('back')
     expect(press('ArrowRight', { meta: true })).toBe('forward')
+  })
+  it('⌘1…⌘9 open the worktree tabs (v132)', () => {
+    expect(press('1', { meta: true })).toBe('tab-1')
+    expect(press('9', { meta: true })).toBe('tab-9')
+    expect(press('0', { meta: true })).toBeNull()
+    expect(press('1')).toBeNull()
+    expect(press('1', { meta: true, shift: true })).toBeNull()
+    expect(press('1', { meta: true, alt: true })).toBeNull()
+  })
+  it('leaves ⌥Tab to the recent tabs switcher (v132; until then the next worktree)', () => {
+    expect(press('Tab', { alt: true })).toBeNull()
+    expect(press('Tab', { alt: true, shift: true })).toBeNull()
+    const sw = (mods: { meta?: boolean; ctrl?: boolean; alt?: boolean; shift?: boolean }, key = 'Tab') =>
+      switcherKey({ key, metaKey: !!mods.meta, ctrlKey: !!mods.ctrl, altKey: !!mods.alt, shiftKey: !!mods.shift })
+    expect(sw({ alt: true })).toBe(1)
+    expect(sw({ alt: true, shift: true })).toBe(-1)
+    expect(sw({})).toBeNull()
+    expect(sw({ alt: true, ctrl: true })).toBeNull()
+    expect(sw({ alt: true, meta: true })).toBeNull()
+    expect(sw({ alt: true }, 'a')).toBeNull()
   })
   it('leaves every other key alone', () => {
     expect(press('Tab')).toBeNull()
@@ -96,31 +111,6 @@ describe('the PR tab kept while another tab shows (v129)', () => {
     const kept = keptPrPlace(null, 'pr', a)
     expect(keptPrPlace(kept, 'pr', null)).toBe(kept)
     expect(keepsPrTab(kept, null)).toBe(false)
-  })
-})
-
-describe('⌥Tab across repo sections (v74)', () => {
-  const at = (repo: string, name: string, isMain = false) => row({ worktree: worktree({ repo, name, path: `/r/${repo}/${name}`, isMain }) })
-  const mcMain = at('mc', 'mc', true)
-  const dev = at('mc', 'dev-server')
-  const jcMain = at('jc', 'jc', true)
-  const [a, b] = [at('jc', 'a'), at('jc', 'b')]
-  const order = (jcFolded: boolean, open: string | null) =>
-    sidebarOrder([
-      { shown: sectionRows(mcMain, [{ rows: [dev], folded: false }], false, open) },
-      { shown: sectionRows(jcMain, [{ rows: [a], folded: false }, { rows: [b], folded: false }], jcFolded, open) },
-    ]).map(rowKey)
-
-  it('goes section by section in repo order: each one’s main checkout, then its groups’ rows', () => {
-    const keys = order(false, null)
-    expect(keys).toEqual(['/r/mc/mc', '/r/mc/dev-server', '/r/jc/jc', '/r/jc/a', '/r/jc/b'])
-    expect(cycle(keys, '/r/mc/dev-server', 1)).toBe('/r/jc/jc')
-    expect(cycle(keys, '/r/mc/mc', -1)).toBe('/r/jc/b')
-  })
-  it('skips a folded section but for its open entry', () => {
-    expect(order(true, null)).toEqual(['/r/mc/mc', '/r/mc/dev-server'])
-    expect(order(true, '/r/jc/a')).toEqual(['/r/mc/mc', '/r/mc/dev-server', '/r/jc/a'])
-    expect(cycle(order(true, '/r/jc/a'), '/r/jc/a', 1)).toBe('/r/mc/mc')
   })
 })
 
