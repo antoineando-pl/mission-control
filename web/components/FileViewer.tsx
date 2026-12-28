@@ -1,21 +1,28 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { isHtmlPage, PAGE_SANDBOX } from '../../shared/artifactPage.ts'
+import { isHtmlPage, isMarkdownDoc, PAGE_SANDBOX } from '../../shared/artifactPage.ts'
 import type { FileContent, FileVersion } from '../../shared/types.ts'
 import { usePolling } from '../hooks/usePolling.ts'
 import { errorMessage, formatBytes } from '../lib/format.ts'
 import { highlight, langFor } from '../lib/highlight.ts'
 import { Banner } from './Banner.tsx'
+import { MarkdownDoc } from './MarkdownDoc.tsx'
 import { SegmentedControl } from './SegmentedControl.tsx'
 
 /** The open file is re-read this often (only sent again if its size or mtime changed), to follow OpenCode's edits. */
 const REFRESH_MS = 3_000
 
 type Loaded = Exclude<FileContent, { kind: 'unchanged' }>
-type HtmlView = 'page' | 'source'
+/** An HTML page or a markdown file shown as it reads (v131, v133), or as its source */
+type DocView = 'shown' | 'source'
 
 const HTML_VIEWS = [
-  { value: 'page', label: 'Page', title: 'The page as a browser shows it' },
+  { value: 'shown', label: 'Page', title: 'The page as a browser shows it' },
   { value: 'source', label: 'Source', title: 'Its HTML, highlighted' },
+] as const
+
+const MARKDOWN_VIEWS = [
+  { value: 'shown', label: 'Formatted', title: 'The markdown formatted' },
+  { value: 'source', label: 'Source', title: 'Its markdown, highlighted' },
 ] as const
 
 /** Lines as the same markup Shiki produces, for plain text and files too big to highlight. */
@@ -38,8 +45,8 @@ function PlainCode({ text }: { text: string }) {
 
 /**
  * Read-only view of one file of the Artifacts tab (in its lightbox): highlighted text with line numbers, images as
- * pictures fitted to the view (click for actual size), HTML as its page (v131, its source a click away), a notice for
- * binary or huge files. Mounted per file (`key`), so switching files starts fresh. `actions` are the header's buttons.
+ * pictures fitted to the view (click for actual size), HTML as its page (v131) and markdown formatted (v133), their
+ * source a click away, a notice for binary or huge files. Mounted per file (`key`), so switching files starts fresh. `actions` are the header's buttons.
  */
 export function FileViewer({ root, path, actions }: { root: string; path: string; actions: ReactNode }) {
   const [content, setContent] = useState<Loaded | null>(null)
@@ -48,7 +55,8 @@ export function FileViewer({ root, path, actions }: { root: string; path: string
   const version = useRef<FileVersion | undefined>(undefined)
   const [actualSize, setActualSize] = useState(false)
   const isPage = isHtmlPage(path)
-  const [htmlView, setHtmlView] = useState<HtmlView>('page')
+  const isDoc = isMarkdownDoc(path)
+  const [view, setView] = useState<DocView>('shown')
   const [pageUrl, setPageUrl] = useState<string | null>(null)
 
   const load = useCallback(
@@ -71,7 +79,7 @@ export function FileViewer({ root, path, actions }: { root: string; path: string
   usePolling(load, REFRESH_MS)
 
   useEffect(() => {
-    if (!isPage) return
+    if (!isPage && !isDoc) return
     let cancelled = false
     window.mc!.files.pageUrl(root, path).then(
       (url) => !cancelled && setPageUrl(url),
@@ -80,14 +88,15 @@ export function FileViewer({ root, path, actions }: { root: string; path: string
     return () => {
       cancelled = true
     }
-  }, [root, path, isPage])
+  }, [root, path, isPage, isDoc])
 
   // A binary file named .html has no page to show
-  const showsPage = isPage && htmlView === 'page' && content !== null && content.kind !== 'binary'
+  const showsPage = isPage && view === 'shown' && content !== null && content.kind !== 'binary'
+  const showsDoc = isDoc && view === 'shown' && content?.kind === 'text' && content.text !== ''
 
   // Until a new highlight is ready the previous one stays on screen, so an edit doesn't flash plain text
   // Without the final newline: Shiki would number the empty line after it
-  const text = content?.kind === 'text' && !showsPage ? content.text.replace(/\n$/, '') : null
+  const text = content?.kind === 'text' && !showsPage && !showsDoc ? content.text.replace(/\n$/, '') : null
   const lang = langFor(path)
   useEffect(() => {
     if (text === null) return
@@ -126,6 +135,7 @@ export function FileViewer({ root, path, actions }: { root: string; path: string
         return <div className="file-viewer-note muted">Too large to show here ({formatBytes(content.size)}).</div>
       case 'text':
         if (content.text === '') return <div className="file-viewer-note faint">Empty file.</div>
+        if (showsDoc) return <MarkdownDoc text={content.text} base={pageUrl} />
         // Shiki's output: every piece of file text in it is HTML-escaped
         return html ? <div className="code" dangerouslySetInnerHTML={{ __html: html }} /> : <div className="code"><PlainCode text={content.text} /></div>
     }
@@ -141,7 +151,10 @@ export function FileViewer({ root, path, actions }: { root: string; path: string
         {content && <span className="faint">{formatBytes(content.size)}</span>}
         {content?.kind === 'text' && <span className="faint">{lang ?? 'plain text'}</span>}
         {isPage && content && content.kind !== 'binary' && (
-          <SegmentedControl options={HTML_VIEWS} value={htmlView} onChange={setHtmlView} label="Show the file as" size="mini" />
+          <SegmentedControl options={HTML_VIEWS} value={view} onChange={setView} label="Show the file as" size="mini" />
+        )}
+        {isDoc && content?.kind === 'text' && (
+          <SegmentedControl options={MARKDOWN_VIEWS} value={view} onChange={setView} label="Show the file as" size="mini" />
         )}
         <div className="spacer" />
         {actions}

@@ -82,6 +82,16 @@ export function langFor(path: string): string | null {
   return BY_EXT[ext] ?? null
 }
 
+/** v133: Shiki language for a markdown code fence's info (`ts`, `typescript`, `bash`…), or null for plain text. */
+export function langForFence(info: string): string | null {
+  const name = info.trim().split(/\s/)[0]!.toLowerCase()
+  if (!name) return null
+  if (LANGS[name]) return name
+  return BY_EXT[name] ?? FENCE_ALIASES[name] ?? null
+}
+
+const FENCE_ALIASES: Record<string, string> = { shell: 'shellscript', console: 'shellscript', docker: 'dockerfile' }
+
 let highlighter: Promise<HighlighterCore> | null = null
 const loaded = new Map<string, Promise<void>>()
 

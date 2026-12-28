@@ -2172,15 +2172,15 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     terminal "address all issues" uses), **without Enter**: I finish the sentence ("the button overlaps its label
     here") and send it. Disabled, with the reason, when no agent runs in the worktree's terminals.
   - **Right-click** a thumbnail: Open, Quick Look (macOS's own preview, for PDF, video…: the viewer only shows text,
-    images and, v131, HTML pages), Open in editor, Send path to agent, Reveal in Finder, Copy path, Copy relative path. The editor is a
+    images, v131 HTML pages and, v133, markdown formatted), Open in editor, Send path to agent, Reveal in Finder, Copy path, Copy relative path. The editor is a
     VS Code-family CLI, `MC_EDITOR` (default `cursor`): `<editor> <worktree> -g <file>` opens the worktree's
     window with the file.
   - **Viewer** (v7, now inside the lightbox): read-only, text with line numbers and Shiki highlighting (github-light
     since v14, JavaScript regex engine so no WASM; each language is a separate chunk loaded on first use), images
     fitted to the view (click for actual size, to check spacing and text), binary files and text over 2 MB only
     described. Files over 300 000 characters or 10 000 lines are shown plain, since highlighting them would freeze
-    the UI. The shown file is re-read every 3 s, but only sent again when its size or mtime changed. Markdown shows as
-    highlighted source for now (rendering it is in the issue list).
+    the UI. The shown file is re-read every 3 s, but only sent again when its size or mtime changed. ~~Markdown shows as highlighted source for now~~ (v133: formatted,
+    below).
   - **HTML as its page** (v131): an `.html` artifact (a report, a prototype, slides) opens as the page a browser
     would show, scripts running, so it no longer needs opening in the browser; a **Page | Source** segmented control
     in the header (the viewer's own, `size="mini"`, next to the size and language) switches to its highlighted
@@ -2191,6 +2191,18 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     [data-sources.md](data-sources.md) (Artifacts › Pages). Considered: an `srcdoc` frame (no file served) inherits the app's
     CSP, so the page's inline scripts wouldn't run, and its relative images and fonts wouldn't load; Quick Look
     (`previewFile`) already exists and shows a static page in a separate panel.
+  - **Markdown formatted** (v133): an `.md` or `.markdown` artifact (a QA report, notes) opens formatted, like the
+    PR tab's description (its `.gh-html` look, at a reading width of 88 characters), with a **Formatted | Source**
+    control like HTML's Page | Source. GitHub's flavour (`react-markdown` with `remark-gfm`: tables, task lists,
+    strikethrough, autolinks), its code fences highlighted by the viewer's own Shiki (`langForFence`). Its relative
+    images load from the file's folder on the worktree's `mc-artifact://` host (the window's CSP lets that scheme's
+    images through, besides GitHub's: no other remote image loads); links to the web open in the browser, any other
+    (another artifact, an anchor) leads nowhere, dotted, its target in its tooltip. Drawn as React elements, never as
+    HTML: raw HTML in the file (an `<!-- comment -->`, a `<details>`) is left out, its markdown inside still shown,
+    so nothing in it runs in the window. Re-rendered when the agent rewrites the file, the scroll kept. Considered:
+    GitHub's `POST /markdown` (the PR description's preview) sends the file to GitHub and needs the network; a
+    sandboxed frame like HTML's would lose the app's look and need its CSS served; `marked` makes an HTML string,
+    which would need a sanitizer before going into the window.
   - Superseded (v16): v5's explorer of the whole worktree (lazy folders, gitignored entries dimmed, expanded folders
     remembered) with v7's viewer pane next to it. I read code in my editor; what I need in the app is what OpenCode
     made for me, which the explorer buried among thousands of files (and in `/tmp`, outside the worktree, it

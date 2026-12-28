@@ -364,6 +364,8 @@ keeps its fields.
     CSP allows frames from that scheme only (and http(s), so a link followed reaches `will-frame-navigate`, which
     opens it in the browser rather than in the frame). The page may still fetch from the network, like the same file
     opened in a browser.
+    v133: a markdown artifact gets its page URL too (`files:pageUrl`, `isMarkdownDoc`), never framed: it is the
+    base its relative images resolve against, loaded by the window (its CSP's `img-src` allows `mc-artifact:`).
   - **Why `tmp/artifacts`**: inside the worktree, so each worktree's files are its own and go with it when it's
     deleted (`git worktree remove --force` deletes ignored files too), and OpenCode writes there without a permission prompt;
     gitignored in jeancaisse (`tmp/*`), so `git status` stays clean. Not `.claude/artifacts` (v16, under Claude Code): Claude Code

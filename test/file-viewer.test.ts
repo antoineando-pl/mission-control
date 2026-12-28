@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { editorArgs, editorName } from '../server/actions/editor.ts'
-import { highlight, langFor } from '../web/lib/highlight.ts'
+import { isMarkdownDoc } from '../shared/artifactPage.ts'
+import { highlight, langFor, langForFence } from '../web/lib/highlight.ts'
+import { docImageSrc, opensInBrowser } from '../web/lib/markdownDoc.ts'
 
 describe('editorArgs', () => {
   it('opens the worktree as the window, with the file in it', () => {
@@ -39,5 +41,40 @@ describe('highlight', () => {
   it('leaves plain text and huge files unhighlighted', async () => {
     expect(await highlight('hello', null)).toBeNull()
     expect(await highlight('x\n'.repeat(20_000), 'typescript')).toBeNull()
+  })
+})
+
+describe('langForFence', () => {
+  it('maps a code fence to its language, by name or extension', () => {
+    expect(langForFence('typescript')).toBe('typescript')
+    expect(langForFence('ts')).toBe('typescript')
+    expect(langForFence('Bash')).toBe('shellscript')
+    expect(langForFence('shell')).toBe('shellscript')
+    expect(langForFence('rb title="x.rb"')).toBe('ruby')
+    expect(langForFence('')).toBeNull()
+    expect(langForFence('mermaid')).toBeNull()
+  })
+})
+
+describe('markdown artifacts', () => {
+  const base = 'mc-artifact://abc/tmp/artifacts/QA%201st%20round/report.md'
+  it('are formatted, .md and .markdown', () => {
+    expect(isMarkdownDoc('tmp/artifacts/QA/notes.md')).toBe(true)
+    expect(isMarkdownDoc('tmp/artifacts/QA/NOTES.Markdown')).toBe(true)
+    expect(isMarkdownDoc('tmp/artifacts/QA/report.html')).toBe(false)
+  })
+  it('load their relative images from their own folder on the artifacts host', () => {
+    expect(docImageSrc('settings page.png', base)).toBe('mc-artifact://abc/tmp/artifacts/QA%201st%20round/settings%20page.png')
+    expect(docImageSrc('../Other/shot.png', base)).toBe('mc-artifact://abc/tmp/artifacts/Other/shot.png')
+    expect(docImageSrc('https://github.com/x.png', base)).toBe('https://github.com/x.png')
+    expect(docImageSrc('shot.png', null)).toBeUndefined()
+    expect(docImageSrc(undefined, base)).toBeUndefined()
+  })
+  it('open only links to the web in the browser', () => {
+    expect(opensInBrowser('https://example.com/a')).toBe(true)
+    expect(opensInBrowser('other.md')).toBe(false)
+    expect(opensInBrowser('#summary')).toBe(false)
+    expect(opensInBrowser('mailto:a@b.c')).toBe(false)
+    expect(opensInBrowser(undefined)).toBe(false)
   })
 })

@@ -221,7 +221,8 @@ server/collectors/       One file per data source; parsing functions are exporte
                          Quick Look itself are in electron/ipc/files.ts
   artifactPages.ts       v131: what an HTML artifact's page may load (`pageFile`: artifacts and `node_modules/`, no
                          hidden files), its worktree's host (`pageHost`); served by electron/artifactPages.ts on
-                         `mc-artifact://` (shared/artifactPage.ts: the scheme, the frame's sandbox, `isHtmlPage`)
+                         `mc-artifact://` (shared/artifactPage.ts: the scheme, the frame's sandbox, `isHtmlPage`; v133:
+                         `isMarkdownDoc`, a markdown artifact formatted by components/MarkdownDoc.tsx)
 server/sources.ts        Starts all collectors (Source<T>: periodic refresh, keeps last good value + error). v70: one
                          `repoSources` per repo (worktrees, gitStatus, prs, reviews, stacks, artifacts, reviewApps + its
                          waker; no GitHub: no prs/reviews/stacks/reviewApps), started a few seconds apart, sharing one
@@ -320,7 +321,7 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          PrComments, PrSkeleton, StickyNotes), v116: PrFilesView (the Files tab: the PR's diff, DiffView with no draft;
                          v122: DiffSkeleton, the diff's shapes until git has it),
                          FilesView (Artifacts: ArtifactTile, ArtifactLightbox,
-                         FileViewer), SinceToast, SessionInfo (OpenCode's state in words, v80), GitState. The review
+                         FileViewer; v133: MarkdownDoc, a markdown artifact formatted, lib/markdownDoc.ts), SinceToast, SessionInfo (OpenCode's state in words, v80), GitState. The review
                          view: ReviewDetail (v100: a worktree panel's header and tabs, its Overview the PR tab's cards,
                          ReviewSummary its summary card), DiffView (the diff, line comments), ReviewSubmit (the draft and
                          its confirmation); ReviewsView is All reviews. Review apps: ReviewAppPower (`ReviewAppStrip`,

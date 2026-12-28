@@ -238,6 +238,38 @@
   border: 0;
   background: var(--surface);
 }
+/* v133: a markdown artifact formatted, in the PR tab's markdown look (.gh-html), at a reading width */
+.file-viewer-doc {
+  max-width: 88ch;
+  padding: var(--sp-4) var(--sp-5) 40px;
+}
+.file-viewer-doc > :first-child {
+  margin-top: 0;
+}
+.file-viewer-doc img {
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-sm);
+}
+.file-viewer-doc table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.file-viewer-doc .doc-code pre {
+  background: var(--hover) !important; /* Shiki sets the theme's background inline */
+}
+.file-viewer-doc .doc-link-inert {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+.file-viewer-doc .task-list-item {
+  list-style: none;
+}
+.file-viewer-doc input[type='checkbox'] {
+  margin: 0 6px 0 -18px;
+  vertical-align: -2px;
+}
 /* Fitted to the view; a click shows it at actual size (screenshots: check spacing and text) */
 .file-viewer-image {
   padding: 16px;

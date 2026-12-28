@@ -559,3 +559,6 @@ One line per version; details live in the topic files.
   where you left it (tab, terminal, stacked PR); ⌥Tab is a hold-to-switch list of the tabs, most recent first (no
   longer the list's next worktree), ⌘1…⌘9 open them, ⌘W closes the tab, ⇧⌘T reopens it. The list column no longer
   scrolls back while you work in the pane: it shows the open entry whenever it changes. → [UI](ui.md#worktree-tabs-v132)
+- **v133** (2026-12-28): a markdown artifact opens formatted in the Artifacts tab's viewer (tables, task lists,
+  highlighted code, the images next to it), its source one click away (Formatted | Source).
+  → [UI](ui.md#files-the-prs-diff-and-artifacts-v116)

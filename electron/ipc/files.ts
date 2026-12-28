@@ -8,7 +8,7 @@ import { listArtifacts, resolveArtifact } from '../../server/collectors/artifact
 import { blockedBy } from '../../shared/prerequisites.ts'
 import { readFileContent } from '../../server/collectors/files.ts'
 import { pageUrl } from '../../server/collectors/artifactPages.ts'
-import { isHtmlPage } from '../../shared/artifactPage.ts'
+import { isHtmlPage, isMarkdownDoc } from '../../shared/artifactPage.ts'
 import { servePages } from '../artifactPages.ts'
 import { popupMenu } from '../menu.ts'
 import type { IpcContext } from './context.ts'
@@ -93,7 +93,7 @@ export function registerFilesHandlers({ sources, ptyd, config }: IpcContext): vo
   })
   ipcMain.handle('files:pageUrl', (_, root: string, path: string) => {
     artifact(root, path)
-    if (!isHtmlPage(path)) throw new Error(`${path} is not an HTML page`)
+    if (!isHtmlPage(path) && !isMarkdownDoc(path)) throw new Error(`${path} is not an HTML page nor a markdown file`)
     return pageUrl(pages.hostOf(root), path)
   })
   ipcMain.handle('files:thumbnail', (_, root: string, path: string, px: number) =>

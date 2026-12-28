@@ -15,3 +15,11 @@ export const PAGE_SANDBOX = 'allow-scripts allow-same-origin allow-popups'
 export function isHtmlPage(path: string): boolean {
   return /\.html?$/i.test(path)
 }
+
+/**
+ * v133: whether the viewer shows this file as formatted markdown (its source one click away). Its images load from
+ * the same `mc-artifact://` host, so it gets a page URL too, as the base of their relative paths.
+ */
+export function isMarkdownDoc(path: string): boolean {
+  return /\.(md|markdown)$/i.test(path)
+}
