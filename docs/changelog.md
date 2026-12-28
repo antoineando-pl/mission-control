@@ -552,3 +552,6 @@ One line per version; details live in the topic files.
 - **v130** (2026-12-28): ⌘R (View › Refresh) fetches everything again, the open view's PR, diff or artifacts
   included, instead of reloading the window; the sync status's Refresh does the same. The window's reload is ⇧⌘R.
   → [UI](ui.md#layout-v20-one-sidebar-the-main-pane-shows-the-selection)
+- **v131** (2026-12-28): an HTML artifact opens as its page in the Artifacts tab's viewer (scripts, images and fonts
+  next to it included), its source one click away (Page | Source); links in it open in the browser.
+  → [UI](ui.md#files-the-prs-diff-and-artifacts-v116)

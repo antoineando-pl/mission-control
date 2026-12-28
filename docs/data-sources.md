@@ -352,6 +352,18 @@ keeps its fields.
   there are more). A missing directory is an empty tab, not an error. Reads, thumbnails, Quick Look and the editor
   only accept paths below that directory, compared once resolved (`tmp/artifacts/../../.env` is refused), in
   directories the UI shows (worktrees, cwds of terminals and outside sessions).
+  - **Pages** (v131, the viewer's HTML as its page, [ui.md](ui.md)): the main process serves
+    `mc-artifact://<host>/<path>` (`electron/artifactPages.ts`, `protocol.handle`, a standard and secure scheme),
+    one host per worktree (a hash of its path: its own origin, stable across launches), answering only once the
+    window asked for a page of that worktree (`files:pageUrl`) and while the app still shows it. A request is served
+    when its path (relative to the worktree) is an artifact or in the worktree's `node_modules/`
+    (`PAGE_SHARED_DIRS`: the fonts and scripts a prototype links to as `../../../node_modules/…`), with no hidden file
+    or folder below either (`pageFile`, `server/collectors/artifactPages.ts`); the rest of the worktree (its code,
+    `.env`) answers 404. Never cached (`no-store`). The frame is sandboxed (`PAGE_SANDBOX`: scripts and popups, its
+    own origin, which is never the window's `file://`, so it can't reach the window nor `window.mc`), the window's
+    CSP allows frames from that scheme only (and http(s), so a link followed reaches `will-frame-navigate`, which
+    opens it in the browser rather than in the frame). The page may still fetch from the network, like the same file
+    opened in a browser.
   - **Why `tmp/artifacts`**: inside the worktree, so each worktree's files are its own and go with it when it's
     deleted (`git worktree remove --force` deletes ignored files too), and OpenCode writes there without a permission prompt;
     gitignored in jeancaisse (`tmp/*`), so `git status` stays clean. Not `.claude/artifacts` (v16, under Claude Code): Claude Code

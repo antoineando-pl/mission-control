@@ -94,7 +94,7 @@ The preload forwards `window.mc` (`shared/bridge.ts`) to the main process; the `
 | `mc:snapshot`, `mc:refresh` | `electron/ipc/index.ts` |
 | `pr:*` (detail, conflicts, diff, findings, review dir, submit, threads, comments, queue, merge, v108: update branch, v109: update body, render markdown, ready, re-request, v111: reviewer candidates, add / remove a reviewer, v126: mention candidates, re-run, wake, keep awake, images, context menus) | `electron/ipc/pr.ts`. A PR is passed as a `PrRef`, resolved with `resolvePrRef`. |
 | `wt:*` (create, removal plan, remove, context menu, v82: open in editor, v95: dismiss jobs, v101: rename) | `electron/ipc/worktree.ts` |
-| `files:*` (artifacts, read, thumbnails, Quick Look, open in editor, context menu) | `electron/ipc/files.ts` |
+| `files:*` (artifacts, read, v131: page URL, thumbnails, Quick Look, open in editor, context menu) | `electron/ipc/files.ts`; v131: the pages themselves on the `mc-artifact://` scheme, `electron/artifactPages.ts` |
 | `pty:*` (terminals; v103: `restartDaemon`) | `electron/ipc/pty.ts` |
 | `dev:*` (v120: `start`, ⌘K's `/dev`; `stop`, the Dev server tab's Stop) | `electron/ipc/dev.ts` |
 | `settings:*` (v82: `saveCommands` too) | `electron/ipc/settings.ts` |

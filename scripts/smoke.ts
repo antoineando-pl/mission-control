@@ -35,6 +35,7 @@
 //       submit buttons are only checked)
 //   4. create a worktree from the dialog, in a scratch git repo (MC_REPO_PATH), and check opencode opens in it
 //   4b. save artifacts in it: the Artifacts tab groups them by folder, a click opens the lightbox, ←/→ and Esc work
+//       (v131: the HTML one shows as its page)
 //   4c. seed an older look at it: reopened, the "Since …" toast says the files saved since, Artifacts says "3 new", its
 //       link opens Artifacts on their folder, × hides the toast
 //   5. delete it from the context menu: the dialog lists uncommitted files and processes, then everything is gone
@@ -1145,6 +1146,10 @@ try {
   if (!(await page.locator('.artifact-slide .file-viewer-path').innerText()).includes('findings.md'))
     throw new Error('← did not show the previous file')
   await page.screenshot({ path: join(shots, 'mc-5d-lightbox-text.png') })
+  // v131: an HTML artifact shows as its page, in a frame served by the main process (mc-artifact://)
+  await page.keyboard.press('ArrowLeft')
+  await page.frameLocator('.artifact-slide .file-viewer-page').locator('h1', { hasText: 'Slides' }).waitFor({ timeout: 10_000 })
+  await page.screenshot({ path: join(shots, 'mc-5e-lightbox-page.png') })
   await page.keyboard.press('Escape')
   await page.waitForSelector('.artifact-slide', { state: 'detached', timeout: 5_000 })
   // That Esc was the lightbox's: the worktree stays open

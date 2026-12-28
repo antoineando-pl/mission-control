@@ -219,6 +219,9 @@ server/collectors/       One file per data source; parsing functions are exporte
                          `artifacts` source: a per-worktree summary (count, newest files) for "N new files"
   files.ts               file contents for the Artifacts tab's viewer (`files:read`); thumbnails (Quick Look) and
                          Quick Look itself are in electron/ipc/files.ts
+  artifactPages.ts       v131: what an HTML artifact's page may load (`pageFile`: artifacts and `node_modules/`, no
+                         hidden files), its worktree's host (`pageHost`); served by electron/artifactPages.ts on
+                         `mc-artifact://` (shared/artifactPage.ts: the scheme, the frame's sandbox, `isHtmlPage`)
 server/sources.ts        Starts all collectors (Source<T>: periodic refresh, keeps last good value + error). v70: one
                          `repoSources` per repo (worktrees, gitStatus, prs, reviews, stacks, artifacts, reviewApps + its
                          waker; no GitHub: no prs/reviews/stacks/reviewApps), started a few seconds apart, sharing one

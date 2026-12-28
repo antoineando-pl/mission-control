@@ -248,6 +248,8 @@ export interface MissionControlBridge {
     artifacts(root: string): Promise<Artifacts>
     /** Contents of the artifact `path` (relative to `root`) for the viewer; `unchanged` if it still matches `known` */
     read(root: string, path: string, known?: FileVersion): Promise<FileContent>
+    /** v131: where the viewer's frame loads the HTML artifact `path` as a page (`mc-artifact://<worktree host>/…`) */
+    pageUrl(root: string, path: string): Promise<string>
     /** Quick Look thumbnail of the artifact `path` (any type macOS can preview), as a PNG data URL; null if none */
     thumbnail(root: string, path: string, px: number): Promise<string | null>
     /** Opens macOS Quick Look on the artifact `path`, for types the viewer doesn't show (PDF, video…) */

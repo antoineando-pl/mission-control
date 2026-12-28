@@ -2088,16 +2088,26 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     worktree, quoted if it has spaces, then a space) into the prompt of the worktree's running agent (the same
     terminal "address all issues" uses), **without Enter**: I finish the sentence ("the button overlaps its label
     here") and send it. Disabled, with the reason, when no agent runs in the worktree's terminals.
-  - **Right-click** a thumbnail: Open, Quick Look (macOS's own preview, for PDF, video…: the viewer only shows text
-    and images), Open in editor, Send path to agent, Reveal in Finder, Copy path, Copy relative path. The editor is a
+  - **Right-click** a thumbnail: Open, Quick Look (macOS's own preview, for PDF, video…: the viewer only shows text,
+    images and, v131, HTML pages), Open in editor, Send path to agent, Reveal in Finder, Copy path, Copy relative path. The editor is a
     VS Code-family CLI, `MC_EDITOR` (default `cursor`): `<editor> <worktree> -g <file>` opens the worktree's
     window with the file.
   - **Viewer** (v7, now inside the lightbox): read-only, text with line numbers and Shiki highlighting (github-light
     since v14, JavaScript regex engine so no WASM; each language is a separate chunk loaded on first use), images
     fitted to the view (click for actual size, to check spacing and text), binary files and text over 2 MB only
     described. Files over 300 000 characters or 10 000 lines are shown plain, since highlighting them would freeze
-    the UI. The shown file is re-read every 3 s, but only sent again when its size or mtime changed. Markdown and
-    HTML show as highlighted source for now (rendering them is in the issue list).
+    the UI. The shown file is re-read every 3 s, but only sent again when its size or mtime changed. Markdown shows as
+    highlighted source for now (rendering it is in the issue list).
+  - **HTML as its page** (v131): an `.html` artifact (a report, a prototype, slides) opens as the page a browser
+    would show, scripts running, so it no longer needs opening in the browser; a **Page | Source** segmented control
+    in the header (the viewer's own, `size="mini"`, next to the size and language) switches to its highlighted
+    source, back to Page for the next file. The page reloads when the agent rewrites it (its mtime in the URL), and
+    only then. A link followed in it, or one opening a new window, opens in the browser (like every link in the app);
+    the frames it embeds load in place. Keys go to the page once it is clicked (its own ←/→, a slide deck's): Esc
+    and the lightbox's arrows work again after a click on the header. How it is served, and what a page may load:
+    [data-sources.md](data-sources.md) (Artifacts › Pages). Considered: an `srcdoc` frame (no file served) inherits the app's
+    CSP, so the page's inline scripts wouldn't run, and its relative images and fonts wouldn't load; Quick Look
+    (`previewFile`) already exists and shows a static page in a separate panel.
   - Superseded (v16): v5's explorer of the whole worktree (lazy folders, gitignored entries dimmed, expanded folders
     remembered) with v7's viewer pane next to it. I read code in my editor; what I need in the app is what OpenCode
     made for me, which the explorer buried among thousands of files (and in `/tmp`, outside the worktree, it

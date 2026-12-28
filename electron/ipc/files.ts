@@ -7,6 +7,9 @@ import { editorName, openInEditor } from '../../server/actions/editor.ts'
 import { listArtifacts, resolveArtifact } from '../../server/collectors/artifacts.ts'
 import { blockedBy } from '../../shared/prerequisites.ts'
 import { readFileContent } from '../../server/collectors/files.ts'
+import { pageUrl } from '../../server/collectors/artifactPages.ts'
+import { isHtmlPage } from '../../shared/artifactPage.ts'
+import { servePages } from '../artifactPages.ts'
 import { popupMenu } from '../menu.ts'
 import type { IpcContext } from './context.ts'
 
@@ -50,6 +53,17 @@ export function registerFilesHandlers({ sources, ptyd, config }: IpcContext): vo
     checkShownRoot(root)
     return resolveArtifact(root, config.artifactsDir, path)
   }
+  const pages = servePages({
+    artifactsDir: () => config.artifactsDir,
+    isShown: (root) => {
+      try {
+        checkShownRoot(root)
+        return true
+      } catch {
+        return false
+      }
+    },
+  })
 
   // By path, size and mtime: a file OpenCode rewrites gets a new thumbnail
   const thumbnails = new Map<string, Promise<string | null>>()
@@ -76,6 +90,11 @@ export function registerFilesHandlers({ sources, ptyd, config }: IpcContext): vo
   ipcMain.handle('files:read', (_, root: string, path: string, known?: FileVersion) => {
     artifact(root, path)
     return readFileContent(root, path, known)
+  })
+  ipcMain.handle('files:pageUrl', (_, root: string, path: string) => {
+    artifact(root, path)
+    if (!isHtmlPage(path)) throw new Error(`${path} is not an HTML page`)
+    return pageUrl(pages.hostOf(root), path)
   })
   ipcMain.handle('files:thumbnail', (_, root: string, path: string, px: number) =>
     thumbnail(artifact(root, path), Math.min(Math.max(Math.round(px), 16), 1024)),

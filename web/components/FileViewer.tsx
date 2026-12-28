@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { isHtmlPage, PAGE_SANDBOX } from '../../shared/artifactPage.ts'
 import type { FileContent, FileVersion } from '../../shared/types.ts'
 import { usePolling } from '../hooks/usePolling.ts'
 import { errorMessage, formatBytes } from '../lib/format.ts'
 import { highlight, langFor } from '../lib/highlight.ts'
 import { Banner } from './Banner.tsx'
+import { SegmentedControl } from './SegmentedControl.tsx'
 
 /** The open file is re-read this often (only sent again if its size or mtime changed), to follow OpenCode's edits. */
 const REFRESH_MS = 3_000
 
 type Loaded = Exclude<FileContent, { kind: 'unchanged' }>
+type HtmlView = 'page' | 'source'
+
+const HTML_VIEWS = [
+  { value: 'page', label: 'Page', title: 'The page as a browser shows it' },
+  { value: 'source', label: 'Source', title: 'Its HTML, highlighted' },
+] as const
 
 /** Lines as the same markup Shiki produces, for plain text and files too big to highlight. */
 function PlainCode({ text }: { text: string }) {
@@ -30,8 +38,8 @@ function PlainCode({ text }: { text: string }) {
 
 /**
  * Read-only view of one file of the Artifacts tab (in its lightbox): highlighted text with line numbers, images as
- * pictures fitted to the view (click for actual size), a notice for binary or huge files. Mounted per file
- * (`key`), so switching files starts fresh. `actions` are the header's buttons.
+ * pictures fitted to the view (click for actual size), HTML as its page (v131, its source a click away), a notice for
+ * binary or huge files. Mounted per file (`key`), so switching files starts fresh. `actions` are the header's buttons.
  */
 export function FileViewer({ root, path, actions }: { root: string; path: string; actions: ReactNode }) {
   const [content, setContent] = useState<Loaded | null>(null)
@@ -39,6 +47,9 @@ export function FileViewer({ root, path, actions }: { root: string; path: string
   const [html, setHtml] = useState<string | null>(null)
   const version = useRef<FileVersion | undefined>(undefined)
   const [actualSize, setActualSize] = useState(false)
+  const isPage = isHtmlPage(path)
+  const [htmlView, setHtmlView] = useState<HtmlView>('page')
+  const [pageUrl, setPageUrl] = useState<string | null>(null)
 
   const load = useCallback(
     async (isStale: () => boolean) => {
@@ -59,9 +70,24 @@ export function FileViewer({ root, path, actions }: { root: string; path: string
   )
   usePolling(load, REFRESH_MS)
 
+  useEffect(() => {
+    if (!isPage) return
+    let cancelled = false
+    window.mc!.files.pageUrl(root, path).then(
+      (url) => !cancelled && setPageUrl(url),
+      (e: unknown) => !cancelled && setError(errorMessage(e)),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [root, path, isPage])
+
+  // A binary file named .html has no page to show
+  const showsPage = isPage && htmlView === 'page' && content !== null && content.kind !== 'binary'
+
   // Until a new highlight is ready the previous one stays on screen, so an edit doesn't flash plain text
   // Without the final newline: Shiki would number the empty line after it
-  const text = content?.kind === 'text' ? content.text.replace(/\n$/, '') : null
+  const text = content?.kind === 'text' && !showsPage ? content.text.replace(/\n$/, '') : null
   const lang = langFor(path)
   useEffect(() => {
     if (text === null) return
@@ -77,6 +103,11 @@ export function FileViewer({ root, path, actions }: { root: string; path: string
 
   const body = () => {
     if (!content) return error ? null : <div className="file-viewer-note faint">…</div>
+    if (showsPage) {
+      if (!pageUrl) return null
+      // Its mtime in the URL: the page reloads when the agent rewrites it, and only then
+      return <iframe className="file-viewer-page" src={`${pageUrl}?v=${content.mtimeMs}`} sandbox={PAGE_SANDBOX} title={path.split('/').pop()} />
+    }
     switch (content.kind) {
       case 'image':
         return (
@@ -109,11 +140,14 @@ export function FileViewer({ root, path, actions }: { root: string; path: string
         </span>
         {content && <span className="faint">{formatBytes(content.size)}</span>}
         {content?.kind === 'text' && <span className="faint">{lang ?? 'plain text'}</span>}
+        {isPage && content && content.kind !== 'binary' && (
+          <SegmentedControl options={HTML_VIEWS} value={htmlView} onChange={setHtmlView} label="Show the file as" size="mini" />
+        )}
         <div className="spacer" />
         {actions}
       </div>
       {error && <Banner>{error}</Banner>}
-      <div className="file-viewer-body">{body()}</div>
+      <div className={`file-viewer-body ${showsPage ? 'is-page' : ''}`}>{body()}</div>
     </div>
   )
 }

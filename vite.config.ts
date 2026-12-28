@@ -11,7 +11,8 @@ export default defineConfig({
     react(),
     {
       // Strict CSP for the built app (dev needs inline scripts and websockets for hot reload).
-      // xterm.js sets inline styles, hence style-src 'unsafe-inline'.
+      // xterm.js sets inline styles, hence style-src 'unsafe-inline'.      // v131: frames only for the Artifacts tab's pages; http(s) too, so a link followed in a page reaches the main
+      // process's will-frame-navigate (which opens it in the browser) instead of being blocked here first.
       name: 'csp',
       apply: 'build',
       transformIndexHtml: () => [
@@ -19,7 +20,7 @@ export default defineConfig({
           tag: 'meta',
           attrs: {
             'http-equiv': 'Content-Security-Policy',
-            content: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://github.com https://*.githubusercontent.com; connect-src 'self'",
+            content: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://github.com https://*.githubusercontent.com; connect-src 'self'; frame-src mc-artifact: https: http:",
           },
           injectTo: 'head-prepend',
         },

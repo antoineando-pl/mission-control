@@ -82,6 +82,7 @@ const bridge: MissionControlBridge = {
   files: {
     artifacts: (root) => ipcRenderer.invoke('files:artifacts', root),
     read: (root, path, known) => ipcRenderer.invoke('files:read', root, path, known),
+    pageUrl: (root, path) => ipcRenderer.invoke('files:pageUrl', root, path),
     thumbnail: (root, path, px) => ipcRenderer.invoke('files:thumbnail', root, path, px),
     quickLook: (root, path) => ipcRenderer.invoke('files:quickLook', root, path),
     openInEditor: (root, path) => ipcRenderer.invoke('files:openInEditor', root, path),

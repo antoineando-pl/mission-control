@@ -5,9 +5,11 @@ import { appRoot } from './appEnv.ts'
 import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 import { loadConfig } from '../server/config.ts'
+import { PAGE_SCHEME } from '../shared/artifactPage.ts'
 import { WorktreeJobs } from '../server/actions/worktreeJobs.ts'
 import { startSources } from '../server/sources.ts'
 import { setAppMenu } from './appMenu.ts'
+import { registerPageScheme } from './artifactPages.ts'
 import { registerIpcHandlers } from './ipc/index.ts'
 import { startNotifications } from './notifications.ts'
 import { PtydConnection } from './ptyd.ts'
@@ -44,6 +46,13 @@ function createWindow() {
   win.webContents.on('will-navigate', (event, url) => {
     if (!devUrl || !url.startsWith(devUrl)) event.preventDefault()
   })
+  // v131: a link followed in an artifact page (its frame leaving mc-artifact://) opens in the browser too; the
+  // frames a page embeds itself load as they would in a browser
+  win.webContents.on('will-frame-navigate', (event) => {
+    if (event.isMainFrame || !event.frame?.url.startsWith(`${PAGE_SCHEME}:`) || event.url.startsWith(`${PAGE_SCHEME}:`)) return
+    event.preventDefault()
+    if (/^https?:\/\//.test(event.url)) void shell.openExternal(event.url)
+  })
   if (devUrl) void win.loadURL(devUrl)
   else void win.loadFile(join(appRoot, 'dist/index.html'))
   if (inactive) win.once('ready-to-show', () => win?.showInactive())
@@ -51,6 +60,7 @@ function createWindow() {
 }
 
 app.setName('Mission Control')
+registerPageScheme()
 
 void app.whenReady().then(async () => {
   if (inactive) app.setActivationPolicy('accessory')
