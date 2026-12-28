@@ -982,6 +982,12 @@ labels, the overview's area titles, the panes' eyebrows).
   **⌘W** (v28, the app menu's File › Close) does the same from anywhere, terminals included (the menu catches it
   before the page): it closes the worktree or review shown, and only closes the window from the overview, where it
   used to quit the app from any view. Not while a dialog or the lightbox is open; ⇧⌘W still closes the window.
+  **⌘R** (v130, View › Refresh) fetches everything again, from anywhere, terminals included: the snapshot's collectors
+  (as the sync status's Refresh, which does the same since v130) and the open view's own fetches, every `usePolling`
+  on screen (the PR tab and its conflicts, the Files tab's diff, the review view, Artifacts and the file open; a tab
+  kept mounted while hidden waits until it shows). Until v130 it was Electron's default View › Reload, which reloaded
+  the page and fetched nothing new: the collectors kept their pace and the page read the same snapshot again. The
+  window's reload is now **⇧⌘R** (View › Reload window), for when the page itself is stuck.
 - **Navigation keys (v51, `web/lib/navigation.ts`, `NavigationKeys`)**, from anywhere, terminals included (window
   capture phase, before xterm), app only, not while a dialog or the lightbox is open. Every list wraps around: next on
   the last goes to the first.

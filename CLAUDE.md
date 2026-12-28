@@ -269,7 +269,9 @@ electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: se
                          `app:remind`).
 electron/menu.ts         popupMenu: native context menus that resolve with the item picked (or null).
 electron/appMenu.ts      The application menu: ⌘W (`app:close`), v72: the app menu spelt out with Settings… ⌘,
-                         (`app:openSettings`, the page routes to Settings), Notifications.
+                         (`app:openSettings`, the page routes to Settings), v130: View › Refresh ⌘R (`app:refresh`:
+                         the collectors and every `usePolling` on screen, `web/lib/refreshNow.ts`; the window's
+                         reload is ⇧⌘R), Notifications.
 electron/notifications.ts  Notifications (v39): polls the snapshot, shows native notifications, opens the worktree on
                          click (`app:open`), skips the one shown while focused (`app:shown`), Notifications menu.
 electron/githubWeb.ts    github.com signed in (v22, own `persist:github` session + sign-in window): images pasted in

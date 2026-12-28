@@ -350,6 +350,8 @@ export function App() {
       }),
     [setRoute],
   )
+  // v130: View › Refresh (⌘R), from a terminal too: everything fetched again, the window not reloaded (⇧⌘R does that)
+  useEffect(() => window.mc?.app.onRefresh(() => void refresh()), [refresh])
   // v63: sticky note reminders coming due, for their macOS notification
   useReminderAlerts(snapshot?.rows ?? null, snapshot?.repos ?? null, snapshot?.generatedAt ?? null)
 

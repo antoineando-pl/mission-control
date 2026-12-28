@@ -110,6 +110,11 @@ export interface MissionControlBridge {
     remind(notice: ReminderNotice): void
     /** v71: Mission Control › Settings… (⌘,): the page routes to Settings. Returns the unsubscribe function */
     onOpenSettings(listener: () => void): () => void
+    /**
+     * v130: View › Refresh (⌘R): the page fetches everything again, the snapshot's collectors and the open view's own
+     * data. Returns the unsubscribe function
+     */
+    onRefresh(listener: () => void): () => void
   }
   /**
    * v71: the Settings view. Saving (on a click only) writes settings.json alone, then restarts the sources of the repos

@@ -549,3 +549,6 @@ One line per version; details live in the topic files.
   merge conflicts only, sent like "Address all issues". → [Actions](actions.md#address-all-issues-v8)
 - **v129** (2026-12-23): the PR tab stays mounted while another tab of the worktree shows: a reply being written,
   the conversation's filter and the scroll are still there when you come back from the Agent tab. → [UI](ui.md#open-worktree)
+- **v130** (2026-12-28): ⌘R (View › Refresh) fetches everything again, the open view's PR, diff or artifacts
+  included, instead of reloading the window; the sync status's Refresh does the same. The window's reload is ⇧⌘R.
+  → [UI](ui.md#layout-v20-one-sidebar-the-main-pane-shows-the-selection)

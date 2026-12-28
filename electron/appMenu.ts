@@ -6,6 +6,8 @@ import { app, BrowserWindow, ipcMain, Menu, type MenuItemConstructorOptions } fr
  * decides (`app:close`) since only it knows the route. ⇧⌘W still closes the window. v39: a Notifications menu
  * (`notifications`, electron/notifications.ts) turns each kind of notification on or off. v72: the app menu is spelt
  * out (Electron's `appMenu` role has no Settings… item): Settings… (⌘,) routes the page to Settings (`app:openSettings`).
+ * v130: the View menu is spelt out too: ⌘R is View › Refresh (`app:refresh`: the page fetches its data again, the
+ * window isn't reloaded), the window's reload moved to ⇧⌘R.
  */
 export function setAppMenu(notifications: MenuItemConstructorOptions): void {
   Menu.setApplicationMenu(
@@ -49,7 +51,28 @@ export function setAppMenu(notifications: MenuItemConstructorOptions): void {
         ],
       },
       { role: 'editMenu' },
-      { role: 'viewMenu' },
+      {
+        label: 'View',
+        submenu: [
+          {
+            id: 'refresh',
+            label: 'Refresh',
+            accelerator: 'CmdOrCtrl+R',
+            click: (_, win) => {
+              const target = win instanceof BrowserWindow ? win : BrowserWindow.getAllWindows()[0]
+              target?.webContents.send('app:refresh')
+            },
+          },
+          { role: 'reload', label: 'Reload window', accelerator: 'CmdOrCtrl+Shift+R' },
+          { role: 'toggleDevTools' },
+          { type: 'separator' },
+          { role: 'resetZoom' },
+          { role: 'zoomIn' },
+          { role: 'zoomOut' },
+          { type: 'separator' },
+          { role: 'togglefullscreen' },
+        ],
+      },
       notifications,
       { role: 'windowMenu' },
     ]),

@@ -24,6 +24,11 @@ const bridge: MissionControlBridge = {
       ipcRenderer.on('app:openSettings', handler)
       return () => ipcRenderer.off('app:openSettings', handler)
     },
+    onRefresh: (listener) => {
+      const handler = () => listener()
+      ipcRenderer.on('app:refresh', handler)
+      return () => ipcRenderer.off('app:refresh', handler)
+    },
   },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Snapshot } from '../../shared/types.ts'
+import { requestRefresh } from '../lib/refreshNow.ts'
 
 const POLL_MS = 3_000
 
@@ -33,7 +34,9 @@ export function useSnapshot() {
     return () => clearInterval(id)
   }, [load])
 
+  // v130: the open view's own fetches (the PR tab, the diffs, Artifacts…) run again too, alongside the collectors
   const refresh = useCallback(async () => {
+    requestRefresh()
     if (window.mc) await window.mc.refresh().catch(() => undefined)
     else await fetch('/api/refresh', { method: 'POST' }).catch(() => undefined)
     await load()
