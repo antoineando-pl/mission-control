@@ -5,11 +5,12 @@ import type { Route } from './route.ts'
 // Keyboard navigation (v51): ⌃Tab / ⌃⇧Tab go to the next / previous tab of the worktree or review shown, ⌘← / ⌘→
 // back and forward through the places visited (every route change: worktree, tab, terminal, review). v132: ⌘1…⌘9 open
 // the worktree tabs (web/lib/tabs.ts), and ⌥Tab holds their recent switcher (`switcherKey`); until v132 ⌥Tab / ⌥⇧Tab
-// went to the next / previous worktree of the sidebar's "Your work". Pure, tested in test/navigation.test.ts.
+// went to the next / previous worktree of the sidebar's "Your work". vNEXT: ⌘D, a worktree's split view. Pure, tested in
+// test/navigation.test.ts.
 
 /** v132: ⌘1…⌘9 */
 export type TabNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
-export type NavKey = 'next-tab' | 'previous-tab' | 'back' | 'forward' | `tab-${TabNumber}`
+export type NavKey = 'next-tab' | 'previous-tab' | 'back' | 'forward' | `tab-${TabNumber}` | 'split'
 
 type Keys = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>
 
@@ -20,6 +21,8 @@ export function navigationKey(e: Keys): NavKey | null {
     if (e.key === 'ArrowLeft') return 'back'
     if (e.key === 'ArrowRight') return 'forward'
     if (/^[1-9]$/.test(e.key)) return `tab-${Number(e.key) as TabNumber}`
+    // vNEXT: ⌘D opens or closes a worktree's split view (web/lib/split.ts)
+    if (e.key.toLowerCase() === 'd') return 'split'
   }
   return null
 }
@@ -82,10 +85,19 @@ export function keepsPrTab(kept: string | null, place: string | null): boolean {
   return place !== null && kept === place
 }
 
-/** The same place: what the pane shows, on the same tab and terminal (v47: and the same stacked PR) */
+/**
+ * The same place: what the pane shows, on the same tab and terminal (v47: and the same stacked PR; vNEXT: the same
+ * right side of a split, wherever its divider is)
+ */
 export function samePlace(a: Route, b: Route): boolean {
   if (a.kind === 'worktree' && b.kind === 'worktree')
-    return a.path === b.path && a.view === b.view && a.terminalId === b.terminalId && (a.pr ?? null) === (b.pr ?? null)
+    return (
+      a.path === b.path &&
+      a.view === b.view &&
+      a.terminalId === b.terminalId &&
+      (a.pr ?? null) === (b.pr ?? null) &&
+      (a.split?.right ?? null) === (b.split?.right ?? null)
+    )
   if (a.kind === 'review' && b.kind === 'review') return (a.repo ?? null) === (b.repo ?? null) && a.number === b.number && a.view === b.view
   // v73: a repo's Settings page is a place of its own
   if (a.kind === 'settings' && b.kind === 'settings') return (a.repo ?? null) === (b.repo ?? null)

@@ -36,6 +36,9 @@ function terminalTheme() {
   return { ...ansi, background: token('--term-bg', '#1b1e24'), foreground: text, cursor: text }
 }
 
+/** The least time between two resizes sent to the pty while the terminal's size keeps changing (ms) */
+const RESIZE_MS = 100
+
 /** Element of a terminal view, with its text exposed for end-to-end tests (WebGL draws no DOM text). */
 export type TerminalElement = HTMLDivElement & { mcText?: () => string }
 
@@ -85,11 +88,30 @@ export function TerminalView({ terminalId }: { terminalId: string }) {
       return lines.join('\n')
     }
 
-    const syncSize = () => {
-      fit.fit()
+    // The pty follows the terminal's size: once per new size (vNEXT: a split's divider dragged, a window resized fire
+    // the observer many times, each resize redrawing the agent's whole TUI), at most every RESIZE_MS while it keeps
+    // changing, then once it settles. xterm refits at once
+    let sent = ''
+    let lastSent = 0
+    let pending: ReturnType<typeof setTimeout> | null = null
+    const send = () => {
+      pending = null
+      const size = `${term.cols}x${term.rows}`
+      if (size === sent) return
+      sent = size
+      lastSent = performance.now()
       mc.pty.resize(terminalId, term.cols, term.rows)
     }
-    syncSize()
+    const syncSize = () => {
+      fit.fit()
+      if (pending) return
+      const wait = RESIZE_MS - (performance.now() - lastSent)
+      if (wait <= 0) send()
+      else pending = setTimeout(send, wait)
+    }
+    // Sized before it attaches: the daemon's snapshot is drawn for this size
+    fit.fit()
+    send()
     const off = mc.pty.onEvent((e) => {
       if (e.terminalId !== terminalId) return
       if (e.kind === 'snapshot') term.reset()
@@ -114,6 +136,7 @@ export function TerminalView({ terminalId }: { terminalId: string }) {
 
     return () => {
       observer.disconnect()
+      if (pending) clearTimeout(pending)
       input.dispose()
       off()
       void mc.pty.detach(terminalId).catch(() => undefined)

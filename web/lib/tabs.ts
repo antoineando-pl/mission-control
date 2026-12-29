@@ -194,12 +194,15 @@ export const switcherStep = (index: number, length: number, step: 1 | -1) => (in
 const PANEL_WORDS: Record<WorktreeTabRoute['view'], string> = { pr: 'PR', agent: 'Agent', artifacts: 'Artifacts', changes: 'Files', dev: 'Dev server' }
 const REVIEW_WORDS: Record<ReviewTabRoute['view'], string> = { overview: 'Overview', files: 'Files', submit: 'Submit review', agent: 'Agent' }
 
-/** Where a tab reopens, in words: "Agent › shell" (with its terminal's name), "PR #12" (a stacked PR), "Files" */
+/**
+ * Where a tab reopens, in words: "Agent › shell" (with its terminal's name), "PR #12" (a stacked PR), "Files"; vNEXT:
+ * split, both sides ("Agent › shell | PR")
+ */
 export function reopensOn(route: TabRoute, terminal: string | null = null): string {
   if (route.kind === 'review') return REVIEW_WORDS[route.view]
-  if (route.view === 'agent' && terminal) return `Agent › ${terminal}`
-  if (route.view === 'pr' && route.pr) return `PR #${route.pr}`
-  return PANEL_WORDS[route.view]
+  const words = (view: WorktreeTabRoute['view']) =>
+    view === 'agent' && terminal ? `Agent › ${terminal}` : view === 'pr' && route.pr ? `PR #${route.pr}` : PANEL_WORDS[view]
+  return route.split && route.split.right !== route.view ? `${words(route.view)} | ${words(route.split.right)}` : words(route.view)
 }
 
 /** ⌘1…⌘9 for the tab at `index` of `count` (⌘9 is the last one's when there are more than 8); null for none */

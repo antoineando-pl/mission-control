@@ -14,7 +14,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
 | Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
 | Stages, "what changed", the agent's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
-| A worktree: PR, Agent, Artifacts and Files tabs | [Open worktree](#open-worktree) (v116: [Files and Artifacts](#files-the-prs-diff-and-artifacts-v116)), [The Dev server tab (vNEXT)](#the-dev-server-tab-vnext), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above; its summary card in [The summary card as a merge box (v110)](#the-summary-card-as-a-merge-box-v110) | |
+| A worktree: PR, Agent, Artifacts and Files tabs | [Open worktree](#open-worktree) (v116: [Files and Artifacts](#files-the-prs-diff-and-artifacts-v116)), [The Dev server tab (vNEXT)](#the-dev-server-tab-vnext), [Split view (vNEXT)](#split-view-vnext), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above; its summary card in [The summary card as a merge box (v110)](#the-summary-card-as-a-merge-box-v110) | |
 | Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11), [The review view like the PR tab (v100)](#the-review-view-like-the-pr-tab-v100) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
 | Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Terminal daemon card (v103)](#the-terminal-daemon-card-v103), [The Commands cards (v82)](#the-commands-cards-v82) | |
 | Notifications | [Notifications (v39)](#notifications-v39) | |
@@ -2403,6 +2403,54 @@ the tab row (v32 had one): the tab row stays PR | Agent | Files (v116: PR | File
   terminal icon next to it, not a status (no green).
 - Considered: a toggle at the right of the tab row (v32's), turned down for `/dev`; a green globe (v32's), turned down
   for the neutral icon rule (v64).
+
+### Split view (vNEXT)
+
+Antoine asked for two of a worktree's views side by side ("agent on the left and PR on the right"), so the agent can
+be read and talked to while a thread, a check, the diff or a screenshot is read next to it, rather than switching tabs.
+Proposals with a working prototype (four options: any two of a worktree's views, the agent docked at the side, two
+worktree tabs side by side like VS Code's editor groups, the PR as a sheet over the agent) were in `tmp/`; he picked
+the first: any two views, each side with its own row of tabs. Turned down: the docked agent (agent + one other view
+only, though it changed the routes the least), two worktrees (it doesn't show one worktree's agent and PR, and needed
+the list hidden on the laptop), the sheet (it hides half the terminal).
+
+- **Opening and closing**: **Split** at the end of the worktree's tab row, or ⌘D (from anywhere in the worktree,
+  terminals included), opens a second side at the right, at half and half: the PR next to the agent, the agent next to
+  anything else (`defaultRight`). The × at the end of the right side's row, or ⌘D again, closes it. Worktrees only:
+  the review view doesn't split (Antoine's choice).
+- **Two rows of tabs**: the header keeps its title line, and each side has its own row of the worktree's views (PR,
+  Agent, Artifacts, Files, Dev server) on its own ink line. The view the other side shows is dashed and greyed in your
+  row; a click on it swaps the two sides (`pickView`). On a side narrower than 640 px, its other tabs keep their icon
+  and count, their word read only by screen readers (`.tab-word`).
+- **The divider**: an ink line from the tab rows down, a 10 px zone to grab, its grip shown on hover and focus (amber
+  while dragged). A drag moves it live and saves it when let go; ←/→ move it by 5 % when it has the focus; a double
+  click puts it back at half and half. Each side keeps at least its view's narrowest width (`MIN_SIDE`: agent 480, PR
+  460, Files 480, Artifacts 340, Dev server 420 px).
+- **Remembered per worktree tab**: the route holds it (`split: { right, ratio }`, `view` being the left side's), so a
+  tab reopens split as it was left, the tooltip says both sides ("Reopens on: Agent › shell | PR"), and ⌘← / ⌘→ and
+  ⇧⌘T bring it back. Opening or closing it, and a side changing views, are places in the history; moving the divider
+  isn't (`samePlace`).
+- **Too narrow**: when both sides' narrowest don't fit the pane (under ~950 px for agent | PR: a 1440 px window with
+  the list shown fits, at ~530 px a side), the worktree shows one view at a time, the left side's, and the tab row says
+  "Too narrow to split · Hide the list" (the link only while the list shows). A wider pane brings the split back; the
+  route keeps it meanwhile.
+- **⌃Tab / ⌃⇧Tab** go through the views of the side that has the focus (the left one when neither has it), skipping
+  the other side's (`cycleSide`).
+- **Opens from elsewhere** (a notification to the Agent, a terminal started or picked, "Address all issues" and Send to
+  agent showing the agent, a thread's "Show in the diff", a "Since" link, ⌘K's /dev, a plain open of a worktree that
+  has a tab) go to the side already showing that view, else to the right side (`openView`): the split stays, the view
+  you were reading on the left with it. Centralised in the route's setter (`useAppActions`): a worktree route that
+  doesn't say its split (`split` missing) keeps the one of the worktree shown, or of its tab (`keepSplit`); the panel's
+  own clicks say it.
+- **What stays as it was**: the seen state and the "Since" toast are the worktree's, whichever side shows what; Esc
+  goes Home; ⌘W closes the tab. The PR tab is kept mounted (v129) in the side it was last shown in: moved to the other
+  side (a swap), it is mounted again there. A side's views get its width as a container (`split-side`): the PR tab's
+  page closer to its edges under 760 px, the Files tab's file list over its diff under 900 px (beside it, the diff was
+  left one character a line), the terminal bar on one line.
+- **The terminal while the divider moves**: a drag resizes the terminal dozens of times, and each pty resize makes the
+  agent's TUI redraw its whole screen. `TerminalView` now refits at once but sends the pty a size only when it changed,
+  at most every 100 ms while it keeps changing and once it settles (a window resize gains too). Nothing changed in the
+  daemon.
 
 ### Files: the PR's diff, and Artifacts (v116)
 

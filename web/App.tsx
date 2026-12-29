@@ -79,6 +79,7 @@ import {
 } from './lib/repos.ts'
 import { escapeRoute, OVERVIEW, routeKey, SETTINGS, shownRoute, type Route } from './lib/route.ts'
 import { cycle, panelTabs, REVIEW_TABS, shownPanelView, type NavKey } from './lib/navigation.ts'
+import { cycleSide, layoutOf, openView, toggleSplit } from './lib/split.ts'
 import { openEntryKey } from './lib/reveal.ts'
 import { keysToTheRight, needsYou, reopensOn, tabKey, type OpenTab, type TabItem, type TabRoute } from './lib/tabs.ts'
 import { commandResults, type CommandRun } from './lib/commands.ts'
@@ -511,7 +512,7 @@ export function App() {
       case 'dev-server':
         return actions.startDev(run.path)
       case 'dev-tab':
-        return setRoute((r) => (r.kind === 'worktree' && r.path === run.path ? { ...r, view: 'dev' } : { kind: 'worktree', path: run.path, view: 'dev', terminalId: null }))
+        return setRoute((r) => (r.kind === 'worktree' && r.path === run.path ? { ...r, ...openView(layoutOf(r), 'dev') } : { kind: 'worktree', path: run.path, view: 'dev', terminalId: null }))
     }
   }
   // Review terminals and sessions belong to the reviews, not to the overview's "elsewhere" sections (every repo's)
@@ -653,13 +654,23 @@ export function App() {
       const canShow = (r: Route) =>
         r.kind !== 'worktree' || (worktreeExists(r.path) && (!r.terminalId || terminals.some((t) => t.id === r.terminalId)))
       actions.travelTo(key === 'back' ? -1 : 1, canShow)
+    } else if (key === 'split') {
+      if (route.kind !== 'worktree' || !target) return
+      const of = { reviewing: !!target.row?.reviewing, hasDev: !!target.row?.devServer?.terminalId }
+      setRoute({ ...route, ...toggleSplit(layoutOf({ ...route, view: shownPanelView(route.view, !!shownPr, of) }), panelTabs(!!shownPr, of)) })
     } else if (key.startsWith('tab-')) {
       // v132: ⌘1…⌘9, the worktree tabs (v51's ⌥Tab through the list is gone: ⌥Tab is the tabs' switcher)
       tabs.openNth(Number(key.slice(4)))
     } else if (route.kind === 'worktree' && target) {
       const of = { reviewing: !!target.row?.reviewing, hasDev: !!target.row?.devServer?.terminalId }
+      const views = panelTabs(!!shownPr, of)
       const current = shownPanelView(route.view, !!shownPr, of)
-      setRoute({ ...route, view: cycle(panelTabs(!!shownPr, of), current, step) ?? current })
+      // vNEXT: with a split shown, the side with the focus (the left one when neither has it); without one, or while
+      // it is too narrow to show, the one view
+      if (document.querySelector('.terminal-panel.split')) {
+        const side = document.activeElement?.closest('[data-split-side="right"]') ? 'right' : 'left'
+        setRoute({ ...route, ...cycleSide(layoutOf({ ...route, view: current }), side, views, step) })
+      } else setRoute({ ...route, view: cycle(views, current, step) ?? current })
     } else if (route.kind === 'review') {
       setRoute({ ...route, view: cycle(REVIEW_TABS, route.view, step) ?? route.view })
     }
@@ -768,9 +779,12 @@ export function App() {
         externalSessions={target.externalSessions}
         agent={target.agent}
         view={route.view}
+        split={route.split ?? null}
         selectedId={route.terminalId}
-        onView={(v) => setRoute({ ...route, view: v })}
-        onSelect={(id) => setRoute({ ...route, view: 'agent', terminalId: id })}
+        onLayout={(l) => setRoute({ ...route, ...l })}
+        onOpenView={(v) => setRoute({ ...route, ...openView(layoutOf(route), v) })}
+        onHideList={sidebarOpen ? () => setSidebarOpen(false) : undefined}
+        onSelect={(id) => setRoute({ ...route, ...openView(layoutOf(route), 'agent'), terminalId: id })}
         onStart={(command) => void actions.start(route.path, command)}
         onSendToAgent={(prompt) => void actions.sendToAgent(route.path, target.agent?.terminalId ?? null, prompt)}
         onPrefillAgent={(terminalId, text) => void actions.prefillAgent(route.path, terminalId, text)}

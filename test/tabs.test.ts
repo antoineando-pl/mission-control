@@ -259,6 +259,10 @@ describe('where a tab reopens, in words', () => {
     expect(reopensOn(wt('/r/a', 'dev'))).toBe('Dev server')
     expect(reopensOn(review('acme', 7, 'submit'))).toBe('Submit review')
   })
+  it('names both sides of a split (vNEXT)', () => {
+    expect(reopensOn({ ...wt('/r/a', 'agent', 't1'), split: { right: 'pr', ratio: 0.5 } }, 'shell')).toBe('Agent › shell | PR')
+    expect(reopensOn({ ...wt('/r/a', 'changes'), split: { right: 'agent', ratio: 0.5 } })).toBe('Files | Agent')
+  })
 })
 
 describe('a tab needing you', () => {
