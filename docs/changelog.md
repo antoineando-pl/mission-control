@@ -579,3 +579,5 @@ One line per version; details live in the topic files.
   else the right one; too narrow, one view at a time with "Hide the list". The terminal sends the pty a new size at most
   every 100 ms while it changes.
   → [UI](ui.md)
+- **v139** (2026-12-29): a markdown artifact sits centred in the Artifacts tab's viewer, rather than against its
+  left edge.

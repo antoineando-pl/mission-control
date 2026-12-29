@@ -2213,7 +2213,7 @@ with icons. No × any more (v3–v19): the sidebar, or Esc, goes elsewhere; term
     CSP, so the page's inline scripts wouldn't run, and its relative images and fonts wouldn't load; Quick Look
     (`previewFile`) already exists and shows a static page in a separate panel.
   - **Markdown formatted** (v133): an `.md` or `.markdown` artifact (a QA report, notes) opens formatted, like the
-    PR tab's description (its `.gh-html` look, at a reading width of 88 characters), with a **Formatted | Source**
+    PR tab's description (its `.gh-html` look, at a reading width of 88 characters, centred in the viewer since v139), with a **Formatted | Source**
     control like HTML's Page | Source. GitHub's flavour (`react-markdown` with `remark-gfm`: tables, task lists,
     strikethrough, autolinks), its code fences highlighted by the viewer's own Shiki (`langForFence`). Its relative
     images load from the file's folder on the worktree's `mc-artifact://` host (the window's CSP lets that scheme's

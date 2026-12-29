@@ -238,9 +238,10 @@
   border: 0;
   background: var(--surface);
 }
-/* v133: a markdown artifact formatted, in the PR tab's markdown look (.gh-html), at a reading width */
+/* v133: a markdown artifact formatted, in the PR tab's markdown look (.gh-html), at a reading width; v138: centred */
 .file-viewer-doc {
   max-width: 88ch;
+  margin-inline: auto;
   padding: var(--sp-4) var(--sp-5) 40px;
 }
 .file-viewer-doc > :first-child {
