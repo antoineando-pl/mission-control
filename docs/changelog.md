@@ -570,3 +570,5 @@ One line per version; details live in the topic files.
   part of the screen); `SMOKE_FOREGROUND=1` still shows it to watch a run. Its steps are back in line with v105–v133
   (the tabs' order, the tab strip, ⌘P's note under the pointer, formatted markdown, the confirm guard).
   → [Terminals](terminals.md#verified)
+- **v137** (2026-12-29): a worktree tab's × is centred in its button again (the buttons' icon-before-a-label margin
+  pushed it left).

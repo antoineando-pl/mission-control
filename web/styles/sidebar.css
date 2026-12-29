@@ -177,6 +177,9 @@ button.open-tab-close {
   transform: translateY(-50%);
   opacity: 0;
 }
+button.open-tab-close > .ic {
+  margin: 0;
+}
 .open-tab.on button.open-tab-close,
 .open-tab:hover button.open-tab-close,
 button.open-tab-close:focus-visible {
