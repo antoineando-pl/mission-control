@@ -1262,7 +1262,12 @@ rail, a keyboard-only switcher) were in `tmp/`; he picked the strip, with the sw
   so the sideways scroll doesn't clip the chosen tab running over it). A tab: the stage glyph (a worktree) or the
   author's avatar (a review, a review worktree), the name (`Worktree.name`, renamed ones included; a review "#N
   title", "#N" once its request is gone), a `RepoTag` when the tabs mix repos on any repo's but the first (Home's
-  `homeRepoTag`), then its unseen dot or, on the chosen tab and on hover (and while the × has the focus), its ×. The
+  `homeRepoTag`), then its unseen dot or, on the chosen tab and on hover (and while the × has the focus), its ×. (v134)
+  A tab's name is **bold while it needs you** (`needsYou`, `.open-tab.needs-you`): something new since you looked (its
+  unseen dot), or a worktree whose agent waits on you or is stuck (Your turn, Stuck), seen or not, so a question left
+  unanswered keeps its tab bold. Not a PR to fix (Changed) once seen: that would keep half the strip bold. The other
+  tabs' names went from 600 to the text's 500, so bold (700) reads at a glance; the chosen tab is told apart by its
+  frame, not its weight. The
   chosen tab is white, framed in ink on three sides and joined to the pane below (the worktree's own folder tabs a level
   down, on white, so the two levels read apart); the others flat, 1 px `--divider` lines between them, a hover tint.
   They share the width, 120 to 240 px each (`--open-tab-min/max`); past that the strip scrolls sideways (the wheel

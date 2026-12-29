@@ -7,6 +7,7 @@ import {
   forgetTab,
   keysToTheRight,
   moveTab,
+  needsYou,
   NO_TABS,
   nthTab,
   openRoute,
@@ -257,6 +258,21 @@ describe('where a tab reopens, in words', () => {
     expect(reopensOn(wt('/r/a', 'changes'))).toBe('Files')
     expect(reopensOn(wt('/r/a', 'dev'))).toBe('Dev server')
     expect(reopensOn(review('acme', 7, 'submit'))).toBe('Submit review')
+  })
+})
+
+describe('a tab needing you', () => {
+  it('is new since you looked, your turn or stuck', () => {
+    expect(needsYou('waiting', true)).toBe(true)
+    expect(needsYou('your-turn', false)).toBe(true)
+    expect(needsYou('stuck', false)).toBe(true)
+    expect(needsYou(null, true)).toBe(true)
+  })
+  it('is not working, a PR to fix already seen, nor a review with nothing new', () => {
+    expect(needsYou('working', false)).toBe(false)
+    expect(needsYou('changed', false)).toBe(false)
+    expect(needsYou('waiting', false)).toBe(false)
+    expect(needsYou(null, false)).toBe(false)
   })
 })
 

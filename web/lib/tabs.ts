@@ -220,6 +220,8 @@ export interface TabItem {
   /** Its repo's name, with more than one repo set up (the tooltip and the accessible name) */
   repoName: string | null
   unseen: boolean
+  /** It needs you (`needsYou`): its name in bold */
+  needsYou: boolean
   /** Its state in a few words, the accessible name's: "Stuck", "Review" */
   stateShort: string
   /** Its state as the list says it: "Stuck: #12 · Stuck on shell: yarn test" */
@@ -231,6 +233,12 @@ export interface TabItem {
   /** A review or a review worktree: violet where it shows */
   review: boolean
 }
+
+/**
+ * v134: whether a tab needs you, its name in bold: something new since you looked (its unseen dot), or a worktree
+ * whose agent waits on you (Your turn: a question, a permission, a run ended) or is stuck, seen or not
+ */
+export const needsYou = (stage: Stage | null, unseen: boolean) => unseen || stage === 'your-turn' || stage === 'stuck'
 
 /** A tab's accessible name: "selectablecard-undrift, Stuck, jeancaisse" */
 export const tabLabel = (item: Pick<TabItem, 'name' | 'stateShort' | 'repoName'>) =>

@@ -562,3 +562,5 @@ One line per version; details live in the topic files.
 - **v133** (2026-12-28): a markdown artifact opens formatted in the Artifacts tab's viewer (tables, task lists,
   highlighted code, the images next to it), its source one click away (Formatted | Source).
   → [UI](ui.md#files-the-prs-diff-and-artifacts-v116)
+- **v134** (2026-12-29): a worktree tab's name is bold while it needs you: something new since you looked, or its
+  agent waiting on you or stuck. → [UI](ui.md#worktree-tabs-v132)

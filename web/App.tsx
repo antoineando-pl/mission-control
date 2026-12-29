@@ -80,7 +80,7 @@ import {
 import { escapeRoute, OVERVIEW, routeKey, SETTINGS, shownRoute, type Route } from './lib/route.ts'
 import { cycle, panelTabs, REVIEW_TABS, shownPanelView, type NavKey } from './lib/navigation.ts'
 import { openEntryKey } from './lib/reveal.ts'
-import { keysToTheRight, reopensOn, tabKey, type OpenTab, type TabItem, type TabRoute } from './lib/tabs.ts'
+import { keysToTheRight, needsYou, reopensOn, tabKey, type OpenTab, type TabItem, type TabRoute } from './lib/tabs.ts'
 import { commandResults, type CommandRun } from './lib/commands.ts'
 import { searchItems, type SearchTarget } from './lib/search.ts'
 import { agentTarget, selectedTarget } from './lib/selection.ts'
@@ -681,6 +681,7 @@ export function App() {
         repoTag: tabRepos.size > 1 ? homeRepoTag(snapshot.repos, r.repo) : null,
         repoName: repoTagOf(snapshot.repos, r.repo),
         unseen: !!item?.changes,
+        needsYou: needsYou(null, !!item?.changes),
         stateShort: 'Review',
         state: item?.changes ? changeLabel(item.changes.lead) : request ? askedLine(request, now) : 'No longer asks for your review',
         reopens: reopensOn(r),
@@ -693,7 +694,7 @@ export function App() {
     const reopens = reopensOn(r, terminal ? terminalLabel(terminal) : null)
     if (!row) {
       const name = r.path.split('/').pop() || r.path
-      return { key: tab.key, name, lead: { kind: 'directory' }, repoTag: null, repoName: null, unseen: false, stateShort: 'Terminals', state: `Terminals in ${name}`, reopens, kind: 'Terminals', review: false }
+      return { key: tab.key, name, lead: { kind: 'directory' }, repoTag: null, repoName: null, unseen: false, needsYou: false, stateShort: 'Terminals', state: `Terminals in ${name}`, reopens, kind: 'Terminals', review: false }
     }
     const { stage, changes } = infoOf(row)
     const line = stateLine(row, stage, changes, prsState(repoInfo(row.worktree.repo), !!loaded[row.worktree.repo]?.prs))
@@ -705,6 +706,7 @@ export function App() {
       repoTag: tabRepos.size > 1 ? homeRepoTag(snapshot.repos, row.worktree.repo) : null,
       repoName: repoTagOf(snapshot.repos, row.worktree.repo),
       unseen: !!changes,
+      needsYou: needsYou(stage, !!changes),
       stateShort: row.reviewing ? 'Reviewing' : STAGE_LABELS[stage],
       state: `${STAGE_LABELS[stage]}: ${line.text}`,
       reopens,

@@ -19,9 +19,10 @@ const PEEK_PX = 24
 
 /**
  * v132: the worktree tabs over the main pane (web/lib/tabs.ts), app only: one per worktree or review opened, in the
- * order opened. Each leads with its glyph or avatar, then its name, its repo tag (tabs of several repos), its unseen
- * dot or, on the chosen tab and on hover, its ×. The chosen tab is white and framed, joined to the pane; the others
- * flat. A click opens it, a middle click or × closes it, a drag moves it, a right click opens the native menu (`onMenu`).
+ * order opened. Each leads with its glyph or avatar, then its name (bold while it needs you, `needsYou`), its repo tag
+ * (tabs of several repos), its unseen dot or, on the chosen tab and on hover, its ×. The chosen tab is white and framed,
+ * joined to the pane; the others flat. A click opens it, a middle click or × closes it, a drag moves it, a right click
+ * opens the native menu (`onMenu`).
  * The strip scrolls sideways past ~120 px a tab, keeping the chosen one in view. ←/→ move between tabs.
  */
 export function TabStrip({
@@ -97,7 +98,7 @@ export function TabStrip({
             key={item.key}
             role="presentation"
             data-tab-key={item.key}
-            className={`open-tab${on ? ' on' : ''}${item.review ? ' review' : ''}${item.unseen ? ' unseen' : ''}${dragging === item.key ? ' dragging' : ''}`}
+            className={`open-tab${on ? ' on' : ''}${item.review ? ' review' : ''}${item.unseen ? ' unseen' : ''}${item.needsYou ? ' needs-you' : ''}${dragging === item.key ? ' dragging' : ''}`}
             draggable
             onDragStart={(e) => {
               e.dataTransfer.effectAllowed = 'move'
