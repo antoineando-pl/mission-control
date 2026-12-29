@@ -55,6 +55,7 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 | `~/.mission-control/app/build.json` | `npm run app` | v89: what was installed (`AppBuild`: version, commit, main checkout, when), read by the `appUpdate` source. |
 | `~/Library/LaunchAgents/…plist` | `npm run ptyd:login install` | The optional login agent (v29), one label per `MC_HOME`. |
 | `<userData>/notifications.json` | `electron/notifications.ts` | Which notification kinds are on (the Notifications menu). |
+| `<userData>/window-state.json` | `electron/windowState.ts`, as the window moves, resizes or closes | v135: where the window was (`WindowState`: its bounds out of full screen and zoom, its screen's bounds, `fullScreen`, `maximized`), for it to reopen there. Not written by the smoke test's app. |
 | `<userData>/` localStorage | the window | See the next table. |
 | `<appRoot>/tmp/artifacts/Image upload debug/upload-token-lookup.json` | `electron/githubWeb.ts` | Only when an image upload's token lookup fails (debugging). |
 

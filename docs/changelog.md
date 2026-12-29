@@ -564,3 +564,5 @@ One line per version; details live in the topic files.
   → [UI](ui.md#files-the-prs-diff-and-artifacts-v116)
 - **v134** (2026-12-29): a worktree tab's name is bold while it needs you: something new since you looked, or its
   agent waiting on you or stuck. → [UI](ui.md#worktree-tabs-v132)
+- **v135** (2026-12-29): the window reopens where it was when the app closed or restarted: its size and place, on
+  the screen it was on, full screen or zoomed. → [UI](ui.md#the-window-reopens-where-it-was-v135)

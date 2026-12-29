@@ -14,6 +14,7 @@ import { registerIpcHandlers } from './ipc/index.ts'
 import { startNotifications } from './notifications.ts'
 import { PtydConnection } from './ptyd.ts'
 import { closeFinishedRebuilds } from './rebuildTerminals.ts'
+import { keepPlacement, savedPlacement } from './windowState.ts'
 
 const devUrl = process.env.MC_DEV_URL
 // The smoke test runs with its own profile so it never touches the user's localStorage (seen state, layout…)
@@ -24,9 +25,12 @@ const inactive = Boolean(process.env.MC_INACTIVE)
 let win: BrowserWindow | null = null
 
 function createWindow() {
+  // v135: where it was when the app closed (not for the smoke test's app: its own size, never full screen)
+  const place = inactive ? null : savedPlacement({ width: 1600, height: 1000 })
   win = new BrowserWindow({
     width: 1600,
     height: 1000,
+    ...place?.bounds,
     title: 'Mission Control',
     // show() activates the app: shown inactive once ready instead
     show: !inactive,
@@ -56,6 +60,10 @@ function createWindow() {
   if (devUrl) void win.loadURL(devUrl)
   else void win.loadFile(join(appRoot, 'dist/index.html'))
   if (inactive) win.once('ready-to-show', () => win?.showInactive())
+  if (place?.maximized) win.maximize()
+  // Full screen on the screen the window was just placed on
+  if (place?.fullScreen) win.setFullScreen(true)
+  if (!inactive) keepPlacement(win)
   win.on('closed', () => (win = null))
 }
 

@@ -8,7 +8,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Area | Current sections | History |
 | --- | --- | --- |
 | The look, tokens, motion | [Look (v56)](#look-v56-neo-brutalism) and its subsections v57–v64, [Click again to confirm (v87)](#click-again-to-confirm-v87), [The agent in words (v94)](#the-agent-in-words-vnext), [The app's alerts as toasts (v78)](#the-apps-alerts-as-toasts-v78), [The update toast (v89)](#the-update-toast-v89) | Look (v17), Look (v14): superseded where they conflict |
-| Window layout: rail and list column | [The rail (v79)](#the-rail-v79) (also v81, v132: the open entry stays in view), the list's rows and groupings in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection) ("Your work's groupings (v24)" and below) | Layout (v20)'s top bar, "Since you last looked" button and footer: superseded by v79 |
+| Window layout: rail and list column | [The rail (v79)](#the-rail-v79) (also v81, v132: the open entry stays in view), the list's rows and groupings in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection) ("Your work's groupings (v24)" and below), [The window reopens where it was (v135)](#the-window-reopens-where-it-was-v135) | Layout (v20)'s top bar, "Since you last looked" button and footer: superseded by v79 |
 | Worktree tabs over the main pane, ⌥Tab, ⌘1…9, ⌘W, ⇧⌘T | [Worktree tabs (v132)](#worktree-tabs-v132) | v51's ⌥Tab through the list (keyboard navigation in Layout (v20)): superseded by v132 |
 | ⌘K: search and commands | "Search (v52)" and "⌘K commands (v82)" in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection), keyboard navigation (v51) next to them | |
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
@@ -1162,6 +1162,22 @@ labels, the overview's area titles, the panes' eyebrows).
   and "Mark all seen", `AppHeader`, its `h1.page-title`, its full list of worktree rows, `WorktreeRow`, and their
   stage-coloured left edge), the split view's own sidebar with that header and the freshness row, the panel's ×, and
   the review view's "← Reviews". The sidebar is the way back; Esc too.
+
+### The window reopens where it was (v135)
+
+Closing, quitting or restarting the app (a rebuild's relaunch included), the window reopens as it was: its size and
+place, on the screen it was on, in full screen or zoomed. Why: on two screens the app lived full screen on the second
+one, and every launch put it back at 1600 × 1000 on the main one.
+
+- Recorded in `<userData>/window-state.json` (`electron/windowState.ts`) when the window moves, resizes, enters or
+  leaves full screen (half a second after it settles) and when it closes: its bounds out of full screen and zoom
+  (`getNormalBounds`), the bounds of the screen it is on, and both flags.
+- Reopened by `placement` (`shared/windowState.ts`, pure, test/window-state.test.ts): the bounds recorded while they
+  still show on that screen (120 × 60 px of them at least); else the same size centred on it, or on the main screen
+  when it is gone (unplugged), shrunk to fit. Full screen is then entered on the screen the window was placed on, so
+  it comes back on screen 2, or on the main one without it.
+- A screen is told by its bounds, not its id (macOS may renumber them). Minimised isn't kept: it reopens shown.
+- Not for the smoke test's window (`MC_INACTIVE`): always 1600 × 1000, never full screen, nothing recorded.
 
 ## The rail (v79)
 
