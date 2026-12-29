@@ -74,7 +74,7 @@ number stored before v69 belongs to the settings' `legacyRepo`.
 | Key | Defined in | Holds |
 | --- | --- | --- |
 | `mc.seen` | `App.tsx` (`migrateSeen`, `upgradeSeen`) | What you last saw per worktree and PR (v3 since v69). |
-| `mc.route` | `hooks/useAppActions.ts` (`parseRoute`, `legacyRoute`) | The place open, and its tab. The agent's tab (worktree and review) is `'agent'` (v94); `'opencode'` (v37 until v94) and `'claude'` (before) read as it. |
+| `mc.route` | `hooks/useAppActions.ts` (`parseRoute`, `legacyRoute`) | The place open, and its tab. The agent's tab (worktree and review) is `'agent'` (v94); `'opencode'` (v37 until v94) and `'claude'` (before) read as it. vNEXT: a worktree's split (`split: { right, ratio }`, null once closed; `web/lib/split.ts`). |
 | `mc.sort` | `App.tsx` (`parseSortMode`) | Your work's grouping: Dev or OpenCode status (`'dev'` \| `'agent'`; `'opencode'` and `'claude'` read as `'agent'`). |
 | `mc.collapsed`, `mc.devCollapsed` | `App.tsx` | The folded stage and dev-status groups. |
 | `mc.repoCollapsed` | `App.tsx` (`parseRepoCollapsed`) | v74: the folded repo sections. |

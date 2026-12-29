@@ -87,12 +87,12 @@
   align-self: end;
   margin: var(--sp-2) 0 calc(-1 * var(--bw)) -14px;
 }
-.panel-header .view-tabs button {
+.panel-header .view-tabs > button {
   padding: 7px 14px 8px;
 }
 /* The other tabs stop above the ink line: their hover tint is painted inside a transparent bottom border as thick
    as the line, so the tab keeps its height and the line stays drawn under it */
-.panel-header .view-tabs button:not(.on) {
+.panel-header .view-tabs > button:not(.on) {
   border-bottom: var(--bw) solid transparent;
   padding-bottom: calc(8px - var(--bw));
   background-clip: padding-box;
@@ -103,7 +103,7 @@
   align-items: flex-end;
   gap: var(--sp-1);
 }
-.view-tabs button {
+.view-tabs > button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -118,26 +118,26 @@
     color var(--dur-fast) var(--ease-out),
     background-color var(--dur-fast) var(--ease-out);
 }
-.view-tabs button:hover {
+.view-tabs > button:hover {
   background: var(--hover);
   color: var(--text);
 }
-.view-tabs button.on {
+.view-tabs > button.on {
   color: var(--text);
   background: var(--accent-subtle);
   border-color: var(--border);
 }
 /* The PR tab while the branch has no PR (v23): in place, greyed out */
-.view-tabs button:disabled,
-.view-tabs button:disabled:hover {
+.view-tabs > button:disabled,
+.view-tabs > button:disabled:hover {
   color: var(--text-disabled);
   background: transparent;
   border-color: transparent;
 }
-.view-tabs button > .ic {
+.view-tabs > button > .ic {
   margin: 0;
 }
-.view-tabs button:focus-visible {
+.view-tabs > button:focus-visible {
   outline-offset: -2px;
 }
 
@@ -160,6 +160,168 @@
   position: absolute;
   inset: 0;
   visibility: hidden;
+}
+
+/* vNEXT: split view (web/lib/split.ts). Without a split the body is one column; with one, two sides and the divider
+   between them, each side its own row of tabs under the header (the header then has none), its view under it */
+.split-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  --split-divider: 10px;
+}
+.split-body.on {
+  display: grid;
+  grid-template-columns: minmax(0, var(--split-left)) var(--split-divider) minmax(0, 1fr);
+}
+.split-col {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* Each side's width, for its views' narrow rules below */
+.split-body.on > .split-col {
+  container: split-side / inline-size;
+}
+.split-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.terminal-panel.split .panel-header {
+  padding-bottom: var(--sp-1);
+  border-bottom: 0;
+}
+/* A side's row of tabs, on its own ink line (the header's tabs' look) */
+.split-tabs {
+  flex-shrink: 0;
+  min-width: 0;
+  padding: var(--sp-1) var(--sp-2) 0 calc(var(--sp-6) - 14px);
+  border-bottom: var(--bw) solid var(--border);
+}
+.split-col[data-split-side='right'] .split-tabs {
+  padding-left: var(--sp-2);
+}
+.split-tabs > button {
+  margin-bottom: calc(-1 * var(--bw));
+  padding: 7px 12px 8px;
+  white-space: nowrap;
+}
+.split-tabs > button:not(.on) {
+  border-bottom: var(--bw) solid transparent;
+  padding-bottom: calc(8px - var(--bw));
+  background-clip: padding-box;
+}
+/* The view the other side shows: dashed and greyed, a click swaps the two sides */
+.split-tabs > button.elsewhere {
+  color: var(--text-3);
+  border: var(--bw) dashed var(--divider);
+  border-bottom: var(--bw) solid transparent;
+}
+.split-tabs > button.elsewhere:hover {
+  border-color: var(--border);
+  border-bottom-color: transparent;
+}
+/* A narrow side: its other tabs keep their icon and count, their word for screen readers only */
+@container split-side (width < 640px) {
+  .split-tabs > button:not(.on) .tab-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* The end of a row of tabs: Split, "Too narrow to split", the right side's × */
+.view-tabs-end {
+  margin-left: auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-left: var(--sp-2);
+}
+.panel-header .view-tabs-end {
+  /* Above the ink line the tabs stand on */
+  margin-bottom: var(--sp-1);
+}
+.split-paused {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.view-tabs .split-paused button.link {
+  padding: 0 var(--sp-1);
+  border: 0;
+  font-size: var(--fs-sm);
+}
+
+/* The divider: an ink line from the tab rows down, a wider zone to grab, its grip shown on hover, focus and drag */
+.split-divider {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+}
+.split-divider::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc(50% - var(--bw) / 2);
+  width: var(--bw);
+  background: var(--border);
+}
+.split-grip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 32px;
+  transform: translate(-50%, -50%);
+  border: var(--bw) solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.split-divider:hover .split-grip,
+.split-divider:focus-visible .split-grip,
+.split-divider.dragging .split-grip {
+  opacity: 1;
+}
+.split-divider.dragging .split-grip {
+  background: var(--amber-solid);
+}
+.split-divider:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* A view in a narrow side. The PR tab's page closer to its edges; the Files tab's file list over its diff (beside it,
+   at 220–320 px, it left the diff one character a line) */
+@container split-side (width < 760px) {
+  .split-col .pr-view {
+    padding-inline: var(--sp-4);
+  }
+}
+/* The terminal's bar keeps one line: "New agent" and "New shell" don't wrap */
+.split-col .term-bar button {
+  white-space: nowrap;
+}
+@container split-side (width < 900px) {
+  .split-col .diff-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .split-col .diff-files {
+    position: static;
+    max-height: 132px;
+  }
 }
 
 /* OpenCode tab: one dark frame, inset in the light panel, holding the terminal toolbar and the terminal (or the

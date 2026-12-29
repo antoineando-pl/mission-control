@@ -8,7 +8,9 @@ import { FileCodeIcon } from '@phosphor-icons/react/FileCode'
 import { GitBranchIcon } from '@phosphor-icons/react/GitBranch'
 import { GitPullRequestIcon } from '@phosphor-icons/react/GitPullRequest'
 import { ImageSquareIcon } from '@phosphor-icons/react/ImageSquare'
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { SquareSplitHorizontalIcon } from '@phosphor-icons/react/SquareSplitHorizontal'
+import { XIcon } from '@phosphor-icons/react/X'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Avatar } from './Avatar.tsx'
 import { Button, AgentButton } from './Buttons.tsx'
 import { hasFailedCi, STAGE_LABELS, type Stage } from '../../shared/attention.ts'
@@ -19,7 +21,8 @@ import { useHarness } from '../hooks/useHarness.ts'
 import { shortenHome } from '../lib/format.ts'
 import type { AgentTarget } from '../lib/selection.ts'
 import type { SinceStrip as Strip, SinceTarget } from '../lib/since.ts'
-import { keepsPrTab, keptPrPlace, shownPanelView } from '../lib/navigation.ts'
+import { keepsPrTab, keptPrPlace, panelTabs, shownPanelView } from '../lib/navigation.ts'
+import { clampRatio, pickView, shownSplit, splitFits, toggleSplit, type Layout, type Split, type SplitSide } from '../lib/split.ts'
 import { jobWords } from '../lib/worktreeJobs.ts'
 import { CopyLinkButton } from './CopyButton.tsx'
 import { DevServerLink, DevServerTab, devTabState, useDevServer } from './DevServerTab.tsx'
@@ -29,6 +32,7 @@ import { Icon } from './Icon.tsx'
 import { PrFilesView } from './PrFilesView.tsx'
 import { PrView } from './PrView.tsx'
 import { PrStack } from './PrStack.tsx'
+import { SplitDivider } from './SplitDivider.tsx'
 import { restackPrompt, stackFixPrompt } from '../../shared/stack.ts'
 import { ReviewDetail, type ReviewView } from './ReviewDetail.tsx'
 import { SinceToast } from './SinceToast.tsx'
@@ -58,6 +62,8 @@ const label = terminalLabel
  * up or deleted in the background (`job`), the eyebrow says what it does now in place of its stage, and a new
  * worktree's Agent tab says its agent starts once its hook ran. v120: once ⌘K's /dev started its dev server, a
  * "Dev server" tab after Artifacts (its terminal, its state, Stop), and its URL among the header's links while it answers.
+ * vNEXT: split view (web/lib/split.ts): two of its views side by side, each side with its own row of tabs under the
+ * header, a divider between them; back to one view at a time (the left side's) while the pane is too narrow for both.
  */
 export function TerminalPanel({
   name,
@@ -67,8 +73,11 @@ export function TerminalPanel({
   externalSessions,
   agent,
   view,
+  split,
   selectedId,
-  onView,
+  onLayout,
+  onOpenView,
+  onHideList,
   onSelect,
   onStart,
   onSendToAgent,
@@ -103,9 +112,17 @@ export function TerminalPanel({
   externalSessions: Session[]
   /** The terminal running OpenCode here, where the PR tab sends "address all issues" and Files an artifact's path */
   agent: AgentTarget | null
+  /** The view shown; with a split, the left side's */
   view: PanelView
+  /** vNEXT: the right side's view and the divider's place; null: one view at a time */
+  split: Split | null
   selectedId: string | null
-  onView: (view: PanelView) => void
+  /** vNEXT: its tabs clicked, the split opened, closed, swapped or resized */
+  onLayout: (layout: Layout) => void
+  /** Opens one of its views from inside a view ("Show in the diff", a "Since" link): with a split, where `openView` puts it */
+  onOpenView: (view: PanelView) => void
+  /** vNEXT: hides the list column, for a split too narrow to show; undefined while it is hidden */
+  onHideList?: () => void
   onSelect: (terminalId: string) => void
   onStart: (command?: string) => void
   /** Types the prompt into `opencode`, or starts a new opencode tab with it */
@@ -160,7 +177,7 @@ export function TerminalPanel({
   const [toastRoom, setToastRoom] = useState(0)
   const go = (target: SinceTarget) => {
     if (target.view === 'artifacts') setFilesFocus((f) => ({ group: target.group, n: (f?.n ?? 0) + 1 }))
-    onView(target.view)
+    onOpenView(target.view)
   }
   const newFiles = since.newFiles?.count ?? 0
   // v120: its dev server; its terminal is its own tab's, not in `terminals`
@@ -168,19 +185,41 @@ export function TerminalPanel({
   const reviewing = !!row?.reviewing
   // The PR and Files tabs fall back to the Agent tab when the branch has no PR (anymore), the Dev server tab when it
   // has no terminal
-  const current = shownPanelView(view, !!pr, { reviewing, hasDev: !!dev.terminal })
+  const tabsOf = { reviewing, hasDev: !!dev.terminal }
+  const views = panelTabs(!!pr, tabsOf)
+  const current = shownPanelView(view, !!pr, tabsOf)
   const devTab = dev.terminal ? devTabState(dev.state, dev.terminal) : null
-  const tab = (v: PanelView) => ({ role: 'tab', 'aria-selected': current === v, className: current === v ? 'on' : '', onClick: () => onView(v) }) as const
+  // vNEXT: the split asked for, shown while both sides fit the pane at their narrowest (else the left side's view alone)
+  const body = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = body.current
+    if (!el) return
+    const measure = () => setWidth(el.getBoundingClientRect().width)
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    measure()
+    return () => observer.disconnect()
+  }, [])
+  const wanted = shownSplit(current, split, views)
+  const tooNarrow = !!wanted && width > 0 && !splitFits(current, wanted.right, width)
+  const shown = tooNarrow ? null : wanted
+  const right = shown?.right ?? null
+  const layout: Layout = { view: current, split: shown }
+  const [dragRatio, setDragRatio] = useState<number | null>(null)
+  const clamp = (r: number) => (right ? clampRatio(r, current, right, width) : r)
+  const ratio = shown ? clamp(dragRatio ?? shown.ratio) : 1
   // v129: once shown, the PR tab stays mounted (hidden) while another tab shows, so a reply being written and the
-  // scroll are where they were when you come back; until the worktree or its PR shown changes
+  // scroll are where they were when you come back; until the worktree or its PR shown changes. vNEXT: in the side it
+  // was last shown in (moved to the other side, it is mounted again there)
   const prPlace = pr ? `${path}|${prKey(pr)}|${reviewing}` : null
   const [keptPr, setKeptPr] = useState<string | null>(null)
-  const nextKept = keptPrPlace(keptPr, current, prPlace)
+  const prShownIn: SplitSide | null = current === 'pr' ? 'left' : right === 'pr' ? 'right' : null
+  const nextKept = keptPrPlace(keptPr, prShownIn ? 'pr' : current, prPlace)
   if (nextKept !== keptPr) setKeptPr(nextKept)
-  const prTabOn = current === 'pr'
+  const [prSide, setPrSide] = useState<SplitSide>('left')
+  if (prShownIn && prShownIn !== prSide) setPrSide(prShownIn)
   const keepPr = keepsPrTab(nextKept, prPlace)
-  // v64: the open tab's icon in Phosphor's fill weight, "chosen" said by shape too
-  const weight = (v: PanelView) => (current === v ? 'fill' : 'bold')
   const selected = terminals.find((t) => t.id === selectedId) ?? terminals[0] ?? null
   const live = terminals.filter((t) => !t.exited).length
 
@@ -205,8 +244,226 @@ export function TerminalPanel({
       restackBlocked={agentOutside ? 'The agent runs in this worktree outside Mission Control (herdr, iTerm): ask it there' : null}
     />
   ) : undefined
+
+  // A view's tab: its icon (Phosphor's fill weight on the side's chosen one, v64), its word (vNEXT: kept for screen
+  // readers only on a narrow side's other tabs, `.tab-word`), what it counts and its state
+  const tabContent = (v: PanelView, on: boolean) => {
+    const weight = on ? 'fill' : 'bold'
+    if (v === 'pr' && pr)
+      return (
+        <>
+          <Icon of={GitPullRequestIcon} weight={weight} />
+          <span className="tab-word">{reviewing ? 'Review' : 'PR'}</span> #{pr.number}
+          {pr.state !== 'OPEN' && <span className="faint"> {pr.state.toLowerCase()}</span>}
+          {hasFailedCi(pr) && <StatusSticker kind="fail" label="CI failed" />}
+          {pr.mergeStateStatus === 'DIRTY' && <StatusSticker kind="conflict" label="Conflicts" />}
+          {pr.unresolvedThreads > 0 && (
+            <span className="warn-text with-icon">
+              <Icon of={ChatCircleIcon} label="Unresolved threads:" />
+              {pr.unresolvedThreads}
+            </span>
+          )}
+        </>
+      )
+    if (v === 'agent')
+      return (
+        <>
+          <Icon of={TerminalWindowIcon} weight={weight} />
+          <span className="tab-word">Agent</span>
+          {live > 1 ? <span className="faint"> {live}</span> : null}
+          {since.agentState && <span className={`tab-state ${since.agentState.accent ? 'accent-state' : ''}`}>{since.agentState.text}</span>}
+        </>
+      )
+    if (v === 'artifacts')
+      return (
+        <>
+          <Icon of={ImageSquareIcon} weight={weight} />
+          <span className="tab-word">Artifacts</span>
+          {newFiles > 0 ? <span className="new-pill">{newFiles} new</span> : row?.artifacts?.count ? <span className="faint">{row.artifacts.count}</span> : null}
+        </>
+      )
+    if (v === 'changes' && pr)
+      return (
+        <>
+          <Icon of={FileCodeIcon} weight={weight} />
+          <span className="tab-word">Files</span>
+          {pr.changedFiles ? <span className="faint">{pr.changedFiles}</span> : null}
+        </>
+      )
+    return (
+      <>
+        <Icon of={GlobeIcon} weight={weight} />
+        <span className="tab-word">Dev server</span>
+        {devTab && <span className={`tab-state ${devTab.accent ? 'accent-state' : ''}`}>{devTab.text}</span>}
+      </>
+    )
+  }
+  const titles: Partial<Record<PanelView, string>> = {
+    pr: pr?.title,
+    artifacts: 'What the agent saved for you here (screenshots, reports, pages)',
+    changes: pr ? `The files PR #${pr.number} changes, and their diff` : undefined,
+  }
+
+  /**
+   * A row of the worktree's views: the header's (`side` null, one view at a time), or a side's of the split. The view
+   * the other side shows is dashed there, and a click on it swaps the two sides. Its end: Split (⌘D), or "Too narrow
+   * to split"; the right side's ×
+   */
+  const tabRow = (side: SplitSide | null) => {
+    const mine = side === 'right' ? right : current
+    const other = side === 'left' ? right : side === 'right' ? current : null
+    const tab = (v: PanelView) => (
+      <button
+        key={v}
+        type="button"
+        role="tab"
+        aria-selected={v === mine}
+        className={v === mine ? 'on' : v === other ? 'elsewhere' : ''}
+        onClick={() => onLayout(pickView(layout, side ?? 'left', v))}
+        title={v === other ? `Shown on the ${side === 'left' ? 'right' : 'left'}: a click swaps the two sides` : titles[v]}
+      >
+        {tabContent(v, v === mine)}
+      </button>
+    )
+    const noPrTitle = noPrs ?? 'No PR for this branch yet'
+    return (
+      <nav className={`view-tabs${side ? ' split-tabs' : ''}`} role="tablist" aria-label={side === 'left' ? 'Left side' : side === 'right' ? 'Right side' : 'Worktree views'}>
+        {pr
+          ? tab('pr')
+          : row && (
+              <button type="button" role="tab" aria-selected={false} disabled title={noPrTitle}>
+                <Icon of={GitPullRequestIcon} />
+                <span className="tab-word">PR</span>
+              </button>
+            )}
+        {tab('agent')}
+        {tab('artifacts')}
+        {pr && !reviewing
+          ? tab('changes')
+          : row &&
+            !reviewing && (
+              <button type="button" role="tab" aria-selected={false} disabled title={noPrs ?? 'No PR for this branch yet: its diff shows once it has one'}>
+                <Icon of={FileCodeIcon} />
+                <span className="tab-word">Files</span>
+              </button>
+            )}
+        {devTab && tab('dev')}
+        <span className="view-tabs-end">
+          {side === null && tooNarrow ? (
+            <span className="split-paused" title="Each side needs room for its view: a wider window, or the list hidden, brings the split back. ⌘D closes it">
+              <Icon of={SquareSplitHorizontalIcon} />
+              Too narrow to split
+              {onHideList && (
+                <button type="button" className="link" onClick={onHideList}>
+                  Hide the list
+                </button>
+              )}
+            </span>
+          ) : side === null && views.length > 1 ? (
+            <Button
+              variant="ghost"
+              size="small"
+              className="split-toggle"
+              icon={<Icon of={SquareSplitHorizontalIcon} />}
+              title="Show a second view at the right (⌘D)"
+              aria-keyshortcuts="Meta+D"
+              onClick={() => onLayout(toggleSplit(layout, views))}
+            >
+              Split
+            </Button>
+          ) : side === 'right' ? (
+            <button
+              type="button"
+              className="icon-button ghost split-close"
+              aria-label="Close the right side"
+              aria-keyshortcuts="Meta+D"
+              title="Close the right side (⌘D)"
+              onClick={() => onLayout({ view: current, split: null })}
+            >
+              <Icon of={XIcon} />
+            </button>
+          ) : null}
+        </span>
+      </nav>
+    )
+  }
+
+  /** A side's view (the whole body without a split); the PR tab kept mounted, hidden, in the side it was last shown in */
+  const sideBody = (side: SplitSide, v: PanelView) => {
+    const prOn = v === 'pr'
+    return (
+      <div className="split-view">
+        {keepPr && pr && prSide === side && (
+          <div className={`panel-kept${prOn ? '' : ' off'}`} inert={!prOn}>
+            <ErrorBoundary key={`${path}:pr`}>
+              {reviewing ? (
+                <EmbeddedReview key={prKey(pr)} prRef={pr} request={review} now={now} legacyRepo={legacyRepo} inactive={!prOn} />
+              ) : (
+                <PrView
+                  key={prKey(pr)}
+                  prRef={pr}
+                  agent={agent}
+                  agentElsewhere={externalSessions.length > 0}
+                  onSendToAgent={onSendToAgent}
+                  reviewApp={row?.pr?.number === pr.number ? row.reviewApp : (stackEntry?.reviewApp ?? null)}
+                  listed={row?.pr?.number === pr.number ? row.pr : (stackEntry?.pr ?? null)}
+                  now={now}
+                  onWakeReviewApp={() => onWakeReviewApps([pr])}
+                  onKeepReviewAppAwake={(on) => onKeepReviewAppAwake(pr, on)}
+                  before={stackList}
+                  wrapFixPrompt={stack && stackEntry ? (fix) => stackFixPrompt(fix, stack, stackEntry, path) : undefined}
+                  notes={row ? { worktree: row.worktree.path, repo: repoPath } : undefined}
+                  onShowFile={(file) => {
+                    onDiffFile(file)
+                    onOpenView('changes')
+                  }}
+                  inactive={!prOn}
+                />
+              )}
+            </ErrorBoundary>
+          </div>
+        )}
+        {!prOn && (
+          <ErrorBoundary key={side === 'left' ? `${path}:${v}` : `${path}:right:${v}`}>
+            {v === 'dev' && dev.terminal ? (
+              <DevServerTab
+                dev={row?.devServer ?? null}
+                terminal={dev.terminal}
+                state={dev.state}
+                stoppingFor={dev.stoppingFor}
+                onStart={onStartDev}
+                onStop={(force) => {
+                  if (!force) dev.markStopping()
+                  onStopDev(force)
+                }}
+              />
+            ) : v === 'changes' && pr ? (
+              <PrFilesView key={prKey(pr)} prRef={pr} changedFiles={pr.changedFiles} file={shownFile} onFile={onDiffFile} />
+            ) : v === 'artifacts' ? (
+              <FilesView key={path} root={path} agent={agent} onPrefillAgent={onPrefillAgent} newAfter={since.newFiles?.after ?? null} focus={filesFocus} />
+            ) : (
+              <AgentTab
+                name={name}
+                settingUp={job?.kind === 'create' ? jobWords(job).step : null}
+                terminals={terminals}
+                selected={selected}
+                externalSessions={externalSessions}
+                onSelect={onSelect}
+                onStart={onStart}
+                onKill={onKill}
+              />
+            )}
+          </ErrorBoundary>
+        )}
+      </div>
+    )
+  }
+
   return (
-    <section className={`terminal-panel view-${current}${toastRoom ? ' has-toasts' : ''}`} style={{ '--toast-room': `${toastRoom}px` } as CSSProperties}>
+    <section
+      className={`terminal-panel view-${current}${shown ? ' split' : ''}${toastRoom ? ' has-toasts' : ''}`}
+      style={{ '--toast-room': `${toastRoom}px` } as CSSProperties}
+    >
       <header className="panel-header pane-head">
         <div className="panel-title">
           <div className={`eyebrow ${reviewing ? 'eb-review' : row ? 'eb-work' : ''}`}>
@@ -256,68 +513,7 @@ export function TerminalPanel({
           )}
           {pr && <CopyLinkButton url={pr.url} title={linkTitle} />}
         </div>
-        <nav className="view-tabs" role="tablist" aria-label="Worktree views">
-          {pr ? (
-            <button type="button" {...tab('pr')} title={pr.title}>
-              <Icon of={GitPullRequestIcon} weight={weight('pr')} />
-              {reviewing ? 'Review' : 'PR'} #{pr.number}
-              {pr.state !== 'OPEN' && <span className="faint"> {pr.state.toLowerCase()}</span>}
-              {hasFailedCi(pr) && <StatusSticker kind="fail" label="CI failed" />}
-              {pr.mergeStateStatus === 'DIRTY' && <StatusSticker kind="conflict" label="Conflicts" />}
-              {pr.unresolvedThreads > 0 && (
-                <span className="warn-text with-icon">
-                  <Icon of={ChatCircleIcon} label="Unresolved threads:" />
-                  {pr.unresolvedThreads}
-                </span>
-              )}
-            </button>
-          ) : (
-            row && (
-              <button type="button" role="tab" aria-selected={false} disabled title={noPrs ?? 'No PR for this branch yet'}>
-                <Icon of={GitPullRequestIcon} />
-                PR
-              </button>
-            )
-          )}
-          <button type="button" {...tab('agent')}>
-            <Icon of={TerminalWindowIcon} weight={weight('agent')} />
-            Agent{live > 1 ? <span className="faint"> {live}</span> : null}
-            {since.agentState && (
-              <span className={`tab-state ${since.agentState.accent ? 'accent-state' : ''}`}>{since.agentState.text}</span>
-            )}
-          </button>
-          <button type="button" {...tab('artifacts')} title="What the agent saved for you here (screenshots, reports, pages)">
-            <Icon of={ImageSquareIcon} weight={weight('artifacts')} />
-            Artifacts
-            {newFiles > 0 ? (
-              <span className="new-pill">{newFiles} new</span>
-            ) : row?.artifacts?.count ? (
-              <span className="faint">{row.artifacts.count}</span>
-            ) : null}
-          </button>
-          {pr && !reviewing ? (
-            <button type="button" {...tab('changes')} title={`The files PR #${pr.number} changes, and their diff`}>
-              <Icon of={FileCodeIcon} weight={weight('changes')} />
-              Files
-              {pr.changedFiles ? <span className="faint">{pr.changedFiles}</span> : null}
-            </button>
-          ) : (
-            row &&
-            !reviewing && (
-              <button type="button" role="tab" aria-selected={false} disabled title={noPrs ?? 'No PR for this branch yet: its diff shows once it has one'}>
-                <Icon of={FileCodeIcon} />
-                Files
-              </button>
-            )
-          )}
-          {devTab && (
-            <button type="button" {...tab('dev')}>
-              <Icon of={GlobeIcon} weight={weight('dev')} />
-              Dev server
-              <span className={`tab-state ${devTab.accent ? 'accent-state' : ''}`}>{devTab.text}</span>
-            </button>
-          )}
-        </nav>
+        {!shown && tabRow(null)}
       </header>
 
       {/* v57: at the bottom right, over the tab's body; here in the DOM so Tab reaches them right after the tabs */}
@@ -326,76 +522,22 @@ export function TerminalPanel({
         {alerts}
       </Toasts>
 
-      <div className="panel-body">
-        {keepPr && pr && (
-          <div className={`panel-kept${prTabOn ? '' : ' off'}`} inert={!prTabOn}>
-            <ErrorBoundary key={`${path}:pr`}>
-              {reviewing ? (
-                <EmbeddedReview key={prKey(pr)} prRef={pr} request={review} now={now} legacyRepo={legacyRepo} inactive={!prTabOn} />
-              ) : (
-                <PrView
-                  key={prKey(pr)}
-                  prRef={pr}
-                  agent={agent}
-                  agentElsewhere={externalSessions.length > 0}
-                  onSendToAgent={onSendToAgent}
-                  reviewApp={row?.pr?.number === pr.number ? row.reviewApp : (stackEntry?.reviewApp ?? null)}
-                  listed={row?.pr?.number === pr.number ? row.pr : (stackEntry?.pr ?? null)}
-                  now={now}
-                  onWakeReviewApp={() => onWakeReviewApps([pr])}
-                  onKeepReviewAppAwake={(on) => onKeepReviewAppAwake(pr, on)}
-                  before={stackList}
-                  wrapFixPrompt={stack && stackEntry ? (fix) => stackFixPrompt(fix, stack, stackEntry, path) : undefined}
-                  notes={row ? { worktree: row.worktree.path, repo: repoPath } : undefined}
-                  onShowFile={(path) => {
-                    onDiffFile(path)
-                    onView('changes')
-                  }}
-                  inactive={!prTabOn}
-                />
-              )}
-            </ErrorBoundary>
+      <div className="panel-body" ref={body}>
+        <div className={`split-body${shown ? ' on' : ''}`} style={shown ? ({ '--split-left': `${ratio * 100}%` } as CSSProperties) : undefined}>
+          <div className="split-col" data-split-side={shown ? 'left' : undefined}>
+            {shown && tabRow('left')}
+            {sideBody('left', current)}
           </div>
-        )}
-        {!prTabOn && (
-          <ErrorBoundary key={`${path}:${current}`}>
-            {current === 'dev' && dev.terminal ? (
-              <DevServerTab
-                dev={row?.devServer ?? null}
-                terminal={dev.terminal}
-                state={dev.state}
-                stoppingFor={dev.stoppingFor}
-                onStart={onStartDev}
-                onStop={(force) => {
-                  if (!force) dev.markStopping()
-                  onStopDev(force)
-                }}
-              />
-            ) : current === 'changes' && pr ? (
-              <PrFilesView key={prKey(pr)} prRef={pr} changedFiles={pr.changedFiles} file={shownFile} onFile={onDiffFile} />
-            ) : current === 'artifacts' ? (
-              <FilesView
-                key={path}
-                root={path}
-                agent={agent}
-                onPrefillAgent={onPrefillAgent}
-                newAfter={since.newFiles?.after ?? null}
-                focus={filesFocus}
-              />
-            ) : (
-              <AgentTab
-                name={name}
-                settingUp={job?.kind === 'create' ? jobWords(job).step : null}
-                terminals={terminals}
-                selected={selected}
-                externalSessions={externalSessions}
-                onSelect={onSelect}
-                onStart={onStart}
-                onKill={onKill}
-              />
-            )}
-          </ErrorBoundary>
-        )}
+          {shown && right && (
+            <>
+              <SplitDivider ratio={ratio} clamp={clamp} onMove={setDragRatio} onDone={(r) => onLayout({ view: current, split: { right, ratio: r } })} />
+              <div className="split-col" data-split-side="right">
+                {tabRow('right')}
+                {sideBody('right', right)}
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </section>
   )

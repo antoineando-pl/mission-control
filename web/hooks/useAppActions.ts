@@ -9,6 +9,7 @@ import type { NewWorktreeForm, NewWorktreeInitial, PrForWorktree } from '../comp
 import { errorMessage } from '../lib/format.ts'
 import { emptyHistory, samePlace, travel, visit, type NavHistory } from '../lib/navigation.ts'
 import { LEGACY_ROUTE_KEYS, legacyRoute, OVERVIEW, parseRoute, type Route } from '../lib/route.ts'
+import { keepSplit, layoutOf, openView } from '../lib/split.ts'
 import { useLocalStorage } from './useLocalStorage.ts'
 import { forgetNotes } from './useNotes.ts'
 import { useTabs } from './useTabs.ts'
@@ -56,10 +57,20 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
     if (unsaved.current === null || samePlace(to, lastRoute.current)) go()
     else setLeaving({ name: unsaved.current, go })
   }
-  /** The route's setter, through the unsaved changes' confirm */
+  /**
+   * The route's setter, through the unsaved changes' confirm. vNEXT: a worktree route that doesn't say its split
+   * (`split` missing: an open from elsewhere) keeps the one of where it goes, the worktree shown or its tab
+   * (`keepSplit`)
+   */
   const setRoute = (to: Route | ((r: Route) => Route)) => {
-    if (unsaved.current === null) return storeRoute(to)
-    const next = typeof to === 'function' ? to(lastRoute.current) : to
+    const resolve = (r: Route) => {
+      const next = typeof to === 'function' ? to(r) : to
+      if (next.kind !== 'worktree' || next.split !== undefined) return next
+      const base = r.kind === 'worktree' && r.path === next.path ? r : tabs.tabs.tabs.find((t) => t.key === `w:${next.path}`)?.route
+      return keepSplit(base, next)
+    }
+    if (unsaved.current === null) return storeRoute(resolve)
+    const next = resolve(lastRoute.current)
     guarded(next, () => storeRoute(next))
   }
 
@@ -151,7 +162,7 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
   const startDev = (path: string) =>
     act(async () => {
       await window.mc!.dev.start(path, 120, 40)
-      setRoute((r) => (r.kind === 'worktree' && r.path === path ? { ...r, view: 'dev' } : { kind: 'worktree', path, view: 'dev', terminalId: null }))
+      setRoute((r) => (r.kind === 'worktree' && r.path === path ? { ...r, ...openView(layoutOf(r), 'dev') } : { kind: 'worktree', path, view: 'dev', terminalId: null }))
       await reload()
     })
 

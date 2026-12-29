@@ -356,8 +356,12 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          timeline, reviews holding their threads, a thread's commented lines; test/timeline.test.ts);
                          navigation (v51: the ⌃Tab / ⌘← ⌘→ keys, cycling, the history of places visited; v132: ⌘1…⌘9
                          and ⌥Tab's `switcherKey`; test/navigation.test.ts; the keys are caught by
-                         components/NavigationKeys.tsx, ⌥Tab by TabSwitcher.tsx); tabs (v132: the worktree tabs, pure:
-                         `tabKey` (a path, a `prKey`), `follow`, `openRoute`, closing / reopening, `moveTab`, `pruneTabs`,
+                         components/NavigationKeys.tsx, ⌥Tab by TabSwitcher.tsx); split (vNEXT: a worktree's split
+                         view, pure: `shownSplit`, `pickView`, `toggleSplit`, `cycleSide`, `openView`, `keepSplit`
+                         (the route's setter keeps a split an open from elsewhere doesn't say), `MIN_SIDE`;
+                         test/split.test.ts; drawn by TerminalPanel.tsx, its divider components/SplitDivider.tsx);
+                         tabs (v132: the worktree tabs, pure: `tabKey` (a path, a `prKey`), `follow`, `openRoute`,
+                         closing / reopening, `moveTab`, `pruneTabs`,
                          the switcher's order, `reopensOn`, the tooltip, `parseOpenTabs`; test/tabs.test.ts); search (v52:
                          ⌘K's items and their ranking; test/search.test.ts; the palette is components/SearchPalette.tsx);
                          stickers (v58: the merge queue's spinner and burst, shapes and motion; test/stickers.test.ts;
@@ -566,6 +570,12 @@ the open entry changes, `openEntryKey`) finds the entry to scroll to by that. Wh
 worktree by path, a review by `prKey`), what it shows `TabItem`, filled by App.tsx `tabItem`; a plain open goes through
 `actions.tabs.openPlace` (back to the saved route), an open aiming at one place through `setRoute`. Tested in
 test/tabs.test.ts.
+
+**An open aiming at one of a worktree's views** (vNEXT, split view): leave `split` out of the route (a new route,
+or `{ ...r, ...openView(layoutOf(r), view) }`): the route's setter then keeps the worktree's split, the view going to
+the side showing it or the right (`keepSplit`, web/lib/split.ts). Spreading a route and changing its `view` changes the
+left side. A new worktree view gets its narrowest width in `MIN_SIDE` and must hold at it (a split side is a
+`split-side` container: its narrow rules in terminal-panel.css).
 
 **Something remembered in the window** (a localStorage key): `useLocalStorage('mc.<name>', initial, parse)` with a pure
 `parse<Name>` in `web/lib/` that rejects or migrates what older builds stored, and its test; anything about a PR keyed by

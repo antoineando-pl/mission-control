@@ -1,6 +1,7 @@
 import type { PanelView } from '../components/TerminalPanel.tsx'
 import type { ReviewView } from '../components/ReviewDetail.tsx'
 import type { RepoId } from '../../shared/types.ts'
+import { parseSplit, type Split } from './split.ts'
 
 // What the main pane shows next to the sidebar (v20): one remembered route replaces v19's dashboard / split view,
 // its worktrees | reviews tab (`mc.tab`) and the open review (`mc.openReview`). Pure, tested in test/route.test.ts.
@@ -10,9 +11,10 @@ export type Route =
   | { kind: 'overview' }
   /**
    * A worktree (or another directory with terminals): its tab and the selected terminal; (v47) the stacked PR its PR
-   * tab shows (null or missing: the branch checked out there)
+   * tab shows (null or missing: the branch checked out there); vNEXT: `split`, a second view at the right (`view` is
+   * then the left side's; web/lib/split.ts), null once closed, missing when the route doesn't say (`keepSplit`)
    */
-  | { kind: 'worktree'; path: string; view: PanelView; terminalId: string | null; pr?: number | null }
+  | { kind: 'worktree'; path: string; view: PanelView; terminalId: string | null; pr?: number | null; split?: Split | null }
   /**
    * A PR asking for your review, on one of its tabs; (v69) its repo, missing in a route stored before v69: the legacy
    * repo's (`shownRoute`)
@@ -44,14 +46,18 @@ export function parseRoute(stored: unknown): Route {
   const r: Record<string, unknown> = { ...raw, view: renamedView(raw.view) }
   // v116: a worktree's Files tab (artifacts) is Artifacts now; its Files tab is the diff ('changes')
   if (r.kind === 'worktree' && r.view === 'files') r.view = 'artifacts'
-  if (r.kind === 'worktree' && typeof r.path === 'string' && r.path)
+  if (r.kind === 'worktree' && typeof r.path === 'string' && r.path) {
+    const split = r.split === null ? null : parseSplit(r.split, PANEL_VIEWS)
     return {
       kind: 'worktree',
       path: r.path,
       view: PANEL_VIEWS.includes(r.view as PanelView) ? (r.view as PanelView) : 'agent',
       terminalId: typeof r.terminalId === 'string' ? r.terminalId : null,
       ...(typeof r.pr === 'number' && Number.isInteger(r.pr) && r.pr > 0 ? { pr: r.pr } : {}),
+      // vNEXT: a stored split, or null (closed: a route that says so); missing, it doesn't say
+      ...(split !== undefined ? { split } : {}),
     }
+  }
   if (r.kind === 'review' && typeof r.number === 'number' && Number.isInteger(r.number) && r.number > 0)
     return {
       kind: 'review',
