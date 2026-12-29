@@ -195,7 +195,7 @@ const PANEL_WORDS: Record<WorktreeTabRoute['view'], string> = { pr: 'PR', agent:
 const REVIEW_WORDS: Record<ReviewTabRoute['view'], string> = { overview: 'Overview', files: 'Files', submit: 'Submit review', agent: 'Agent' }
 
 /**
- * Where a tab reopens, in words: "Agent › shell" (with its terminal's name), "PR #12" (a stacked PR), "Files"; vNEXT:
+ * Where a tab reopens, in words: "Agent › shell" (with its terminal's name), "PR #12" (a stacked PR), "Files"; v138:
  * split, both sides ("Agent › shell | PR")
  */
 export function reopensOn(route: TabRoute, terminal: string | null = null): string {

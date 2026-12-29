@@ -58,7 +58,7 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
     else setLeaving({ name: unsaved.current, go })
   }
   /**
-   * The route's setter, through the unsaved changes' confirm. vNEXT: a worktree route that doesn't say its split
+   * The route's setter, through the unsaved changes' confirm. v138: a worktree route that doesn't say its split
    * (`split` missing: an open from elsewhere) keeps the one of where it goes, the worktree shown or its tab
    * (`keepSplit`)
    */

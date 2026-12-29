@@ -11,7 +11,7 @@ export type Route =
   | { kind: 'overview' }
   /**
    * A worktree (or another directory with terminals): its tab and the selected terminal; (v47) the stacked PR its PR
-   * tab shows (null or missing: the branch checked out there); vNEXT: `split`, a second view at the right (`view` is
+   * tab shows (null or missing: the branch checked out there); v138: `split`, a second view at the right (`view` is
    * then the left side's; web/lib/split.ts), null once closed, missing when the route doesn't say (`keepSplit`)
    */
   | { kind: 'worktree'; path: string; view: PanelView; terminalId: string | null; pr?: number | null; split?: Split | null }
@@ -54,7 +54,7 @@ export function parseRoute(stored: unknown): Route {
       view: PANEL_VIEWS.includes(r.view as PanelView) ? (r.view as PanelView) : 'agent',
       terminalId: typeof r.terminalId === 'string' ? r.terminalId : null,
       ...(typeof r.pr === 'number' && Number.isInteger(r.pr) && r.pr > 0 ? { pr: r.pr } : {}),
-      // vNEXT: a stored split, or null (closed: a route that says so); missing, it doesn't say
+      // v138: a stored split, or null (closed: a route that says so); missing, it doesn't say
       ...(split !== undefined ? { split } : {}),
     }
   }

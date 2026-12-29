@@ -5,7 +5,7 @@ import type { Route } from './route.ts'
 // Keyboard navigation (v51): ⌃Tab / ⌃⇧Tab go to the next / previous tab of the worktree or review shown, ⌘← / ⌘→
 // back and forward through the places visited (every route change: worktree, tab, terminal, review). v132: ⌘1…⌘9 open
 // the worktree tabs (web/lib/tabs.ts), and ⌥Tab holds their recent switcher (`switcherKey`); until v132 ⌥Tab / ⌥⇧Tab
-// went to the next / previous worktree of the sidebar's "Your work". vNEXT: ⌘D, a worktree's split view. Pure, tested in
+// went to the next / previous worktree of the sidebar's "Your work". v138: ⌘D, a worktree's split view. Pure, tested in
 // test/navigation.test.ts.
 
 /** v132: ⌘1…⌘9 */
@@ -21,7 +21,7 @@ export function navigationKey(e: Keys): NavKey | null {
     if (e.key === 'ArrowLeft') return 'back'
     if (e.key === 'ArrowRight') return 'forward'
     if (/^[1-9]$/.test(e.key)) return `tab-${Number(e.key) as TabNumber}`
-    // vNEXT: ⌘D opens or closes a worktree's split view (web/lib/split.ts)
+    // v138: ⌘D opens or closes a worktree's split view (web/lib/split.ts)
     if (e.key.toLowerCase() === 'd') return 'split'
   }
   return null
@@ -86,7 +86,7 @@ export function keepsPrTab(kept: string | null, place: string | null): boolean {
 }
 
 /**
- * The same place: what the pane shows, on the same tab and terminal (v47: and the same stacked PR; vNEXT: the same
+ * The same place: what the pane shows, on the same tab and terminal (v47: and the same stacked PR; v138: the same
  * right side of a split, wherever its divider is)
  */
 export function samePlace(a: Route, b: Route): boolean {

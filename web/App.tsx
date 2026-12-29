@@ -665,7 +665,7 @@ export function App() {
       const of = { reviewing: !!target.row?.reviewing, hasDev: !!target.row?.devServer?.terminalId }
       const views = panelTabs(!!shownPr, of)
       const current = shownPanelView(route.view, !!shownPr, of)
-      // vNEXT: with a split shown, the side with the focus (the left one when neither has it); without one, or while
+      // v138: with a split shown, the side with the focus (the left one when neither has it); without one, or while
       // it is too narrow to show, the one view
       if (document.querySelector('.terminal-panel.split')) {
         const side = document.activeElement?.closest('[data-split-side="right"]') ? 'right' : 'left'

@@ -62,7 +62,7 @@ const label = terminalLabel
  * up or deleted in the background (`job`), the eyebrow says what it does now in place of its stage, and a new
  * worktree's Agent tab says its agent starts once its hook ran. v120: once ⌘K's /dev started its dev server, a
  * "Dev server" tab after Artifacts (its terminal, its state, Stop), and its URL among the header's links while it answers.
- * vNEXT: split view (web/lib/split.ts): two of its views side by side, each side with its own row of tabs under the
+ * v138: split view (web/lib/split.ts): two of its views side by side, each side with its own row of tabs under the
  * header, a divider between them; back to one view at a time (the left side's) while the pane is too narrow for both.
  */
 export function TerminalPanel({
@@ -114,14 +114,14 @@ export function TerminalPanel({
   agent: AgentTarget | null
   /** The view shown; with a split, the left side's */
   view: PanelView
-  /** vNEXT: the right side's view and the divider's place; null: one view at a time */
+  /** v138: the right side's view and the divider's place; null: one view at a time */
   split: Split | null
   selectedId: string | null
-  /** vNEXT: its tabs clicked, the split opened, closed, swapped or resized */
+  /** v138: its tabs clicked, the split opened, closed, swapped or resized */
   onLayout: (layout: Layout) => void
   /** Opens one of its views from inside a view ("Show in the diff", a "Since" link): with a split, where `openView` puts it */
   onOpenView: (view: PanelView) => void
-  /** vNEXT: hides the list column, for a split too narrow to show; undefined while it is hidden */
+  /** v138: hides the list column, for a split too narrow to show; undefined while it is hidden */
   onHideList?: () => void
   onSelect: (terminalId: string) => void
   onStart: (command?: string) => void
@@ -189,7 +189,7 @@ export function TerminalPanel({
   const views = panelTabs(!!pr, tabsOf)
   const current = shownPanelView(view, !!pr, tabsOf)
   const devTab = dev.terminal ? devTabState(dev.state, dev.terminal) : null
-  // vNEXT: the split asked for, shown while both sides fit the pane at their narrowest (else the left side's view alone)
+  // v138: the split asked for, shown while both sides fit the pane at their narrowest (else the left side's view alone)
   const body = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
@@ -210,7 +210,7 @@ export function TerminalPanel({
   const clamp = (r: number) => (right ? clampRatio(r, current, right, width) : r)
   const ratio = shown ? clamp(dragRatio ?? shown.ratio) : 1
   // v129: once shown, the PR tab stays mounted (hidden) while another tab shows, so a reply being written and the
-  // scroll are where they were when you come back; until the worktree or its PR shown changes. vNEXT: in the side it
+  // scroll are where they were when you come back; until the worktree or its PR shown changes. v138: in the side it
   // was last shown in (moved to the other side, it is mounted again there)
   const prPlace = pr ? `${path}|${prKey(pr)}|${reviewing}` : null
   const [keptPr, setKeptPr] = useState<string | null>(null)
@@ -245,7 +245,7 @@ export function TerminalPanel({
     />
   ) : undefined
 
-  // A view's tab: its icon (Phosphor's fill weight on the side's chosen one, v64), its word (vNEXT: kept for screen
+  // A view's tab: its icon (Phosphor's fill weight on the side's chosen one, v64), its word (v138: kept for screen
   // readers only on a narrow side's other tabs, `.tab-word`), what it counts and its state
   const tabContent = (v: PanelView, on: boolean) => {
     const weight = on ? 'fill' : 'bold'

@@ -162,7 +162,7 @@
   visibility: hidden;
 }
 
-/* vNEXT: split view (web/lib/split.ts). Without a split the body is one column; with one, two sides and the divider
+/* v138: split view (web/lib/split.ts). Without a split the body is one column; with one, two sides and the divider
    between them, each side its own row of tabs under the header (the header then has none), its view under it */
 .split-body {
   flex: 1;

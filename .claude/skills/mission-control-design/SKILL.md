@@ -164,7 +164,7 @@ After neobrutalism.dev (its blue theme), in the app's own CSS.
 - **Worktree tabs** (v132, `TabStrip`, `docs/ui.md` "Worktree tabs"): the 40 px strip sits over every main-pane view,
   so a view's header starts under it. A worktree or review a click opens plainly goes back to its tab's saved route
   (`actions.tabs.openPlace`, `actions.open`); a recent-items list reuses ⌘K's `.search-result` rows (`TabSwitcher`).
-- **Split view** (vNEXT, `docs/ui.md` "Split view"): a worktree's view can sit in a side of a split, as narrow as its
+- **Split view** (v138, `docs/ui.md` "Split view"): a worktree's view can sit in a side of a split, as narrow as its
   `MIN_SIDE` (web/lib/split.ts, ~460 px for most): check a worktree view at that width too. A side is a `split-side`
   container; its narrow rules go in terminal-panel.css.
 - **CSS** goes in its area's file (`web/styles/<area>.css`). `base.css` is for shared pieces only. The import order in

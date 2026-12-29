@@ -14,7 +14,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
 | Home | [Home: the board (v79)](#home-the-board-v79) | [Since you last looked (v20)](#since-you-last-looked-the-overview-v20) |
 | Stages, "what changed", the agent's states | [What changed since you last looked, and stages](#what-changed-since-you-last-looked-and-stages-v18-shown-since-v19): current, despite sitting under "Dashboard (v7–v19)" | The rest of [Dashboard (v7–v19)](#dashboard-v7v19) |
-| A worktree: PR, Agent, Artifacts and Files tabs | [Open worktree](#open-worktree) (v116: [Files and Artifacts](#files-the-prs-diff-and-artifacts-v116)), [The Dev server tab (vNEXT)](#the-dev-server-tab-vnext), [Split view (vNEXT)](#split-view-vnext), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above; its summary card in [The summary card as a merge box (v110)](#the-summary-card-as-a-merge-box-v110) | |
+| A worktree: PR, Agent, Artifacts and Files tabs | [Open worktree](#open-worktree) (v116: [Files and Artifacts](#files-the-prs-diff-and-artifacts-v116)), [The Dev server tab (v138)](#the-dev-server-tab-v138), [Split view (v138)](#split-view-v138), [Set up or deleted in the background (v95)](#set-up-or-deleted-in-the-background-v95), [Stacked PRs (v47)](#stacked-prs-v47), and the PR tab's look in v59, v61, v62, v63 above; its summary card in [The summary card as a merge box (v110)](#the-summary-card-as-a-merge-box-v110) | |
 | Reviews | [All reviews and the review view (v20)](#all-reviews-and-the-review-view-v20), [Review view (v11)](#review-view-v11), [The review view like the PR tab (v100)](#the-review-view-like-the-pr-tab-v100) | [Reviews tab (v10)](#reviews-tab-v10): its cards still show in All reviews, its tab is gone |
 | Settings | [Settings (v72)](#settings-v72) and its v73 cards, [The Terminal daemon card (v103)](#the-terminal-daemon-card-v103), [The Commands cards (v82)](#the-commands-cards-v82) | |
 | Notifications | [Notifications (v39)](#notifications-v39) | |
@@ -2404,7 +2404,7 @@ the tab row (v32 had one): the tab row stays PR | Agent | Files (v116: PR | File
 - Considered: a toggle at the right of the tab row (v32's), turned down for `/dev`; a green globe (v32's), turned down
   for the neutral icon rule (v64).
 
-### Split view (vNEXT)
+### Split view (v138)
 
 Antoine asked for two of a worktree's views side by side ("agent on the left and PR on the right"), so the agent can
 be read and talked to while a thread, a check, the diff or a screenshot is read next to it, rather than switching tabs.

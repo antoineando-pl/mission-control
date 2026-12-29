@@ -23,7 +23,7 @@ const split = (right: PanelView, ratio = 0.5) => ({ right, ratio })
 const at = (view: PanelView, right: PanelView | null = null): Layout => ({ view, split: right ? split(right) : null })
 const wt = (over: Partial<Extract<Route, { kind: 'worktree' }>> = {}): Route => ({ kind: 'worktree', path: '/r/a', view: 'agent', terminalId: null, ...over })
 
-describe('a stored split (vNEXT)', () => {
+describe('a stored split (v138)', () => {
   it('is kept when its right view is a view, its ratio between the edges', () => {
     expect(parseSplit({ right: 'pr', ratio: 0.4 }, ALL)).toEqual({ right: 'pr', ratio: 0.4 })
     expect(parseSplit({ right: 'pr', ratio: 3 }, ALL)).toEqual({ right: 'pr', ratio: 0.5 })

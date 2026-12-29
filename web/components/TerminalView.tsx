@@ -88,7 +88,7 @@ export function TerminalView({ terminalId }: { terminalId: string }) {
       return lines.join('\n')
     }
 
-    // The pty follows the terminal's size: once per new size (vNEXT: a split's divider dragged, a window resized fire
+    // The pty follows the terminal's size: once per new size (v138: a split's divider dragged, a window resized fire
     // the observer many times, each resize redrawing the agent's whole TUI), at most every RESIZE_MS while it keeps
     // changing, then once it settles. xterm refits at once
     let sent = ''

@@ -1,7 +1,7 @@
 import { useState, type PointerEvent } from 'react'
 
 /**
- * vNEXT: the handle between a split's two sides (web/lib/split.ts). A drag moves it, shown live (`onMove`) and saved
+ * v138: the handle between a split's two sides (web/lib/split.ts). A drag moves it, shown live (`onMove`) and saved
  * once let go (`onDone`); ←/→ move it by 5 % and save at once, a double click puts it back at half and half. Each side
  * stays at least its narrowest (`clamp`). A separator with its value in % for screen readers.
  */

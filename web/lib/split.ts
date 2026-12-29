@@ -1,7 +1,7 @@
 import type { PanelView } from '../components/TerminalPanel.tsx'
 import type { Route } from './route.ts'
 
-// Split view (vNEXT): a worktree shows two of its views side by side, each side with its own row of tabs, a divider
+// Split view (v138): a worktree shows two of its views side by side, each side with its own row of tabs, a divider
 // between them. The route holds it (`split`): its `view` is the left side's, `split.right` the right side's, so each
 // worktree tab saves its own split, and ⌘← / ⌘→ and ⇧⌘T bring it back. Pure, tested in test/split.test.ts; drawn by
 // components/TerminalPanel.tsx.
@@ -112,7 +112,7 @@ type WorktreeRoute = Extract<Route, { kind: 'worktree' }>
 
 /**
  * A route asked for (`to`): a worktree's that doesn't say its split (`split` missing: an open from elsewhere, a tab's
- * route from before vNEXT) keeps the split of the place it goes to (`base`: the same worktree shown now, or its tab's
+ * route from before v138) keeps the split of the place it goes to (`base`: the same worktree shown now, or its tab's
  * saved route), its view going where `openView` puts it. `split: null` closes it. Anything else as asked
  */
 export function keepSplit(base: Route | null | undefined, to: Route): Route {
