@@ -12,7 +12,7 @@ None of them is needed for daily use. Tests, the smoke test and visual QA set th
 | --- | --- | --- |
 | `MC_HOME` | `ptyd/paths.ts`, `server/config.ts`, scripts | The app's own directory (default `~/.mission-control`): an isolated daemon, settings and app data. Tests and the smoke test always set it. |
 | `MC_USER_DATA` | `electron/main.ts` | Electron's profile (localStorage, `notifications.json`): the smoke test's own, so the user's is never read. |
-| `MC_INACTIVE` | `electron/main.ts` | v30: the window never takes the focus, no Dock icon, no notifications (smoke test). |
+| `MC_INACTIVE` | `electron/main.ts` | v30: the window never takes the focus, no Dock icon, no notifications (smoke test). v136: the window is never shown (Playwright still drives and screenshots it). |
 | `MC_DEV_URL` | `electron/main.ts` | Loads the UI from vite (`npm run dev` sets it). |
 | `MC_NODE` | `electron/ptyd.ts` | The `node` that starts ptyd. |
 | `MC_REPO_PATH` | `server/settings.ts` (`ENV_OVERRIDES`) | Points the first repo at another checkout (a scratch repo). Like every override below, it's applied in memory only, and settings can't be saved while it is set. |

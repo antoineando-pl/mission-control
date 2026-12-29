@@ -73,6 +73,7 @@ import { processesIn } from '../server/actions/removeWorktree.ts'
 import { DEV_STATUS_LABELS, DEV_STATUSES, devStatusOf } from '../shared/devStatus.ts'
 import { stackRows } from '../shared/stack.ts'
 import { groupByDevStatus, rowName, splitMain } from '../web/lib/stages.ts'
+import { ARM_GUARD_MS } from '../web/lib/confirmArm.ts'
 import { mcHome, socketPath } from '../ptyd/paths.ts'
 import { githubRepoOf, parseSettings, settingsFile } from '../server/settings.ts'
 
@@ -106,8 +107,8 @@ const opencodeEnv = {
 }
 mkdirSync(opencodeEnv.OPENCODE_CONFIG_DIR, { recursive: true })
 writeFileSync(join(opencodeEnv.OPENCODE_CONFIG_DIR, 'service.json'), JSON.stringify({ port: await freePort() }))
-// The app runs in the background (MC_INACTIVE): its window never takes the focus from what the user is doing.
-// SMOKE_FOREGROUND=1 lets it activate, to watch a run
+// The app runs in the background (MC_INACTIVE): its window never takes the focus from what the user is doing, and
+// (v136) is never shown. SMOKE_FOREGROUND=1 lets it show and activate, to watch a run
 const env = {
   ...process.env,
   MC_HOME: home,
@@ -278,9 +279,9 @@ try {
   await page.waitForSelector('.overview .pane-heading')
   await gear.click()
   await page.waitForSelector('.pane-settings .pane-heading:text("Settings")')
-  // v73: the Repositories card lists the copied repo; its page shows its five switches (the four feature cards' and,
-  // since v77, Reviews in the pull requests card; none is flipped here: this run's settings.json lists the user's real
-  // checkout), and Esc goes back to Settings
+  // v73: the Repositories card lists the copied repo; its page shows its six switches (the feature cards' (v120: the
+  // dev server's too) and, since v77, Reviews in the pull requests card; none is flipped here: this run's settings.json
+  // lists the user's real checkout), and Esc goes back to Settings
   const copiedLine = page.locator('.repo-line').first()
   await copiedLine.waitFor({ timeout: 15_000 })
   const copiedName = await copiedLine.locator('.repo-open').innerText()
@@ -288,7 +289,7 @@ try {
   await copiedLine.locator('.repo-open').click()
   await page.waitForSelector(`.pane-settings .pane-heading:text("${copiedName}")`)
   const switches = await page.locator('.feature-card [role="switch"]').count()
-  if (switches !== 5) throw new Error(`${copiedName}'s page has ${switches} switches, not 5`)
+  if (switches !== 6) throw new Error(`${copiedName}'s page has ${switches} switches, not 6`)
   step(`Repositories: ${copiedName} (${chips.join(', ')}); its page has ${switches} switches, not flipped`)
   await page.screenshot({ path: join(shots, 'mc-1d-settings-repo.png') })
   await page.locator('.pane-heading').focus()
@@ -319,11 +320,11 @@ try {
   // The eyebrow says whose this is; the focus moved to the pane's heading (or a terminal took it)
   await page.waitForSelector('.panel-header .eyebrow.eb-work:has-text("Your work")')
   await page.waitForFunction(() => !!document.activeElement?.closest('.pane-heading, .terminal-view'), undefined, { timeout: 2_000 })
-  // v23: PR | Agent | Files; v116: PR | Files | Agent | Artifacts; without a PR the PR and Files tabs are there but
-  // disabled, and the worktree opens on Agent
+  // v23: PR | Agent | Files; v116: PR | Files | Agent | Artifacts; v117: PR | Agent | Artifacts | Files; without a PR
+  // the PR and Files tabs are there but disabled, and the worktree opens on Agent
   const tabs = (await page.locator('.view-tabs button').allInnerTexts()).map((t) => t.trim().split(/\s/)[0])
-  if (tabs.join(' ') !== 'PR Files Agent Artifacts') throw new Error(`worktree tabs: ${JSON.stringify(tabs)}`)
-  for (const i of [0, 1]) if (!(await page.locator('.view-tabs button').nth(i).isDisabled())) throw new Error(`${tabs[i]} tab enabled without a PR`)
+  if (tabs.join(' ') !== 'PR Agent Artifacts Files') throw new Error(`worktree tabs: ${JSON.stringify(tabs)}`)
+  for (const i of [0, 3]) if (!(await page.locator('.view-tabs button').nth(i).isDisabled())) throw new Error(`${tabs[i]} tab enabled without a PR`)
   await page.waitForSelector('.view-tabs button.on:has-text("Agent")', { timeout: 2_000 })
   await page.getByRole('button', { name: 'Shell', exact: true }).click()
   await page.waitForSelector('.terminal-view .xterm')
@@ -380,10 +381,11 @@ try {
     step(`the Terminal daemon card: ${await card.locator('[data-line="code"] .prereq-title').innerText()}`)
     await card.scrollIntoViewIfNeeded()
     await page.screenshot({ path: join(shots, 'mc-3-daemon-card.png') })
-    // It asks by itself: the first click arms it, the second restarts
+    // It asks by itself: the first click arms it, the second restarts (a click within ARM_GUARD_MS is ignored)
     const restart = card.locator('.card-band button')
     await restart.click()
     await card.locator('.card-band button[data-armed]').waitFor({ timeout: 2_000 })
+    await page.waitForTimeout(ARM_GUARD_MS + 100)
     await restart.click()
     await page.locator('.restored-toast', { hasText: /terminals? reopened/ }).waitFor({ timeout: 20_000 })
     const after = await PtydClient.connect(socketPath(env))
@@ -500,6 +502,8 @@ try {
   if ((await page.locator('.sticky-note').count()) || (await storedNotes()).length) throw new Error('sticky notes before any was added')
   // From the top of the page, where the summary card is (the threads above scrolled it down)
   await page.locator('.pr-view').evaluate((el) => el.scrollTo(0, 0))
+  // v105: ⌘P adds the note under the pointer when it is over the tab: the pointer goes to the rail for the default place
+  await page.mouse.move(20, LAPTOP.height - 20)
   await page.keyboard.press('Meta+p')
   await page.waitForSelector('.sticky-note .note-field:focus', { timeout: 2_000 })
   // It opens over the summary card, at its right
@@ -621,14 +625,17 @@ try {
   step('v51: ⌃Tab / ⌃⇧Tab cycle the tabs, v132: ⌥Tab swaps to the tab used before, ⌘← / ⌘→ back and forward, tab included')
   const onTab = (name: string | RegExp) => page.waitForSelector(`.view-tabs button.on:has-text("${name}")`, { timeout: 2_000 })
   const selectedName = async () => (await page.locator('.sidebar .side-row.selected .side-name').textContent()) ?? ''
-  await page.keyboard.press('Control+Tab')
-  await onTab('Files')
+  // v117: PR | Agent | Artifacts | Files
   await page.keyboard.press('Control+Tab')
   await onTab('Agent')
   await page.keyboard.press('Control+Tab')
   await onTab('Artifacts')
   await page.keyboard.press('Control+Tab')
+  await onTab('Files')
+  await page.keyboard.press('Control+Tab')
   await onTab('PR #')
+  await page.keyboard.press('Control+Shift+Tab')
+  await onTab('Files')
   await page.keyboard.press('Control+Shift+Tab')
   await onTab('Artifacts')
   const fromName = await selectedName()
@@ -818,13 +825,15 @@ try {
   await page.mouse.wheel(0, 5_000)
   const colHead = page.locator('.overview .home-col-head').first()
   const colTop = await colHead.evaluate((el) => el.getBoundingClientRect().top)
+  // v132: under the tab strip, no longer at the window's top
+  const barTop = await page.locator('.overview .pane-bar').evaluate((el) => el.getBoundingClientRect().top)
   await page.locator('.overview .home-col-list').first().hover()
   await page.mouse.wheel(0, 5_000)
   await page.waitForTimeout(300)
   if ((await page.locator('.sidebar .terr-label').evaluate((el) => el.getBoundingClientRect().top)) !== navTop)
     throw new Error('the list column scrolled as a whole')
-  const barTop = await page.locator('.overview .pane-bar').evaluate((el) => el.getBoundingClientRect().top)
-  if (Math.abs(barTop) > 1) throw new Error(`Home's bar scrolled away (top = ${barTop})`)
+  const barAfter = await page.locator('.overview .pane-bar').evaluate((el) => el.getBoundingClientRect().top)
+  if (Math.abs(barAfter - barTop) > 1) throw new Error(`Home's bar scrolled away (top = ${barTop} → ${barAfter})`)
   if ((await colHead.evaluate((el) => el.getBoundingClientRect().top)) !== colTop) throw new Error("a column's header scrolled with its cards")
   await page.screenshot({ path: join(shots, 'mc-3d-scrolled.png') })
 
@@ -1179,7 +1188,8 @@ try {
   step(`"Send to agent" is ${(await send.isEnabled()) ? 'enabled' : 'disabled (no agent session detected yet)'}; not clicked`)
   await page.screenshot({ path: join(shots, 'mc-5c-lightbox.png') })
   await page.keyboard.press('ArrowLeft')
-  await page.waitForSelector('.artifact-slide .file-viewer .code .line', { timeout: 10_000 })
+  // v133: a markdown file opens formatted
+  await page.locator('.artifact-slide .file-viewer-doc h1', { hasText: 'Findings' }).waitFor({ timeout: 10_000 })
   if (!(await page.locator('.artifact-slide .file-viewer-path').innerText()).includes('findings.md'))
     throw new Error('← did not show the previous file')
   await page.screenshot({ path: join(shots, 'mc-5d-lightbox-text.png') })

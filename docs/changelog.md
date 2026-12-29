@@ -566,3 +566,7 @@ One line per version; details live in the topic files.
   agent waiting on you or stuck. → [UI](ui.md#worktree-tabs-v132)
 - **v135** (2026-12-29): the window reopens where it was when the app closed or restarted: its size and place, on
   the screen it was on, full screen or zoomed. → [UI](ui.md#the-window-reopens-where-it-was-v135)
+- **v136** (2026-12-29): `npm run smoke` no longer shows its window at all (it ran shown in the background, covering
+  part of the screen); `SMOKE_FOREGROUND=1` still shows it to watch a run. Its steps are back in line with v105–v133
+  (the tabs' order, the tab strip, ⌘P's note under the pointer, formatted markdown, the confirm guard).
+  → [Terminals](terminals.md#verified)

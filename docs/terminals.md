@@ -156,7 +156,9 @@ The terminal daemon and everything about embedded terminals.
 
 - `npm run smoke` drives the real app with Playwright (in the background since v30: `MC_INACTIVE` makes the app an
   accessory app, no Dock icon and never activated, its window shown with `showInactive`, so it no longer steals the
-  focus each time it launches; `SMOKE_FOREGROUND=1` to watch it): starts a shell, quits and relaunches the app, finds the terminal
+  focus each time it launches; v136: its window is never shown at all, so it no longer covers part of the screen
+  either: Playwright drives, renders and screenshots a hidden window as a shown one, WebGL terminals included;
+  `SMOKE_FOREGROUND=1` to watch it): starts a shell, quits and relaunches the app, finds the terminal
   with its output and keeps typing; checks `opencode` renders in the embedded terminal (v37: its prompt box, "Ask anything"; with its own data and
   state dirs, so its background service and any session stay in the test's temp dir, on a port of its own set in a
   `service.json` in `OPENCODE_CONFIG_DIR`: by default it takes the user's service's port and fails to start. Not

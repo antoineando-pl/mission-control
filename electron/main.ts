@@ -19,8 +19,8 @@ import { keepPlacement, savedPlacement } from './windowState.ts'
 const devUrl = process.env.MC_DEV_URL
 // The smoke test runs with its own profile so it never touches the user's localStorage (seen state, layout…)
 if (process.env.MC_USER_DATA) app.setPath('userData', process.env.MC_USER_DATA)
-// The smoke test's app stays in the background (MC_INACTIVE): no Dock icon, never activated, its window shown
-// without taking the focus, so the user keeps typing elsewhere while it runs
+// The smoke test's app stays in the background (MC_INACTIVE): no Dock icon, never activated, and (v136) its window
+// never shown: Playwright still drives and screenshots it, and nothing covers the user's screen while it runs
 const inactive = Boolean(process.env.MC_INACTIVE)
 let win: BrowserWindow | null = null
 
@@ -32,7 +32,7 @@ function createWindow() {
     height: 1000,
     ...place?.bounds,
     title: 'Mission Control',
-    // show() activates the app: shown inactive once ready instead
+    // The smoke test's window is never shown (MC_INACTIVE): show() would activate the app
     show: !inactive,
     backgroundColor: '#dcebfe', // --surface-sidebar (base.css): no flash before the page paints
     webPreferences: {
@@ -59,7 +59,6 @@ function createWindow() {
   })
   if (devUrl) void win.loadURL(devUrl)
   else void win.loadFile(join(appRoot, 'dist/index.html'))
-  if (inactive) win.once('ready-to-show', () => win?.showInactive())
   if (place?.maximized) win.maximize()
   // Full screen on the screen the window was just placed on
   if (place?.fullScreen) win.setFullScreen(true)

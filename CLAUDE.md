@@ -23,7 +23,8 @@ npm test           # vitest: unit tests + a ptyd integration test (real daemon i
 npm run typecheck  # tsc --noEmit
 npm run smoke [-- <screenshot dir>]   # end-to-end: drives the real app with Playwright, isolated daemon, Electron
                    # profile and settings.json; screenshots mc-*.png in the dir given (default /tmp: pass
-                   # tmp/artifacts/<intent>/ instead). Its window never takes the focus (MC_INACTIVE, v30);
+                   # tmp/artifacts/<intent>/ instead). Its window never takes the focus (MC_INACTIVE, v30) and is
+                   # never shown (v136);
                    # SMOKE_FOREGROUND=1 to watch it, SMOKE_WORKTREE=<name> picks step 1's worktree. Needs a
                    # ~/.mission-control/settings.json with a repo with PRs on and a GitHub origin (only read)
 npm run probe [sessions|worktrees|prs|reviews|artifacts|agentReviews|reviewApps|stacks|devServers|prerequisites|appUpdate] [--repo <id>]
