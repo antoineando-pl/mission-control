@@ -62,6 +62,7 @@ export function SidebarRow({
   moved = false,
   stackMark = null,
   onClick,
+  onDoubleClick,
   onLeave,
   onContextMenu,
 }: {
@@ -84,6 +85,8 @@ export function SidebarRow({
   /** v121: joined to its stack's entries next to it, lit with the open (or hovered) entry's stack; null outside a group */
   stackMark?: StackMark | null
   onClick: () => void
+  /** v141: keeps its preview tab */
+  onDoubleClick?: () => void
   /** The pointer or the focus left the entry */
   onLeave?: () => void
   onContextMenu?: (e: MouseEvent) => void
@@ -138,6 +141,7 @@ export function SidebarRow({
         aria-current={selected ? 'page' : undefined}
         aria-busy={job ? true : undefined}
         onClick={onClick}
+        onDoubleClick={onDoubleClick}
         onMouseLeave={onLeave}
         onBlur={onLeave}
         onContextMenu={onContextMenu}

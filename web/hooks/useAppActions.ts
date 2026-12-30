@@ -93,9 +93,10 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
    * Opens a worktree on its PR tab, or on its OpenCode tab while the branch has no PR (v23). The OpenCode tab shows its
    * running opencode terminal if any, else its first terminal, else the empty panel. v47: a stack's PR checked out
    * nowhere opens the worktree it lives in, on its PR tab showing that PR. v132: a worktree with a tab goes back to
-   * where it was left in it (`openPlace`); a stack's PR checked out nowhere still opens on that PR.
+   * where it was left in it (`openPlace`); a stack's PR checked out nowhere still opens on that PR. v141: `preview` (a
+   * click in the list), one with no tab opens in the preview tab.
    */
-  const open = (row: Row) => {
+  const open = (row: Row, { preview = false }: { preview?: boolean } = {}) => {
     const target: Route = {
       kind: 'worktree',
       path: row.worktree.path,
@@ -103,8 +104,10 @@ export function useAppActions(reload: () => Promise<void>, harness: HarnessComma
       terminalId: worktreeTerminalId(row),
       pr: row.offBranch ? (row.pr?.number ?? null) : null,
     }
-    if (row.offBranch) setRoute(target)
-    else tabs.openPlace(target)
+    if (row.offBranch) {
+      if (preview) tabs.previewNext(target)
+      setRoute(target)
+    } else tabs.openPlace(target, { preview })
   }
 
   /** Opens a directory's panel on one of its terminals (the overview's other sessions and terminals). */

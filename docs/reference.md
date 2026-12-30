@@ -80,7 +80,7 @@ number stored before v69 belongs to the settings' `legacyRepo`.
 | `mc.repoCollapsed` | `App.tsx` (`parseRepoCollapsed`) | v74: the folded repo sections. |
 | `mc.sidebar` | `App.tsx` | Whether the list column shows (⌘\). |
 | `mc.sideList` | `App.tsx` (`parseSideList`) | v79: the list shown, Your reviews or Your work. |
-| `mc.openTabs` | `hooks/useTabs.ts` (`parseOpenTabs`, `web/lib/tabs.ts`) | v132: the worktree tabs over the main pane, in the strip's order, each with its key (`w:<path>`, `r:<prKey>`) and the route it reopens on, and their keys most recently used first (`recent`). The closed ones (⇧⌘T) are kept in memory only. |
+| `mc.openTabs` | `hooks/useTabs.ts` (`parseOpenTabs`, `web/lib/tabs.ts`) | v132: the worktree tabs over the main pane, in the strip's order, each with its key (`w:<path>`, `r:<prKey>`) and the route it reopens on, and their keys most recently used first (`recent`); v141: the preview tab's key (`preview`, null when none). The closed ones (⇧⌘T) are kept in memory only. |
 | `mc.reviewFilters` | `ReviewsView.tsx` | All reviews' filters and sort (no parse function yet). |
 | `mc.reviewDraft.<prKey>` | `web/lib/reviewDraft.ts` (`draftKey`, `storedDraft`) | A review's draft, until it is submitted. Read directly, not through `useLocalStorage`. The legacy `.<N>` key is moved. |
 | `mc.descDraft.<prKey>` | `web/lib/descriptionDraft.ts` (`descDraftKey`, `parseDescDraft`), `web/hooks/useDescDraft.ts` | v109: a PR description being edited (`base`, `body`, `at`), from Edit until saved or cancelled; removed then (not through `useLocalStorage`, which would store a value for every PR looked at). |

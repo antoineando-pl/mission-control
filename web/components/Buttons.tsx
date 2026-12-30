@@ -3,6 +3,7 @@ import { BracketsAngleIcon } from '@phosphor-icons/react/BracketsAngle'
 import type { ComponentPropsWithRef, ReactNode } from 'react'
 import { useConfirmArm, type ArmResetKey } from '../hooks/useConfirmArm.ts'
 import { useBlocked } from '../hooks/usePrerequisites.ts'
+import { useTabActivity } from '../hooks/useTabActivity.ts'
 import { buttonClass, type ButtonSize, type ButtonVariant } from '../lib/buttons.ts'
 import { blockedTitle } from '../lib/prerequisites.ts'
 import { Icon } from './Icon.tsx'
@@ -36,6 +37,11 @@ export interface ButtonProps extends NativeProps {
    * `onClick`. Left out, a click runs it at once
    */
   confirm?: ConfirmOptions
+  /**
+   * v141: its action running is something done in the pane, which keeps a preview tab (`TabActivity`). Every
+   * variant's but ghost (show all, back, split) unless it says otherwise; refresh doesn't
+   */
+  keepsTab?: boolean
 }
 
 export interface ConfirmOptions {
@@ -66,6 +72,7 @@ export function Button({
   className,
   disabled,
   confirm,
+  keepsTab = variant !== 'ghost',
   onClick,
   onKeyDown,
   onBlur,
@@ -74,6 +81,7 @@ export function Button({
 }: ButtonProps) {
   // Anything it would confirm changing disarms it: another action in its place, another PR head
   const arm = useConfirmArm({ enabled: !!confirm && !disabled && !busy && !done, resetKey: confirm && `${confirm.label}\n${confirm.resetKey ?? ''}` })
+  const acted = useTabActivity()
   const isDone = done && doneLabel !== undefined
   const button = (
     <button
@@ -86,7 +94,9 @@ export function Button({
       {...props}
       aria-label={arm.armed ? confirm!.label : props['aria-label']}
       onClick={(e) => {
-        if (arm.click(e.detail === 0)) onClick?.(e)
+        if (!arm.click(e.detail === 0)) return
+        if (keepsTab) acted()
+        onClick?.(e)
       }}
       onKeyDown={(e) => {
         arm.keyDown(e)
@@ -168,6 +178,7 @@ export function RefreshButton({ loading = false, title = 'Refresh', className, .
       icon={<Icon of={ArrowClockwiseIcon} />}
       busy={loading}
       busyIcon={<InkAsterisk />}
+      keepsTab={false}
       {...props}
     />
   )

@@ -14,11 +14,14 @@ export function SidebarReviewWorktreeRow({
   row,
   selected,
   onClick,
+  onDoubleClick,
   onContextMenu,
 }: {
   row: WorktreeRow
   selected: boolean
   onClick: () => void
+  /** v141: keeps its preview tab */
+  onDoubleClick?: () => void
   onContextMenu?: (e: MouseEvent) => void
 }) {
   const { worktree, terminals } = row
@@ -37,6 +40,7 @@ export function SidebarReviewWorktreeRow({
         className={`side-review ${selected ? 'selected' : ''}`}
         aria-current={selected ? 'page' : undefined}
         onClick={onClick}
+        onDoubleClick={onDoubleClick}
         onContextMenu={onContextMenu}
         title={title}
       >

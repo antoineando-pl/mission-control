@@ -12,9 +12,11 @@ import {
   openRoute,
   otherKeys,
   parseOpenTabs,
+  pinTab,
   pruneTabs,
   reopenClosed,
   tabKey,
+  worktreeTabKey,
   type ClosedTab,
   type OpenTabs,
   type TabRoute,
@@ -23,17 +25,22 @@ import { useLocalStorage } from './useLocalStorage.ts'
 
 /**
  * v132: the worktree tabs (web/lib/tabs.ts) over the route: every place the main pane shows in a tab is saved in it
- * (`mc.openTabs`), the closed ones kept in memory for ⇧⌘T. `go` changes the route (useAppActions' setter, through the
- * unsaved changes' confirm). The app only: in browser mode nothing is ever a tab.
+ * (`mc.openTabs`), the closed ones kept in memory for ⇧⌘T; v141: a click in the list opens a preview tab. `go` changes
+ * the route (useAppActions' setter, through the unsaved changes' confirm). The app only: in browser mode nothing is
+ * ever a tab.
  */
 export function useTabs(route: Route, go: (to: Route) => void) {
   const [tabs, setTabs] = useLocalStorage<OpenTabs>('mc.openTabs', NO_TABS, parseOpenTabs)
   const closed = useRef<ClosedTab[]>([])
+  // v141: the tab key the route is about to open as the preview tab (a click in the list), read once the route shows it
+  const [previewing, setPreviewing] = useState<string | null>(null)
   // While rendering, so the strip never shows a frame without the tab just opened
   const [followed, setFollowed] = useState<Route | null>(null)
   if (hasTerminals && followed !== route) {
+    const preview = previewing !== null && previewing === tabKey(route)
     setFollowed(route)
-    setTabs((t) => follow(t, route))
+    setPreviewing(null)
+    setTabs((t) => follow(t, route, preview))
   }
   const current = tabKey(route)
 
@@ -60,9 +67,18 @@ export function useTabs(route: Route, go: (to: Route) => void) {
     },
     /**
      * A plain open (a list row, a Home card, a ⌘K result): its tab's saved route when it has one, else `target`. An
-     * open aiming at one place (a notification, a terminal, "Read findings") sets the route itself
+     * open aiming at one place (a notification, a terminal, "Read findings") sets the route itself. v141: `preview`
+     * (a click in the list), a place with no tab opens in the preview tab
      */
-    openPlace: (target: Route) => go(openRoute(tabs, target, current)),
+    openPlace: (target: Route, { preview = false }: { preview?: boolean } = {}) => {
+      const to = openRoute(tabs, target, current)
+      if (preview) setPreviewing(tabKey(to))
+      go(to)
+    },
+    /** v141: the route about to be set opens, if it has no tab, in the preview tab (a click in the list) */
+    previewNext: (to: Route) => setPreviewing(tabKey(to)),
+    /** v141: the preview tab, if it is `key`'s, is kept */
+    pin: (key: string) => setTabs((t) => pinTab(t, key)),
     /** Closes these tabs (their terminals keep running); the current one closed, the most recent left shows */
     close,
     closeOthers: (key: string) => close(otherKeys(tabs, key)),
@@ -81,7 +97,7 @@ export function useTabs(route: Route, go: (to: Route) => void) {
     prune: (canShow: (r: TabRoute) => boolean) => setTabs((t) => pruneTabs(t, canShow)),
     /** A worktree deleted from the app */
     forget: (path: string) => {
-      const key = `w:${path}`
+      const key = worktreeTabKey(path)
       closed.current = closed.current.filter((t) => t.key !== key)
       setTabs((t) => forgetTab(t, key))
     },

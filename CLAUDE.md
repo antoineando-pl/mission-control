@@ -344,7 +344,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          while it leaves), for the sticky notes' motion (lib/noteMotion.ts) and the list's bell.
   hooks/useTabs.ts       v132: the worktree tabs' state (`mc.openTabs`, the closed ones for ⇧⌘T in memory), following
                          the route while rendering; used by useAppActions (`actions.tabs`: `open` goes back to a tab's
-                         saved route through `openPlace`).
+                         saved route through `openPlace`; v141: `previewing`, the key a click in the list opens as the
+                         preview tab, `pin`).
   lib/                   format (ago, shortenHome, errorMessage…), selection (open panel), highlight (Shiki),
                          stages (stage groups, the state line, the latest session: pure, test/stages.test.ts),
                          route (the route, its migration), overview (reviews to do, OpenCode's review in words, "since",
@@ -361,7 +362,8 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          (the route's setter keeps a split an open from elsewhere doesn't say), `MIN_SIDE`;
                          test/split.test.ts; drawn by TerminalPanel.tsx, its divider components/SplitDivider.tsx);
                          tabs (v132: the worktree tabs, pure: `tabKey` (a path, a `prKey`), `follow`, `openRoute`,
-                         closing / reopening, `moveTab`, `pruneTabs`,
+                         closing / reopening, `moveTab`, `pruneTabs`, v141: the preview tab (`follow`'s `preview`,
+                         `pinTab`, `keepsOnKey`),
                          the switcher's order, `reopensOn`, the tooltip, `parseOpenTabs`; test/tabs.test.ts); search (v52:
                          ⌘K's items and their ranking; test/search.test.ts; the palette is components/SearchPalette.tsx);
                          stickers (v58: the merge queue's spinner and burst, shapes and motion; test/stickers.test.ts;
@@ -570,8 +572,10 @@ the open entry changes, `openEntryKey`) finds the entry to scroll to by that. Wh
 
 **A tab** (v132, the strip over the main pane): what can be one is `tabRoute` / `tabKey` (`web/lib/tabs.ts`: a
 worktree by path, a review by `prKey`), what it shows `TabItem`, filled by App.tsx `tabItem`; a plain open goes through
-`actions.tabs.openPlace` (back to the saved route), an open aiming at one place through `setRoute`. Tested in
-test/tabs.test.ts.
+`actions.tabs.openPlace` (back to the saved route), an open aiming at one place through `setRoute`. (v141) A click in
+the list opens in the preview tab (`actions.open(row, { preview: true })`, `openPlace(to, { preview: true })`), any
+other open never; something new done in the pane keeps it: a shared `Button` does (`keepsTab`, the `TabActivity`
+context, `hooks/useTabActivity.ts`), a control of its own calls `useTabActivity()`. Tested in test/tabs.test.ts.
 
 **An open aiming at one of a worktree's views** (v138, split view): leave `split` out of the route (a new route,
 or `{ ...r, ...openView(layoutOf(r), view) }`): the route's setter then keeps the worktree's split, the view going to

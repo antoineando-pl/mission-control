@@ -22,7 +22,7 @@ const PEEK_PX = 24
  * order opened. Each leads with its glyph or avatar, then its name (bold while it needs you, `needsYou`), its repo tag
  * (tabs of several repos), its unseen dot or, on the chosen tab and on hover, its ×. The chosen tab is white and framed,
  * joined to the pane; the others flat. A click opens it, a middle click or × closes it, a drag moves it, a right click
- * opens the native menu (`onMenu`).
+ * opens the native menu (`onMenu`). v141: the preview tab's name is in italics; a double-click keeps it (`onPin`).
  * The strip scrolls sideways past ~120 px a tab, keeping the chosen one in view. ←/→ move between tabs.
  */
 export function TabStrip({
@@ -32,6 +32,7 @@ export function TabStrip({
   onClose,
   onMove,
   onMenu,
+  onPin,
 }: {
   items: TabItem[]
   /** The tab shown; null on Home, Settings, All reviews */
@@ -41,6 +42,8 @@ export function TabStrip({
   /** A drag moved `key` to `index` (among the others) */
   onMove: (key: string, index: number) => void
   onMenu: (key: string) => void
+  /** v141: a double-click keeps the preview tab */
+  onPin: (key: string) => void
 }) {
   const strip = useRef<HTMLDivElement>(null)
   const [dragging, setDragging] = useState<string | null>(null)
@@ -98,7 +101,7 @@ export function TabStrip({
             key={item.key}
             role="presentation"
             data-tab-key={item.key}
-            className={`open-tab${on ? ' on' : ''}${item.review ? ' review' : ''}${item.unseen ? ' unseen' : ''}${item.needsYou ? ' needs-you' : ''}${dragging === item.key ? ' dragging' : ''}`}
+            className={`open-tab${on ? ' on' : ''}${item.review ? ' review' : ''}${item.unseen ? ' unseen' : ''}${item.needsYou ? ' needs-you' : ''}${item.preview ? ' preview' : ''}${dragging === item.key ? ' dragging' : ''}`}
             draggable
             onDragStart={(e) => {
               e.dataTransfer.effectAllowed = 'move'
@@ -127,6 +130,7 @@ export function TabStrip({
               aria-label={tabLabel(item)}
               title={tabTooltip(item, tabShortcut(i, items.length))}
               onClick={() => onOpen(item.key)}
+              onDoubleClick={() => onPin(item.key)}
               onKeyDown={arrows}
             >
               <span className="open-tab-lead">

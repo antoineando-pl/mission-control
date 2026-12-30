@@ -88,8 +88,8 @@ export type WorktreeMenuAction = 'open' | 'copy-path' | 'copy-branch' | 'delete'
 export type PrMenuAction = 'create-worktree'
 /** Right-click menu of a file in the Files tab */
 export type FileMenuAction = 'open' | 'open-in-editor' | 'send-to-agent'
-/** v132: right-click menu of a worktree tab (the strip over the main pane) */
-export type TabMenuAction = 'close' | 'close-others' | 'close-right'
+/** v132: right-click menu of a worktree tab (the strip over the main pane); v141: 'keep', a preview tab kept */
+export type TabMenuAction = 'keep' | 'close' | 'close-others' | 'close-right'
 
 export interface MissionControlBridge {
   snapshot(): Promise<Snapshot>
@@ -121,9 +121,10 @@ export interface MissionControlBridge {
     onReopenTab(listener: () => void): () => void
     /**
      * v132: a worktree tab's right-click menu (Close tab, Close other tabs, Close tabs to the right; the last two off
-     * when there are none): the item picked, null when it closes without one
+     * when there are none; v141: Keep tab open first, on a preview tab only): the item picked, null when it closes
+     * without one
      */
-    tabMenu(can: { others: boolean; right: boolean }): Promise<TabMenuAction | null>
+    tabMenu(can: { others: boolean; right: boolean; preview?: boolean }): Promise<TabMenuAction | null>
   }
   /**
    * v71: the Settings view. Saving (on a click only) writes settings.json alone, then restarts the sources of the repos

@@ -5,6 +5,7 @@ import {
   closeTabs,
   follow,
   forgetTab,
+  keepsOnKey,
   keysToTheRight,
   moveTab,
   needsYou,
@@ -13,6 +14,7 @@ import {
   openRoute,
   otherKeys,
   parseOpenTabs,
+  pinTab,
   pruneTabs,
   recentTabs,
   reopenClosed,
@@ -36,7 +38,9 @@ const wt = (path: string, view: WorktreeTabRoute['view'] = 'pr', terminalId: str
 })
 const review = (repo: string, number: number, view: 'overview' | 'files' | 'submit' | 'agent' = 'overview') => ({ kind: 'review' as const, repo, number, view })
 const keys = (s: OpenTabs) => s.tabs.map((t) => t.key)
-const opened = (...routes: Route[]) => routes.reduce(follow, NO_TABS)
+const opened = (...routes: Route[]) => routes.reduce((s: OpenTabs, r) => follow(s, r), NO_TABS)
+/** Each route opened by a click in the list (v141) */
+const previewed = (from: OpenTabs, ...routes: Route[]) => routes.reduce((s, r) => follow(s, r, true), from)
 const always = () => true
 
 describe('tab keys', () => {
@@ -178,6 +182,71 @@ describe('⇧⌘T', () => {
   })
 })
 
+describe('the preview tab (v141)', () => {
+  const kept = opened(wt('/r/a'), wt('/r/b'))
+  it('opens a click in the list in a preview tab at the end', () => {
+    const s = previewed(kept, wt('/r/c'))
+    expect(keys(s)).toEqual(['w:/r/a', 'w:/r/b', 'w:/r/c'])
+    expect(s.preview).toBe('w:/r/c')
+    expect(s.recent[0]).toBe('w:/r/c')
+  })
+  it('gives its place to the next click’s, a review’s too', () => {
+    const s = previewed(kept, wt('/r/c'), review('acme', 7))
+    expect(keys(s)).toEqual(['w:/r/a', 'w:/r/b', 'r:acme#7'])
+    expect(s.preview).toBe('r:acme#7')
+    expect(s.recent).toEqual(['r:acme#7', 'w:/r/b', 'w:/r/a'])
+  })
+  it('takes the preview tab’s place where it stands in the strip', () => {
+    const s = previewed(moveTab(previewed(kept, wt('/r/c')), 'w:/r/a', 2), wt('/r/d'))
+    expect(keys(s)).toEqual(['w:/r/b', 'w:/r/d', 'w:/r/a'])
+    const t = previewed(pinTab(previewed(kept, wt('/r/c')), 'w:/r/a'), wt('/r/d'))
+    expect(keys(t)).toEqual(['w:/r/a', 'w:/r/b', 'w:/r/d'])
+  })
+  it('leaves a place with a tab in its tab, kept or preview', () => {
+    const s = previewed(kept, wt('/r/c'))
+    const back = previewed(s, wt('/r/a', 'agent'))
+    expect(keys(back)).toEqual(keys(s))
+    expect(back.preview).toBe('w:/r/c')
+    expect(follow(s, wt('/r/c', 'agent')).preview).toBe('w:/r/c')
+  })
+  it('isn’t replaced by an open from elsewhere, which gets a tab of its own', () => {
+    const s = follow(previewed(kept, wt('/r/c')), wt('/r/d'))
+    expect(keys(s)).toEqual(['w:/r/a', 'w:/r/b', 'w:/r/c', 'w:/r/d'])
+    expect(s.preview).toBe('w:/r/c')
+  })
+  it('is kept by a pin or a drag, then the next click opens a tab of its own', () => {
+    const s = previewed(kept, wt('/r/c'))
+    expect(pinTab(s, 'w:/r/c').preview).toBeNull()
+    expect(pinTab(s, 'w:/r/a')).toBe(s)
+    expect(moveTab(s, 'w:/r/c', 0).preview).toBeNull()
+    expect(moveTab(s, 'w:/r/a', 1).preview).toBe('w:/r/c')
+    expect(keys(previewed(pinTab(s, 'w:/r/c'), wt('/r/d')))).toEqual(['w:/r/a', 'w:/r/b', 'w:/r/c', 'w:/r/d'])
+  })
+  it('goes when its tab closes or its place is gone', () => {
+    const s = previewed(kept, wt('/r/c'))
+    expect(closeTabs(s, ['w:/r/c'], 'w:/r/c').state.preview).toBeNull()
+    expect(closeTabs(s, ['w:/r/a'], 'w:/r/c').state.preview).toBe('w:/r/c')
+    expect(forgetTab(s, 'w:/r/c').preview).toBeNull()
+    expect(pruneTabs(s, (r) => r.kind !== 'worktree' || r.path !== '/r/a').preview).toBe('w:/r/c')
+  })
+  it('is reopened by ⇧⌘T as a kept tab', () => {
+    const closed = closeTabs(previewed(kept, wt('/r/c')), ['w:/r/c'], 'w:/r/c')
+    expect(reopenClosed(closed.state, closed.closed, always)!.state.preview).toBeNull()
+  })
+  it('is kept by what is typed in a field or a terminal, not by a shortcut, Tab or Esc', () => {
+    expect(keepsOnKey({ key: 'a', metaKey: false }, true)).toBe(true)
+    expect(keepsOnKey({ key: 'Enter', metaKey: false }, true)).toBe(true)
+    expect(keepsOnKey({ key: 'a', metaKey: false }, false)).toBe(false)
+    for (const key of ['Tab', 'Escape', 'Shift', 'Meta']) expect(keepsOnKey({ key, metaKey: false }, true)).toBe(false)
+    expect(keepsOnKey({ key: 'k', metaKey: true }, true)).toBe(false)
+  })
+  it('is said in its name and tooltip', () => {
+    const item = { name: 'a', stateShort: 'Working', state: 'Working: x', reopens: 'PR', repoName: null, preview: true }
+    expect(tabLabel(item)).toBe('a, Working, preview')
+    expect(tabTooltip(item, null)).toContain('Double-click to keep it')
+  })
+})
+
 describe('dragging a tab', () => {
   const s = opened(wt('/r/a'), wt('/r/b'), wt('/r/c'))
   it('moves it, and only it', () => {
@@ -231,6 +300,12 @@ describe('mc.openTabs', () => {
   it('reads what it stored', () => {
     const s = follow(opened(wt('/r/a', 'agent', 't1'), review('acme', 7, 'files')), wt('/r/a', 'agent', 't1'))
     expect(parseOpenTabs(JSON.parse(JSON.stringify(s)))).toEqual(s)
+    const p = previewed(s, wt('/r/c'))
+    expect(parseOpenTabs(JSON.parse(JSON.stringify(p)))).toEqual(p)
+  })
+  it('reads a preview tab it doesn’t have, or one stored before v141, as none', () => {
+    expect(parseOpenTabs({ tabs: [{ route: wt('/r/a') }], recent: [], preview: 'w:/r/z' }).preview).toBeNull()
+    expect(parseOpenTabs({ tabs: [{ route: wt('/r/a') }], recent: [] }).preview).toBeNull()
   })
   it('rejects what isn’t a tab, repeated keys and unknown recent keys', () => {
     const r = parseOpenTabs({

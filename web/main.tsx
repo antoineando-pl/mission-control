@@ -6,6 +6,9 @@ import '@fontsource/dm-sans/500.css'
 import '@fontsource/dm-sans/600.css'
 import '@fontsource/dm-sans/700.css'
 import '@fontsource/dm-sans/800.css'
+// v141: the preview tab's name (500, 700 while it needs you)
+import '@fontsource/dm-sans/500-italic.css'
+import '@fontsource/dm-sans/700-italic.css'
 // One stylesheet per area, imported here rather than by each component: rules of different areas override
 // each other at equal specificity, so their order must stay fixed (e.g. the colour utilities in base.css
 // lose to later single-class rules, and the sidebar's compact group headers come after the overview's)

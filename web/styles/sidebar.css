@@ -149,6 +149,10 @@ button.open-tab-main:focus-visible {
   font-weight: var(--fw-semibold);
   color: var(--text);
 }
+/* v141: the preview tab, which the next click in the list replaces (VS Code's italic tab) */
+.open-tab.preview .open-tab-name {
+  font-style: italic;
+}
 .open-tab.review .unseen-dot {
   background: var(--review);
 }

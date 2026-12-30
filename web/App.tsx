@@ -57,6 +57,7 @@ import { pruneNotes, useAllNotes } from './hooks/useNotes.ts'
 import { useReminderAlerts } from './hooks/useReminderAlerts.ts'
 import { useRevealSelected } from './hooks/useRevealSelected.ts'
 import { useSnapshot } from './hooks/useSnapshot.ts'
+import { TabActivity } from './hooks/useTabActivity.ts'
 import { useWorktreeJobs } from './hooks/useWorktreeJobs.ts'
 import { hasTerminals } from './lib/mode.ts'
 import { activeJob } from './lib/worktreeJobs.ts'
@@ -81,7 +82,7 @@ import { escapeRoute, OVERVIEW, routeKey, SETTINGS, shownRoute, type Route } fro
 import { cycle, panelTabs, REVIEW_TABS, shownPanelView, type NavKey } from './lib/navigation.ts'
 import { cycleSide, layoutOf, openView, toggleSplit } from './lib/split.ts'
 import { openEntryKey } from './lib/reveal.ts'
-import { keysToTheRight, needsYou, reopensOn, tabKey, type OpenTab, type TabItem, type TabRoute } from './lib/tabs.ts'
+import { keysToTheRight, keepsOnKey, needsYou, reopensOn, tabKey, worktreeTabKey, type OpenTab, type TabItem, type TabRoute } from './lib/tabs.ts'
 import { commandResults, type CommandRun } from './lib/commands.ts'
 import { searchItems, type SearchTarget } from './lib/search.ts'
 import { agentTarget, selectedTarget } from './lib/selection.ts'
@@ -110,6 +111,10 @@ import {
 /** Where Esc never means "back to the overview": terminals, text fields, dialogs and the lightbox handle it */
 // v87: `[data-armed]`, a button waiting for its second click: Esc disarms it, and only that
 const ESC_OWNERS = '.terminal-view, input, textarea, select, [contenteditable="true"], .modal-backdrop, .yarl__root, .note-when, [data-armed], .reviewer-picker'
+
+/** v141: where a key typed is writing something: a text field, a terminal (xterm's own textarea), contenteditable */
+const isEditable = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file'].includes(target.type)))
 
 /**
  * One layout (v20): the rail (v79: Home, Reviews, Work, Search, New, Settings, the sync status), the list column
@@ -424,16 +429,23 @@ export function App() {
   const worktreeOf = (pr: ReviewRequest) => reviewWorktreeOf(snapshot.rows, pr)
   /**
    * A review's view (in browser mode, which has none, the PR on GitHub). Checked out in a worktree, the review opens
-   * there (its PR tab is the review), except to watch OpenCode's review or read its findings, which live in the view
+   * there (its PR tab is the review), except to watch OpenCode's review or read its findings, which live in the view.
+   * v141: `preview` (a click in the list), it opens, if it has no tab, in the preview tab
    */
-  const openReview = (pr: ReviewRequest, view: ReviewView = 'overview') => {
+  const openReview = (pr: ReviewRequest, view: ReviewView = 'overview', { preview = false }: { preview?: boolean } = {}) => {
     const worktree = view === 'overview' ? worktreeOf(pr) : null
     const to: Route = { kind: 'review', repo: pr.repo, number: pr.number, view }
-    if (hasTerminals && worktree) actions.open(worktree)
+    if (hasTerminals && worktree) actions.open(worktree, { preview })
     // v132: opened plainly, back where its tab was left; to watch the agent or read its findings, there
-    else if (hasTerminals && view === 'overview') tabs.openPlace(to)
+    else if (hasTerminals && view === 'overview') tabs.openPlace(to, { preview })
     else if (hasTerminals) setRoute(to)
     else window.open(pr.url, '_blank', 'noreferrer')
+  }
+  /** v141: the tab a review opens in (its worktree's, if it is checked out), kept */
+  const pinReview = (pr: ReviewRequest) => {
+    const worktree = worktreeOf(pr)
+    const key = worktree ? worktreeTabKey(worktree.worktree.path) : tabKey({ kind: 'review', repo: pr.repo, number: pr.number, view: 'overview' })
+    if (key) tabs.pin(key)
   }
   /** "OpenCode review": starts it unless one runs, then opens the PR's view on its OpenCode tab */
   const agentReview = (pr: ReviewRequest) => {
@@ -596,9 +608,10 @@ export function App() {
         stackMark={stackMark}
         onClick={() => {
           if (hasTerminals) {
-            if (key !== selectedKey) actions.open(row)
+            if (key !== selectedKey) actions.open(row, { preview: true })
           } else clickSeen(row)
         }}
+        onDoubleClick={hasTerminals ? () => tabs.pin(worktreeTabKey(row.worktree.path)) : undefined}
         onLeave={() => leaveRow(row)}
         onContextMenu={actions.rowContextMenu(row)}
       />
@@ -682,6 +695,7 @@ export function App() {
   )
   const tabItem = (tab: OpenTab): TabItem => {
     const r = tab.route
+    const preview = tab.key === tabs.tabs.preview
     if (r.kind === 'review') {
       const request = snapshot.reviewRequests.find((p) => samePr(p, r)) ?? null
       const item = reviewItems.find((i) => samePr(i.pr, r)) ?? null
@@ -698,6 +712,7 @@ export function App() {
         reopens: reopensOn(r),
         kind: 'Review',
         review: true,
+        preview,
       }
     }
     const row = snapshot.rows.find((x) => x.worktree.path === r.path) ?? null
@@ -705,7 +720,7 @@ export function App() {
     const reopens = reopensOn(r, terminal ? terminalLabel(terminal) : null)
     if (!row) {
       const name = r.path.split('/').pop() || r.path
-      return { key: tab.key, name, lead: { kind: 'directory' }, repoTag: null, repoName: null, unseen: false, needsYou: false, stateShort: 'Terminals', state: `Terminals in ${name}`, reopens, kind: 'Terminals', review: false }
+      return { key: tab.key, name, lead: { kind: 'directory' }, repoTag: null, repoName: null, unseen: false, needsYou: false, stateShort: 'Terminals', state: `Terminals in ${name}`, reopens, kind: 'Terminals', review: false, preview }
     }
     const { stage, changes } = infoOf(row)
     const line = stateLine(row, stage, changes, prsState(repoInfo(row.worktree.repo), !!loaded[row.worktree.repo]?.prs))
@@ -723,12 +738,23 @@ export function App() {
       reopens,
       kind: row.reviewing ? 'Reviewing' : row.worktree.isMain ? 'Main checkout' : 'Your work',
       review: row.reviewing,
+      preview,
     }
   }
   const tabItems = hasTerminals ? tabs.tabs.tabs.map(tabItem) : []
+  // v141: something done in the pane (typed in a field or a terminal, pasted, dropped, an action button's action)
+  // keeps its preview tab
+  const keepShownTab = () => {
+    if (currentTab !== null && tabs.tabs.preview === currentTab) tabs.pin(currentTab)
+  }
   const tabMenu = async (key: string) => {
-    const picked = await window.mc!.app.tabMenu({ others: tabs.tabs.tabs.length > 1, right: keysToTheRight(tabs.tabs, key).length > 0 })
-    if (picked === 'close') tabs.close([key])
+    const picked = await window.mc!.app.tabMenu({
+      others: tabs.tabs.tabs.length > 1,
+      right: keysToTheRight(tabs.tabs, key).length > 0,
+      preview: tabs.tabs.preview === key,
+    })
+    if (picked === 'keep') tabs.pin(key)
+    else if (picked === 'close') tabs.close([key])
     else if (picked === 'close-others') tabs.closeOthers(key)
     else if (picked === 'close-right') tabs.closeToTheRight(key)
   }
@@ -991,7 +1017,8 @@ export function App() {
                     samePr(routeReview, item.pr) ||
                     (!!selectedPath && worktreeOf(item.pr)?.worktree.path === selectedPath)
                   }
-                  onClick={() => openReview(item.pr)}
+                  onClick={() => openReview(item.pr, 'overview', { preview: true })}
+                  onDoubleClick={hasTerminals ? () => pinReview(item.pr) : undefined}
                   onContextMenu={actions.reviewContextMenu(item.pr)}
                 />
               )}
@@ -1001,7 +1028,8 @@ export function App() {
                   key={row.worktree.path}
                   row={row}
                   selected={row.worktree.path === selectedPath}
-                  onClick={() => row.worktree.path !== selectedPath && actions.open(row)}
+                  onClick={() => row.worktree.path !== selectedPath && actions.open(row, { preview: true })}
+                  onDoubleClick={() => tabs.pin(worktreeTabKey(row.worktree.path))}
                   onContextMenu={actions.rowContextMenu(row)}
                 />
               )}
@@ -1024,11 +1052,18 @@ export function App() {
           <main
             className={`pane pane-${route.kind}${!inPanel && paneToastRoom ? ' has-toasts' : ''}`}
             style={!inPanel ? ({ '--toast-room': `${paneToastRoom}px` } as CSSProperties) : undefined}
+            onKeyDownCapture={(e) => {
+              if (keepsOnKey(e, isEditable(e.target))) keepShownTab()
+            }}
+            onPasteCapture={keepShownTab}
+            onDropCapture={(e) => {
+              if (!(e.target instanceof Element && e.target.closest('.tab-strip'))) keepShownTab()
+            }}
           >
             {hasTerminals && (
-              <TabStrip items={tabItems} current={currentTab} onOpen={tabs.openTab} onClose={(k) => tabs.close([k])} onMove={tabs.move} onMenu={(k) => void tabMenu(k)} />
+              <TabStrip items={tabItems} current={currentTab} onOpen={tabs.openTab} onClose={(k) => tabs.close([k])} onMove={tabs.move} onMenu={(k) => void tabMenu(k)} onPin={tabs.pin} />
             )}
-            {main}
+            <TabActivity.Provider value={keepShownTab}>{main}</TabActivity.Provider>
             {!inPanel && <Toasts onHeight={setPaneToastRoom}>{alerts}</Toasts>}
           </main>
           <WorktreeDialogs snapshot={snapshot} actions={actions} />

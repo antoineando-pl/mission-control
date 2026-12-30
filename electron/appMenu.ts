@@ -95,8 +95,9 @@ export function setAppMenu(notifications: MenuItemConstructorOptions): void {
   ipcMain.on('app:closeWindow', (event) => BrowserWindow.fromWebContents(event.sender)?.close())
   // v132: a worktree tab's right click; the page closes what was picked
   ipcMain.handle('app:tabMenu', (event, can: unknown) => {
-    const c = (can && typeof can === 'object' ? can : {}) as { others?: unknown; right?: unknown }
+    const c = (can && typeof can === 'object' ? can : {}) as { others?: unknown; right?: unknown; preview?: unknown }
     return popupMenu<TabMenuAction>(event, (pick) => [
+      ...(c.preview === true ? [{ label: 'Keep tab open', click: pick('keep') }, { type: 'separator' as const }] : []),
       { label: 'Close tab', click: pick('close') },
       { label: 'Close other tabs', enabled: c.others === true, click: pick('close-others') },
       { label: 'Close tabs to the right', enabled: c.right === true, click: pick('close-right') },

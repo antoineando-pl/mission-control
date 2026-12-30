@@ -1249,9 +1249,22 @@ rail, a keyboard-only switcher) were in `tmp/`; he picked the strip, with the sw
 
 - **Every item opened gets a tab** (`web/lib/tabs.ts`, `follow`): a worktree (review worktrees and another
   directory's terminals included), keyed by its path, or a review (the review view), keyed by its `prKey`. A stacked PR
-  checked out nowhere opens in its worktree's tab (`route.pr` is part of that tab's route). No preview tabs (VS Code's
-  italic tab that the next click replaces): turned down for "every open is a tab", simpler to predict. Opening what
-  has a tab goes to that tab. Home, Settings, a repo's Settings page and All reviews aren't tabs: places on the rail.
+  checked out nowhere opens in its worktree's tab (`route.pr` is part of that tab's route). Opening what has a tab
+  goes to that tab. (v141: a click in the list opens a preview tab, next bullet.)
+- **The preview tab** (v141, VS Code's): clicking through the list one worktree after another filled the strip with a
+  tab each, so a click in the list (Your work's rows, stacked PRs checked out nowhere included; Your reviews' reviews
+  and review worktrees) opens what has no tab yet in the **preview tab**, its name in italics: the next click in the
+  list opens in its place (where it stands in the strip), rather than a tab of its own (`follow`'s `preview`,
+  `OpenTabs.preview`, one at most). What has a tab already still goes to it, kept or preview, and leaves the preview
+  tab alone. **It is kept** (`pinTab`), like any other tab from then on, by a double-click on it or on its row in the
+  list, Keep tab open in its right-click menu, a drag moving it, or something done in it: a key typed in a text field
+  or a terminal (not Tab, Esc nor a ⌘ shortcut, `keepsOnKey`), a paste, a drop, an action button's action run (the
+  shared `Button`'s, ghost ones and refresh aside: `keepsTab`, through the `TabActivity` context the main pane
+  provides). Just looking (switching its views, scrolling, selecting) keeps nothing. An open from anywhere else
+  (Home's cards, ⌘K, a notification, a terminal opened, `/wt`, ⇧⌘T) gets a kept tab at once: you went looking for it.
+  Its accessible name adds "preview", its tooltip says the next item opened from the list replaces it. Superseded
+  (v141): v132's "no preview tabs, every open is a tab", turned down then as simpler to predict; Antoine asked for
+  VS Code's behaviour once he used the strip. Home, Settings, a repo's Settings page and All reviews aren't tabs: places on the rail.
   While one shows, the strip stays with no tab chosen.
 - **Each tab reopens where it was left**: its route (view, terminal, stacked PR) is saved on every change inside it.
   A plain open (a list row, a Home card, ⌘K, a review's Open, a tab click, the switcher, ⌘1…9) goes back to it
@@ -1262,7 +1275,7 @@ rail, a keyboard-only switcher) were in `tmp/`; he picked the strip, with the sw
 - **Order**: the order opened, a new tab at the end; nothing reorders by itself, a drag moves a tab (HTML drag and
   drop, the tabs moving under the pointer). How recently each was used is kept apart (`recent`), for ⌥Tab and for
   where closing lands.
-- **Kept across restarts**: `mc.openTabs` (the tabs with their routes, and the most-recent order), read through
+- **Kept across restarts**: `mc.openTabs` (the tabs with their routes, the most-recent order, v141: the preview tab), read through
   `parseOpenTabs`, which drops anything that isn't a tab. In browser mode nothing is ever a tab and there is no strip
   (a worktree has no panel there, a review opens on GitHub).
 - **A tab leaves by itself** only once its place can't be shown: a deleted worktree (`shownRoute`'s rule), a review of
@@ -1291,7 +1304,8 @@ rail, a keyboard-only switcher) were in `tmp/`; he picked the strip, with the sw
   built: the mockups' "N more" menu at the end (the switcher lists them all) and folding the worktree's title line into
   the strip (Antoine kept the header as it is).
 - **Mouse**: a click opens, a middle click or the × closes, a drag moves, a right click opens a native menu (Close tab,
-  Close other tabs, Close tabs to the right; `app:tabMenu`). **Tooltip**: its name and repo, its state as the list's
+  Close other tabs, Close tabs to the right; `app:tabMenu`; v141: Keep tab open first, on the preview tab), a
+  double-click keeps the preview tab. **Tooltip**: its name and repo, its state as the list's
   state line says it (`stateLine`), "Reopens on: Agent › shell" (`reopensOn`), its key (⌘2; ⌘9 on the last past 8).
 - **Accessibility**: `role="tablist"` "Open tabs", each tab a `role="tab"` button with `aria-selected` and a name with
   its state ("selectablecard-undrift, Stuck, jeancaisse"), ←/→ (Home, End) move between them; the × is a separate

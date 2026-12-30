@@ -585,3 +585,7 @@ One line per version; details live in the topic files.
   quotes icon in a comment's or a review's head (shown on hover or focus) quotes its text as markdown in the box it
   answers in (the conversation's, or the thread's reply box), or only the part selected; R quotes a selection too.
   → [UI](ui.md)
+- **v141** (2026-12-30): **Preview tab**, like VS Code's: a click in the list opens a worktree or review in a preview
+  tab (its name in italics), which the next click in the list replaces instead of opening a tab each. A double-click
+  on it or its row, Keep tab open in its menu, a drag, or something done in it (typing, pasting, an action button)
+  keeps it. Opens from Home, ⌘K or a notification still get a tab of their own. → [UI](ui.md)

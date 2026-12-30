@@ -18,6 +18,7 @@ export function SidebarReviewRow({
   selected,
   worktree = null,
   onClick,
+  onDoubleClick,
   onContextMenu,
 }: {
   item: ReviewItem
@@ -27,6 +28,8 @@ export function SidebarReviewRow({
   /** The name of the worktree checked out on the PR, if any */
   worktree?: string | null
   onClick: () => void
+  /** v141: keeps its preview tab */
+  onDoubleClick?: () => void
   onContextMenu?: (e: MouseEvent) => void
 }) {
   const { pr, changes, at } = item
@@ -38,6 +41,7 @@ export function SidebarReviewRow({
         className={`side-review ${selected ? 'selected' : ''} ${changes ? 'unseen' : ''}`}
         aria-current={selected ? 'page' : undefined}
         onClick={onClick}
+        onDoubleClick={onDoubleClick}
         onContextMenu={onContextMenu}
         title={title}
       >

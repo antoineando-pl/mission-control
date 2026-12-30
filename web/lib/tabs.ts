@@ -6,9 +6,10 @@ import { OVERVIEW, parseRoute, type Route } from './route.ts'
 // Worktree tabs (v132): a strip over the main pane, one tab per worktree (review worktrees included) or review you
 // open, each remembering where you were in it (its route: tab, terminal, stacked PR). Home, Settings and All reviews
 // aren't tabs. The tabs keep the order you opened them in (a drag moves one); how recently each was used is kept
-// apart, for ⌥Tab's switcher and for where closing the current one lands. Stored in `mc.openTabs`. Pure, tested in
-// test/tabs.test.ts; the strip is components/TabStrip.tsx, the switcher components/TabSwitcher.tsx, the state
-// hooks/useTabs.ts.
+// apart, for ⌥Tab's switcher and for where closing the current one lands. v141: like VS Code's, a click in the list
+// opens a preview tab (`preview`), which the next one it opens replaces, until it is kept (`pinTab`). Stored in
+// `mc.openTabs`. Pure, tested in test/tabs.test.ts; the strip is components/TabStrip.tsx, the switcher
+// components/TabSwitcher.tsx, the state hooks/useTabs.ts.
 
 export type WorktreeTabRoute = Extract<Route, { kind: 'worktree' }>
 /** A review's tab: its repo is known (a route stored before v69 without one isn't a tab) */
@@ -27,9 +28,14 @@ export interface OpenTabs {
   tabs: OpenTab[]
   /** Their keys, most recently used first */
   recent: string[]
+  /**
+   * v141: the preview tab's key, null when none: opened by a click in the list, it gives its place to the next one a
+   * click there opens, until something keeps it (`pinTab`)
+   */
+  preview: string | null
 }
 
-export const NO_TABS: OpenTabs = { tabs: [], recent: [] }
+export const NO_TABS: OpenTabs = { tabs: [], recent: [], preview: null }
 
 /** How many closed tabs ⇧⌘T can reopen */
 export const CLOSED_KEPT = 20
@@ -46,9 +52,12 @@ export function tabRoute(route: Route): TabRoute | null {
   return null
 }
 
+/** A worktree's tab key (or another directory's terminals'), from its path */
+export const worktreeTabKey = (path: string) => `w:${path}`
+
 /** The tab a route is in: a worktree by its path, a review by its PR's key (never its number alone) */
 export function tabKey(route: Route): string | null {
-  if (route.kind === 'worktree') return `w:${route.path}`
+  if (route.kind === 'worktree') return worktreeTabKey(route.path)
   if (route.kind === 'review' && route.repo) return `r:${prKey({ repo: route.repo, number: route.number })}`
   return null
 }
@@ -56,7 +65,7 @@ export function tabKey(route: Route): string | null {
 /** `mc.openTabs` as stored, checked: unreadable tabs and repeated keys are dropped, `recent` holds every tab once */
 export function parseOpenTabs(stored: unknown): OpenTabs {
   if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return NO_TABS
-  const raw = stored as { tabs?: unknown; recent?: unknown }
+  const raw = stored as { tabs?: unknown; recent?: unknown; preview?: unknown }
   const tabs: OpenTab[] = []
   for (const t of Array.isArray(raw.tabs) ? raw.tabs : []) {
     if (!t || typeof t !== 'object' || !('route' in t)) continue
@@ -67,23 +76,52 @@ export function parseOpenTabs(stored: unknown): OpenTabs {
   const keys = new Set(tabs.map((t) => t.key))
   const recent = [...new Set((Array.isArray(raw.recent) ? raw.recent : []).filter((k): k is string => typeof k === 'string' && keys.has(k)))]
   for (const t of tabs) if (!recent.includes(t.key)) recent.push(t.key)
-  return { tabs, recent }
+  const preview = typeof raw.preview === 'string' && keys.has(raw.preview) ? raw.preview : null
+  return { tabs, recent, preview }
 }
 
 const used = (recent: string[], key: string) => [key, ...recent.filter((k) => k !== key)]
 
+/** The preview tab left once `keys` are gone */
+const previewLeft = (state: OpenTabs, keys: readonly string[]) => (state.preview !== null && keys.includes(state.preview) ? null : state.preview)
+
 /**
  * The main pane shows `route`: in a tab, that tab saves it and is the most recently used; a new place gets its tab at
- * the end. Anything else (Home, Settings) leaves the tabs as they are. The same object when nothing changed
+ * the end. Anything else (Home, Settings) leaves the tabs as they are. The same object when nothing changed.
+ * v141: `preview` (a click in the list opened it), a new place takes the preview tab's place in the strip and is the
+ * preview tab, or gets its tab at the end as the preview tab when there is none; a place with a tab keeps it as it is,
+ * kept or preview
  */
-export function follow(state: OpenTabs, route: Route): OpenTabs {
+export function follow(state: OpenTabs, route: Route, preview = false): OpenTabs {
   const shown = tabRoute(route)
   const key = shown && tabKey(shown)
   if (!shown || !key) return state
   const i = state.tabs.findIndex((t) => t.key === key)
   if (i >= 0 && state.tabs[i]!.route === shown && state.recent[0] === key) return state
-  const tabs = i >= 0 ? state.tabs.map((t, j) => (j === i ? { key, route: shown } : t)) : [...state.tabs, { key, route: shown }]
-  return { tabs, recent: used(state.recent, key) }
+  const tab = { key, route: shown }
+  if (i >= 0) return { ...state, tabs: state.tabs.map((t, j) => (j === i ? tab : t)), recent: used(state.recent, key) }
+  if (!preview) return { ...state, tabs: [...state.tabs, tab], recent: used(state.recent, key) }
+  const replaced = state.preview === null ? -1 : state.tabs.findIndex((t) => t.key === state.preview)
+  if (replaced < 0) return { tabs: [...state.tabs, tab], recent: used(state.recent, key), preview: key }
+  return {
+    tabs: state.tabs.map((t, j) => (j === replaced ? tab : t)),
+    recent: used(state.recent.filter((k) => k !== state.preview), key),
+    preview: key,
+  }
+}
+
+/**
+ * v141: `key`'s tab is kept: the next click in the list opens a tab of its own (a double-click on it or its row, a
+ * drag, something done in it). The same object when it isn't the preview tab
+ */
+export const pinTab = (state: OpenTabs, key: string): OpenTabs => (state.preview === key ? { ...state, preview: null } : state)
+
+/**
+ * v141: what typed in the pane keeps its preview tab: a key in a text field or a terminal (`editable`), but Tab,
+ * Esc, a modifier alone and ⌘ shortcuts (⌘K, ⌘1…⌘9, ⌘W: a paste is told apart by its own event)
+ */
+export function keepsOnKey(e: { key: string; metaKey: boolean }, editable: boolean): boolean {
+  return editable && !e.metaKey && !['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn'].includes(e.key)
 }
 
 /**
@@ -119,7 +157,7 @@ export function closeTabs(
   if (!gone.length) return { state, closed: [...closed], next: null }
   const tabs = state.tabs.filter((t) => !keys.includes(t.key))
   const recent = state.recent.filter((k) => !keys.includes(k))
-  const left = { tabs, recent }
+  const left = { tabs, recent, preview: previewLeft(state, keys) }
   const next = current !== null && keys.includes(current) ? (recentTabs(left)[0]?.route ?? OVERVIEW) : null
   // Closed right to left, so reopening them one by one puts each back where it stood
   return { state: left, closed: [...closed, ...gone.reverse()].slice(-CLOSED_KEPT), next }
@@ -149,19 +187,22 @@ export function reopenClosed(
     if (!canShow(tab.route)) continue
     const without = state.tabs.filter((t) => t.key !== tab.key)
     const tabs = [...without.slice(0, tab.index), { key: tab.key, route: tab.route }, ...without.slice(tab.index)]
-    return { state: { tabs, recent: used(state.recent, tab.key) }, closed: rest, route: tab.route }
+    return { state: { ...state, tabs, recent: used(state.recent, tab.key) }, closed: rest, route: tab.route }
   }
   return null
 }
 
-/** A drag moved `key` to `index` (in the strip's order once it is taken out). The same object when it didn't move */
+/**
+ * A drag moved `key` to `index` (in the strip's order once it is taken out); v141: a preview tab moved is kept. The
+ * same object when it didn't move
+ */
 export function moveTab(state: OpenTabs, key: string, index: number): OpenTabs {
   const from = state.tabs.findIndex((t) => t.key === key)
   if (from < 0) return state
   const rest = state.tabs.filter((t) => t.key !== key)
   const to = Math.max(0, Math.min(index, rest.length))
   if (to === from) return state
-  return { ...state, tabs: [...rest.slice(0, to), state.tabs[from]!, ...rest.slice(to)] }
+  return { ...pinTab(state, key), tabs: [...rest.slice(0, to), state.tabs[from]!, ...rest.slice(to)] }
 }
 
 /**
@@ -172,7 +213,7 @@ export function pruneTabs(state: OpenTabs, canShow: (route: TabRoute) => boolean
   const tabs = state.tabs.filter((t) => canShow(t.route))
   if (tabs.length === state.tabs.length) return state
   const keys = new Set(tabs.map((t) => t.key))
-  return { tabs, recent: state.recent.filter((k) => keys.has(k)) }
+  return { tabs, recent: state.recent.filter((k) => keys.has(k)), preview: state.preview !== null && keys.has(state.preview) ? state.preview : null }
 }
 
 /** Forgets one tab (a worktree deleted from the app) */
@@ -235,6 +276,8 @@ export interface TabItem {
   kind: string
   /** A review or a review worktree: violet where it shows */
   review: boolean
+  /** v141: the preview tab (its name in italics), which the next click in the list replaces */
+  preview: boolean
 }
 
 /**
@@ -243,16 +286,17 @@ export interface TabItem {
  */
 export const needsYou = (stage: Stage | null, unseen: boolean) => unseen || stage === 'your-turn' || stage === 'stuck'
 
-/** A tab's accessible name: "selectablecard-undrift, Stuck, jeancaisse" */
-export const tabLabel = (item: Pick<TabItem, 'name' | 'stateShort' | 'repoName'>) =>
-  [item.name, item.stateShort, item.repoName].filter(Boolean).join(', ')
+/** A tab's accessible name: "selectablecard-undrift, Stuck, jeancaisse"; v141: "…, Stuck, preview, jeancaisse" */
+export const tabLabel = (item: Pick<TabItem, 'name' | 'stateShort' | 'repoName'> & { preview?: boolean }) =>
+  [item.name, item.stateShort, item.preview ? 'preview' : null, item.repoName].filter(Boolean).join(', ')
 
-/** A tab's tooltip: its name and repo, its state, where it reopens, its key */
-export function tabTooltip(item: Pick<TabItem, 'name' | 'repoName' | 'state' | 'reopens'>, shortcut: string | null): string {
+/** A tab's tooltip: its name and repo, its state, where it reopens, its key; v141: a preview tab says so */
+export function tabTooltip(item: Pick<TabItem, 'name' | 'repoName' | 'state' | 'reopens'> & { preview?: boolean }, shortcut: string | null): string {
   return [
     item.repoName ? `${item.name} · ${item.repoName}` : item.name,
     item.state,
     `Reopens on: ${item.reopens}`,
+    ...(item.preview ? ['Preview: the next item you open from the list replaces it. Double-click to keep it'] : []),
     ...(shortcut ? [shortcut] : []),
   ].join('\n')
 }
