@@ -11,6 +11,7 @@ import { startSources } from '../server/sources.ts'
 import { setAppMenu } from './appMenu.ts'
 import { registerPageScheme } from './artifactPages.ts'
 import { registerIpcHandlers } from './ipc/index.ts'
+import { followMenuBarReveal } from './menuBarReveal.ts'
 import { startNotifications } from './notifications.ts'
 import { PtydConnection } from './ptyd.ts'
 import { closeFinishedRebuilds } from './rebuildTerminals.ts'
@@ -59,6 +60,8 @@ function createWindow() {
   })
   if (devUrl) void win.loadURL(devUrl)
   else void win.loadFile(join(appRoot, 'dist/index.html'))
+  // Before full screen: it measures the title bar
+  followMenuBarReveal(win)
   if (place?.maximized) win.maximize()
   // Full screen on the screen the window was just placed on
   if (place?.fullScreen) win.setFullScreen(true)

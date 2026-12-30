@@ -120,6 +120,11 @@ export interface MissionControlBridge {
     /** v132: File › Reopen closed tab (⇧⌘T): the page reopens the last tab closed. Returns the unsubscribe function */
     onReopenTab(listener: () => void): () => void
     /**
+     * v142: in full screen, how far macOS's menu bar and title bar reach into the page while shown (0 once hidden):
+     * the page moves down by as much. Returns the unsubscribe function
+     */
+    onMenuBarReveal(listener: (push: number) => void): () => void
+    /**
      * v132: a worktree tab's right-click menu (Close tab, Close other tabs, Close tabs to the right; the last two off
      * when there are none; v141: Keep tab open first, on a preview tab only): the item picked, null when it closes
      * without one

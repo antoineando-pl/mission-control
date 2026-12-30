@@ -275,6 +275,9 @@ electron/ipc/<area>.ts   IPC handlers by area (pr, worktree, files, pty, v71: se
 electron/menu.ts         popupMenu: native context menus that resolve with the item picked (or null).
 electron/windowState.ts  v135: the window reopens where it was (`<userData>/window-state.json`); where it goes against
                          the screens there are now is `placement` (shared/windowState.ts, pure).
+electron/menuBarReveal.ts  v142: in full screen, the page pushed down while macOS shows its menu bar and title bar
+                         (`app:menuBarReveal`), from the cursor sampled as macOS reads it (`revealStep`,
+                         shared/menuBarReveal.ts, pure).
 electron/appMenu.ts      The application menu: ⌘W (`app:close`; v132: File › Close tab), v132: ⇧⌘T (`app:reopenTab`) and a
                          worktree tab's right-click menu (`app:tabMenu`), v72: the app menu spelt out with Settings… ⌘,
                          (`app:openSettings`, the page routes to Settings), v130: View › Refresh ⌘R (`app:refresh`:

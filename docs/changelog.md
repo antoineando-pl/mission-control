@@ -589,3 +589,6 @@ One line per version; details live in the topic files.
   tab (its name in italics), which the next click in the list replaces instead of opening a tab each. A double-click
   on it or its row, Keep tab open in its menu, a drag, or something done in it (typing, pasting, an action button)
   keeps it. Opens from Home, ⌘K or a notification still get a tab of their own. → [UI](ui.md)
+- **v142** (2026-12-30): In full screen, the menu bar and title bar macOS slides in at the top **push the page down**
+  instead of covering its top, and slide it back up as they go (also while one of the app's menus is open).
+  → [UI](ui.md)

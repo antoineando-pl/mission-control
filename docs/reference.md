@@ -100,7 +100,7 @@ The preload forwards `window.mc` (`shared/bridge.ts`) to the main process; the `
 | `pty:*` (terminals; v103: `restartDaemon`) | `electron/ipc/pty.ts` |
 | `dev:*` (v120: `start`, ⌘K's `/dev`; `stop`, the Dev server tab's Stop) | `electron/ipc/dev.ts` |
 | `settings:*` (v82: `saveCommands` too) | `electron/ipc/settings.ts` |
-| `app:closeWindow` (window to main); `app:close`, `app:openSettings`, v130: `app:refresh`, v132: `app:reopenTab` (main to window); v132: `app:tabMenu` (a worktree tab's right-click menu, invoked by the window) | `electron/appMenu.ts` |
+| `app:closeWindow` (window to main); `app:close`, `app:openSettings`, v130: `app:refresh`, v132: `app:reopenTab`, v142: `app:menuBarReveal` (`electron/menuBarReveal.ts`) (main to window); v132: `app:tabMenu` (a worktree tab's right-click menu, invoked by the window) | `electron/appMenu.ts` |
 | `app:shown`, `app:remind` (window to main); `app:open` (main to window) | `electron/notifications.ts` |
 
 Every handler receives an `IpcContext` (`electron/ipc/context.ts`: the config, the sources, the ptyd connection).

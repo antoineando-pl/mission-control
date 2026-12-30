@@ -8,7 +8,7 @@ text (`~~…~~`) and "Superseded (vN)" mark what no longer holds. Where to look 
 | Area | Current sections | History |
 | --- | --- | --- |
 | The look, tokens, motion | [Look (v56)](#look-v56-neo-brutalism) and its subsections v57–v64, [Click again to confirm (v87)](#click-again-to-confirm-v87), [The agent in words (v94)](#the-agent-in-words-vnext), [The app's alerts as toasts (v78)](#the-apps-alerts-as-toasts-v78), [The update toast (v89)](#the-update-toast-v89) | Look (v17), Look (v14): superseded where they conflict |
-| Window layout: rail and list column | [The rail (v79)](#the-rail-v79) (also v81, v132: the open entry stays in view), the list's rows and groupings in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection) ("Your work's groupings (v24)" and below), [The window reopens where it was (v135)](#the-window-reopens-where-it-was-v135) | Layout (v20)'s top bar, "Since you last looked" button and footer: superseded by v79 |
+| Window layout: rail and list column | [The rail (v79)](#the-rail-v79) (also v81, v132: the open entry stays in view), the list's rows and groupings in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection) ("Your work's groupings (v24)" and below), [The window reopens where it was (v135)](#the-window-reopens-where-it-was-v135), [Full screen: the bars push the page down (v142)](#full-screen-the-bars-push-the-page-down-v142) | Layout (v20)'s top bar, "Since you last looked" button and footer: superseded by v79 |
 | Worktree tabs over the main pane, ⌥Tab, ⌘1…9, ⌘W, ⇧⌘T | [Worktree tabs (v132)](#worktree-tabs-v132) | v51's ⌥Tab through the list (keyboard navigation in Layout (v20)): superseded by v132 |
 | ⌘K: search and commands | "Search (v52)" and "⌘K commands (v82)" in [Layout (v20)](#layout-v20-one-sidebar-the-main-pane-shows-the-selection), keyboard navigation (v51) next to them | |
 | Several repos | [Repos (v74)](#repos-v74), [Tags and choices across repos (v75)](#tags-and-choices-across-repos-v75) | |
@@ -1178,6 +1178,27 @@ one, and every launch put it back at 1600 × 1000 on the main one.
   it comes back on screen 2, or on the main one without it.
 - A screen is told by its bounds, not its id (macOS may renumber them). Minimised isn't kept: it reopens shown.
 - Not for the smoke test's window (`MC_INACTIVE`): always 1600 × 1000, never full screen, nothing recorded.
+
+### Full screen: the bars push the page down (v142)
+
+In full screen, the menu bar and the window's title bar that macOS slides in when the cursor reaches the top of the
+screen push the whole page down while they show, instead of covering its top (the rail's Home, the tab strip, a
+pane's header). Why: those are what the cursor goes up to reach, and they were hidden under the bars just then.
+
+- macOS tells an app nothing when it shows them, so the main process follows the cursor as macOS does
+  (`electron/menuBarReveal.ts`, every 50 ms, only while the window is full screen and focused): the bars count as shown
+  once the cursor rests (two samples) in the menu bar's place, the screen's top row, or on a notched screen the strip
+  above the window (a full-screen window starts below its menu bar there), and as hidden once it is below them again,
+  or on another screen. While one of the app's menus is open they stay shown, wherever the cursor goes, as macOS does.
+  Pure part: `revealStep` (`shared/menuBarReveal.ts`, test/menu-bar-reveal.test.ts).
+- How far: the title bar's height (the window's frame minus its page, measured before full screen: 32 pt on macOS
+  27), plus the menu bar's (the screen's work area below its top) when the window starts at the screen's top. Measured
+  on this Mac: 32 pt on the notched laptop screen, 62 on a screen with no notch.
+- The page is moved, not resized (`translateY` on `body`, sliding over `--dur-base` like the bars; reduced motion: at
+  once), so the terminals keep their size and the programs in them don't redraw on every hover; the bottom 32–62 pt
+  go off screen meanwhile. Turned down: padding the page down (every terminal resized each time the cursor touches
+  the top), a native module watching AppKit's title bar window (a build step and a binary for one effect).
+- Said to the window as `app:menuBarReveal` (the push in points, 0 when hidden), only when it changes.
 
 ## The rail (v79)
 

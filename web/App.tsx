@@ -385,6 +385,14 @@ export function App() {
   )
   // v130: View › Refresh (⌘R), from a terminal too: everything fetched again, the window not reloaded (⇧⌘R does that)
   useEffect(() => window.mc?.app.onRefresh(() => void refresh()), [refresh])
+  // v142: in full screen, the page moves down under macOS's menu bar and title bar while they are shown
+  useEffect(
+    () =>
+      window.mc?.app.onMenuBarReveal((push) => {
+        document.body.style.transform = push > 0 ? `translateY(${push}px)` : ''
+      }),
+    [],
+  )
   // v63: sticky note reminders coming due, for their macOS notification
   useReminderAlerts(snapshot?.rows ?? null, snapshot?.repos ?? null, snapshot?.generatedAt ?? null)
 

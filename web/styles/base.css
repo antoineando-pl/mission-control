@@ -244,6 +244,8 @@ body {
   font: var(--fw-regular) var(--fs-base) / 1.5 var(--font-ui);
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
+  /* v142: pushed down in full screen while macOS shows its menu bar and title bar, sliding as they do */
+  transition: transform var(--dur-base) var(--ease-out);
 }
 
 /* Code-like text keeps the monospace font: branches, paths, diffs, file contents */
