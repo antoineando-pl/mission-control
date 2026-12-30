@@ -2037,6 +2037,15 @@ the approvers and Agent review: [The review view like the PR tab](#the-review-vi
     Superseded (v11–v124): "Resolving…" until GitHub answered and the PR was read again (a second or two), the thread
     still open, then gone from Unresolved at once.
   - **Suggested changes** show as the small diff GitHub renders in the comment (numbered, highlighted, red / green).
+  - **Quote reply** (v140, `QuoteReply` in `PrComments.tsx`, `web/lib/quote.ts`), like github.com's: a quotes icon at
+    the end of a comment's or a review's head, shown on its hover or focus (its room always taken, so nothing moves),
+    quotes its text as markdown (`> ` lines, links, code, lists, tables and images kept) at the end of the box it
+    answers in, after a blank line, the box focused with the cursor under the quote: a conversation comment's or a
+    review's in the conversation's box, a thread comment's in that thread's reply box (opened). With text selected in
+    the comment, only the selection is quoted; R does the same, as on github.com (not while typing). The quote is made
+    from GitHub's rendered HTML, as github.com does, so no markdown source is fetched. Only where one can write: an
+    open PR in the app, a thread one can reply to. github.com hides it in a comment's "…" menu; the app's heads have
+    no menu, and one icon is quicker to reach.
   - Older activity than the timeline loaded (latest 50 comments, reviews and commits) is left out, with a link to
     GitHub, rather than shown with holes ([data-sources.md](data-sources.md)).
 - **Images in comments** (v22): pasting or dropping an image in any comment box of a PR (reply, conversation, line

@@ -6,7 +6,7 @@ import { hasTerminals } from '../lib/mode.ts'
 import { buildTimeline, hiddenLabel, listedUnresolved, reviewVerb, threadsBelowLabel, unresolvedThreads, type TimelineItem } from '../lib/timeline.ts'
 import { Avatar } from './Avatar.tsx'
 import { Icon } from './Icon.tsx'
-import { Age, AuthorName, Comment, CommentBox, GhHtml, Thread } from './PrComments.tsx'
+import { Age, AuthorName, Comment, CommentBox, GhHtml, QuoteReply, Thread } from './PrComments.tsx'
 import { SegmentedControl } from './SegmentedControl.tsx'
 import { StatusSticker } from './StatusSticker.tsx'
 
@@ -17,14 +17,17 @@ interface Shared {
   prAuthor: string
   onChanged: () => Promise<void>
   onShowFile?: (path: string) => void
+  /** v140: Quote reply into the conversation's box, when one can comment */
+  onQuote?: (markdown: string) => void
 }
 
 /**
  * A review: who, its verdict, its text, then (v114) the threads it opened, each a card of its own hung off the
  * timeline's rail below it, so no card sits inside another. Approvals without text are one line.
  */
-function ReviewItem({ review, threads, prAuthor, onChanged, onShowFile }: Shared & { review: SubmittedReview; threads: PrThread[] }) {
+function ReviewItem({ review, threads, prAuthor, onChanged, onShowFile, onQuote }: Shared & { review: SubmittedReview; threads: PrThread[] }) {
   const [shown, setShown] = useState(false)
+  const body = useRef<HTMLDivElement>(null)
   const folded = !!review.minimized && !shown
   const text = review.bodyHTML.trim() !== ''
   const tone = review.state === 'APPROVED' ? 'approved' : review.state === 'CHANGES_REQUESTED' ? 'changes' : ''
@@ -48,10 +51,11 @@ function ReviewItem({ review, threads, prAuthor, onChanged, onShowFile }: Shared
               </button>
             </>
           )}
+          {!folded && text && onQuote && <QuoteReply body={body} onQuote={onQuote} />}
         </div>
         {!folded && text && (
           <div className="tl-body">
-            <GhHtml html={review.bodyHTML} />
+            <GhHtml ref={body} html={review.bodyHTML} />
           </div>
         )}
         {hung && (
@@ -108,10 +112,11 @@ function Entry({ item, ...shared }: Shared & { item: TimelineItem }) {
   if (item.kind === 'comment')
     return (
       <div className="tl-card">
-        <Comment c={item.comment} prAuthor={shared.prAuthor} verb="commented" />
+        <Comment c={item.comment} prAuthor={shared.prAuthor} verb="commented" onQuote={shared.onQuote} />
       </div>
     )
   if (item.kind === 'review') return <ReviewItem review={item.review} threads={item.threads} {...shared} />
+  // A thread's comments quote into its own reply box
   if (item.kind === 'thread') return <Thread t={item.thread} {...shared} />
   return <CommitsItem commits={item.commits} />
 }
@@ -157,8 +162,9 @@ export function TimelineSection({
   const unresolved = unresolvedThreads(pr)
   if (filter === 'unresolved' && unresolved.some((t) => !kept.has(t.id))) setKept(new Set([...kept, ...unresolved.map((t) => t.id)]))
   const listed = listedUnresolved(pr, kept)
-  const shared: Shared = { prAuthor: pr.author, onChanged, onShowFile }
   const canComment = hasTerminals && pr.state === 'OPEN'
+  const [quote, setQuote] = useState<string | null>(null)
+  const shared: Shared = { prAuthor: pr.author, onChanged, onShowFile, onQuote: canComment ? setQuote : undefined }
   return (
     <section ref={section} className="pr-section timeline-section" data-note-anchor="conversation">
       {/* v61: the heading, the filter and the box to comment are one card; the timeline's own cards follow it */}
@@ -180,6 +186,8 @@ export function TimelineSection({
           <CommentBox
             placeholder="Comment on the PR…"
             submitLabel="Comment"
+            quote={quote}
+            onQuoted={() => setQuote(null)}
             onPost={async (body) => {
               await window.mc!.pr.comment(pr.id, body)
               await onChanged()

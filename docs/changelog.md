@@ -581,3 +581,7 @@ One line per version; details live in the topic files.
   → [UI](ui.md)
 - **v139** (2026-12-29): a markdown artifact sits centred in the Artifacts tab's viewer, rather than against its
   left edge.
+- **v140** (2026-12-30): **Quote reply** in the PR tab's conversation (and the review view's), like github.com's: the
+  quotes icon in a comment's or a review's head (shown on hover or focus) quotes its text as markdown in the box it
+  answers in (the conversation's, or the thread's reply box), or only the part selected; R quotes a selection too.
+  → [UI](ui.md)

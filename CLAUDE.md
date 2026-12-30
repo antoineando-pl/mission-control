@@ -399,7 +399,9 @@ web/                     React UI (Vite). App.tsx: one layout (v20; v79: the Rai
                          its store hooks/useDescDraft.ts, the editor components/DescriptionEditor.tsx), markdownEdit
                          (v109: the description editor's typing helpers, `MarkdownTextarea`'s `helpers`), mentions (v126:
                          the "@" being typed `mentionAt`, the list `mentionSections`, `insertMention`; test/mentions.test.ts;
-                         caret.ts places the list at the "@"), imagePaste (v22: upload placeholders in a comment box), worktreeJobs (v95:
+                         caret.ts places the list at the "@"), quote (v140: Quote reply, a comment's HTML or a
+                         selection in it as markdown `htmlToMarkdown`, quoted into a box `quoteEdit`;
+                         test/quote.test.ts), imagePaste (v22: upload placeholders in a comment box), worktreeJobs (v95:
                          a row's background job, `jobWords`, the toasts once ended `jobNews`; hooks/useWorktreeJobs.ts
                          forgets a deleted worktree; test/worktree-jobs.test.ts).
   styles/<area>.css      base, overview, sidebar, terminal-panel, pr, files, dialogs, reviews, settings (v72): imported

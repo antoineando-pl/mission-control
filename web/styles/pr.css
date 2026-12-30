@@ -895,6 +895,18 @@ button.checks-all {
 .pr-comment-age:hover {
   text-decoration: underline;
 }
+/* v140: Quote reply, at the end of a comment's head; shown where the pointer or the focus is, its room always taken
+   (so nothing moves), pulled into the head's padding so the head keeps its height */
+button.comment-quote {
+  margin: -4px -4px -4px auto;
+  padding: 3px 5px;
+  color: var(--text-2);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+:is(.pr-comment, .tl-card.tl-review):is(:hover, :focus-within) button.comment-quote {
+  opacity: 1;
+}
 
 /* A review thread: a line (file, line, state, links) that folds it, the code, comments, then reply and resolve.
    v114: one frame, the card's; no bands inside: the code in a thin frame, the avatars in a gutter */

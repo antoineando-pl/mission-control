@@ -4,13 +4,16 @@ import { CaretDownIcon } from '@phosphor-icons/react/CaretDown'
 import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
 import { DotsThreeIcon } from '@phosphor-icons/react/DotsThree'
 import { FileMagnifyingGlassIcon } from '@phosphor-icons/react/FileMagnifyingGlass'
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { QuotesIcon } from '@phosphor-icons/react/Quotes'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import type { PrComment, PrDetail, PrThread } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
 import { highlightLines, langFor } from '../lib/highlight.ts'
 import { hasPendingUpload } from '../lib/imagePaste.ts'
 import { hasTerminals } from '../lib/mode.ts'
 import { cacheUpdate } from '../lib/queryCache.ts'
+import { htmlToMarkdown, quoteEdit } from '../lib/quote.ts'
+import { applyEdit } from '../lib/markdownEdit.ts'
 import {
   commentedLineCount,
   hiddenLabel,
@@ -28,7 +31,7 @@ import { useBlocked } from '../hooks/usePrerequisites.ts'
 import { blockedTitle } from '../lib/prerequisites.ts'
 
 /** GitHub-rendered (sanitized) HTML. Links open in the browser instead of navigating the app. */
-export function GhHtml({ html }: { html: string }) {
+export function GhHtml({ html, ref }: { html: string; ref?: Ref<HTMLDivElement> }) {
   const onClick = (e: MouseEvent) => {
     const a = (e.target as HTMLElement).closest('a')
     if (a?.href) {
@@ -36,7 +39,60 @@ export function GhHtml({ html }: { html: string }) {
       window.open(a.href)
     }
   }
-  return <div className="gh-html" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
+  return <div ref={ref} className="gh-html" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
+}
+
+/** The markdown of what is selected inside `body`, or null when nothing is (or the selection reaches outside it) */
+function selectedIn(body: HTMLElement | null): string | null {
+  const sel = window.getSelection()
+  if (!body || !sel || sel.isCollapsed || sel.rangeCount === 0) return null
+  const range = sel.getRangeAt(0)
+  const common = range.commonAncestorContainer
+  if (!body.contains(common)) return null
+  const at = common instanceof Element ? common : common.parentElement
+  const pre = at?.closest('pre')
+  return htmlToMarkdown(range.cloneContents(), !!pre && body.contains(pre)) || null
+}
+
+const typingIn = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+
+/**
+ * v140: "Quote reply", like github.com's: the comment's text (or only the part selected in it) quoted as markdown
+ * in the box `onQuote` writes in. R does the same for a selection, as on github.com. Shown on the comment's hover or
+ * focus; it takes its room either way, so nothing moves.
+ */
+export function QuoteReply({ body, onQuote }: { body: RefObject<HTMLElement | null>; onQuote: (markdown: string) => void }) {
+  // The selection as the click starts: the click must not lose it
+  const picked = useRef<string | null>(null)
+  const quote = () => {
+    const md = picked.current ?? selectedIn(body.current) ?? (body.current ? htmlToMarkdown(body.current) : '')
+    picked.current = null
+    if (md) onQuote(md)
+  }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'r' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typingIn(e.target)) return
+      const md = selectedIn(body.current)
+      if (!md) return
+      e.preventDefault()
+      onQuote(md)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [body, onQuote])
+  return (
+    <button
+      type="button"
+      className="ghost icon-button comment-quote"
+      aria-label="Quote reply"
+      title="Quote reply (select a part first to quote only it, or press R)"
+      onPointerDown={() => (picked.current = selectedIn(body.current))}
+      onClick={quote}
+    >
+      <Icon of={QuotesIcon} size="xs" />
+    </button>
+  )
 }
 
 /** Who wrote it, and the "Bot" / "Author" tags GitHub shows next to the name */
@@ -63,9 +119,24 @@ export function Age({ at, url }: { at: string; url: string }) {
  * A comment: avatar, author and tags, what they did ("commented"), age, then its text. One GitHub hid (outdated,
  * resolved, off-topic…) is folded to its header, with "Show".
  */
-export function Comment({ c, prAuthor, verb, extra }: { c: PrComment; prAuthor?: string; verb?: string; extra?: ReactNode }) {
+export function Comment({
+  c,
+  prAuthor,
+  verb,
+  extra,
+  onQuote,
+}: {
+  c: PrComment
+  prAuthor?: string
+  verb?: string
+  extra?: ReactNode
+  /** v140: offers "Quote reply", into the box this writes in */
+  onQuote?: (markdown: string) => void
+}) {
   const [shown, setShown] = useState(false)
+  const body = useRef<HTMLDivElement>(null)
   const folded = !!c.minimized && !shown
+  const text = !folded && c.bodyHTML.trim() !== ''
   return (
     <div className={`pr-comment ${c.minimized ? 'minimized' : ''}`} data-created-at={c.createdAt}>
       <div className="pr-comment-head">
@@ -82,15 +153,17 @@ export function Comment({ c, prAuthor, verb, extra }: { c: PrComment; prAuthor?:
             </button>
           </>
         )}
+        {text && onQuote && <QuoteReply body={body} onQuote={onQuote} />}
       </div>
-      {!folded && c.bodyHTML.trim() !== '' && <GhHtml html={c.bodyHTML} />}
+      {text && <GhHtml ref={body} html={c.bodyHTML} />}
     </div>
   )
 }
 
 /**
  * A text box that posts on the user's click: shows its error in place and clears once posted. `onPost` does the
- * posting; `onCancel` adds a cancel button.
+ * posting; `onCancel` adds a cancel button. v140: a `quote` (Quote reply) is added at the end of what it holds, the
+ * box focused under it, then handed back with `onQuoted`.
  */
 export function CommentBox({
   placeholder,
@@ -98,16 +171,46 @@ export function CommentBox({
   onPost,
   onCancel,
   autoFocus,
+  quote,
+  onQuoted,
 }: {
   placeholder: string
   submitLabel: string
   onPost: (body: string) => Promise<void>
   onCancel?: () => void
   autoFocus?: boolean
+  quote?: string | null
+  onQuoted?: () => void
 }) {
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  // Bumped by each quote added: the box then takes the focus, the cursor at its end
+  const [quoted, setQuoted] = useState(0)
+  // The quote added, until handed back (StrictMode runs a new box's effects twice)
+  const taken = useRef<string | null>(null)
+  useEffect(() => {
+    if (quote == null) {
+      taken.current = null
+      return
+    }
+    // Kept for after a post running now (which empties the box once posted)
+    if (busy || taken.current === quote) return
+    taken.current = quote
+    setBody((b) => applyEdit(b, quoteEdit(b, quote)))
+    setQuoted((n) => n + 1)
+    onQuoted?.()
+  }, [quote, busy, onQuoted])
+  useEffect(() => {
+    const el = box.current?.querySelector('textarea')
+    if (!quoted || !el) return
+    el.focus({ preventScroll: true })
+    el.setSelectionRange(el.value.length, el.value.length)
+    el.scrollTop = el.scrollHeight
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    box.current!.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' })
+  }, [quoted])
   const uploading = hasPendingUpload(body)
   // v72: off while gh is missing or signed out (the draft can still be written)
   const blocked = useBlocked('pr-actions')
@@ -125,7 +228,7 @@ export function CommentBox({
     }
   }
   return (
-    <div className="comment-box">
+    <div ref={box} className="comment-box">
       <MarkdownTextarea
         value={body}
         placeholder={placeholder}
@@ -250,25 +353,25 @@ function ThreadCode({ t }: { t: PrThread }) {
 /** Long threads show their first comment and the last two, the ones in between one click away (like GitHub) */
 const FOLD_FROM = 5
 
-function ThreadComments({ comments, prAuthor }: { comments: PrComment[]; prAuthor?: string }) {
+function ThreadComments({ comments, prAuthor, onQuote }: { comments: PrComment[]; prAuthor?: string; onQuote?: (markdown: string) => void }) {
   const [all, setAll] = useState(false)
   if (all || comments.length < FOLD_FROM)
     return (
       <>
         {comments.map((c, i) => (
-          <Comment key={c.url || i} c={c} prAuthor={prAuthor} />
+          <Comment key={c.url || i} c={c} prAuthor={prAuthor} onQuote={onQuote} />
         ))}
       </>
     )
   const hidden = comments.length - 3
   return (
     <>
-      <Comment c={comments[0]!} prAuthor={prAuthor} />
+      <Comment c={comments[0]!} prAuthor={prAuthor} onQuote={onQuote} />
       <button type="button" className="thread-more" onClick={() => setAll(true)}>
         {hidden} more comment{hidden === 1 ? '' : 's'}
       </button>
       {comments.slice(-2).map((c, i) => (
-        <Comment key={c.url || i} c={c} prAuthor={prAuthor} />
+        <Comment key={c.url || i} c={c} prAuthor={prAuthor} onQuote={onQuote} />
       ))}
     </>
   )
@@ -313,6 +416,8 @@ export function Thread({
 }) {
   const [open, setOpen] = useState(compact || !t.isResolved)
   const [replying, setReplying] = useState(false)
+  // v140: a comment's Quote reply, for the reply box it opens
+  const [quote, setQuote] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -391,13 +496,26 @@ export function Thread({
       {open && (
         <>
           {!compact && <ThreadCode t={t} />}
-          <ThreadComments comments={t.comments} prAuthor={prAuthor} />
+          <ThreadComments
+            comments={t.comments}
+            prAuthor={prAuthor}
+            onQuote={
+              actions && t.canReply && !blocked
+                ? (md) => {
+                    setReplying(true)
+                    setQuote(md)
+                  }
+                : undefined
+            }
+          />
           {error && <div className="bad thread-error">{error}</div>}
           {replying ? (
             <CommentBox
               placeholder="Reply…"
               submitLabel="Reply"
               autoFocus
+              quote={quote}
+              onQuoted={() => setQuote(null)}
               onCancel={() => setReplying(false)}
               onPost={async (body) => {
                 await window.mc!.pr.replyToThread(t.id, body)
