@@ -11,9 +11,15 @@ const SCROLLBACK = 5000
 /** Environment variables of the daemon that must not leak into user terminals. */
 const STRIPPED_ENV = /^(ELECTRON_|npm_|HERDR_|CLAUDECODE$|CLAUDE_CODE_|VITE|MC_HOME$)/
 
-export function terminalEnv(base: NodeJS.ProcessEnv, terminalId: string): Record<string, string> {
+/** v143: a variable a client may set for one terminal: a name, a string value */
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+/** The daemon's environment without its own variables, plus `extra` (v143: the terminal's own, e.g. its repo's GH_TOKEN) */
+export function terminalEnv(base: NodeJS.ProcessEnv, terminalId: string, extra?: unknown): Record<string, string> {
   const env: Record<string, string> = {}
   for (const [k, v] of Object.entries(base)) if (v !== undefined && !STRIPPED_ENV.test(k)) env[k] = v
+  if (extra && typeof extra === 'object')
+    for (const [k, v] of Object.entries(extra)) if (ENV_NAME.test(k) && typeof v === 'string' && !STRIPPED_ENV.test(k)) env[k] = v
   return {
     ...env,
     TERM: 'xterm-256color',
@@ -65,7 +71,7 @@ export class PtyTerminal {
   private readonly onChange: () => void
   private mouseEncoding: MouseEncoding = null
 
-  constructor(opts: { cwd: string; command?: string; cols: number; rows: number; shell: string }, onChange: () => void) {
+  constructor(opts: { cwd: string; command?: string; cols: number; rows: number; shell: string; env?: unknown }, onChange: () => void) {
     this.onChange = onChange
     this.cwd = opts.cwd
     this.command = opts.command ?? null
@@ -95,7 +101,7 @@ export class PtyTerminal {
       cwd: opts.cwd,
       cols: opts.cols,
       rows: opts.rows,
-      env: terminalEnv(process.env, this.id),
+      env: terminalEnv(process.env, this.id, opts.env),
     })
     this.proc.onData((data) => {
       this.screen.write(data)

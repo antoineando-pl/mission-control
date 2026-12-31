@@ -146,6 +146,11 @@ describe('mouseEncodingAfter', () => {
 })
 
 describe('terminalEnv', () => {
+  it("v143: adds a terminal's own variables, never the daemon's own nor a malformed one", () => {
+    const env = terminalEnv({ PATH: '/bin' }, 't1', { GH_TOKEN: 'tok', 'BAD NAME': 'x', MC_HOME: '/tmp/x', NUM: 1, TERM: 'dumb' })
+    expect(env).toEqual({ PATH: '/bin', GH_TOKEN: 'tok', TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'MissionControl', MC_TERMINAL_ID: 't1' })
+    expect(terminalEnv({ PATH: '/bin' }, 't1', 'nope')).toEqual(terminalEnv({ PATH: '/bin' }, 't1'))
+  })
   it('drops variables of the launching context and sets terminal ones', () => {
     const env = terminalEnv({ PATH: '/bin', HERDR_ENV: '1', CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli', npm_config_x: 'y' }, 't1')
     expect(env).toEqual({

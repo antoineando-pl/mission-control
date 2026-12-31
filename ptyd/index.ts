@@ -49,7 +49,7 @@ function handle(socket: Socket, msg: ClientMessage): unknown {
     case 'list':
       return list()
     case 'create': {
-      const t = new PtyTerminal({ cwd: msg.cwd, command: msg.command, cols: msg.cols, rows: msg.rows, shell }, broadcastTerminals)
+      const t = new PtyTerminal({ cwd: msg.cwd, command: msg.command, cols: msg.cols, rows: msg.rows, shell, env: msg.env }, broadcastTerminals)
       terminals.set(t.id, t)
       log('create', t.id, msg.cwd, msg.command ?? '')
       broadcastTerminals()

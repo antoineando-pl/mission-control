@@ -6,6 +6,8 @@ import { canonical } from '../lib/paths.ts'
 import { defaultBranch, parseWorktreeList } from '../collectors/worktrees.ts'
 import { reloadConfig, type Config, type RepoConfig } from '../config.ts'
 import { run } from '../lib/exec.ts'
+import { userEnv } from '../lib/env.ts'
+import { signedInAccounts } from '../lib/github.ts'
 import {
   defaultRepo,
   githubRepoOf,
@@ -106,7 +108,12 @@ export interface SettingsSources {
  * The Settings view's calls over the running config (read in place: `reloadConfig`) and sources. Saves run one at a
  * time, each on the file as the previous one left it
  */
-export function settingsActions(config: Config, sources: SettingsSources, env: NodeJS.ProcessEnv = process.env) {
+export function settingsActions(
+  config: Config,
+  sources: SettingsSources,
+  env: NodeJS.ProcessEnv = process.env,
+  accounts: () => Promise<string[] | null> = () => signedInAccounts(userEnv(env)),
+) {
   let queue: Promise<unknown> = Promise.resolve()
   const serial = <T>(fn: () => Promise<T>): Promise<T> => {
     const next = queue.then(fn, fn)
@@ -134,6 +141,7 @@ export function settingsActions(config: Config, sources: SettingsSources, env: N
         repos: await Promise.all(settings.repos.map(repoStatus)),
         error: config.settingsError,
         readOnly: readOnlyReason(config),
+        githubAccounts: await accounts(),
       }
     },
     inspect: (path: unknown) => inspectRepo(path, config.settings),

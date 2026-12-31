@@ -38,6 +38,7 @@ const oneRepo = (): Settings => ({
 const acme = (): RepoSettings => ({
   id: 'acme',
   path: '/r/acme',
+  githubAccount: 'acme-dev',
   prs: { enabled: true, botReviewers: ['acme-bot'], reviews: true },
   linear: { enabled: true, workspace: 'acme', ticketKeys: ['abc'] },
   reviewApps: {
@@ -125,6 +126,13 @@ describe('parseSettings', () => {
     expect(parse([{ id: 'app', path: '/r/app', prs: { enabled: true } }]).repos[0]!.prs.reviews).toBe(true)
     expect(parse([{ id: 'app', path: '/r/app', prs: { reviews: false } }]).repos[0]!.prs).toEqual({ enabled: true, botReviewers: [], reviews: false })
     expect(() => parse([{ id: 'app', path: '/r/app', prs: { reviews: 'no' } }])).toThrow(/prs\.reviews/)
+  })
+
+  it('v143: reads a repo’s gh account, gh’s active one when an older file lacks it', () => {
+    expect(parse([{ id: 'app', path: '/r/app' }]).repos[0]!.githubAccount).toBeNull()
+    expect(parse([{ id: 'app', path: '/r/app', githubAccount: 'octo-home' }]).repos[0]!.githubAccount).toBe('octo-home')
+    expect(() => parse([{ id: 'app', path: '/r/app', githubAccount: 'not a login' }])).toThrow(/repos\[0\]\.githubAccount must be a GitHub login or null/)
+    expect(() => parse([{ id: 'app', path: '/r/app', githubAccount: 7 }])).toThrow(/githubAccount/)
   })
 
   it('refuses bad ids, relative paths, duplicates and unknown versions', () => {

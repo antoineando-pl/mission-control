@@ -538,6 +538,43 @@ probe prerequisites` runs them for real.
 HTTP 401 in its output) fails with "gh is not signed in: run `gh auth login`" (`ghGraphql`), so the `prs` and `reviews`
 sources' error says what to do rather than gh's raw output.
 
+**A repo's own gh account** (v143): a repo naming one (its page's GitHub account, below) adds a `gh` line of its own
+(`repo` set, like kubectl's): ok when `gh auth status --hostname github.com --no-refresh` lists that account ("2.108.0
+· octo-home"), else an **error** (not signed-out) saying "gh isn't signed in as … : run `gh auth login`". An error, so
+only that repo's GitHub work stops (its sources say so); signed-out would turn every repo's PR actions off
+(`blockedBy` counts any repo's line when the action names none).
+
+## GitHub account per repo (v143)
+
+Antoine works on repos of two GitHub accounts (work and personal), both signed in to gh. Before, the app and his
+terminals ran as gh's active account, so working on the other's repo meant `gh auth switch` first, which also switched
+every other repo. Now a repo can name its gh account (`RepoSettings.githubAccount`, null: gh's active one, as before),
+and everything done for that repo runs as it, with nothing switched:
+
+- **How**: gh keeps one token per account it is signed in to; `gh auth token --hostname github.com --user <account>`
+  reads it (read-only, never refreshed), and a command run with it as `GH_TOKEN` acts as that account. git too, over
+  HTTPS: gh's credential helper (`gh auth git-credential`, what `gh auth setup-git` installs) answers with `GH_TOKEN`
+  when it is set (checked by hand: without it, it only ever answers with the active account, whatever username git
+  asks for). Over SSH the key decides, not gh: an SSH remote is left as it is.
+- **The app's calls** (`server/lib/github.ts`): `ghGraphql(query, vars, as)` takes the repo as its third argument
+  (required, so no call can forget it), and so do the PR actions' `gh api` / `gh run rerun` (`githubEnv(repo)`), the
+  fetches (`repoGit`'s `fetch`, `git(…, as)` in worktree.ts: the PR tab's conflicts and diff, a PR's worktree, the app
+  update check, which takes the account of the repo set up at its checkout) and the worktree hooks. Threads and
+  comments now pass their PR (`pr:replyToThread`, `pr:resolveThread`, `pr:comment` take a `PrRef`), for its repo.
+  Tokens are cached in memory 5 min per account; one GitHub refuses is forgotten at once ("GitHub refused …'s gh
+  token: run `gh auth login`…"), and an account gh isn't signed in to fails before anything is sent ("gh isn't signed
+  in as …"). The token is never written anywhere by the app nor logged.
+- **Terminals** (`terminalGithubEnv`): a terminal opened in a repo's worktree (found by git's common dir, so any
+  worktree or subfolder) or in its reviews directory gets `GH_TOKEN` from the daemon (`create`'s `env`,
+  [Terminals](terminals.md)). The agent's own commands run as that account too: OpenCode's tools run with the TUI's
+  environment (checked: `MC_TERMINAL_ID` reaches them), Claude Code's are its own children. A terminal keeps the
+  token it opened with (re-signing in to gh means reopening it), and one opened before the account was set has none.
+  When gh can't give the token, the terminal opens all the same, as the active account (the prerequisite line says
+  why): a terminal that won't open is worse. Claude Code's reviews run in one shared folder, so they get no account.
+- **Turned down**: switching gh's active account per action (`gh auth switch`) races between repos and changes the
+  user's terminals behind their back; a `GH_CONFIG_DIR` per account means signing in again per repo; a repo-local git
+  credential helper writes into the user's repo config.
+
 ## Limits
 
 - ~~opencode's API says busy or idle, not "waiting for permission" (`/api/permission/request` lists pending requests:

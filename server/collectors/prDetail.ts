@@ -455,14 +455,14 @@ export async function fetchPrDetail(repo: RepoConfig, number: number): Promise<P
   const github = githubOf(repo)
   const [owner, name] = github.split('/') as [string, string]
   const vars = { owner, name, number }
-  const data = (await ghGraphql(PR_DETAIL_QUERY, vars)) as Raw
+  const data = (await ghGraphql(PR_DETAIL_QUERY, vars, repo)) as Raw
   const pr = data.repository?.pullRequest
   if (!pr) throw new Error(`PR #${number} not found in ${github}`)
   // A large repo's PRs can have ~140 checks: follow the pages
   const extra: Raw[] = []
   let page = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.pageInfo
   for (let i = 0; page?.hasNextPage && i < 5; i++) {
-    const more = (await ghGraphql(MORE_CHECKS_QUERY, { ...vars, after: page.endCursor })) as Raw
+    const more = (await ghGraphql(MORE_CHECKS_QUERY, { ...vars, after: page.endCursor }, repo)) as Raw
     const contexts = more.repository?.pullRequest?.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts
     extra.push(...(contexts?.nodes ?? []))
     page = contexts?.pageInfo
@@ -471,7 +471,7 @@ export async function fetchPrDetail(repo: RepoConfig, number: number): Promise<P
   const threads: Raw[] = [...(pr.reviewThreads?.nodes ?? [])]
   let threadPage = pr.reviewThreads?.pageInfo
   for (let i = 0; threadPage?.hasNextPage && i < 9; i++) {
-    const more = (await ghGraphql(MORE_THREADS_QUERY, { ...vars, after: threadPage.endCursor })) as Raw
+    const more = (await ghGraphql(MORE_THREADS_QUERY, { ...vars, after: threadPage.endCursor }, repo)) as Raw
     const page = more.repository?.pullRequest?.reviewThreads
     threads.push(...(page?.nodes ?? []))
     threadPage = page?.pageInfo

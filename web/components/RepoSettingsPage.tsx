@@ -9,6 +9,7 @@ import {
   firstCommandError,
   firstError,
   formChanged,
+  githubAccountHint,
   REPO_FIELDS,
   repoFormOf,
   repoFromForm,
@@ -34,6 +35,7 @@ import { Switch } from './Switch.tsx'
 export function RepoSettingsPage({
   repo,
   status,
+  accounts,
   locked,
   added,
   onDismissAdded,
@@ -44,6 +46,8 @@ export function RepoSettingsPage({
 }: {
   repo: RepoSettings
   status: RepoStatus | null
+  /** v143: the accounts gh is signed in to (null: not known), offered for its GitHub account */
+  accounts: string[] | null
   /** Why saving is off (settings.json unreadable, an env override); every control is disabled then */
   locked: string | null
   /** What adding it had to say, shown once on top */
@@ -66,7 +70,7 @@ export function RepoSettingsPage({
   const github = status?.github ?? null
   const name = base.name || base.id
   const dirty = formChanged(base, form)
-  const errors: FormErrors<RepoFormField> = tried ? checkRepoForm(form, { github: !!github }) : {}
+  const errors: FormErrors<RepoFormField> = tried ? checkRepoForm(form, { github: !!github, accounts }) : {}
   const commandErrors = tried ? checkCommandDrafts(form.commands) : {}
   const count = Object.keys(errors).length + commandErrorCount(commandErrors)
   const unsaved = dirty && !removed ? name : null
@@ -82,7 +86,7 @@ export function RepoSettingsPage({
   const save = async () => {
     if (!window.mc || state.kind === 'saving' || locked || !dirty) return
     setTried(true)
-    const first = firstError(REPO_FIELDS, checkRepoForm(form, { github: !!github }))
+    const first = firstError(REPO_FIELDS, checkRepoForm(form, { github: !!github, accounts }))
     const firstCommand = firstCommandError('repo-cmd', form.commands, checkCommandDrafts(form.commands))
     if (first || firstCommand) {
       setState({ kind: 'idle' })
@@ -91,7 +95,7 @@ export function RepoSettingsPage({
     }
     setState({ kind: 'saving' })
     try {
-      const saved = await window.mc.settings.saveRepo(repoFromForm(base, form))
+      const saved = await window.mc.settings.saveRepo(repoFromForm(base, form, accounts))
       setBase(saved)
       setForm(repoFormOf(saved))
       setTried(false)
@@ -143,6 +147,28 @@ export function RepoSettingsPage({
               </Field>
               <Field id="repo-github" label="GitHub" hint="Read from origin">
                 <FieldInput id="repo-github" value={github ?? (status ? 'No GitHub remote' : '…')} readOnly />
+              </Field>
+              <Field
+                id="repo-githubAccount"
+                label="GitHub account"
+                hint={githubAccountHint(accounts)}
+                error={errors.githubAccount}
+              >
+                <FieldInput
+                  id="repo-githubAccount"
+                  value={form.githubAccount}
+                  onChange={(v) => set({ githubAccount: v })}
+                  error={errors.githubAccount}
+                  placeholder="gh’s active account"
+                  list={accounts?.length ? 'repo-githubAccount-list' : undefined}
+                />
+                {!!accounts?.length && (
+                  <datalist id="repo-githubAccount-list">
+                    {accounts.map((a) => (
+                      <option key={a} value={a} />
+                    ))}
+                  </datalist>
+                )}
               </Field>
               <Field id="repo-name" label="Name" hint={<>In the sidebar; its id, {base.id}, when empty</>} error={errors.name}>
                 <FieldInput id="repo-name" value={form.name} onChange={(v) => set({ name: v })} error={errors.name} placeholder={base.id} mono={false} />

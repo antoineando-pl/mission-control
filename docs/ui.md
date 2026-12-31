@@ -1725,7 +1725,12 @@ name as the h1, its main checkout. Then cards, as in the mockup, each a head ban
 the left and the field on the right (one column on a narrow pane):
 
 - **Repository**: main checkout and GitHub (read-only, tinted: another folder means removing it and adding that one),
-  the name (editable; its id, shown in the head, when empty).
+  (v143) its **GitHub account** under GitHub (a text field, empty for "gh’s active account", suggesting the accounts
+  gh is signed in to from a `<datalist>`, its hint naming them; on Save, one gh isn't signed in to is the field's
+  error, naming the ones it is, and a login is stored as gh spells it; a "GitHub as …" chip on the Repositories card),
+  the name (editable; its id, shown in the head, when empty). Chosen over a segmented control of the accounts: the
+  number of accounts is gh's, and a saved one gh no longer knows must still show; over its own card: it belongs with
+  the GitHub line it acts for, and has no switch.
 - **One card per feature**, its switch in the head (`<Switch>`, `components/Switch.tsx`: v48's "Keep awake" switch
   moved to a shared `.switch` in base.css and framed, so it reads on the head's tint; "On" / "Off" next to it, both in
   one cell): Pull requests and reviews (v77: a Reviews switch on its own line, below; bot reviewers, a comma or space

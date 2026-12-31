@@ -106,6 +106,7 @@ export function SettingsView({
         key={repo.id}
         repo={repo}
         status={data.repos.find((s) => s.id === repo.id) ?? null}
+        accounts={data.githubAccounts ?? null}
         locked={locked}
         added={added?.repo === repo.id ? added.text : null}
         onDismissAdded={() => setAdded(null)}

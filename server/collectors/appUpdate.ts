@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { changelogVersion, parseAppBuild } from '../../shared/appUpdate.ts'
 import type { AppUpdate } from '../../shared/types.ts'
+import type { GithubAs } from '../lib/github.ts'
 import { SAFE_REF, repoGit } from './prFetch.ts'
 import { defaultBranch } from './worktrees.ts'
 
@@ -19,8 +20,11 @@ async function versionAt(checkout: string, ref: string): Promise<number | null> 
   }
 }
 
-/** null without a build record (`npm start`, an install before v89) */
-export async function collectAppUpdate(buildFile: string, now = Date.now): Promise<AppUpdate | null> {
+/**
+ * null without a build record (`npm start`, an install before v89). v143: `accountOf` says which gh account fetches the
+ * checkout (the repo set up there's)
+ */
+export async function collectAppUpdate(buildFile: string, now = Date.now, accountOf: (checkout: string) => GithubAs | null = () => null): Promise<AppUpdate | null> {
   let raw: string
   try {
     raw = await readFile(buildFile, 'utf8')
@@ -29,7 +33,7 @@ export async function collectAppUpdate(buildFile: string, now = Date.now): Promi
   }
   const installed = parseAppBuild(JSON.parse(raw))
   if (!installed) throw new Error(`${buildFile} isn't a build record: run npm run app again`)
-  const checkout = { path: installed.checkout }
+  const checkout = { path: installed.checkout, githubAccount: accountOf(installed.checkout)?.githubAccount ?? null }
   const branch = await defaultBranch(installed.checkout)
   if (!SAFE_REF.test(branch)) throw new Error(`invalid default branch ${branch}`)
   // Offline, the last fetch's origin/<branch> still says what was there

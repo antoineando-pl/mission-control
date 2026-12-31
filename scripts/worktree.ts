@@ -14,6 +14,7 @@ import { createWorktree } from '../server/actions/worktree.ts'
 import { defaultBranch, gitUserEmail, listWorktrees } from '../server/collectors/worktrees.ts'
 import { loadConfig } from '../server/config.ts'
 import { harnessAdapter } from '../server/harness/index.ts'
+import { terminalGithubEnv } from '../server/lib/github.ts'
 import { isInside } from '../server/lib/paths.ts'
 
 const USAGE =
@@ -59,10 +60,12 @@ if (!client) {
 }
 // The agent of the settings (Settings › General › Coding agent), as the app starts it
 const harness = harnessAdapter(config).commands
-const agent = await client.create(path, 120, 40, harness.start(prompt))
+// v143: with the repo's gh account, as the app opens them
+const env = await terminalGithubEnv(config.repos, path)
+const agent = await client.create(path, 120, 40, harness.start(prompt), env)
 console.log(`Agent tab started: ${harness.name} (terminal ${agent.id})${prompt ? ' with the prompt' : ''}`)
 if (repo.setupCommand && !noSetup) {
-  await client.create(path, 120, 40, repo.setupCommand)
+  await client.create(path, 120, 40, repo.setupCommand, env)
   console.log(`Setup tab started: ${repo.setupCommand}`)
 }
 process.exit(0)

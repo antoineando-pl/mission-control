@@ -631,8 +631,11 @@ backend of multi-repo steps 7–8. Each save runs on the user's click only, one 
   `git worktree list`), `origin` and its GitHub name, the default branch, and an id: the folder's name slugged to the
   settings' id pattern, suffixed `-2`, `-3`… when taken, prefixed `repo-` rather than start with `pr-` (the flat
   reviews layout). A folder already set up names its repo. **`get()`** gives the settings as the app runs with them,
-  each repo's status (its GitHub name whatever its switch says, default branch, or why it can't be read) and
-  `readOnly`. **`pickDirectory()`** is a native folder picker.
+  each repo's status (its GitHub name whatever its switch says, default branch, or why it can't be read),
+  `readOnly` and (v143) `githubAccounts`, the accounts gh is signed in to (`gh auth status --no-refresh`, read-only),
+  for a repo's GitHub account. A repo's `githubAccount` is checked as a GitHub login when saved; whether gh is signed
+  in as it is the page's check and the prerequisites' ([GitHub account per
+  repo](data-sources.md#github-account-per-repo-v143)). **`pickDirectory()`** is a native folder picker.
 - **Refused**, with the reason in `readOnly` and in the error: when settings.json couldn't be read at start (it would be
   overwritten; the banner names it), and while an env override is set (`MC_REPO_PATH`, `MC_GITHUB_REPO`,
   `MC_REVIEW_APP_KUBE_CONTEXT`, `MC_EDITOR`, `MC_ARTIFACTS_DIR`): those replace the settings in memory for that run, so

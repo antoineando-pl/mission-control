@@ -1,6 +1,7 @@
 import type { RepoConfig } from '../config.ts'
 import { run } from '../lib/exec.ts'
 import { userEnv } from '../lib/env.ts'
+import { githubEnv, type GithubAs } from '../lib/github.ts'
 
 // Fetching a PR's base branch and head into the main checkout's object store, for the reads that need its code
 // locally (conflicting files, the Reviews tab's diff). Only `origin/<base>` moves: the head comes through its pull
@@ -16,9 +17,14 @@ export function checkPrRefs(number: number, base: string, headOid: string): void
   if (!OID.test(headOid)) throw new Error(`invalid head commit ${headOid}`)
 }
 
-/** git in the main checkout; never waits on a credential prompt (fails instead) */
-export const repoGit = (repo: Pick<RepoConfig, 'path'>, args: string[], timeoutMs: number) =>
-  run('git', ['-C', repo.path, ...args], { env: { ...userEnv(process.env), GIT_TERMINAL_PROMPT: '0' }, timeoutMs })
+/**
+ * git in the main checkout; never waits on a credential prompt (fails instead). v143: a fetch is made as the repo's gh
+ * account (its token as GH_TOKEN, which gh's credential helper answers with)
+ */
+export async function repoGit(repo: Pick<RepoConfig, 'path'> & GithubAs, args: string[], timeoutMs: number): Promise<string> {
+  const env = { ...userEnv(process.env), GIT_TERMINAL_PROMPT: '0' }
+  return run('git', ['-C', repo.path, ...args], { env: args[0] === 'fetch' ? await githubEnv(repo, env) : env, timeoutMs })
+}
 
 /** A fetch this recent is reused: opening the diff right after the conflicts were listed doesn't fetch twice */
 const REUSE_MS = 2 * 60_000
@@ -30,7 +36,7 @@ const done = new Map<string, number>()
  * Fetches origin/<base> and the PR head (`refs/pull/N/head`, which also works for forks). Concurrent and recent
  * calls for the same PR, base and head share one fetch. Resolves with the fetch time (ms since epoch).
  */
-export function fetchPrRefs(repo: Pick<RepoConfig, 'path'>, number: number, base: string, headOid: string): Promise<number> {
+export function fetchPrRefs(repo: Pick<RepoConfig, 'path'> & GithubAs, number: number, base: string, headOid: string): Promise<number> {
   checkPrRefs(number, base, headOid)
   const key = `${repo.path}:${number}:${base}:${headOid}`
   const at = done.get(key)

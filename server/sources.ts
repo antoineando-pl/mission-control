@@ -408,7 +408,7 @@ export async function startSources(config: Config, options: { keepAwake?: boolea
   const worktreeNames = new WorktreeNames(config.worktreeNamesFile)
   // v89: the installed app's version against its checkout's default branch (the app only: its build record)
   const buildFile = options.appBuildFile
-  const appUpdate = buildFile ? new Source<AppUpdate | null>('appUpdate', null, () => collectAppUpdate(buildFile), config.intervals.appUpdate) : null
+  const appUpdate = buildFile ? new Source<AppUpdate | null>('appUpdate', null, () => collectAppUpdate(buildFile, Date.now, (path) => config.repos.find((r) => r.path === path) ?? null), config.intervals.appUpdate) : null
   const globals = [sessions, agentReviews, ...(appUpdate ? [appUpdate] : [])]
   setRepos(config.repos)
   globals.forEach((s) => s.start())

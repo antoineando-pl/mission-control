@@ -30,6 +30,7 @@ None of them is needed for daily use. Tests, the smoke test and visual QA set th
 | `PORT` | `server/config.ts` | Browser mode's port (default 4242). |
 | `SMOKE_FOREGROUND`, `SMOKE_WORKTREE` | `scripts/smoke.ts` | Watch the smoke test run; pick step 1's worktree. |
 | `MC_TERMINAL_ID` | set by `ptyd/terminal.ts` | Set in every terminal ptyd starts. |
+| `GH_TOKEN` | set by the app (`server/lib/github.ts`) | v143: the token of a repo's gh account (its GitHub account in Settings), in the gh and git commands the app runs for it, its hooks, and every terminal opened in its worktrees or reviews directory. Not set for a repo naming none. |
 
 Terminals and the worktree hooks (v85) run without the launch's variables: `userEnv` (`server/lib/env.ts`) and `terminalEnv`
 (`ptyd/terminal.ts`, its own list) strip Electron's, npm's, herdr's and OpenCode's.
@@ -40,7 +41,7 @@ What the app writes, and when. Collectors write nothing (CLAUDE.md, Rules).
 
 | Path | Written by | What |
 | --- | --- | --- |
-| `~/.mission-control/settings.json` | `server/actions/settings.ts`, on a save in Settings | The repos and preferences (v66). Never written before the first save (v76), nor over a file it couldn't read. v94: ⌘K commands of kind `opencode` and the built-in `opencode-review` read as `agent` and `agent-review` (`parseCommands`); a save writes the new names. v94: `harness`, the coding agent (Settings › General: `"opencode"` or `"claude-code"`; missing in older files: OpenCode, written by the next save; an unknown one makes the file unreadable rather than be overwritten). |
+| `~/.mission-control/settings.json` | `server/actions/settings.ts`, on a save in Settings | The repos and preferences (v66). Never written before the first save (v76), nor over a file it couldn't read. v94: ⌘K commands of kind `opencode` and the built-in `opencode-review` read as `agent` and `agent-review` (`parseCommands`); a save writes the new names. v94: `harness`, the coding agent (Settings › General: `"opencode"` or `"claude-code"`; missing in older files: OpenCode, written by the next save; an unknown one makes the file unreadable rather than be overwritten). v143: a repo's `githubAccount`, its gh account (a login, or null for gh's active one; missing in older files: null). |
 | `~/.mission-control/ptyd.sock`, `ptyd.log` | ptyd | The daemon's socket and log. |
 | `~/.mission-control/terminals.json` | `electron/ptyd.ts` (`server/terminalLedger.ts`), while connected | v90: the daemon's terminals (folder, command, the agent session each shows) and which daemon ran them, for reopening them in the next one. v94: each terminal's `agent` is the harness that ran in it (`"opencode"`, `"claude-code"`) or null; v90's `opencode: boolean` is still read. |
 | `~/.mission-control/daemon-code.json` | `electron/ptyd.ts` (`server/daemonCode.ts`), when it learns it | v103: the code the daemon runs (`pid`, `startedAt`, `hash`: its code's fingerprint, `version`: the app's whose code it was, or null), for Settings' Terminal daemon card to tell older code once the files are updated. |
@@ -94,7 +95,7 @@ The preload forwards `window.mc` (`shared/bridge.ts`) to the main process; the `
 | Channels | Handled (or sent) in |
 | --- | --- |
 | `mc:snapshot`, `mc:refresh` | `electron/ipc/index.ts` |
-| `pr:*` (detail, conflicts, diff, findings, review dir, submit, threads, comments, queue, merge, v108: update branch, v109: update body, render markdown, ready, re-request, v111: reviewer candidates, add / remove a reviewer, v126: mention candidates, re-run, wake, keep awake, images, context menus) | `electron/ipc/pr.ts`. A PR is passed as a `PrRef`, resolved with `resolvePrRef`. |
+| `pr:*` (detail, conflicts, diff, findings, review dir, submit, threads and comments (v143: with their `PrRef`, for the repo's gh account), queue, merge, v108: update branch, v109: update body, render markdown, ready, re-request, v111: reviewer candidates, add / remove a reviewer, v126: mention candidates, re-run, wake, keep awake, images, context menus) | `electron/ipc/pr.ts`. A PR is passed as a `PrRef`, resolved with `resolvePrRef`. |
 | `wt:*` (create, removal plan, remove, context menu, v82: open in editor, v95: dismiss jobs, v101: rename) | `electron/ipc/worktree.ts` |
 | `files:*` (artifacts, read, v131: page URL (v133: also a markdown file's, its images' base), thumbnails, Quick Look, open in editor, context menu) | `electron/ipc/files.ts`; v131: the pages themselves on the `mc-artifact://` scheme, `electron/artifactPages.ts` |
 | `pty:*` (terminals; v103: `restartDaemon`) | `electron/ipc/pty.ts` |

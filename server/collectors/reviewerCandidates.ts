@@ -50,8 +50,8 @@ export async function collectReviewerCandidates(repo: RepoConfig, number: number
   const [owner, name] = githubOf(repo).split('/') as [string, string]
   const q = query.trim().slice(0, 100)
   const [people, teams] = await Promise.allSettled([
-    ghGraphql(PEOPLE_QUERY, { owner, name, number, q, first: CANDIDATES }),
-    ghGraphql(TEAMS_QUERY, { owner, q, first: CANDIDATES }),
+    ghGraphql(PEOPLE_QUERY, { owner, name, number, q, first: CANDIDATES }, repo),
+    ghGraphql(TEAMS_QUERY, { owner, q, first: CANDIDATES }, repo),
   ])
   if (people.status === 'rejected') throw people.reason
   return {

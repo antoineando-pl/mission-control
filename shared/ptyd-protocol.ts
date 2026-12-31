@@ -24,7 +24,11 @@ export interface TerminalInfo {
 export type Request =
   | { type: 'hello' }
   | { type: 'list' }
-  | { type: 'create'; cwd: string; command?: string; cols: number; rows: number }
+  /**
+   * v143: `env`, variables set on top of the daemon's for this terminal only (its repo's GH_TOKEN). Optional and
+   * backward compatible: a daemon from before ignores it (the terminal opens without them)
+   */
+  | { type: 'create'; cwd: string; command?: string; cols: number; rows: number; env?: Record<string, string> }
   | { type: 'attach'; terminalId: string }
   | { type: 'detach'; terminalId: string }
   | { type: 'input'; terminalId: string; data: string }

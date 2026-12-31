@@ -3,6 +3,7 @@ import type { RepoConfig } from './config.ts'
 import type { HarnessAdapter } from './harness/types.ts'
 import { userEnv } from './lib/env.ts'
 import { run } from './lib/exec.ts'
+import { accountSignedOut, ghAccountsOf, type GithubAs } from './lib/github.ts'
 
 // v71: the tools the app runs, checked read-only: version commands, `gh auth status --no-refresh` (never rewrites gh's
 // token), `kubectl config get-contexts` and the harness's own check (opencode: whether its service wrote its state
@@ -24,7 +25,7 @@ const exec: Exec = (cmd, args, opts = {}) =>
     : run(cmd, args, { cwd: opts.cwd, env: userEnv(process.env), timeoutMs: 15_000 })
 
 export interface PrerequisiteInput {
-  repos: Pick<RepoConfig, 'id' | 'name' | 'path' | 'github' | 'reviewApps'>[]
+  repos: (Pick<RepoConfig, 'id' | 'name' | 'path' | 'github' | 'reviewApps'> & GithubAs)[]
   /** The editor CLI of the settings ("cursor") */
   editor: string
   /** The coding agent, whose own check this runs */
@@ -113,14 +114,42 @@ export async function checkPrerequisites(input: PrerequisiteInput, x: Exec = exe
     return r.ok ? result(tool, command, 'ok', versionOf(r.out), null, everyRepo) : failed(tool, command, r, everyRepo)
   }
 
-  const gh = async (): Promise<Prerequisite> => {
+  /**
+   * gh's own line (its active account), then (v143) one per repo naming its own account: whether gh is signed in as
+   * it. A repo's line that fails is an error, not "signed out": only that repo's GitHub work stops (its sources say so),
+   * never the other repos' PR actions
+   */
+  const gh = async (): Promise<Prerequisite[]> => {
     const neededBy = input.repos.filter((r) => r.github).map((r) => `${r.name} (pull requests)`)
     const version = await attempt(x, 'gh', ['--version'])
     if (!version.ok) {
-      if (!neededBy.length && version.missing) return result('gh', 'gh', 'skipped', null, 'No repo has pull requests on', neededBy)
-      return failed('gh', 'gh', version, neededBy)
+      if (!neededBy.length && version.missing) return [result('gh', 'gh', 'skipped', null, 'No repo has pull requests on', neededBy)]
+      return [failed('gh', 'gh', version, neededBy)]
     }
     const v = versionOf(version.out)
+    return [await ghActive(v, neededBy), ...(await ghAccounts(v))]
+  }
+
+  const ghAccounts = async (v: string | null): Promise<Prerequisite[]> => {
+    const own = input.repos.filter((r): r is typeof r & { githubAccount: string } => !!r.githubAccount)
+    if (!own.length) return []
+    // Every account gh is signed in to; it exits 1 when one has a refused token, its output still lists the others
+    let failure: string | null = null
+    const out = await x('gh', ['auth', 'status', '--hostname', 'github.com', '--no-refresh']).catch((e: Error & { stdout?: string }) => {
+      failure = messageOf(e)
+      return `${e.stdout ?? ''}\n${failure}`
+    })
+    const signedIn = ghAccountsOf(out)
+    return own.map((r) => {
+      const neededBy = [`${r.name} (GitHub account)`]
+      if (signedIn.some((a) => a.toLowerCase() === r.githubAccount.toLowerCase()))
+        return result('gh', 'gh', 'ok', [v, r.githubAccount].filter(Boolean).join(' · '), null, neededBy, r.id)
+      if (failure && isNetwork(failure)) return result('gh', 'gh', 'error', v, `Couldn't check gh's sign-in: ${failure}`, neededBy, r.id)
+      return result('gh', 'gh', 'error', v, accountSignedOut(r.githubAccount), neededBy, r.id)
+    })
+  }
+
+  const ghActive = async (v: string | null, neededBy: string[]): Promise<Prerequisite> => {
     // Signed in: exits 0. --no-refresh: never rewrites gh's stored token
     const auth = await attempt(x, 'gh', ['auth', 'status', '--active', '--hostname', 'github.com', '--no-refresh'])
     if (auth.ok) {
@@ -162,5 +191,6 @@ export async function checkPrerequisites(input: PrerequisiteInput, x: Exec = exe
   }
 
   const kube = input.repos.flatMap((r) => (r.github && r.reviewApps?.kube ? [kubectl(r, r.reviewApps.kube.context)] : []))
-  return Promise.all([simple('git', 'git', ['--version']), gh(), harness(), ...kube, editor()])
+  const [git, ghLines, agent, ...rest] = await Promise.all([simple('git', 'git', ['--version']), gh(), harness(), ...kube, editor()])
+  return [git, ...(ghLines as Prerequisite[]), agent as Prerequisite, ...(rest as Prerequisite[])]
 }

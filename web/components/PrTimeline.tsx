@@ -189,7 +189,7 @@ export function TimelineSection({
             quote={quote}
             onQuoted={() => setQuote(null)}
             onPost={async (body) => {
-              await window.mc!.pr.comment(pr.id, body)
+              await window.mc!.pr.comment({ repo: pr.repo, number: pr.number }, pr.id, body)
               await onChanged()
             }}
           />

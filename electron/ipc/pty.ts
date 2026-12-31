@@ -1,11 +1,22 @@
 import { ipcMain } from 'electron'
 import { rebuildTerminal } from '../../shared/appUpdate.ts'
 import type { TerminalInfo } from '../../shared/ptyd-protocol.ts'
+import { terminalGithubEnv } from '../../server/lib/github.ts'
 import type { IpcContext } from './context.ts'
 
-/** Starts a terminal in the daemon and lists it at once (the window's `pty:create`, v95: a new worktree's tabs) */
-export async function startTerminal({ sources, ptyd }: Pick<IpcContext, 'sources' | 'ptyd'>, cwd: string, command?: string, cols = 120, rows = 40): Promise<TerminalInfo> {
-  const info = await (await ptyd.require()).create(cwd, cols, rows, command)
+/**
+ * Starts a terminal in the daemon and lists it at once (the window's `pty:create`, v95: a new worktree's tabs); v143:
+ * with its repo's gh account (`terminalGithubEnv`)
+ */
+export async function startTerminal(
+  { config, sources, ptyd }: Pick<IpcContext, 'config' | 'sources' | 'ptyd'>,
+  cwd: string,
+  command?: string,
+  cols = 120,
+  rows = 40,
+): Promise<TerminalInfo> {
+  const client = await ptyd.require()
+  const info = await client.create(cwd, cols, rows, command, await terminalGithubEnv(config.repos, cwd))
   ptyd.terminals = [...ptyd.terminals.filter((t) => t.id !== info.id), info]
   // Pick up the agent session it starts as soon as possible
   setTimeout(() => void sources.refreshSessions(), 2_000)

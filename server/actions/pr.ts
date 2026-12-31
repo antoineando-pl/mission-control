@@ -7,6 +7,7 @@ import { fetchPrDetail } from '../collectors/prDetail.ts'
 import { ghGraphql } from '../collectors/prs.ts'
 import { githubOf, type RepoConfig } from '../config.ts'
 import { run } from '../lib/exec.ts'
+import { githubEnv } from '../lib/github.ts'
 
 // Merge queue, direct merge (v77), updating the branch (v108), draft, review request and CI re-run actions. They only
 // run on an explicit user click (the merge queue and merging with a confirmation in the UI).
@@ -36,7 +37,7 @@ export async function enqueuePr(repo: RepoConfig, number: number, expectedHeadOi
     throw new Error(`#${number} has new commits since you loaded it (${pr.headRefOid.slice(0, 8)}): reload and check again`)
   const blockers = queueBlockers(pr)
   if (blockers.length) throw new Error(`Can't queue #${number}: ${blockers.join('; ')}`)
-  const data = (await ghGraphql(ENQUEUE, { id: pr.id, head: expectedHeadOid })) as {
+  const data = (await ghGraphql(ENQUEUE, { id: pr.id, head: expectedHeadOid }, repo)) as {
     enqueuePullRequest?: { mergeQueueEntry?: MergeQueueEntry | null }
   }
   return data.enqueuePullRequest?.mergeQueueEntry ?? null
@@ -45,7 +46,7 @@ export async function enqueuePr(repo: RepoConfig, number: number, expectedHeadOi
 export async function dequeuePr(repo: RepoConfig, number: number): Promise<void> {
   const pr = await fetchPrDetail(repo, number)
   if (!pr.mergeQueue.entry) throw new Error(`#${number} is not in the merge queue`)
-  await ghGraphql(DEQUEUE, { id: pr.id })
+  await ghGraphql(DEQUEUE, { id: pr.id }, repo)
 }
 
 /**
@@ -60,7 +61,7 @@ export async function mergePr(repo: RepoConfig, number: number, expectedHeadOid:
     throw new Error(`#${number} has new commits since you loaded it (${pr.headRefOid.slice(0, 8)}): reload and check again`)
   const blockers = mergeBlockers(pr)
   if (blockers.length) throw new Error(`Can't merge #${number}: ${blockers.join('; ')}`)
-  await ghGraphql(MERGE, { id: pr.id, head: expectedHeadOid })
+  await ghGraphql(MERGE, { id: pr.id, head: expectedHeadOid }, repo)
 }
 
 const UPDATE_BRANCH = `mutation($id: ID!, $head: GitObjectID!) {
@@ -78,7 +79,7 @@ export async function updatePrBranch(repo: RepoConfig, number: number, expectedH
     throw new Error(`#${number} has new commits since you loaded it (${pr.headRefOid.slice(0, 8)}): reload and check again`)
   const blockers = updateBranchBlockers(pr)
   if (blockers.length) throw new Error(`Can't update #${number}: ${blockers.join('; ')}`)
-  await ghGraphql(UPDATE_BRANCH, { id: pr.id, head: expectedHeadOid })
+  await ghGraphql(UPDATE_BRANCH, { id: pr.id, head: expectedHeadOid }, repo)
 }
 
 const MARK_READY = `mutation($id: ID!) {
@@ -93,7 +94,7 @@ export async function markPrReady(repo: RepoConfig, number: number): Promise<voi
   const pr = await fetchPrDetail(repo, number)
   if (pr.state !== 'OPEN') throw new Error(`#${number} is ${pr.state.toLowerCase()}`)
   if (!pr.isDraft) throw new Error(`#${number} is already ready for review`)
-  await ghGraphql(MARK_READY, { id: pr.id })
+  await ghGraphql(MARK_READY, { id: pr.id }, repo)
 }
 
 // `union: true` in the query itself: without it GitHub replaces the PR's requested reviewers with this one
@@ -113,7 +114,7 @@ export async function rerequestReview(repo: RepoConfig, number: number, login: s
   if (reviewer?.requested) throw new Error(`${login} is already asked for a review`)
   if (reviewer?.state === 'APPROVED') throw new Error(`${login} approved #${number} since you loaded it`)
   if (!reviewer || !canRerequest(reviewer)) throw new Error(`${login} hasn't reviewed #${number}`)
-  await ghGraphql(REREQUEST, { id: pr.id, logins: [login] })
+  await ghGraphql(REREQUEST, { id: pr.id, logins: [login] }, repo)
 }
 
 // v111: `union: true` here too, else GitHub replaces the PR's requested reviewers with this one
@@ -139,7 +140,7 @@ export async function addReviewer(repo: RepoConfig, number: number, ref: Reviewe
     users: ref.kind === 'user' ? [ref.login] : [],
     // GraphQL wants `org/slug` for a team (REST's DELETE below takes the bare slug); the PR's teams are its org's
     teams: ref.kind === 'team' ? [`${githubOf(repo).split('/')[0]}/${ref.login}`] : [],
-  })
+  }, repo)
 }
 
 /**
@@ -156,6 +157,7 @@ export async function removeReviewer(repo: RepoConfig, number: number, ref: Revi
   await run('gh', ['api', '-X', 'DELETE', `repos/${githubOf(repo)}/pulls/${number}/requested_reviewers`, '--input', '-'], {
     timeoutMs: 60_000,
     input: JSON.stringify(body),
+    env: await githubEnv(repo),
   })
 }
 
@@ -174,7 +176,7 @@ export async function rerunFailedJobs(repo: RepoConfig, number: number, expected
   if (!runs.length) throw new Error(`#${number} has no ended GitHub Actions run with a failed job`)
   const failed: string[] = []
   for (const r of runs) {
-    await run('gh', ['run', 'rerun', String(r.id), '--failed', '--repo', githubOf(repo)], { timeoutMs: 60_000 }).catch(
+    await run('gh', ['run', 'rerun', String(r.id), '--failed', '--repo', githubOf(repo)], { timeoutMs: 60_000, env: await githubEnv(repo) }).catch(
       (e: Error) => failed.push(`${r.workflow ?? `run ${r.id}`}: ${e.message}`),
     )
   }
@@ -204,7 +206,7 @@ export async function updatePrBody(repo: RepoConfig, number: number, body: strin
   if (typeof body !== 'string' || typeof expectedBody !== 'string') throw new Error('invalid description')
   if (body.length > BODY_MAX) throw new Error(`The description is too long for GitHub (${body.length} characters, at most ${BODY_MAX})`)
   const [owner, name] = githubOf(repo).split('/') as [string, string]
-  const data = (await ghGraphql(BODY_STATE, { owner, name, number })) as any
+  const data = (await ghGraphql(BODY_STATE, { owner, name, number }, repo)) as any
   const pr = data?.repository?.pullRequest
   if (!pr) throw new Error(`PR #${number} not found in ${githubOf(repo)}`)
   if (!pr.viewerDidAuthor) throw new Error(`#${number} isn't your PR: edit its description on GitHub`)
@@ -212,7 +214,7 @@ export async function updatePrBody(repo: RepoConfig, number: number, body: strin
   const current: string = pr.body ?? ''
   if (!sameBody(current, expectedBody))
     return { saved: false, conflict: { body: current, editedBy: pr.editor?.login ?? null, editedAt: pr.lastEditedAt ?? null } }
-  const res = (await ghGraphql(UPDATE_BODY, { id: pr.id, body })) as any
+  const res = (await ghGraphql(UPDATE_BODY, { id: pr.id, body }, repo)) as any
   return { saved: true, bodyHTML: res?.updatePullRequest?.pullRequest?.bodyHTML ?? '' }
 }
 
@@ -224,5 +226,5 @@ export async function renderMarkdown(repo: RepoConfig, text: string): Promise<st
   if (typeof text !== 'string') throw new Error('invalid text')
   if (text.length > BODY_MAX) throw new Error(`Too long to preview (${text.length} characters, at most ${BODY_MAX})`)
   const input = JSON.stringify({ text, mode: 'gfm', context: githubOf(repo) })
-  return run('gh', ['api', '-X', 'POST', 'markdown', '--input', '-'], { input, timeoutMs: 30_000 })
+  return run('gh', ['api', '-X', 'POST', 'markdown', '--input', '-'], { input, timeoutMs: 30_000, env: await githubEnv(repo) })
 }

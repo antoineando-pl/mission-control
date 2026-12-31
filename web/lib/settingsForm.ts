@@ -3,6 +3,7 @@ import { actionOf, commandErrors, devCommand, templateOf, type CommandField, typ
 import type { BuiltinCommand, PaletteCommand, RepoId, RepoInspection, RepoSettings, Settings } from '../../shared/types.ts'
 import { hookError } from '../../shared/worktrees.ts'
 import { devCommandError, devPortError } from '../../shared/devServer.ts'
+import { githubAccountError, githubAccountOf } from '../../shared/githubAccount.ts'
 import { shortenHome } from './format.ts'
 
 // v73: Settings' Repositories card and a repo's page, as pure functions: the chips, the form (its fields as text, its
@@ -32,12 +33,15 @@ export function featureChips(repo: RepoSettings, github: string | null): Feature
   if (repo.newWorktrees.setupTab && repo.newWorktrees.setupCommand.trim()) chips.push({ label: 'Setup tab' })
   if (repo.hooks.afterCreate.trim() || repo.hooks.beforeRemove.trim()) chips.push({ label: 'Worktree hooks' })
   if (repo.devServer.enabled && repo.devServer.command.trim()) chips.push({ label: 'Dev server' })
+  if (repo.githubAccount) chips.push({ label: `GitHub as ${repo.githubAccount}` })
   return chips
 }
 
 /** A repo's page as its fields hold it: text as typed, lists as one line */
 export interface RepoForm {
   name: string
+  /** v143: its gh account as typed, empty for gh's active one */
+  githubAccount: string
   prs: boolean
   /** v77: its PRs wait for reviews and approval */
   reviews: boolean
@@ -70,6 +74,7 @@ export function repoFormOf(repo: RepoSettings): RepoForm {
   const ra = repo.reviewApps
   return {
     name: repo.name ?? '',
+    githubAccount: repo.githubAccount ?? '',
     prs: repo.prs.enabled,
     reviews: repo.prs.reviews,
     botReviewers: repo.prs.botReviewers.join(', '),
@@ -103,11 +108,14 @@ const TICKET_KEY = /^[A-Za-z][A-Za-z0-9]*$/
 
 /**
  * What is wrong with the form, by field. A switched-off feature isn't checked: its fields are greyed and kept as they
- * are, for when it is switched back on. Pull requests aren't either without a GitHub origin (their switch is off)
+ * are, for when it is switched back on. Pull requests aren't either without a GitHub origin (their switch is off).
+ * v143: `accounts`, the ones gh is signed in to (null: not known), for its GitHub account
  */
-export function checkRepoForm(form: RepoForm, { github }: { github: boolean }): FormErrors<RepoFormField> {
+export function checkRepoForm(form: RepoForm, { github, accounts = null }: { github: boolean; accounts?: readonly string[] | null }): FormErrors<RepoFormField> {
   const errors: FormErrors<RepoFormField> = {}
   if (form.name.trim().length > 60) errors.name = 'At most 60 characters'
+  const account = githubAccountError(form.githubAccount, accounts)
+  if (account) errors.githubAccount = account
   if (form.prs && github) {
     const bad = listOf(form.botReviewers).find((l) => !LOGIN.test(l))
     if (bad) errors.botReviewers = `“${bad}” isn't a GitHub login`
@@ -143,8 +151,19 @@ export function checkRepoForm(form: RepoForm, { github }: { github: boolean }): 
 
 const orNull = (text: string) => text.trim() || null
 
-/** The form back into the repo's settings, ready for `saveRepo`; lists split, empty optional fields null */
-export function repoFromForm(repo: RepoSettings | RepoDraft, form: RepoForm): RepoDraft {
+/** v143: the GitHub account line's hint: what runs as it, and the accounts gh is signed in to when known */
+export function githubAccountHint(accounts: readonly string[] | null): string {
+  const what = 'Its PRs, fetches, hooks and terminals run as it; empty: gh’s active account'
+  if (!accounts) return what
+  if (!accounts.length) return `${what}. gh isn’t signed in: run gh auth login`
+  return `${what}. Signed in to gh: ${accounts.join(', ')}`
+}
+
+/**
+ * The form back into the repo's settings, ready for `saveRepo`; lists split, empty optional fields null. v143: the gh
+ * account spelt as gh spells it, when `accounts` lists it
+ */
+export function repoFromForm(repo: RepoSettings | RepoDraft, form: RepoForm, accounts: readonly string[] | null = null): RepoDraft {
   const context = form.kubeContext.trim()
   const namespace = form.kubeNamespace.trim()
   const name = form.name.trim()
@@ -152,6 +171,7 @@ export function repoFromForm(repo: RepoSettings | RepoDraft, form: RepoForm): Re
   return {
     ...rest,
     ...(name && name !== repo.id ? { name } : {}),
+    githubAccount: githubAccountOf(form.githubAccount, accounts),
     prs: { enabled: form.prs, botReviewers: listOf(form.botReviewers), reviews: form.reviews },
     linear: { enabled: form.linear, workspace: form.workspace.trim(), ticketKeys: listOf(form.ticketKeys).map((k) => k.toLowerCase()) },
     reviewApps: {
@@ -183,6 +203,7 @@ export function newRepo(found: RepoInspection & { mainCheckout: string; suggeste
   return {
     id: found.suggestedId,
     path: found.mainCheckout,
+    githubAccount: null,
     prs: { enabled: found.github !== null, botReviewers: [], reviews: true },
     linear: { enabled: false, workspace: '', ticketKeys: [] },
     reviewApps: { enabled: false, bodyBlock: '', deployCheck: null, kube: null, signInHint: null },
@@ -258,6 +279,7 @@ export function checkGeneral(form: GeneralForm): FormErrors<keyof GeneralForm> {
 export const firstError = <F extends string>(order: readonly F[], errors: FormErrors<F>): F | null => order.find((f) => errors[f]) ?? null
 
 export const REPO_FIELDS: readonly RepoFormField[] = [
+  'githubAccount',
   'name',
   'botReviewers',
   'workspace',

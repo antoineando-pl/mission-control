@@ -3,6 +3,7 @@ import type { ProcessRef, RemovalPlan, RemovalResult, UncommittedFile, Worktree 
 import { defaultBranch } from '../collectors/worktrees.ts'
 import type { RepoConfig } from '../config.ts'
 import { run } from '../lib/exec.ts'
+import type { GithubAs } from '../lib/github.ts'
 import { isInside } from '../lib/paths.ts'
 import { git, runHook } from './worktree.ts'
 
@@ -144,7 +145,7 @@ export const branchToDelete = (branch: string | null, defaultBase: string): stri
  * branch, even unmerged (`-D`).
  */
 export async function removeWorktree(
-  repo: Pick<RepoConfig, 'path' | 'hooks'>,
+  repo: Pick<RepoConfig, 'path' | 'hooks'> & GithubAs,
   worktree: Worktree,
   opts: {
     protectedPids: number[]
@@ -159,7 +160,7 @@ export async function removeWorktree(
   const step = opts.onStep ?? (() => {})
   if (repo.hooks.beforeRemove) {
     step('Running its before-delete hook')
-    await runHook(repo.hooks.beforeRemove, worktree.path, { mainCheckout: repo.path, worktree: worktree.path, branch: worktree.branch ?? '' }).catch(
+    await runHook(repo.hooks.beforeRemove, worktree.path, { mainCheckout: repo.path, worktree: worktree.path, branch: worktree.branch ?? '' }, repo).catch(
       (e: Error) => {
         throw new Error(`Its before-delete hook failed, so nothing was removed: ${e.message}`)
       },

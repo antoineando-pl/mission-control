@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 import { DEFAULT_HARNESS, HARNESS_IDS, harnessCommands, isHarnessId } from '../shared/harness.ts'
 import { COMMAND_KINDS, commandListError, defaultCommands, defaultRepoCommands } from '../shared/commands.ts'
 import { devCommandError, devPortError } from '../shared/devServer.ts'
+import { GITHUB_LOGIN } from '../shared/githubAccount.ts'
 import type { BuiltinCommand, CommandAction, PaletteCommand, RepoId, RepoSettings, Settings } from '../shared/types.ts'
 import { hookError } from '../shared/worktrees.ts'
 
@@ -35,6 +36,7 @@ export function defaultRepo(id: RepoId, path: string, home: string): RepoSetting
   return {
     id,
     path,
+    githubAccount: null,
     prs: { enabled: true, botReviewers: [], reviews: true },
     linear: { enabled: false, workspace: '', ticketKeys: [] },
     reviewApps: {
@@ -143,10 +145,13 @@ function parseRepo(raw: unknown, where: string, home: string): RepoSettings {
   const devError = devServer.enabled ? devCommandError(devServer.command) : null
   if (devError) throw new Error(`${where}.devServer.command: ${devError}`)
   const name = field(raw, 'name', where, str, '', 'a string')
+  const githubAccount = field(raw, 'githubAccount', where, strOrNull, d.githubAccount, 'a GitHub login or null')
+  if (githubAccount !== null && !GITHUB_LOGIN.test(githubAccount)) throw new Error(`${where}.githubAccount must be a GitHub login or null`)
   return {
     id: raw.id,
     path: raw.path,
     ...(name ? { name } : {}),
+    githubAccount,
     prs: {
       enabled: field(prs, 'enabled', `${where}.prs`, bool, d.prs.enabled, 'true or false'),
       botReviewers: field(prs, 'botReviewers', `${where}.prs`, strings, d.prs.botReviewers, 'a list of logins'),

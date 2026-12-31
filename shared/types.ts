@@ -1143,6 +1143,11 @@ export interface RepoSettings {
   path: string
   /** Shown name; its id when unset */
   name?: string
+  /**
+   * v143: the gh account its GitHub work runs as (the app's GitHub calls and fetches, its hooks, its worktrees'
+   * terminals: that account's token as GH_TOKEN); null: gh's active account. Missing in older files: null
+   */
+  githubAccount: string | null
   // One entry per switch on the repo's Settings page. Switched off, a feature keeps its fields
   /** Pull requests and reviews. The GitHub owner/name is read from `origin` at each start */
   prs: {
@@ -1261,6 +1266,8 @@ export interface SettingsView {
   error: string | null
   /** Why saving is refused (the file was unreadable, an env override is set); null when it isn't */
   readOnly: string | null
+  /** v143: the accounts gh is signed in to on github.com, for a repo's GitHub account; null: gh couldn't be run */
+  githubAccounts: string[] | null
 }
 
 /** v71: a folder looked at before it is added as a repo */

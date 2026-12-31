@@ -259,7 +259,9 @@ server/actions/          What the user's clicks run (Rules below): worktree.ts (
 server/lib/              exec (`run`, `limiter`: the shared git status limit), source (Source), env (`userEnv`: strips
                          launch, npm, herdr and OpenCode variables), shellEnv (v65: the login shell's environment for
                          the installed app), paths (`isInside`, v94: `canonical`, the realpath), launchAgent (login
-                         agent, v29).
+                         agent, v29), v143: github (a repo's gh account: `githubEnv` its GH_TOKEN, the token cache,
+                         `signedInAccounts`, `repoOfDir` / `terminalGithubEnv` for its terminals; shared/githubAccount.ts
+                         checks a login as typed).
 ptyd/                    Terminal daemon: index.ts (the socket server), terminal.ts (one node-pty + headless xterm
                          mirror; `terminalEnv` strips its own list of variables), paths.ts (`mcHome`, `socketPath`,
                          `MC_HOME`), client.ts (used by Electron, tests and smoke).
@@ -644,6 +646,11 @@ Esc in it goes back to Home (the `overview` route), from a repo's Settings page 
   allowed (v8: the PR tab fetches the base branch and the PR head to list conflicting files; v11: the Reviews tab does
   the same for the diff, `prFetch.ts`); it only moves `origin/*`. (v46) `kubectl get` on the review apps' cluster
   (`reviewApps.ts`), read-only, with the user's kubeconfig context named explicitly (`--context`), never switching it.
+- **A repo's GitHub work runs as its own gh account** (v143, `RepoSettings.githubAccount`, docs/data-sources.md "GitHub
+  account per repo"): its token read with `gh auth token --user` (read-only) and passed as `GH_TOKEN`, never `gh auth
+  switch`. Every `ghGraphql` call takes the repo as its third argument, and any other `gh` or networked `git` command
+  for a repo (fetches, hooks) gets `githubEnv(repo)`; a terminal gets it from `terminalGithubEnv` (ptyd's `create`
+  `env`). Never write or log the token.
 - **Review apps: never request them unless the user clicked "Wake" or switched "Keep awake" on** (v46, v48). Any HTTP
   request (HEAD included) is traffic to KEDA's interceptor and keeps the app awake: their state comes from Kubernetes,
   never from polling their URL. A wake (`server/actions/reviewApp.ts`) requests only the URL the PR body links to

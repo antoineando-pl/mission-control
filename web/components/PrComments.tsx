@@ -5,8 +5,8 @@ import { CaretRightIcon } from '@phosphor-icons/react/CaretRight'
 import { DotsThreeIcon } from '@phosphor-icons/react/DotsThree'
 import { FileMagnifyingGlassIcon } from '@phosphor-icons/react/FileMagnifyingGlass'
 import { QuotesIcon } from '@phosphor-icons/react/Quotes'
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref, type RefObject } from 'react'
-import type { PrComment, PrDetail, PrThread } from '../../shared/types.ts'
+import { useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref, type RefObject } from 'react'
+import type { PrComment, PrDetail, PrRef, PrThread } from '../../shared/types.ts'
 import { ago, errorMessage } from '../lib/format.ts'
 import { highlightLines, langFor } from '../lib/highlight.ts'
 import { hasPendingUpload } from '../lib/imagePaste.ts'
@@ -26,9 +26,15 @@ import {
 import { Avatar } from './Avatar.tsx'
 import { Button } from './Buttons.tsx'
 import { Icon } from './Icon.tsx'
-import { MarkdownTextarea } from './MarkdownTextarea.tsx'
+import { CommentPr, MarkdownTextarea } from './MarkdownTextarea.tsx'
 import { useBlocked } from '../hooks/usePrerequisites.ts'
 import { blockedTitle } from '../lib/prerequisites.ts'
+
+/** v143: the PR a thread is posted on (its repo's gh account posts), from the view's `CommentPr` */
+const prOf = (pr: PrRef | null): PrRef => {
+  if (!pr) throw new Error('No pull request to post on')
+  return { repo: pr.repo, number: pr.number }
+}
 
 /** GitHub-rendered (sanitized) HTML. Links open in the browser instead of navigating the app. */
 export function GhHtml({ html, ref }: { html: string; ref?: Ref<HTMLDivElement> }) {
@@ -421,6 +427,7 @@ export function Thread({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const toggle = useRef<HTMLButtonElement>(null)
+  const commentPr = useContext(CommentPr)
   const actions = !!onChanged && hasTerminals
   const blocked = useBlocked('pr-actions')
   const blockedTip = blocked ? blockedTitle(blocked) : undefined
@@ -439,7 +446,7 @@ export function Thread({
       toggle.current?.focus()
     }
     try {
-      await window.mc!.pr.resolveThread(t.id, resolved)
+      await window.mc!.pr.resolveThread(prOf(commentPr), t.id, resolved)
     } catch (e) {
       patch(before)
       setOpen(true)
@@ -518,7 +525,7 @@ export function Thread({
               onQuoted={() => setQuote(null)}
               onCancel={() => setReplying(false)}
               onPost={async (body) => {
-                await window.mc!.pr.replyToThread(t.id, body)
+                await window.mc!.pr.replyToThread(prOf(commentPr), t.id, body)
                 setReplying(false)
                 await onChanged!()
               }}

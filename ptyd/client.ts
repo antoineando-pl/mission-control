@@ -74,8 +74,8 @@ export class PtydClient extends EventEmitter {
 
   hello = () => this.request<HelloResult>({ type: 'hello' })
   list = () => this.request<TerminalInfo[]>({ type: 'list' })
-  create = (cwd: string, cols: number, rows: number, command?: string) =>
-    this.request<TerminalInfo>({ type: 'create', cwd, cols, rows, command })
+  create = (cwd: string, cols: number, rows: number, command?: string, env?: Record<string, string>) =>
+    this.request<TerminalInfo>({ type: 'create', cwd, cols, rows, command, ...(env ? { env } : {}) })
   attach = (terminalId: string) => this.request<null>({ type: 'attach', terminalId })
   detach = (terminalId: string) => this.request<null>({ type: 'detach', terminalId })
   input = (terminalId: string, data: string) => this.request<null>({ type: 'input', terminalId, data })

@@ -112,14 +112,14 @@ async function uploadToken(github: string, number: number, fresh: boolean): Prom
   return pending
 }
 
-async function repoId(github: string): Promise<number> {
+async function repoId(repo: RepoConfig, github: string): Promise<number> {
   const known = repositoryIds.get(github)
   if (known) return known
   const [owner, name] = github.split('/') as [string, string]
   const data = (await ghGraphql(`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { databaseId } }`, {
     owner,
     name,
-  })) as any
+  }, repo)) as any
   const id = data?.repository?.databaseId
   if (!Number.isInteger(id)) throw new Error(`no repository id for ${github}`)
   repositoryIds.set(github, id)
@@ -130,7 +130,7 @@ async function repoId(github: string): Promise<number> {
 export async function attachImage(repo: RepoConfig, number: number, image: PastedImage): Promise<string> {
   if (!Number.isInteger(number) || number <= 0) throw new Error(`invalid PR number ${number}`)
   const github = githubOf(repo)
-  const id = await repoId(github)
+  const id = await repoId(repo, github)
   const attempt = async (fresh: boolean) => uploadImage({ fetch: fetchAsSignedIn, repositoryId: id, ...(await uploadToken(github, number, fresh)) }, image)
   try {
     return await attempt(false)

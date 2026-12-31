@@ -56,6 +56,7 @@ export function FieldInput({
   label,
   fieldId = id,
   mono = true,
+  list,
 }: {
   id: string
   value: string
@@ -68,6 +69,8 @@ export function FieldInput({
   /** Its line's id, when it isn't the line's first input: the hint and error it is described by */
   fieldId?: string
   mono?: boolean
+  /** v143: the id of a `<datalist>` it suggests from */
+  list?: string
 }) {
   return (
     <input
@@ -82,6 +85,7 @@ export function FieldInput({
       aria-describedby={error ? `${fieldId}-hint ${fieldId}-error` : `${fieldId}-hint`}
       spellCheck={false}
       autoComplete="off"
+      list={list}
     />
   )
 }

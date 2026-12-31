@@ -11,6 +11,7 @@ import {
   featureChips,
   firstError,
   formChanged,
+  githubAccountHint,
   listOf,
   movedIds,
   REPO_FIELDS,
@@ -24,6 +25,7 @@ import {
 const repo = (over: Partial<RepoSettings> = {}): RepoSettings => ({
   id: 'app',
   path: '/Users/me/dev/app',
+  githubAccount: null,
   prs: { enabled: true, botReviewers: [], reviews: true },
   linear: { enabled: false, workspace: '', ticketKeys: [] },
   reviewApps: { enabled: false, bodyBlock: '', deployCheck: null, kube: null, signInHint: null },
@@ -124,6 +126,22 @@ describe('checkRepoForm', () => {
     expect(errors.ticketKeys).toMatch(/“2x”/)
     expect(errors.kubeContext).toMatch(/context too/)
     expect(errors.kubeNamespace).toBeUndefined()
+  })
+  it('v143: its GitHub account: empty, or one gh is signed in to, spelt as gh spells it', () => {
+    const accounts = ['octo-work', 'OctoHome']
+    expect(checkRepoForm(base, { github: true, accounts })).toEqual({})
+    expect(checkRepoForm({ ...base, githubAccount: ' octohome ' }, { github: true, accounts })).toEqual({})
+    expect(repoFromForm(repo(), { ...base, githubAccount: ' octohome ' }, accounts).githubAccount).toBe('OctoHome')
+    expect(repoFromForm(repo(), { ...base, githubAccount: ' ' }, accounts).githubAccount).toBeNull()
+    expect(checkRepoForm({ ...base, githubAccount: 'octo-play' }, { github: true, accounts }).githubAccount).toBe(
+      "gh isn't signed in as octo-play: run gh auth login, or pick octo-work, OctoHome",
+    )
+    expect(checkRepoForm({ ...base, githubAccount: 'octo play' }, { github: true, accounts }).githubAccount).toMatch(/isn't a GitHub login/)
+    // The accounts not known: only the login's shape
+    expect(checkRepoForm({ ...base, githubAccount: 'octo-play' }, { github: true })).toEqual({})
+    expect(githubAccountHint(accounts)).toMatch(/Signed in to gh: octo-work, OctoHome$/)
+    expect(githubAccountHint([])).toMatch(/gh isn’t signed in: run gh auth login$/)
+    expect(featureChips(repo({ githubAccount: 'OctoHome' }), 'octo/app').map((c) => c.label)).toContain('GitHub as OctoHome')
   })
   it('the first field to fix, in the page’s order', () => {
     expect(firstError(REPO_FIELDS, { setupCommand: 'x', workspace: 'y' })).toBe('workspace')

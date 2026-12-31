@@ -31,10 +31,15 @@ export class PtydConnection {
   private ledger: TerminalLedger | null = null
   private recording = false
   private readonly onEvent: (e: PtyEvent) => void
+  private readonly envFor: (cwd: string) => Promise<Record<string, string> | undefined>
 
-  /** `onEvent` receives the output of attached terminals, for the window. */
-  constructor(onEvent: (e: PtyEvent) => void) {
+  /**
+   * `onEvent` receives the output of attached terminals, for the window. v143: `envFor`, what a terminal opened in a
+   * directory gets on top of the daemon's environment (its repo's GH_TOKEN), for the terminals reopened in a new daemon
+   */
+  constructor(onEvent: (e: PtyEvent) => void, envFor: (cwd: string) => Promise<Record<string, string> | undefined> = async () => undefined) {
     this.onEvent = onEvent
+    this.envFor = envFor
   }
 
   /** Connects to ptyd (starting it if needed) and reconnects if the daemon goes away. */
@@ -82,7 +87,9 @@ export class PtydConnection {
     this.ledger = ledger
     if (needsRestore(ledger, hello)) {
       console.warn(`ptyd ${hello.pid} is a new daemon: reopening ${ledger!.terminals.length} terminals`)
-      this.restored = await restoreTerminals(ledger!, (cwd, cols, rows, command) => client.create(cwd, cols, rows, command))
+      this.restored = await restoreTerminals(ledger!, async (cwd, cols, rows, command) =>
+        client.create(cwd, cols, rows, command, await this.envFor(cwd)),
+      )
       this.terminals = await client.list()
     }
     this.daemon = { pid: hello.pid, startedAt: hello.startedAt }

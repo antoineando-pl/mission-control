@@ -20,6 +20,15 @@ The terminal daemon and everything about embedded terminals.
   `MC_DEV_URL` from `npm run dev`, no `npm_*` from `npm start` (`server/lib/env.ts`). Since every terminal inherits
   the daemon's env for as long as it lives, `npm start` from a Mission Control terminal used to load the dev URL. The
   same cleaning applies to the repos' worktree hooks (v85; before, to `wt` and its hooks).
+- **A terminal's own variables** (v143, a daemon change: Needs a ptyd restart): `create` takes an optional `env`, set
+  on top of the daemon's for that terminal only (`terminalEnv`'s `extra`: names only, string values, never one the
+  daemon strips). The app passes its repo's gh account's `GH_TOKEN` there
+  ([GitHub account per repo](data-sources.md#github-account-per-repo-v143)), for new terminals and for those reopened
+  in a new daemon (v90). It can't be done in the app alone: a terminal's environment is fixed when the daemon spawns
+  its shell, and typing an `export` would put the token on screen, in the scrollback and in the recorded command.
+  Backward compatible, no protocol bump: a daemon from before ignores the field, and its terminals open as gh's
+  active account until it is restarted. The daemon neither logs nor lists `env` (`TerminalInfo` has no such field), so
+  the token isn't in `terminals.json` either.
 - **Started at login** (v29, optional): `npm run ptyd:login install` adds a launchd agent
   (`~/Library/LaunchAgents/com.mission-control.ptyd.plist`, `server/lib/launchAgent.ts`, `scripts/ptyd-login.ts`) so
   the daemon runs from login, before the app is opened; `uninstall` removes it, no argument shows the agent, launchd's

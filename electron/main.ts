@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { loadConfig } from '../server/config.ts'
 import { PAGE_SCHEME } from '../shared/artifactPage.ts'
 import { WorktreeJobs } from '../server/actions/worktreeJobs.ts'
+import { terminalGithubEnv } from '../server/lib/github.ts'
 import { startSources } from '../server/sources.ts'
 import { setAppMenu } from './appMenu.ts'
 import { registerPageScheme } from './artifactPages.ts'
@@ -77,7 +78,10 @@ void app.whenReady().then(async () => {
   const config = await loadConfig()
   // v89: the installed app's build record, next to the copy `npm run app` made (none in a checkout: `npm start`)
   const sources = await startSources(config, { keepAwake: true, appBuildFile: join(appRoot, 'build.json') })
-  const ptyd = new PtydConnection((e) => win?.webContents.send('pty:event', e))
+  const ptyd = new PtydConnection(
+    (e) => win?.webContents.send('pty:event', e),
+    (cwd) => terminalGithubEnv(config.repos, cwd),
+  )
   void ptyd.connect()
   registerIpcHandlers({ config, sources, ptyd, jobs: new WorktreeJobs() })
   const notifier = startNotifications({

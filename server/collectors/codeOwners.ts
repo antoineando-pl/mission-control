@@ -1,4 +1,5 @@
 import type { RepoConfig } from '../config.ts'
+import type { GithubAs } from '../lib/github.ts'
 import { ghGraphql } from './prs.ts'
 
 // v119: who owns the files a draft PR changes, from its base's CODEOWNERS. GitHub asks code owners for their review
@@ -144,27 +145,27 @@ const FILES_QUERY = `query($owner: String!, $name: String!, $number: Int!, $afte
 
 type Raw = any
 
-async function rulesAt(owner: string, name: string, base: string): Promise<CodeOwnersRule[]> {
+async function rulesAt(as: GithubAs, owner: string, name: string, base: string): Promise<CodeOwnersRule[]> {
   let blob = blobOfBase.get(base)
   if (blob === undefined) {
     const vars = Object.fromEntries(CODEOWNERS_PATHS.map((p, i) => [`p${i}`, `${base}:${p}`]))
-    const repo = ((await ghGraphql(BLOB_OIDS_QUERY, { owner, name, ...vars })) as Raw)?.repository
+    const repo = ((await ghGraphql(BLOB_OIDS_QUERY, { owner, name, ...vars }, as)) as Raw)?.repository
     blob = remember(blobOfBase, base, CODEOWNERS_PATHS.map((_, i) => repo?.[`p${i}`]?.oid).find(Boolean) ?? null)
   }
   if (!blob) return []
   const known = rulesOfBlob.get(blob)
   if (known) return known
-  const text = ((await ghGraphql(BLOB_QUERY, { owner, name, oid: blob })) as Raw)?.repository?.object?.text
+  const text = ((await ghGraphql(BLOB_QUERY, { owner, name, oid: blob }, as)) as Raw)?.repository?.object?.text
   return remember(rulesOfBlob, blob, parseCodeOwners(typeof text === 'string' ? text : ''), 5)
 }
 
-async function changedFiles(owner: string, name: string, number: number, key: string): Promise<string[]> {
+async function changedFiles(as: GithubAs, owner: string, name: string, number: number, key: string): Promise<string[]> {
   const known = filesOfDiff.get(key)
   if (known) return known
   const paths: string[] = []
   let after: string | null = null
   for (let i = 0; i < MAX_FILE_PAGES; i++) {
-    const data = (await ghGraphql(FILES_QUERY, { owner, name, number, ...(after ? { after } : {}) })) as Raw
+    const data = (await ghGraphql(FILES_QUERY, { owner, name, number, ...(after ? { after } : {}) }, as)) as Raw
     const files = data?.repository?.pullRequest?.files
     for (const n of files?.nodes ?? []) if (typeof n?.path === 'string') paths.push(n.path)
     if (!files?.pageInfo?.hasNextPage) break
@@ -174,7 +175,7 @@ async function changedFiles(owner: string, name: string, number: number, key: st
 }
 
 /** Display names not known yet, in one query: a team's name, a user's name (null when GitHub shows none) */
-async function readNames(repoKey: string, org: string, owners: Pick<CodeOwner, 'kind' | 'login'>[]): Promise<void> {
+async function readNames(as: GithubAs, repoKey: string, org: string, owners: Pick<CodeOwner, 'kind' | 'login'>[]): Promise<void> {
   const unknown = owners.filter((o) => !names.has(`${repoKey}:${o.kind}:${o.login}`))
   if (!unknown.length) return
   const teams = unknown.filter((o) => o.kind === 'team')
@@ -189,7 +190,7 @@ async function readNames(repoKey: string, org: string, owners: Pick<CodeOwner, '
   }`
   let data: Raw = null
   try {
-    data = await ghGraphql(query, vars)
+    data = await ghGraphql(query, vars, as)
   } catch {
     // A secret team, a renamed user: their slug or login is shown instead
   }
@@ -202,18 +203,18 @@ async function readNames(repoKey: string, org: string, owners: Pick<CodeOwner, '
  * them). Cached by base and head commit, so a PR tab refreshing every 30 s asks GitHub nothing more until one moves.
  */
 export async function fetchCodeOwners(
-  repo: Pick<RepoConfig, 'id'>,
+  repo: Pick<RepoConfig, 'id'> & GithubAs,
   github: string,
   pr: { number: number; baseRefOid: string; headRefOid: string; author: string },
 ): Promise<CodeOwner[]> {
   const [owner, name] = github.split('/') as [string, string]
-  const rules = await rulesAt(owner, name, pr.baseRefOid)
+  const rules = await rulesAt(repo, owner, name, pr.baseRefOid)
   if (!rules.length) return []
-  const paths = await changedFiles(owner, name, pr.number, `${repo.id}#${pr.number}@${pr.headRefOid}..${pr.baseRefOid}`)
+  const paths = await changedFiles(repo, owner, name, pr.number, `${repo.id}#${pr.number}@${pr.headRefOid}..${pr.baseRefOid}`)
   const author = pr.author.toLowerCase()
   const owners = ownersOf(rules, paths)
     .map((o) => codeOwnerOf(o, owner))
     .filter((o): o is Pick<CodeOwner, 'kind' | 'login'> => !!o && !(o.kind === 'user' && o.login.toLowerCase() === author))
-  await readNames(repo.id, owner, owners)
+  await readNames(repo, repo.id, owner, owners)
   return owners.map((o) => ({ ...o, name: names.get(`${repo.id}:${o.kind}:${o.login}`) ?? null }))
 }

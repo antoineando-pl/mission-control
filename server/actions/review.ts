@@ -1,6 +1,7 @@
 import type { DraftComment, ReviewEvent, SubmitReview } from '../../shared/types.ts'
 import { ghGraphql } from '../collectors/prs.ts'
 import { githubOf, type RepoConfig } from '../config.ts'
+import type { GithubAs } from '../lib/github.ts'
 
 // Posting to a PR from the Reviews tab: submitting a review (with its line comments), replying to a thread,
 // resolving one, commenting on the conversation. Only on an explicit user click; submitting a review is confirmed
@@ -75,7 +76,7 @@ export async function submitReview(repo: RepoConfig, req: SubmitReview): Promise
   if (req.repo !== repo.id) throw new Error(`#${req.number} is a PR of ${req.repo}, not ${repo.id}`)
   const github = githubOf(repo)
   const [owner, name] = github.split('/') as [string, string]
-  const data = (await ghGraphql(STATE, { owner, name, number: req.number })) as any
+  const data = (await ghGraphql(STATE, { owner, name, number: req.number }, repo)) as any
   const pr = data?.repository?.pullRequest
   if (!pr) throw new Error(`PR #${req.number} not found in ${github}`)
   if (pr.state !== 'OPEN') throw new Error(`#${req.number} is ${String(pr.state).toLowerCase()}`)
@@ -99,14 +100,14 @@ export async function submitReview(repo: RepoConfig, req: SubmitReview): Promise
         ...(req.body.trim() ? { body: req.body } : {}),
         threads: req.comments.map(thread),
       },
-    })) as any
+    }, repo)) as any
     return { url: res?.addPullRequestReview?.pullRequestReview?.url ?? null }
   }
   // One pending review per user and PR: add the comments to it, then submit it
-  for (const c of req.comments) await ghGraphql(ADD_THREAD, { input: { pullRequestReviewId: pending, ...thread(c) } })
+  for (const c of req.comments) await ghGraphql(ADD_THREAD, { input: { pullRequestReviewId: pending, ...thread(c) } }, repo)
   const res = (await ghGraphql(SUBMIT_PENDING, {
     input: { pullRequestReviewId: pending, event: req.event, ...(req.body.trim() ? { body: req.body } : {}) },
-  })) as any
+  }, repo)) as any
   return { url: res?.submitPullRequestReview?.pullRequestReview?.url ?? null }
 }
 
@@ -115,20 +116,20 @@ function checkThreadId(threadId: string): void {
 }
 
 /** Replies to a review thread, posted at once (not part of a pending review). */
-export async function replyToThread(threadId: string, body: string): Promise<void> {
+export async function replyToThread(repo: GithubAs, threadId: string, body: string): Promise<void> {
   checkThreadId(threadId)
   if (!body?.trim()) throw new Error('empty reply')
-  await ghGraphql(REPLY, { input: { pullRequestReviewThreadId: threadId, body } })
+  await ghGraphql(REPLY, { input: { pullRequestReviewThreadId: threadId, body } }, repo)
 }
 
-export async function setThreadResolved(threadId: string, resolved: boolean): Promise<void> {
+export async function setThreadResolved(repo: GithubAs, threadId: string, resolved: boolean): Promise<void> {
   checkThreadId(threadId)
-  await ghGraphql(resolved ? RESOLVE : UNRESOLVE, { input: { threadId } })
+  await ghGraphql(resolved ? RESOLVE : UNRESOLVE, { input: { threadId } }, repo)
 }
 
 /** A comment on the PR's conversation. `prId` is the PR's node id, from the PR detail the user is looking at. */
-export async function commentOnPr(prId: string, body: string): Promise<void> {
+export async function commentOnPr(repo: GithubAs, prId: string, body: string): Promise<void> {
   if (typeof prId !== 'string' || !NODE_ID.test(prId)) throw new Error('invalid PR id')
   if (!body?.trim()) throw new Error('empty comment')
-  await ghGraphql(ADD_COMMENT, { input: { subjectId: prId, body } })
+  await ghGraphql(ADD_COMMENT, { input: { subjectId: prId, body } }, repo)
 }

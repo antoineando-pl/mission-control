@@ -592,3 +592,7 @@ One line per version; details live in the topic files.
 - **v142** (2026-12-30): In full screen, the menu bar and title bar macOS slides in at the top **push the page down**
   instead of covering its top, and slide it back up as they go (also while one of the app's menus is open).
   → [UI](ui.md)
+- **v143** (2026-12-31): **A GitHub account per repo**: a repo's Settings page names the gh account it works as
+  (empty: gh's active one), and its PRs, reviews, fetches, hooks and terminals (the agent's commands included) use
+  that account's token, with no `gh auth switch`. A line per repo in Settings › Prerequisites says whether gh is
+  signed in as it. Needs a ptyd restart for its terminals. → [Data sources](data-sources.md#github-account-per-repo-v143)

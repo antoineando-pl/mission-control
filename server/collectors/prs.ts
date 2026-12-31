@@ -1,6 +1,7 @@
 import type { CiState, FailingCheck, MergedBase, PullRequest, RepoId } from '../../shared/types.ts'
 import type { RepoConfig } from '../config.ts'
 import { mapLimit, run } from '../lib/exec.ts'
+import { accountRefused, forgetAccountToken, githubEnv, type GithubAs } from '../lib/github.ts'
 import { GH_SIGNED_OUT, isGhSignedOut } from '../prerequisites.ts'
 import { FAILED, isBotAuthor, requestedReviewerNames, reviewAppLinks, type ReviewAuthor } from './github.ts'
 
@@ -245,17 +246,19 @@ export function hasData(out: string): boolean {
 
 /**
  * `gh api graphql` with variables: numbers and booleans typed with -F, strings raw with -f; when one is an
- * object, an array or null (a mutation's input), the whole request goes as JSON on stdin instead.
+ * object, an array or null (a mutation's input), the whole request goes as JSON on stdin instead. v143: made as the
+ * repo's gh account (`as`, server/lib/github.ts), gh's active one when it names none.
  */
-export async function ghGraphql(query: string, vars: Record<string, unknown> = {}): Promise<unknown> {
+export async function ghGraphql(query: string, vars: Record<string, unknown>, as: GithubAs): Promise<unknown> {
   const scalar = (v: unknown) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
   const json = !Object.values(vars).every(scalar)
   const args = json ? ['api', 'graphql', '--input', '-'] : ['api', 'graphql', '-f', `query=${query}`]
   if (!json) for (const [k, v] of Object.entries(vars)) args.push(typeof v === 'string' ? '-f' : '-F', `${k}=${v}`)
   const input = json ? JSON.stringify({ query, variables: vars }) : undefined
+  const env = await githubEnv(as)
   // gh exits 1 whenever the response has `errors`, even with usable partial data on stdout
   const call = () =>
-    run('gh', args, { timeoutMs: 60_000, input }).catch((e: Error & { stdout?: string }) => {
+    run('gh', args, { timeoutMs: 60_000, input, env }).catch((e: Error & { stdout?: string }) => {
       if (e.stdout && hasData(e.stdout)) return e.stdout
       throw e
     })
@@ -264,7 +267,10 @@ export async function ghGraphql(query: string, vars: Record<string, unknown> = {
     out = await call()
   } catch (e) {
     // v71: no account or a refused token: what to do, rather than gh's own words
-    if (isGhSignedOut(String(e))) throw new Error(GH_SIGNED_OUT)
+    if (isGhSignedOut(String(e))) {
+      forgetAccountToken(as)
+      throw new Error(as.githubAccount ? accountRefused(as.githubAccount) : GH_SIGNED_OUT)
+    }
     // GitHub returns transient 502s on large repos; retry once
     if (!/50[234]/.test(String(e))) throw e
     out = await call()
@@ -297,7 +303,7 @@ export function withPrs(data: PrData, prs: PullRequest[]): PrData {
 export async function collectPr(repo: RepoConfig, number: number): Promise<PullRequest | null> {
   const github = repo.github
   if (!github) return null
-  const data = (await ghGraphql(buildDetailQuery(github, [{ kind: 'pr', number }]))) as any
+  const data = (await ghGraphql(buildDetailQuery(github, [{ kind: 'pr', number }]), {}, repo)) as any
   const node = data?.repo?.[`p${number}`]
   return node && typeof node === 'object' ? mapPullRequest(repo.id, node, repo.botReviewers, repo.reviewApps?.bodyBlock ?? null, repo.reviews) : null
 }
@@ -306,13 +312,13 @@ export async function collectPrs(repo: RepoConfig, branches: string[], defaultBr
   // No GitHub repo (origin elsewhere, or its pull requests switched off): no PR to read
   const github = repo.github
   if (!github) return { viewer: null, open: [], byBranch: new Map(), mergedBases: new Map() }
-  const head = (await ghGraphql(buildOpenQuery(github))) as any
+  const head = (await ghGraphql(buildOpenQuery(github), {}, repo)) as any
   const open: { number: number; headRefName: string }[] = (head?.open?.nodes ?? []).filter(
     (n: any) => typeof n?.number === 'number' && typeof n?.headRefName === 'string',
   )
   const chunks = detailChunks(open, branches)
   const results = await mapLimit(chunks, PARALLEL_REQUESTS, (items) =>
-    ghGraphql(buildDetailQuery(github, items)).then(
+    ghGraphql(buildDetailQuery(github, items), {}, repo).then(
       (data: any) => ({ repo: data?.repo ?? null, error: null }),
       (error: Error) => ({ repo: null, error }),
     ),
@@ -331,11 +337,11 @@ export async function collectPrs(repo: RepoConfig, branches: string[], defaultBr
   // v47: the merged PRs stacked branches may still carry. A failure leaves them out (no "Restack" shown), not the PRs
   const bases = defaultBranch ? mergedBaseBranches(data.open, defaultBranch) : []
   if (bases.length) {
-    const repo = await ghGraphql(buildMergedBasesQuery(github, bases)).then(
+    const merged = await ghGraphql(buildMergedBasesQuery(github, bases), {}, repo).then(
       (d: any) => d?.repo ?? null,
       () => null,
     )
-    data.mergedBases = mapMergedBases(repo, bases)
+    data.mergedBases = mapMergedBases(merged, bases)
   } else data.mergedBases = new Map()
   return data
 }

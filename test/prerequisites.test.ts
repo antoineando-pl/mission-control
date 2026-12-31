@@ -89,6 +89,24 @@ describe('checkPrerequisites', () => {
     expect(calls.map((c) => c.line)).toContain(AUTH)
   })
 
+  it("v143: a line per repo naming its own gh account, an error (not signed out) when gh isn't signed in as it", async () => {
+    const ALL = 'gh auth status --hostname github.com --no-refresh'
+    const accounts = 'github.com\n  ✓ Logged in to github.com account octo-dev (keyring)\n  ✓ Logged in to github.com account OctoHome (keyring)\n'
+    const repos = [repo({ reviewApps: null }), repo({ id: 'home', name: 'home', reviewApps: null, githubAccount: 'octohome' }), repo({ id: 'play', name: 'play', reviewApps: null, githubAccount: 'octo-play' })]
+    const list = await check({ ...allOk, [ALL]: accounts }, { repos })
+    expect(list.filter((p) => p.tool === 'gh').map((p) => [p.repo, p.state, p.found, p.detail])).toEqual([
+      [null, 'ok', '2.107.0 · octo-dev', null],
+      ['home', 'ok', '2.107.0 · octohome', null],
+      ['play', 'error', '2.107.0', "gh isn't signed in as octo-play: run `gh auth login` and pick that account"],
+    ])
+    // Only that repo's work stops: the other repos' PR actions stay on
+    expect(blockedBy('pr-actions', list)).toBeNull()
+    // No repo naming one: no such line, nor the call
+    const calls: { line: string }[] = []
+    await check({ ...allOk, [ALL]: accounts }, { repos: [repo()] }, calls)
+    expect(calls.map((c) => c.line)).not.toContain(ALL)
+  })
+
   it('a missing binary is missing', async () => {
     const { 'git --version': _, ...rest } = allOk
     const git = line(await check(rest), 'git')

@@ -58,8 +58,8 @@ export async function collectMentionCandidates(repo: RepoConfig, number: number,
   const slash = q.indexOf('/')
   const teamQuery = slash === -1 ? q : q.slice(slash + 1)
   const [people, teams] = await Promise.allSettled([
-    ghGraphql(PEOPLE_QUERY, { owner, name, number, q: slash === -1 ? q : '', first: CANDIDATES, participants: PARTICIPANTS }),
-    q ? ghGraphql(TEAMS_QUERY, { owner, q: teamQuery, first: CANDIDATES }) : Promise.resolve(null),
+    ghGraphql(PEOPLE_QUERY, { owner, name, number, q: slash === -1 ? q : '', first: CANDIDATES, participants: PARTICIPANTS }, repo),
+    q ? ghGraphql(TEAMS_QUERY, { owner, q: teamQuery, first: CANDIDATES }, repo) : Promise.resolve(null),
   ])
   if (people.status === 'rejected') throw people.reason
   return {

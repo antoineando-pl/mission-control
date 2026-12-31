@@ -207,11 +207,11 @@ export interface MissionControlBridge {
     diff(pr: PrRef, base: string, headOid: string, sinceOid?: string | null): Promise<PrDiff>
     /** Posts a review (approve / request changes / comment, with line comments); refused if the head moved */
     submitReview(req: SubmitReview): Promise<{ url: string | null }>
-    /** Replies to a review thread (posted at once) */
-    replyToThread(threadId: string, body: string): Promise<void>
-    resolveThread(threadId: string, resolved: boolean): Promise<void>
+    /** Replies to a review thread of `pr` (posted at once; v143: `pr` says which repo's gh account posts it) */
+    replyToThread(pr: PrRef, threadId: string, body: string): Promise<void>
+    resolveThread(pr: PrRef, threadId: string, resolved: boolean): Promise<void>
     /** Comments on the PR's conversation; `prId` is PrDetail.id */
-    comment(prId: string, body: string): Promise<void>
+    comment(pr: PrRef, prId: string, body: string): Promise<void>
     /**
      * Uploads an image to GitHub like pasting it on github.com does, read from the PR's page; resolves with its
      * https://github.com/user-attachments/… URL. Opens a github.com sign-in window first if needed (once).

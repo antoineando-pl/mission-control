@@ -116,6 +116,11 @@ export interface RepoConfig {
   path: string
   /** owner/name on GitHub, read from `origin` (`MC_GITHUB_REPO` overrides the first repo's); null: no PRs nor reviews */
   github: string | null
+  /**
+   * v143: the gh account its GitHub work runs as (the app's calls, its fetches, hooks and terminals get its token as
+   * GH_TOKEN, server/lib/github.ts); null: gh's active account
+   */
+  githubAccount: string | null
   /** Linear links: its workspace, the ticket ids' pattern (`abc-123`, `[ABC-123]`) and the first key, lower case */
   linear: { workspace: string; pattern: RegExp; key: string } | null
   /** Review authors counted as bots (in addition to GitHub Bot accounts) */
@@ -184,6 +189,7 @@ export function repoConfigOf(repo: RepoSettings, github: string | null): RepoCon
     name: repo.name || repo.id,
     path: repo.path,
     github: repo.prs.enabled ? github : null,
+    githubAccount: repo.githubAccount,
     linear: repo.linear.enabled && keys.length ? { workspace: repo.linear.workspace, pattern: ticketPattern(keys), key: keys[0]! } : null,
     botReviewers: repo.prs.botReviewers,
     reviews: repo.prs.reviews,

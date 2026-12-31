@@ -36,6 +36,7 @@ export const repoConfig = (over: Partial<RepoConfig> = {}): RepoConfig => ({
   name: 'repo',
   path: '/r/repo',
   github: 'o/r',
+  githubAccount: null,
   linear: null,
   botReviewers: [],
   reviews: true,

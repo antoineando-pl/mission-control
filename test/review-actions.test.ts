@@ -113,10 +113,10 @@ describe('submitReview', () => {
 
 describe('threads and comments', () => {
   it('replies, resolves and comments with the ids given', async () => {
-    await replyToThread('PRRT_1', 'thanks')
-    await setThreadResolved('PRRT_1', true)
-    await setThreadResolved('PRRT_1', false)
-    await commentOnPr('PR_1', 'hello')
+    await replyToThread({}, 'PRRT_1', 'thanks')
+    await setThreadResolved({}, 'PRRT_1', true)
+    await setThreadResolved({}, 'PRRT_1', false)
+    await commentOnPr({}, 'PR_1', 'hello')
     expect(mutations().map((m) => [m.query.match(/(\w+)\(input/)?.[1], m.vars.input])).toEqual([
       ['addPullRequestReviewThreadReply', { pullRequestReviewThreadId: 'PRRT_1', body: 'thanks' }],
       ['resolveReviewThread', { threadId: 'PRRT_1' }],
@@ -125,9 +125,9 @@ describe('threads and comments', () => {
     ])
   })
   it('refuses empty bodies and malformed ids', async () => {
-    await expect(replyToThread('PRRT_1', '  ')).rejects.toThrow('empty')
-    await expect(replyToThread('a b', 'x')).rejects.toThrow('invalid thread')
-    await expect(commentOnPr('PR_1', '')).rejects.toThrow('empty')
+    await expect(replyToThread({}, 'PRRT_1', '  ')).rejects.toThrow('empty')
+    await expect(replyToThread({}, 'a b', 'x')).rejects.toThrow('invalid thread')
+    await expect(commentOnPr({}, 'PR_1', '')).rejects.toThrow('empty')
     expect(mutations()).toEqual([])
   })
 })

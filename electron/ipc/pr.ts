@@ -171,12 +171,14 @@ export function registerPrHandlers({ sources, config }: IpcContext): void {
     void sources.refresh(repo.id)
     return res
   })
-  ipcMain.handle('pr:replyToThread', (_, id: string, body: string) => replyToThread(id, body))
-  ipcMain.handle('pr:resolveThread', async (_, id: string, resolved: boolean) => {
-    await setThreadResolved(id, resolved)
-    void sources.refresh()
+  // v143: each with its PR, whose repo's gh account posts it
+  ipcMain.handle('pr:replyToThread', (_, pr: unknown, id: string, body: string) => replyToThread(resolve(pr).repo, id, body))
+  ipcMain.handle('pr:resolveThread', async (_, pr: unknown, id: string, resolved: boolean) => {
+    const { repo } = resolve(pr)
+    await setThreadResolved(repo, id, resolved)
+    void sources.refresh(repo.id)
   })
-  ipcMain.handle('pr:comment', (_, prId: string, body: string) => commentOnPr(prId, body))
+  ipcMain.handle('pr:comment', (_, pr: unknown, prId: string, body: string) => commentOnPr(resolve(pr).repo, prId, body))
   // An image pasted or dropped into a comment box: uploaded at once, like on github.com (shown nowhere until posted)
   ipcMain.handle('pr:uploadImage', (_, pr: unknown, image: PastedImage) => {
     const { ref, repo } = resolve(pr)
