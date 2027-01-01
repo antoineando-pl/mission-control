@@ -350,6 +350,9 @@
 }
 /* Terminal tabs, + OpenCode / + shell, kill */
 .term-bar {
+  /* over the terminal, which reaches under it while macOS's bars show in full screen (.terminal-view) */
+  position: relative;
+  z-index: 1;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -472,6 +475,10 @@
 .terminal-view {
   flex: 1;
   min-height: 0;
+  /* v144: while macOS's bars push the page's top down (--bar-push, base.css), the terminal reaches up under its bar by
+     as much, so its size doesn't change (no pty resize, no TUI redraw on each hover): its top rows go under the bar,
+     its bottom (the agent's input) stays where it was */
+  margin-top: calc(-1 * var(--bar-push));
   padding: 6px 0 0 var(--sp-2);
   background: var(--term-bg);
 }

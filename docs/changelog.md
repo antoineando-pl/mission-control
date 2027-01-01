@@ -596,3 +596,6 @@ One line per version; details live in the topic files.
   (empty: gh's active one), and its PRs, reviews, fetches, hooks and terminals (the agent's commands included) use
   that account's token, with no `gh auth switch`. A line per repo in Settings › Prerequisites says whether gh is
   signed in as it. Needs a ptyd restart for its terminals. → [Data sources](data-sources.md#github-account-per-repo-v143)
+- **v144** (2027-01-01): In full screen, the menu bar and title bar macOS slides in **push only the page's top down**:
+  its bottom stays where it was (the agent's input line no longer goes off screen), and a terminal keeps its size, its
+  top rows going under its tab bar meanwhile. → [UI](ui.md#full-screen-the-bars-push-the-page-down-v142)

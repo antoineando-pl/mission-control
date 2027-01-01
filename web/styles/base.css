@@ -244,8 +244,18 @@ body {
   font: var(--fw-regular) var(--fs-base) / 1.5 var(--font-ui);
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
-  /* v142: pushed down in full screen while macOS shows its menu bar and title bar, sliding as they do */
-  transition: transform var(--dur-base) var(--ease-out);
+}
+
+/* v142: in full screen, how far macOS's menu bar and title bar reach over the page while they show (set by App.tsx,
+   0 when hidden); v144: the page's top moves down by it and its bottom stays (.app, .terminal-view). Registered so
+   it slides as the bars do, every length made of it following the same value at each frame */
+@property --bar-push {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+:root {
+  transition: --bar-push var(--dur-base) var(--ease-out);
 }
 
 /* Code-like text keeps the monospace font: branches, paths, diffs, file contents */

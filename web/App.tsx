@@ -385,11 +385,12 @@ export function App() {
   )
   // v130: View › Refresh (⌘R), from a terminal too: everything fetched again, the window not reloaded (⇧⌘R does that)
   useEffect(() => window.mc?.app.onRefresh(() => void refresh()), [refresh])
-  // v142: in full screen, the page moves down under macOS's menu bar and title bar while they are shown
+  // v142: in full screen, the page's top moves down under macOS's menu bar and title bar while they are shown (v144:
+  // its bottom stays, --bar-push in base.css)
   useEffect(
     () =>
       window.mc?.app.onMenuBarReveal((push) => {
-        document.body.style.transform = push > 0 ? `translateY(${push}px)` : ''
+        document.documentElement.style.setProperty('--bar-push', `${push}px`)
       }),
     [],
   )

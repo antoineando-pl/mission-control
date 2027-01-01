@@ -1194,10 +1194,17 @@ pane's header). Why: those are what the cursor goes up to reach, and they were h
 - How far: the title bar's height (the window's frame minus its page, measured before full screen: 32 pt on macOS
   27), plus the menu bar's (the screen's work area below its top) when the window starts at the screen's top. Measured
   on this Mac: 32 pt on the notched laptop screen, 62 on a screen with no notch.
-- The page is moved, not resized (`translateY` on `body`, sliding over `--dur-base` like the bars; reduced motion: at
-  once), so the terminals keep their size and the programs in them don't redraw on every hover; the bottom 32–62 pt
-  go off screen meanwhile. Turned down: padding the page down (every terminal resized each time the cursor touches
-  the top), a native module watching AppKit's title bar window (a build step and a binary for one effect).
+- (v144) Only the top moves: the page starts lower and still ends at the screen's bottom, as if its top were sticky
+  (`.app` is `100vh - --bar-push` high, `margin-top: --bar-push`; `--bar-push` a registered `@property` on `:root`
+  sliding over `--dur-base` like the bars, so every length made of it follows the same value at each frame; reduced
+  motion: at once). Why: in v142 the whole page moved (`translateY` on `body`) and its bottom 32–62 pt went off
+  screen, the agent's input line with them, and everything down there jumped on each hover. The lists and panes are
+  laid out again at the shorter height, but **a terminal keeps its size**: `.terminal-view` reaches up under its
+  `.term-bar` by `--bar-push` (a negative margin, the bar drawn over it), so its top rows go under the bar, its bottom
+  stays put, and the pty is never resized (no TUI redraw on every hover), which is why v142 had turned down padding
+  the page. Also turned down: a native module watching AppKit's title bar window (a build step and a binary for one
+  effect).
+- Superseded (v144): v142 moved the whole page down (`translateY` on `body`), its bottom off screen meanwhile.
 - Said to the window as `app:menuBarReveal` (the push in points, 0 when hidden), only when it changes.
 
 ## The rail (v79)

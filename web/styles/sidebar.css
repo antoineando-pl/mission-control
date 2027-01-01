@@ -5,7 +5,9 @@
 .app {
   display: grid;
   grid-template-columns: var(--rail-width) 300px minmax(0, 1fr);
-  height: 100vh;
+  /* v144: under macOS's bars in full screen (--bar-push, base.css) it starts lower and still ends at the bottom */
+  height: calc(100vh - var(--bar-push));
+  margin-top: var(--bar-push);
   overflow: hidden;
   --rail-width: 64px;
 }
